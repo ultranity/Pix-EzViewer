@@ -63,7 +63,6 @@ class UserListAdapter(layoutResId: Int) :
     private var colorPrimary by Delegates.notNull<Int>()
     private var badgeTextColor by Delegates.notNull<Int>()
 
-    private var mSharedPool = RecyclerView.RecycledViewPool()
     private val tempLiveData = SMutableLiveData(false)
 
     override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
@@ -103,7 +102,7 @@ class UserListAdapter(layoutResId: Int) :
                         LinearLayoutManager.HORIZONTAL,
                         false
                     )
-                    setRecycledViewPool(mSharedPool)
+                    // No shared RecycledViewPool: BRVAH binds click listeners to the adapter that created the ViewHolder (#132).
                     setHasFixedSize(true)
                     isNestedScrollingEnabled = false
                 }

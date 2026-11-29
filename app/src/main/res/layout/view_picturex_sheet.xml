@@ -75,36 +75,33 @@
                 android:baselineAligned="false"
                 android:gravity="center_vertical">
 
-                <androidx.appcompat.widget.AppCompatTextView
-                    android:id="@+id/bookmarks"
-                    android:layout_width="0dp"
-                    android:layout_height="?attr/minTouchTargetSize"
-                    android:layout_weight="1"
-                    android:background="?attr/selectableItemBackground"
-                    android:drawablePadding="2dp"
-                    android:gravity="center_vertical"
-                    android:maxLines="1"
-                    android:textAppearance="?attr/textAppearanceBodySmall"
-                    android:textColor="?attr/colorPrimary"
-                    app:autoSizeMaxTextSize="12sp"
-                    app:autoSizeMinTextSize="8sp"
-                    app:autoSizeTextType="uniform"
-                    app:drawableTint="?attr/colorPrimary" />
-
-                <androidx.appcompat.widget.AppCompatTextView
-                    android:id="@+id/views"
+                <com.google.android.flexbox.FlexboxLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:drawablePadding="2dp"
-                    android:gravity="center_vertical"
-                    android:maxLines="1"
-                    android:textAppearance="?attr/textAppearanceBodySmall"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    app:autoSizeMaxTextSize="12sp"
-                    app:autoSizeMinTextSize="8sp"
-                    app:autoSizeTextType="uniform"
-                    app:drawableTint="?attr/colorOnSurfaceVariant" />
+                    app:alignItems="center"
+                    app:flexWrap="wrap">
+
+                    <TextView
+                        android:id="@+id/bookmarks"
+                        style="@style/Widget.PixEz.DetailMeta"
+                        android:background="?attr/selectableItemBackground"
+                        android:textColor="?attr/colorPrimary"
+                        app:drawableTint="?attr/colorPrimary" />
+
+                    <TextView
+                        android:id="@+id/views"
+                        style="@style/Widget.PixEz.DetailMeta" />
+
+                    <TextView
+                        android:id="@+id/date"
+                        style="@style/Widget.PixEz.DetailMeta" />
+
+                    <TextView
+                        android:id="@+id/resolution"
+                        style="@style/Widget.PixEz.DetailMeta"
+                        android:visibility="gone" />
+                </com.google.android.flexbox.FlexboxLayout>
 
                 <FrameLayout
                     android:layout_width="?attr/minTouchTargetSize"

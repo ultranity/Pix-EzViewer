@@ -116,18 +116,15 @@ class PictureActivity : RinkActivity() {
             }
         super.onCreate(savedInstanceState)
         window.sharedElementEnterTransition?.let { configuredTransition ->
-            val transitionTarget =
-                if (intent.getBooleanExtra(ARG_SHARE_WORK_ACTION, false)) {
-                    R.id.work_action_fab
-                } else {
-                    android.R.id.content
-                }
+            val shareWorkAction = intent.getBooleanExtra(ARG_SHARE_WORK_ACTION, false)
             window.sharedElementEnterTransition =
                 MaterialContainerTransform(this, true).apply {
                     duration = configuredTransition.duration
                     interpolator = configuredTransition.interpolator
                     pathMotion = MaterialArcMotion()
-                    addTarget(transitionTarget)
+                    addTarget(if (shareWorkAction) R.id.work_action_fab else android.R.id.content)
+                    // The detail page's primary button is flat; keep the morph into and out of it flat too.
+                    if (shareWorkAction) isElevationShadowEnabled = false
                 }
         }
         binding = ActivityPictureBinding.inflate(layoutInflater)

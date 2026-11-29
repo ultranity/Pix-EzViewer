@@ -14,7 +14,7 @@
     <string name="detail_follow_privacy_failed">無法取得追蹤的隱私狀態</string>
     <string name="detail_no_related">目前沒有相關作品</string>
     <string name="detail_author_time">%1$s · %2$s</string>
-    <string name="detail_date_size">%1$s · %2$d × %3$d</string>
+    <string name="detail_resolution">%1$d × %2$d</string>
     <string name="detail_comments_count">%1$s (%2$s)</string>
     <string name="detail_followed">已追蹤 %1$s</string>
     <string name="detail_unfollowed">已取消追蹤 %1$s</string>

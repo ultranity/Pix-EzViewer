@@ -104,6 +104,20 @@ internal class PictureInfoSheet(
             views.text = numberFormat.format(work.total_view)
             views.contentDescription = context.getString(R.string.detail_views, views.text)
             views.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_detail_visibility, 0, 0, 0)
+            date.text = createdAt?.let {
+                DateUtils.formatDateTime(
+                    context,
+                    it,
+                    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_NUMERIC_DATE or
+                        DateUtils.FORMAT_SHOW_TIME,
+                )
+            } ?: work.create_date
+            date.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_detail_date, 0, 0, 0)
+            if (work.width > 0 && work.height > 0) {
+                resolution.isVisible = true
+                resolution.text = context.getString(R.string.detail_resolution, work.width, work.height)
+                resolution.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_detail_resolution, 0, 0, 0)
+            }
             title.text = work.title
             loadUserImage(authorImage, work.user.profile_image_urls.medium)
             val openAuthor = {
@@ -159,20 +173,6 @@ internal class PictureInfoSheet(
         caption.caption.text = captionText
         Linkify.addLinks(caption.caption, Linkify.WEB_URLS)
         caption.caption.movementMethod = LinkMovementMethod.getInstance()
-        val date =
-            createdAt?.let {
-                DateUtils.formatDateTime(
-                    context,
-                    it,
-                    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_SHOW_TIME,
-                )
-            } ?: work.create_date
-        caption.date.text =
-            if (work.width > 0 && work.height > 0) {
-                context.getString(R.string.detail_date_size, date, work.width, work.height)
-            } else {
-                date
-            }
         caption.related.setOnClickListener {
             pendingRelatedScroll = true
             model.onRelated(RelatedLoadTrigger.UserTap, autoLoad)

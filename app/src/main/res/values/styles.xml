@@ -34,6 +34,21 @@
         <item name="android:background">?attr/colorSurface</item>
     </style>
 
+    <!-- One entry of the detail sheet's metadata row: an icon followed by a short value. -->
+    <style name="Widget.PixEz.DetailMeta" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginEnd">12dp</item>
+        <item name="android:paddingTop">2dp</item>
+        <item name="android:paddingBottom">2dp</item>
+        <item name="android:drawablePadding">2dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodySmall</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+        <item name="drawableTint">?attr/colorOnSurfaceVariant</item>
+    </style>
+
     <!-- Existing primary-colored toolbars inherit the expressive app bar styles. -->
     <style name="MyToolbar">
         <item name="colorControlNormal">?attr/colorOnPrimary</item>

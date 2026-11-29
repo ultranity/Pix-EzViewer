@@ -14,13 +14,6 @@
         android:layout_height="wrap_content"
         android:textAppearance="?attr/textAppearanceBodyMedium" />
 
-    <TextView
-        android:id="@+id/date"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:textAppearance="?attr/textAppearanceBodySmall" />
-
     <com.google.android.material.chip.ChipGroup
         android:id="@+id/tag_group"
         android:layout_width="match_parent"

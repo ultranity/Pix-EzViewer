@@ -14,7 +14,7 @@
     <string name="detail_follow_privacy_failed">Could not check follow privacy</string>
     <string name="detail_no_related">No related works</string>
     <string name="detail_author_time">%1$s · %2$s</string>
-    <string name="detail_date_size">%1$s · %2$d × %3$d</string>
+    <string name="detail_resolution">%1$d × %2$d</string>
     <string name="detail_comments_count">%1$s (%2$s)</string>
     <string name="detail_followed">Following %1$s</string>
     <string name="detail_unfollowed">Unfollowed %1$s</string>

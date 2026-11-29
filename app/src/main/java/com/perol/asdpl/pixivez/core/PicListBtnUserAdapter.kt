@@ -35,10 +35,9 @@ import com.perol.asdpl.pixivez.view.NiceImageView
  *  simple Adapter for image item with user imageView and save/like button
  */
 class PicListBtnUserAdapter(
-    filter: PicsFilter,
     layoutResId: Int = R.layout.view_ranking_item,
 ) :
-    PicListBtnAdapter(filter, layoutResId) {
+    PicListBtnAdapter(layoutResId) {
 
     //override fun viewPicsOptions(view: View, illust: Illust): Bundle {
     //    return PicListXUserAdapter.viewOptions(this, view, illust)
@@ -62,8 +61,8 @@ class PicListBtnUserAdapter(
     }
 
 
-    override fun convert(holder: BaseViewHolder, item: Illust) {
-        super.convert(holder, item)
-        PicListXUserAdapter.convertUser(this, holder, item)
+    override fun convert(holder: BaseViewHolder, row: WorkRow) {
+        super.convert(holder, row)
+        PicListXUserAdapter.convertUser(this, holder, row.illust)
     }
 }

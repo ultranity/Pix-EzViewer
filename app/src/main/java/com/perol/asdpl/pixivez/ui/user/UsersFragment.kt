@@ -31,19 +31,68 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewModelScope
 import androidx.recyclerview.widget.GridLayoutManager
 import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.base.KotlinUtil.launchCatching
+import com.perol.asdpl.pixivez.base.BaseViewModel
 import com.perol.asdpl.pixivez.core.UserListAdapter
-import com.perol.asdpl.pixivez.data.RetrofitRepository
+import com.perol.asdpl.pixivez.core.paging.LoadState
+import com.perol.asdpl.pixivez.core.paging.NextUrlPager
+import com.perol.asdpl.pixivez.core.paging.Page
+import com.perol.asdpl.pixivez.core.paging.PagerState
+import com.perol.asdpl.pixivez.core.paging.renderPagerFooter
 import com.perol.asdpl.pixivez.data.model.ListUserResponse
+import com.perol.asdpl.pixivez.data.model.User
 import com.perol.asdpl.pixivez.databinding.FragmentListBinding
 import com.perol.asdpl.pixivez.objects.getMaxColumn
 import com.perol.asdpl.pixivez.ui.FragmentActivity
 import com.perol.asdpl.pixivez.view.AverageGridItemDecoration
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 
-//TODO: merge with UerListFragment
+class UsersViewModel : BaseViewModel() {
+    private var currentIllustId: Int? = null
+    private lateinit var pager: NextUrlPager<User>
+
+    val state: StateFlow<PagerState<User>>
+        get() = pager.state
+
+    fun setup(illustId: Int) {
+        if (currentIllustId == illustId) return
+
+        currentIllustId = illustId
+        pager = NextUrlPager(
+            firstPage = { retrofit.api.getIllustBookmarkUsers(illustId).toPage() },
+            nextPage = { url -> retrofit.getNextUser(url).toPage() }
+        )
+    }
+
+    fun refresh() {
+        viewModelScope.launch { pager.refresh() }
+    }
+
+    fun loadMore() {
+        viewModelScope.launch {
+            val loadState = pager.state.value.loadState
+            if (loadState is LoadState.Error) {
+                pager.retry()
+            } else {
+                pager.loadMore()
+            }
+        }
+    }
+
+    private fun ListUserResponse.toPage() = Page(
+        items = users.toList(),
+        nextUrl = next_url
+    )
+}
+
 class UsersFragment : Fragment() {
     companion object {
         fun start(context: Context, illustid: Int) {
@@ -53,65 +102,61 @@ class UsersFragment : Fragment() {
         }
     }
 
-    // TODO: view model
+    private val viewModel: UsersViewModel by viewModels()
     private lateinit var usersAdapter: UsersAdapter
-    private var nextUrl: String? = null
-    private val retrofit = RetrofitRepository.getInstance()
-    private var illustId: Int = 0
-    private var illustData: ListUserResponse? = null
-    private lateinit var binding: FragmentListBinding
+    private var _binding: FragmentListBinding? = null
+    private val binding get() = requireNotNull(_binding)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        viewModel.setup(requireArguments().getInt("illustid"))
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        binding = FragmentListBinding.inflate(layoutInflater)
+        _binding = FragmentListBinding.inflate(inflater, container, false)
         return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        binding.recyclerview.apply {
-            layoutManager =
-                GridLayoutManager(requireContext(), getMaxColumn(UserListAdapter.ITEM_WIDTH))
-            // FlexboxLayoutManager(this, FlexDirection.ROW, FlexWrap.WRAP)
-            //    .apply { justifyContent = JustifyContent.SPACE_AROUND }
-            addItemDecoration(AverageGridItemDecoration(UserListAdapter.itemWidthPx))
-        }
-        requireArguments().let {
-            illustId = it.getInt("illustid")
-            requireActivity().actionBar?.setTitle(R.string.bookmark)
-            //binding.title.setText(R.string.bookmark)
-            initIllustData()
-        }
-    }
-
-    private fun initIllustData() {
+        requireActivity().actionBar?.setTitle(R.string.bookmark)
         usersAdapter = UsersAdapter(R.layout.view_usershow_item)
-        binding.recyclerview.adapter = usersAdapter
-        lifecycleScope.launchCatching({
-            retrofit.api.getIllustBookmarkUsers(illustId)
-        }, {
-            illustData = it
-            nextUrl = it.next_url
-            usersAdapter.setNewInstance(it.users)
-            usersAdapter.setOnLoadMoreListener {
-                if (nextUrl == null) {
-                    usersAdapter.loadMoreEnd()
-                } else {
-                    onLoadMoreUser()
+        binding.recyclerview.apply {
+            adapter = usersAdapter
+            layoutManager = GridLayoutManager(
+                requireContext(),
+                getMaxColumn(UserListAdapter.ITEM_WIDTH)
+            )
+            addItemDecoration(
+                AverageGridItemDecoration(UserListAdapter.itemWidthPx)
+            )
+        }
+        usersAdapter.setOnLoadMoreListener { viewModel.loadMore() }
+        binding.swipeRefreshLayout.setOnRefreshListener { viewModel.refresh() }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.state.collect { state ->
+                    if (usersAdapter.data != state.items) {
+                        usersAdapter.setNewInstance(state.items.toMutableList())
+                    }
+                    binding.swipeRefreshLayout.isRefreshing = state.loadState == LoadState.LoadingFirst
+                    usersAdapter.isAutoLoadMore = state.loadState == LoadState.Idle
+                    usersAdapter.renderPagerFooter(state)
                 }
             }
-        }, { usersAdapter.loadMoreFail() })
+        }
+        val state = viewModel.state.value
+        if (state.loadState == LoadState.Idle && state.nextUrl == null) viewModel.refresh()
     }
 
-    private fun onLoadMoreUser() {
-        lifecycleScope.launchCatching({ retrofit.getNextUser(nextUrl!!) }, {
-            illustData = it
-            nextUrl = it.next_url
-            usersAdapter.addData(it.users)
-            usersAdapter.loadMoreComplete()
-        }, { usersAdapter.loadMoreFail() })
+    override fun onDestroyView() {
+        binding.recyclerview.adapter = null
+        _binding = null
+        super.onDestroyView()
     }
 }

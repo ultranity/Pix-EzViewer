@@ -29,7 +29,7 @@ import androidx.fragment.app.Fragment
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.core.PicListFragment
-import com.perol.asdpl.pixivez.core.TAG_TYPE
+import com.perol.asdpl.pixivez.core.ListSource
 import com.perol.asdpl.pixivez.objects.WeakValueHashMap
 import com.perol.asdpl.pixivez.ui.novel.NOVEL_TAG
 import com.perol.asdpl.pixivez.ui.novel.NovelListFragment
@@ -47,23 +47,13 @@ class UserMPagerAdapter(
     override fun createFragment(position: Int): Fragment {
         if (fragments[position] == null) {
             fragments[position] = when (position) {
-                0 -> PicListFragment.newInstance(
-                    TAG_TYPE.UserIllust.name,
-                    0,
-                    mutableMapOf("userid" to userid)
-                )
-                1 -> PicListFragment.newInstance(
-                    TAG_TYPE.UserManga.name, 1,
-                    mutableMapOf("userid" to userid)
-                )
+                0 -> PicListFragment.newInstance(ListSource.UserWorks(userid))
+                1 -> PicListFragment.newInstance(ListSource.UserWorks(userid, manga = true))
                 2 -> NovelListFragment.newInstance(
                     NOVEL_TAG.UserNovels,
                     mutableMapOf("userid" to userid)
                 )
-                3 -> PicListFragment.newInstance(
-                    TAG_TYPE.UserBookmark.name, 3,
-                    mutableMapOf("userid" to userid)
-                )
+                3 -> PicListFragment.newInstance(ListSource.UserBookmark(userid))
                 else -> UserInfoFragment.newInstance(userid)
             }
         }

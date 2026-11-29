@@ -56,7 +56,7 @@ import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.base.getInputField
 import com.perol.asdpl.pixivez.base.setInput
-import com.perol.asdpl.pixivez.core.TAG_TYPE
+import com.perol.asdpl.pixivez.core.ListSource
 import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.entity.UserEntity
 import com.perol.asdpl.pixivez.databinding.AppMainBinding
@@ -184,7 +184,7 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
         // Handle navigation view item clicks here.
         when (item.itemId) {
             R.id.nav_gallery -> {
-                FragmentActivity.start(this, TAG_TYPE.WalkThrough.name)
+                FragmentActivity.start(this, ListSource.WalkThrough.tag)
             }
 
             R.id.nav_browser -> {

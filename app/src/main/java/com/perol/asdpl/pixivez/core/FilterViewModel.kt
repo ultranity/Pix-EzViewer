@@ -36,18 +36,15 @@ import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.afollestad.materialdialogs.MaterialDialog
 import com.afollestad.materialdialogs.customview.customView
 import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.base.DMutableLiveData
-import com.perol.asdpl.pixivez.base.KotlinUtil.asMutableList
-import com.perol.asdpl.pixivez.base.KotlinUtil.plus
-import com.perol.asdpl.pixivez.base.KotlinUtil.times
+import com.perol.asdpl.pixivez.base.KotlinUtil.Int
 import com.perol.asdpl.pixivez.base.MaterialDialogs
-import com.perol.asdpl.pixivez.base.checkUpdate
-import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.DialogPicListFilterBinding
-import com.perol.asdpl.pixivez.objects.FileUtil
 import com.perol.asdpl.pixivez.objects.KVData
 import com.perol.asdpl.pixivez.services.PxEZApp
 import kotlin.reflect.KMutableProperty0
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 enum class ADAPTER_TYPE {
     PIC_LIKE,
@@ -56,9 +53,7 @@ enum class ADAPTER_TYPE {
     PIC_USER_BTN,
 }
 
-//PicListFilterKV(TAG)
-
-open class PicListFilterKV(tag: String) : KVData(tag) {
+class PicsFilter(tag: String) : KVData(tag) {
     init {
         kv.disableAutoCommit()
     }
@@ -71,10 +66,6 @@ open class PicListFilterKV(tag: String) : KVData(tag) {
     var localSanity by int("max_sanity", 7)
     val maxSanity: Int
         get() = localSanity.coerceAtMost(PxEZApp.restrictSanity)
-    var minLike by int("minLike", 0)
-    var minViewed by int("minViewed", 0)
-    var minLikeRate by int("minLikeRate", 0)
-
     var showBlocked by boolean("showBlocked", false)
 
     var showBookmarked by boolean("showBookmarked", true)
@@ -96,79 +87,71 @@ open class PicListFilterKV(tag: String) : KVData(tag) {
     var showPrivate by boolean("showPrivate", true)
     var showPublic by boolean("showPublic", true)
 
-    var startTime by long("startTime", 0)
-    var endTime by long("endTime", Long.MAX_VALUE)
-
-    var sortTime by boolean("sortTime", false)
-    var sortLike by boolean("sortLike", false)
-    var sortView by boolean("sortView", false)
-}
-
-fun xorCondition(showTrue: Boolean, showFalse: Boolean, bool: Boolean): Boolean {
-    //(!showBookmarked && item.is_bookmarked) || (!showNotBookmarked && !item.is_bookmarked)
-    return (!(showTrue and showFalse)) && (showTrue xor bool)
-}
-
-class PicsFilter(tag: String) : PicListFilterKV(tag) {
     var blockTags: Set<String>? = null
     var blockUsers: Set<Int>? = null
-    fun needHide(item: Illust, checkBlock: Boolean = false, checkSanity: Boolean = true): Boolean =
-        (checkBlock && needBlock(item)) || (checkSanity && blockSanity(item)) ||
-                xorCondition(showPrivate, showPublic, item.restricted) ||
-                xorCondition(showBookmarked, showNotBookmarked, item.is_bookmarked) ||
-                xorCondition(showFollowed, showNotFollowed, item.user.is_followed) ||
-                xorCondition(showDownloaded, showNotDownloaded, FileUtil.isDownloaded(item)) ||
-                (!showAINone && item.illust_ai_type == 0) || (!showAIHalf && item.illust_ai_type == 1) || (!showAIFull && item.illust_ai_type == 2) ||
-                (!showIllust && (item.type == "illust")) || (!showManga && (item.type == "manga")) || (!showUgoira && (item.type == "ugoira"))
-    //|| (minLike > item.total_bookmarks) || (minViewed > item.total_view) || (minLikeRate*item.total_view> item.total_bookmarks)
-
-    fun needBlock(item: Illust): Boolean {
-        if (blockTags.isNullOrEmpty()) {
-            if (blockUsers.isNullOrEmpty()) {
-                return false
-            }
-        } else {
-            if (item.tags.map { it.name }
-                    .any { blockTags!!.contains(it) }) {
-                return true
-            }
-        }
-        return blockUsers?.contains(item.user.id) == true
-    }
-
-    fun blockSanity(item: Illust): Boolean {
-        return item.sanity > maxSanity
-        //return ((maxSanity != 7) && ((item.x_restrict + item.sanity_level) > maxSanity))
-    }
 }
 
 class FilterViewModel : ViewModel() {
-    var TAG = "FilterViewModel"
     var spanNum = 2
     lateinit var filter: PicsFilter
-    var adapterType = DMutableLiveData(ADAPTER_TYPE.PIC_USER_LIKE)
-    var modeCollect = false
-    fun init(tag: String) {
-        TAG = tag
-        filter = PicsFilter(TAG)
+    var adapterType = ADAPTER_TYPE.PIC_USER_LIKE
+    private val _filterState = MutableStateFlow(FilterState())
+    val filterState: StateFlow<FilterState> = _filterState.asStateFlow()
+
+    fun init(tag: String, isUserContent: Boolean) {
+        if (::filter.isInitialized) return
+        filter = PicsFilter(tag)
         if (!PxEZApp.instance.pre.getBoolean("r18on", false))
             filter.showPrivate = false
         if (filter.adapterType >= 0)
-            adapterType.overrideValue(ADAPTER_TYPE.entries[filter.adapterType])
-        else if (TAG_TYPE.isUserContent(TAG))
-            adapterType.overrideValue(ADAPTER_TYPE.PIC_LIKE)
+            adapterType = ADAPTER_TYPE.entries[filter.adapterType]
+        else if (isUserContent)
+            adapterType = ADAPTER_TYPE.PIC_LIKE
+        publishFilter()
     }
 
     fun applyConfig() = filter.applyConfig()
-    fun getAdapter() = if (modeCollect) {
-        DownPicListAdapter(filter)
-    } else when (adapterType.value) {
-        ADAPTER_TYPE.PIC_BTN -> PicListBtnAdapter(filter)
-        ADAPTER_TYPE.PIC_USER_BTN -> PicListBtnUserAdapter(filter)
-        ADAPTER_TYPE.PIC_LIKE -> PicListXAdapter(filter)
-        ADAPTER_TYPE.PIC_USER_LIKE -> PicListXUserAdapter(filter)
+    fun publishFilter() {
+        _filterState.value = filter.toFilterState()
+    }
+
+    fun updateBlockTags(tags: Set<String>) { filter.blockTags = tags; publishFilter() }
+    fun updateBlockUsers(users: Set<Int>) { filter.blockUsers = users; publishFilter() }
+    fun updateBlocked(tags: Set<String>, users: Set<Int>) {
+        filter.blockTags = tags
+        filter.blockUsers = users
+        publishFilter()
+    }
+
+    fun getAdapter() = when (adapterType) {
+        ADAPTER_TYPE.PIC_BTN -> PicListBtnAdapter()
+        ADAPTER_TYPE.PIC_USER_BTN -> PicListBtnUserAdapter()
+        ADAPTER_TYPE.PIC_LIKE -> PicListXAdapter()
+        ADAPTER_TYPE.PIC_USER_LIKE -> PicListXUserAdapter()
     }
 }
+
+private fun PicsFilter.toFilterState() = FilterState(
+    maxSanity = maxSanity,
+    restrictSanity = PxEZApp.restrictSanity,
+    blockTags = blockTags.orEmpty().toSet(),
+    blockUsers = blockUsers.orEmpty().toSet(),
+    showBlocked = showBlocked,
+    showPrivate = showPrivate,
+    showPublic = showPublic,
+    showBookmarked = showBookmarked,
+    showNotBookmarked = showNotBookmarked,
+    showDownloaded = showDownloaded,
+    showNotDownloaded = showNotDownloaded,
+    showIllust = showIllust,
+    showManga = showManga,
+    showUgoira = showUgoira,
+    showFollowed = showFollowed,
+    showNotFollowed = showNotFollowed,
+    showAINone = showAINone,
+    showAIHalf = showAIHalf,
+    showAIFull = showAIFull,
+)
 
 fun showFilterDialog(
     context: Context,
@@ -221,11 +204,11 @@ fun showFilterDialog(
         listOf(
             hideUserImg,
             showUserImg
-        )[filterModel.adapterType.value.ordinal % 2].isChecked = true
+        )[filterModel.adapterType.ordinal % 2].isChecked = true
         listOf(
             hideSaveBtn,
             showSaveBtn
-        )[filterModel.adapterType.value.ordinal / 2].isChecked = true
+        )[filterModel.adapterType.ordinal / 2].isChecked = true
     }
     return MaterialDialog(context).show {
         customView(view = dialog.root, scrollable = true)
@@ -241,19 +224,15 @@ fun showFilterDialog(
                 changed = true
             filterModel.filter.localSanity = dialog.sliderSanity.value.toInt()
             val adapterVersion =
-                ADAPTER_TYPE.entries[dialog.showSaveBtn.isChecked * 2 + dialog.showUserImg.isChecked]
+                ADAPTER_TYPE.entries[dialog.showSaveBtn.isChecked.Int() * 2 + dialog.showUserImg.isChecked.Int()]
             val span = dialog.sliderSpan.value.toInt()
             layoutManager.spanCount = if (span == 0) filterModel.spanNum else span
-            if (filterModel.adapterType.checkUpdate(adapterVersion)) {
-                val data = picListFragment.picListAdapter.mData
-                picListFragment.configAdapter()
-                picListFragment.picListAdapter.initData(data)
-                //Note: keep default behavior if not specified
+            if (filterModel.adapterType != adapterVersion) {
+                filterModel.adapterType = adapterVersion
                 filterModel.filter.adapterType = adapterVersion.ordinal
+                picListFragment.configAdapter()
             }
-            if (changed) {
-                picListFragment.picListAdapter.resetFilterFlag()
-            }
+            if (changed) filterModel.publishFilter()
             filterModel.applyConfig()
         }
         negativeButton(R.string.sort_by) {
@@ -267,17 +246,7 @@ fun showFilterDialog(
                         context.getString(R.string.create_time)
                     )
                 ) { _, index ->
-                    val sorted = when (index) { //in-place sort
-                        0 -> picListFragment.picListAdapter.data.sortedBy { it.id }
-                        1 -> picListFragment.picListAdapter.data.sortedBy { it.total_bookmarks }
-                        2 -> picListFragment.picListAdapter.data.sortedBy { it.total_view }
-                        3 -> picListFragment.picListAdapter.data.sortedBy { it.total_comments }
-                        4 -> picListFragment.picListAdapter.data.sortedBy { it.create_date }
-                        else -> null
-                    }
-
-                    if (sorted != null)
-                        picListFragment.picListAdapter.setDiffNewData(sorted.asMutableList())
+                    picListFragment.sortBy(LocalSort.entries[index])
                 }
             }
         }

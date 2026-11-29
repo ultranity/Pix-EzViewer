@@ -29,9 +29,12 @@ import android.app.Activity
 import android.app.ActivityOptions
 import android.util.Pair
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
-import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.findViewTreeLifecycleOwner
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
@@ -39,7 +42,6 @@ import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withC
 import com.chad.brvah.viewholder.BaseViewHolder
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.LBaseQuickAdapter
-import com.perol.asdpl.pixivez.base.SMutableLiveData
 import com.perol.asdpl.pixivez.data.model.User
 import com.perol.asdpl.pixivez.data.model.UserPreviewsBean
 import com.perol.asdpl.pixivez.objects.DataHolder
@@ -63,15 +65,30 @@ class UserListAdapter(layoutResId: Int) :
     private var colorPrimary by Delegates.notNull<Int>()
     private var badgeTextColor by Delegates.notNull<Int>()
 
-    private val tempLiveData = SMutableLiveData(false)
+    private val followTag = "userPreviewFollow".hashCode()
+    private val userTag = "userPreview".hashCode()
+
+    init {
+        setDiffCallback(object : DiffUtil.ItemCallback<UserPreviewsBean>() {
+            override fun areItemsTheSame(
+                oldItem: UserPreviewsBean,
+                newItem: UserPreviewsBean
+            ) = oldItem.user.id == newItem.user.id
+
+            override fun areContentsTheSame(
+                oldItem: UserPreviewsBean,
+                newItem: UserPreviewsBean
+            ) = oldItem === newItem
+        })
+    }
 
     override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
         super.onAttachedToRecyclerView(recyclerView)
         colorPrimary = ThemeUtil.getColorPrimary(context)
         badgeTextColor = ThemeUtil.getColorHighlight(context)
-        setOnItemClickListener { adapter, view, position ->
+        stateRestorationPolicy = StateRestorationPolicy.PREVENT_WHEN_EMPTY
+        setOnItemClickListener { _, view, position ->
             val user = this.data[position].user
-            addUserBinder(view, user)
             val options = if (PxEZApp.animationEnable) {
                 ActivityOptions.makeSceneTransitionAnimation(
                     context as Activity,
@@ -82,14 +99,23 @@ class UserListAdapter(layoutResId: Int) :
             UserMActivity.start(context, user, options)
         }
     }
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): BaseViewHolder {
+        val holder = super.onCreateViewHolder(parent, viewType)
+        if (viewType != HEADER_VIEW && viewType != LOAD_MORE_VIEW) {
+            val follow = MutableLiveData<Boolean>()
+            val image = holder.getView<NiceImageView>(R.id.imageview_usershow)
+            follow.observe(requireNotNull(parent.findViewTreeLifecycleOwner())) {
+                image.setBorderColor(if (it) badgeTextColor else colorPrimary)
+            }
+            holder.itemView.setTag(followTag, follow)
+        }
+        return holder
+    }
+
     @SuppressLint("SetTextI18n")
     override fun convert(holder: BaseViewHolder, item: UserPreviewsBean) {
-        if (item.user.is_blocked == true) {
-            holder.itemView.visibility = View.GONE
-            holder.itemView.layoutParams.apply { width = 0; height = 0 }
-            return
-        }
         val recyclerview = holder.getView<RecyclerView>(R.id.recyclerview_usershow)
+        recyclerview.visibility = if (item.illusts.isEmpty()) View.GONE else View.VISIBLE
         if (item.illusts.isNotEmpty()) {
             val userShowIllustAdapter: SquareMediumAdapter
             if (recyclerview.adapter == null) {
@@ -108,15 +134,11 @@ class UserListAdapter(layoutResId: Int) :
                 }
             } else {
                 userShowIllustAdapter = recyclerview.adapter as SquareMediumAdapter
-                val itemCount = userShowIllustAdapter.data.size
                 userShowIllustAdapter.setNewInstance(item.illusts)
-                userShowIllustAdapter.notifyItemRangeChanged(0, itemCount)
             }
 
-            userShowIllustAdapter.setOnItemClickListener { adapter, view, position ->
-                val user = item.user
-                addUserBinder(holder.itemView, user)
-                DataHolder.setIllustList(userShowIllustAdapter.data)
+            userShowIllustAdapter.setOnItemClickListener { _, view, position ->
+                DataHolder.setIllustList(item.illusts)
                 val options = if (PxEZApp.animationEnable) {
                     val mainimage = view.findViewById<ImageView>(R.id.imageview)
                     ActivityOptions.makeSceneTransitionAnimation(
@@ -136,7 +158,12 @@ class UserListAdapter(layoutResId: Int) :
             }
         }
         val userImage = holder.getView<NiceImageView>(R.id.imageview_usershow)
-        userImage.setBorderColor(if (item.user.is_followed) badgeTextColor else colorPrimary)
+        @Suppress("UNCHECKED_CAST")
+        val follow = holder.itemView.getTag(followTag) as MutableLiveData<Boolean>
+        (holder.itemView.getTag(userTag) as User?)?.removeBinder(follow)
+        follow.value = item.user.is_followed
+        item.user.addBinder(item.user.account, follow)
+        holder.itemView.setTag(userTag, item.user)
         val username = holder.getView<TextView>(R.id.textview_usershowname)
         username.text = "${item.user.name} : ${item.user.account}"
         Glide.with(userImage.context).load(item.user.profile_image_urls.medium)
@@ -144,14 +171,4 @@ class UserListAdapter(layoutResId: Int) :
             .into(userImage)
     }
 
-    private fun addUserBinder(rootView: View, user: User) {
-        tempLiveData.overrideValue(user.is_followed)
-        tempLiveData.observeAfterSet(recyclerView.context as LifecycleOwner) {
-            //if (it==tempLiveData.lastValue)
-            //    return@observeAfterSet
-            rootView.findViewById<NiceImageView>(R.id.imageview_usershow)
-                .setBorderColor(if (user.is_followed) badgeTextColor else colorPrimary)
-        }
-        user.addBinder(user.account, tempLiveData)
-    }
 }

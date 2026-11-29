@@ -45,9 +45,8 @@ import com.perol.asdpl.pixivez.view.NiceImageView
  *  simple Adapter for image item with user imageView and heart icon
  */
 class PicListXUserAdapter(
-    filter: PicsFilter,
     layoutResId: Int = R.layout.view_ranking_item_s,
-) : PicListXAdapter(filter, layoutResId) {
+) : PicListXAdapter(layoutResId) {
 
     /*override fun viewPicsOptions(view: View, illust: Illust): Bundle {
         return viewOptions(this, view, illust)
@@ -68,9 +67,9 @@ class PicListXUserAdapter(
         badgeUIFollow(this, status, user)
     }
 
-    override fun convert(holder: BaseViewHolder, item: Illust) {
-        super.convert(holder, item)
-        convertUser(this, holder, item)
+    override fun convert(holder: BaseViewHolder, row: WorkRow) {
+        super.convert(holder, row)
+        convertUser(this, holder, row.illust)
     }
 
     companion object {

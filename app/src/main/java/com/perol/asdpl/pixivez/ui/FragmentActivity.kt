@@ -11,7 +11,7 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.core.PicListFragment
 import com.perol.asdpl.pixivez.core.SelectDownloadFragment
-import com.perol.asdpl.pixivez.core.TAG_TYPE
+import com.perol.asdpl.pixivez.core.ListSource
 import com.perol.asdpl.pixivez.core.UserListFragment
 import com.perol.asdpl.pixivez.databinding.ActivityFragmentHostBinding
 import com.perol.asdpl.pixivez.ui.account.AccountFragment
@@ -21,12 +21,11 @@ import com.perol.asdpl.pixivez.ui.settings.HistoryFragment
 import com.perol.asdpl.pixivez.ui.settings.SupportDialog
 import com.perol.asdpl.pixivez.ui.settings.ThemeFragment
 import com.perol.asdpl.pixivez.ui.user.UsersFragment
-import kotlin.reflect.KFunction0
 
 class FragmentActivity : RinkActivity() {
 
     class FragmentItem(
-        val factory: KFunction0<Fragment>?,
+        val factory: () -> Fragment,
         val title: Int?,
     )
 
@@ -39,9 +38,9 @@ class FragmentActivity : RinkActivity() {
             "UserList" to FragmentItem(::UserListFragment, null),
             "History" to FragmentItem(::HistoryFragment, R.string.view_history),
             "Zoom" to FragmentItem(::ZoomFragment, null),
-            TAG_TYPE.WalkThrough.name to FragmentItem(null, R.string.walk_through),
-            TAG_TYPE.Collect.name to FragmentItem(::SelectDownloadFragment, R.string.download),
-            TAG_TYPE.Cache.name to FragmentItem(null, R.string.view_cache_repo),
+            ListSource.WalkThrough.tag to FragmentItem({ PicListFragment.newInstance(ListSource.WalkThrough) }, R.string.walk_through),
+            ListSource.Collect.tag to FragmentItem(::SelectDownloadFragment, R.string.download),
+            ListSource.Cache.tag to FragmentItem({ PicListFragment.newInstance(ListSource.Cache) }, R.string.view_cache_repo),
         )
 
         fun start(
@@ -93,11 +92,12 @@ class FragmentActivity : RinkActivity() {
             if (oldFragment != null)
                 return
         }
-        val targetFragment: Fragment = target.factory?.let {
-            it().apply {
-                arguments = intent.extras!!.getBundle("args")
-            }
-        } ?: PicListFragment.newInstance(targetTag)
+        val targetFragment = target.factory()
+        intent.extras?.getBundle("args")?.let { args ->
+            val fragmentArgs = targetFragment.arguments ?: Bundle()
+            fragmentArgs.putAll(args)
+            targetFragment.arguments = fragmentArgs
+        }
         supportFragmentManager.beginTransaction()
             .replace(R.id.nav_host, targetFragment, targetTag).commit()
     }

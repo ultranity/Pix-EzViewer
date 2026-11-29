@@ -31,10 +31,14 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.GridLayoutManager
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseVBFragment
+import com.perol.asdpl.pixivez.core.paging.LoadState
+import com.perol.asdpl.pixivez.core.paging.renderPagerFooter
 import com.perol.asdpl.pixivez.databinding.FragmentListBinding
 import com.perol.asdpl.pixivez.databinding.ViewRestrictButtonBinding
 import com.perol.asdpl.pixivez.objects.InteractionUtil.visRestrictTag
@@ -44,7 +48,9 @@ import com.perol.asdpl.pixivez.objects.getMaxColumn
 import com.perol.asdpl.pixivez.services.Event
 import com.perol.asdpl.pixivez.services.FlowEventBus
 import com.perol.asdpl.pixivez.ui.FragmentActivity
+import com.perol.asdpl.pixivez.ui.settings.BlockViewModel
 import com.perol.asdpl.pixivez.view.AverageGridItemDecoration
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /**
@@ -56,7 +62,9 @@ class UserListFragment : BaseVBFragment<FragmentListBinding>() {
     }
 
     override fun onResume() {
-        isLoaded = userListAdapter.data.isNotEmpty()
+        viewModel.setRestrictedUsers(BlockViewModel.getBlockUIDs())
+        val state = viewModel.pagerState.value
+        isLoaded = state.loadState != LoadState.Idle || state.nextUrl != null
         super.onResume()
     }
 
@@ -90,7 +98,7 @@ class UserListFragment : BaseVBFragment<FragmentListBinding>() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View? {
-        if (viewModel.needHeader && _bindingHeader == null) {
+        if (viewModel.needHeader) {
             _bindingHeader = ViewRestrictButtonBinding.inflate(inflater)
         }
         return super.onCreateView(inflater, container, savedInstanceState)
@@ -100,18 +108,18 @@ class UserListFragment : BaseVBFragment<FragmentListBinding>() {
         super.onViewCreated(view, savedInstanceState)
         userListAdapter = UserListAdapter(R.layout.view_usershow_item)
 
-        initViewModel()
-
         if (viewModel.needHeader) {
             userListAdapter.addHeaderView(bindingHeader.root)
-            bindingHeader.buttonPublic.isChecked = true
             bindingHeader.buttonAll.visibility = View.GONE
+            bindingHeader.toggleRestrict.check(
+                if (viewModel.restrict.value == "public") R.id.button_public else R.id.button_private
+            )
             bindingHeader.toggleRestrict.addOnButtonCheckedListener { group, checkedId, isChecked ->
                 if (isChecked) {
                     val checkedIndex = group.indexOfChild(group.findViewById(checkedId))
                     val value = visRestrictTag(checkedIndex == 2)
                     if (viewModel.restrict.value != value) {
-                        viewModel.restrict.value = value
+                        viewModel.setRestrict(value)
                         viewModel.onLoadFirst()
                     }
                 }
@@ -121,9 +129,9 @@ class UserListFragment : BaseVBFragment<FragmentListBinding>() {
             adapter = userListAdapter
             layoutManager =
                 GridLayoutManager(requireContext(), getMaxColumn(UserListAdapter.ITEM_WIDTH))
-            addItemDecoration(AverageGridItemDecoration(UserListAdapter.itemWidthPx))
-            // FlexboxLayoutManager(context, FlexDirection.ROW, FlexWrap.WRAP)
-            //    .apply { justifyContent = JustifyContent.SPACE_AROUND }
+            if (itemDecorationCount == 0) {
+                addItemDecoration(AverageGridItemDecoration(UserListAdapter.itemWidthPx))
+            }
         }
         userListAdapter.setOnLoadMoreListener {
             viewModel.onLoadMore()
@@ -131,51 +139,43 @@ class UserListFragment : BaseVBFragment<FragmentListBinding>() {
         binding.swipeRefreshLayout.setOnRefreshListener {
             viewModel.onLoadFirst()
         }
-        lifecycleScope.launch {
-            FlowEventBus.observe<Event.BlockUsersChanged>(viewLifecycleOwner) {
-                userListAdapter.data.forEach { user ->
-                    val blocked = user.user.id in it.blockUsers
-                    if ((it.diff == null || it.diff == user.user.id) &&
-                        (user.user.is_blocked == true) != blocked
-                    ) {
-                        user.user.is_blocked = blocked
-                        userListAdapter.notifyItemChanged(userListAdapter.getItemPosition(user))
+        viewModel.setRestrictedUsers(BlockViewModel.getBlockUIDs())
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    FlowEventBus.getFlow<Event.BlockUsersChanged>("BlockUsersChanged").collect {
+                        viewModel.setRestrictedUsers(it.blockUsers)
+                    }
+                }
+            }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(viewModel.visibleItems, viewModel.pagerState, ::Pair).collect { (items, state) ->
+                    val adapter = userListAdapter
+                    binding.swipeRefreshLayout.isRefreshing = state.loadState == LoadState.LoadingFirst
+                    adapter.isAutoLoadMore = state.loadState == LoadState.Idle
+                    if (adapter.data.isEmpty() && items.isEmpty()) {
+                        adapter.renderPagerFooter(state)
+                    } else {
+                        adapter.setDiffNewData(items.toMutableList()) {
+                            if (viewLifecycleOwnerLiveData.value?.lifecycle?.currentState
+                                    ?.isAtLeast(Lifecycle.State.STARTED) == true &&
+                                userListAdapter === adapter
+                            ) {
+                                adapter.renderPagerFooter(viewModel.pagerState.value)
+                            }
+                        }
                     }
                 }
             }
         }
     }
 
-    private fun initViewModel() {
-        viewModel.data.observe(viewLifecycleOwner) {
-            if (it != null) {
-                userListAdapter.setList(it)
-            } else {
-                userListAdapter.loadMoreFail()
-            }
-        }
-        viewModel.nextUrl.observe(viewLifecycleOwner) {
-            if (it != null) {
-                userListAdapter.loadMoreComplete()
-            } else {
-                userListAdapter.loadMoreEnd()
-            }
-        }
-        viewModel.dataAdded.observe(viewLifecycleOwner) {
-            if (it != null) {
-                userListAdapter.addData(it)
-            } else {
-                userListAdapter.loadMoreFail()
-            }
-        }
-        viewModel.isRefreshing.observe(viewLifecycleOwner) {
-            binding.swipeRefreshLayout.isRefreshing = it
-        }
-    }
-
-    override fun onDestroy() {
+    override fun onDestroyView() {
+        binding.recyclerview.adapter = null
         _bindingHeader = null
-        super.onDestroy()
+        super.onDestroyView()
     }
 
     companion object {

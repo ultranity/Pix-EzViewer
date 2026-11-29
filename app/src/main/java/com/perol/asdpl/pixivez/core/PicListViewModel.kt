@@ -1,189 +1,171 @@
-/*
- * MIT License
- *
- * Copyright (c) 2023 Ultranity
- *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in all
- * copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
- * SOFTWARE
- */
-
 package com.perol.asdpl.pixivez.core
 
-import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.viewModelScope
 import com.perol.asdpl.pixivez.base.BaseViewModel
-import com.perol.asdpl.pixivez.base.DMutableLiveData
-import com.perol.asdpl.pixivez.data.model.IIllustNext
+import com.perol.asdpl.pixivez.core.paging.EmptyPageGuard
+import com.perol.asdpl.pixivez.core.paging.LoadState
+import com.perol.asdpl.pixivez.core.paging.NextUrlPager
+import com.perol.asdpl.pixivez.core.paging.Page
 import com.perol.asdpl.pixivez.data.model.Illust
-import com.perol.asdpl.pixivez.data.model.IllustNext
-import com.perol.asdpl.pixivez.objects.DataHolder
-import com.perol.asdpl.pixivez.objects.IllustCacheRepo
-import kotlin.properties.ReadWriteProperty
-import kotlin.reflect.KProperty
+import com.perol.asdpl.pixivez.objects.FileUtil
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
-enum class RESTRICT_TYPE {
-    all,
-    public,
-    private
-}
+data class WorkRow(
+    val illust: Illust,
+    val visibility: WorkVisibility,
+    val selected: Boolean = false,
+)
 
-enum class TAG_TYPE {
-    WalkThrough,
-    Recommend,
-    Rank,
-    MyFollow,
-    UserIllust,
-    UserManga,
-    UserBookmark,
-    Collect,
-    Cache,
-    Else;
+open class PicListViewModel(
+    initialSource: ListSource,
+    val filters: FilterViewModel = FilterViewModel(),
+) : BaseViewModel() {
+    var source = initialSource
+        private set
 
-    companion object {
-        @JvmStatic
-        fun check(value: String): TAG_TYPE {
-            // WARN: Dangerous magic here: we use TAG of fragment to define special behavior
-            // and use Else for those not specified.
-            // This should be replaced by using Enum Directly in the future.
-            return try {
-                TAG_TYPE.valueOf(value)
-            } catch (e: Exception) {
-                Else
-            }
+    init {
+        filters.init(initialSource.tag, initialSource is ListSource.UserWorks)
+    }
+
+    private val pager = NextUrlPager(
+        firstPage = { source.firstPage(retrofit) },
+        nextPage = { url ->
+            val requestSource = source
+            val page = retrofit.getIllustNext(url).toPage()
+            if (requestSource is ListSource.Search) requestSource.sortSearchResults(page)
+            else page
+        },
+    )
+    val pageState = pager.state
+
+    private val filterRefresh = MutableStateFlow(0)
+    private val sortState = MutableStateFlow<LocalSort?>(null)
+    private val loadedItems = pageState.map { it.items }.distinctUntilChanged()
+    val visibleItems = combine(loadedItems, filters.filterState, sortState, filterRefresh) {
+            items, filter, sort, _ ->
+        val rows = items.asSequence().distinctBy { it.id }.mapNotNull { item ->
+            filter.visibilityFor(item)?.let { WorkRow(item, it) }
+        }.toList()
+        if (sort == null) rows else {
+            val comparator = sort.comparator
+            rows.sortedWith { a, b -> comparator.compare(a.illust, b.illust) }
         }
-        fun isUserContent(value: String): Boolean {
-            return value == UserIllust.name || value == UserManga.name
-        }
-    }
-}
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-fun <T> PicListExtraArgs(defaultValue: T? = null) = ExtraArgumentProperty(defaultValue)
-class ExtraArgumentProperty<T>(private val defaultValue: T? = null) :
-    ReadWriteProperty<PicListFragment, T> {
-
-    override fun getValue(thisRef: PicListFragment, property: KProperty<*>): T {
-        return thisRef.extraArgs?.getValue(property.name) as? T
-            ?: defaultValue
-            ?: throw IllegalStateException("Property ${property.name} could not be read")
+    fun sortBy(sort: LocalSort) {
+        sortState.value = sort
     }
 
-    override fun setValue(thisRef: PicListFragment, property: KProperty<*>, value: T) {
-        thisRef.extraArgs?.set(property.name, value)
-    }
-}
-
-fun <T> PicListArgs(defaultValue: T? = null) = ArgumentProperty(defaultValue)
-class ArgumentProperty<T>(private val defaultValue: T? = null) :
-    ReadWriteProperty<PicListViewModel, T> {
-
-    override fun getValue(thisRef: PicListViewModel, property: KProperty<*>): T {
-        return thisRef.args.getValue(property.name) as? T
-            ?: defaultValue
-            ?: throw IllegalStateException("Property ${property.name} could not be read")
+    fun refreshVisibility() {
+        filterRefresh.update { it + 1 }
     }
 
-    override fun setValue(thisRef: PicListViewModel, property: KProperty<*>, value: T) {
-        thisRef.args[property.name] = value
+    private val _selectedIds = MutableStateFlow<Set<Long>>(emptySet())
+    val selectedIds = _selectedIds.asStateFlow()
+
+    fun setSelected(id: Long, selected: Boolean) {
+        _selectedIds.update { it.withSelection(id, selected) }
     }
-}
 
-open class PicListViewModel : BaseViewModel() {
-    private var TAG: String = javaClass.simpleName
+    fun selectAll() = updateVisibleSelection(SelectionChange.Select)
+    fun invertSelection() = updateVisibleSelection(SelectionChange.Invert)
+    fun cancelVisibleSelection() = updateVisibleSelection(SelectionChange.Cancel)
+    fun clearSelection() {
+        _selectedIds.value = emptySet()
+    }
 
-    val data = MutableLiveData<MutableList<Illust>?>()
-    val dataAdded = MutableLiveData<MutableList<Illust>?>()
-    val nextUrl = MutableLiveData<String?>()
-    val isRefreshing = DMutableLiveData(false)
-    val restrict = DMutableLiveData(RESTRICT_TYPE.all)
-    lateinit var args: MutableMap<String, Any?>
-    protected lateinit var onLoadFirstRx: suspend () -> IIllustNext
+    private fun updateVisibleSelection(change: SelectionChange) {
+        val visibleIds = visibleItems.value.map { it.illust.id.toLong() }.toSet()
+        _selectedIds.update { it.changeSelection(visibleIds, change) }
+    }
 
-    open fun setonLoadFirstRx(mode: String, extraArgs: MutableMap<String, Any?>? = null) {
-        TAG = mode
-        if (extraArgs != null) {
-            this.args = extraArgs
-        }
-        when (TAG_TYPE.check(mode)) {
-            TAG_TYPE.WalkThrough -> {
-                { retrofit.api.walkthroughIllusts() }
-            }
+    fun selectedWorks(): List<Illust> {
+        val selected = selectedIds.value
+        return visibleItems.value.filter {
+            it.visibility != WorkVisibility.Blocked && it.illust.id.toLong() in selected
+        }.map { it.illust }
+    }
 
-            TAG_TYPE.Recommend -> {
-                { retrofit.api.getIllustRecommend().let { IllustNext(it.illusts, it.next_url) } }
-            }
+    private val emptyPageGuard = MutableStateFlow(EmptyPageGuard())
+    private val manualPause = MutableStateFlow(false)
+    val autoLoad = combine(emptyPageGuard, manualPause) { guard, paused ->
+        !guard.paused && !paused
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, true)
 
-            TAG_TYPE.Rank -> {
-                { retrofit.api.getIllustRanking(args["mode"] as String, args["pickDate"] as String?) }
-            }
-
-            TAG_TYPE.MyFollow -> {
-                { retrofit.api.getFollowIllusts(restrict.value.name) }
-            }
-
-            TAG_TYPE.UserIllust -> {
-                { retrofit.api.getUserIllusts(args["userid"] as Int, "illust") }
-            }
-
-            TAG_TYPE.UserManga -> {
-                { retrofit.api.getUserIllusts(args["userid"] as Int, "manga") }
-            }
-
-            TAG_TYPE.UserBookmark -> {
-                {
-                    val id = args["userid"] as Int
-                    val pub = args["pub"] as String? ?: "public"
-                    retrofit.api.getLikeIllust(
-                        id, pub,
-                        args["tag"] as String?
-                    )
-                }
-            }
-            TAG_TYPE.Collect -> {
-                suspend {
-                    IllustNext(
-                        DataHolder.dataListRef ?: arrayListOf(),
-                        DataHolder.nextUrlRef
-                    )
-                }
-            }
-
-            TAG_TYPE.Cache -> {
-                suspend {
-                    IllustNext(IllustCacheRepo.getAll(), null)
-                }
-            }
-            TAG_TYPE.Else -> null
-        }?.let {
-            onLoadFirstRx = it
+    fun toggleAutoLoad() {
+        if (emptyPageGuard.value.paused) {
+            emptyPageGuard.update { it.resume() }
+            manualPause.value = false
+        } else {
+            manualPause.update { !it }
         }
     }
 
-    open fun onLoadFirst() {
-        onLoadFirst(onLoadFirstRx)
-    }
-
-    open fun onLoadFirst(onLoadFirstRx: suspend () -> IIllustNext = this.onLoadFirstRx) {
-        isRefreshing.value = true
-        subscribeNext(onLoadFirstRx, data, nextUrl) { isRefreshing.value = false }
-    }
-
-    open fun onLoadMore() {
-        if (nextUrl.value != null) {
-            subscribeNext({ retrofit.getIllustNext(nextUrl.value!!) }, dataAdded, nextUrl)
+    fun refresh(newSource: ListSource = source) {
+        source = newSource
+        viewModelScope.launch {
+            pager.refresh()?.let {
+                emptyPageGuard.value = EmptyPageGuard()
+                recordPage(it)
+                refreshVisibility()
+                onFirstPageLoaded(it)
+            }
         }
     }
+
+    protected open fun onFirstPageLoaded(page: Page<Illust>) = Unit
+
+    val canAutoLoad get() = !emptyPageGuard.value.paused && !manualPause.value
+
+    fun loadMore(manual: Boolean = false): Boolean {
+        val page = pageState.value
+        if (!manual && !canAutoLoad) return false
+        if (manual && page.loadState is LoadState.Error) {
+            emptyPageGuard.update { it.resume() }
+            retry()
+            return true
+        }
+        if (page.loadState != LoadState.Idle || page.nextUrl == null) return false
+        if (manual) emptyPageGuard.update { it.resume() }
+        viewModelScope.launch {
+            pager.loadMore()?.let { recordPage(it, page.items) }
+        }
+        return true
+    }
+
+    fun retry() {
+        viewModelScope.launch { retryPage() }
+    }
+
+    private suspend fun retryPage() {
+        val page = pageState.value
+        val first = (page.loadState as? LoadState.Error)?.isFirstPage ?: return
+        pager.retry()?.let {
+            if (first) emptyPageGuard.value = EmptyPageGuard()
+            recordPage(it, if (first) emptyList() else page.items)
+            if (first) {
+                refreshVisibility()
+                onFirstPageLoaded(it)
+            }
+        }
+    }
+
+    private fun recordPage(page: Page<Illust>, previousItems: List<Illust> = emptyList()) {
+        val filter = filters.filterState.value
+        val newVisibleIds = page.items.filter { filter.visibilityFor(it) != null }
+            .mapTo(HashSet()) { it.id }
+        previousItems.forEach { newVisibleIds.remove(it.id) }
+        emptyPageGuard.update { it.recordPage(newVisibleIds.isNotEmpty()) }
+    }
+
+    private fun FilterState.visibilityFor(item: Illust) =
+        evaluate(item, filterDownloads && FileUtil.isDownloaded(item))
 }

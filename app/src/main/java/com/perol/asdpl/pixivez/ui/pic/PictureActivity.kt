@@ -147,7 +147,6 @@ class PictureActivity : RinkActivity() {
 
                 picturePagerAdapter =
                     PicturePagerAdapter(supportFragmentManager, illustIdList, illustList)
-                DataHolder.picPagerAdapter = binding.viewpagePicture.adapter
             }
 
             else -> {
@@ -185,8 +184,4 @@ class PictureActivity : RinkActivity() {
         return super.onOptionsItemSelected(item)
     }
 
-    override fun onDestroy() {
-        DataHolder.picPagerAdapter = null
-        super.onDestroy()
-    }
 }

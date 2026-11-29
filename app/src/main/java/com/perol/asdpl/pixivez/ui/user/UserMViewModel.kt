@@ -31,7 +31,7 @@ import androidx.lifecycle.viewModelScope
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseViewModel
 import com.perol.asdpl.pixivez.base.DMutableLiveData
-import com.perol.asdpl.pixivez.core.RESTRICT_TYPE
+import com.perol.asdpl.pixivez.core.Restrict
 import com.perol.asdpl.pixivez.data.HistoryDatabase
 import com.perol.asdpl.pixivez.data.entity.HistoryEntity
 import com.perol.asdpl.pixivez.data.model.User
@@ -63,7 +63,7 @@ class UserMViewModel : BaseViewModel() {
                     if (it.user.is_followed) {
                         retrofit.api.getFollowDetail(userid).let {
                             privateFollowed.value =
-                                it.follow_detail.restrict == RESTRICT_TYPE.private.name
+                                it.follow_detail.restrict == Restrict.Private.apiValue
                         }
                     }
                 }

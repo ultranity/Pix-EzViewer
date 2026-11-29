@@ -10,13 +10,13 @@ import android.util.Pair
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.annotation.IdRes
 import androidx.core.content.ContextCompat
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.graphics.drawable.toDrawable
-import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.findViewTreeLifecycleOwner
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.bumptech.glide.Glide
@@ -30,21 +30,15 @@ import com.chad.brvah.viewholder.BaseViewHolder
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.withDownloadRoot
-import com.perol.asdpl.pixivez.base.DMutableLiveData
 import com.perol.asdpl.pixivez.base.KotlinUtil.Int
 import com.perol.asdpl.pixivez.base.LBaseQuickAdapter
 import com.perol.asdpl.pixivez.data.model.Illust
-import com.perol.asdpl.pixivez.objects.DataHolder
 import com.perol.asdpl.pixivez.objects.InteractionUtil
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.services.Works
-import com.perol.asdpl.pixivez.ui.pic.PictureActivity
-import com.perol.asdpl.pixivez.view.NiceImageView
 import com.perol.asdpl.pixivez.view.ResizeTransformation
 import jp.wasabeef.glide.transformations.gpu.PixelationFilterTransformation
-import java.util.BitSet
-import java.util.WeakHashMap
 
 
 /**
@@ -53,10 +47,9 @@ import java.util.WeakHashMap
 //TODO: reuse more code
 //TODO: fling optimize
 abstract class PicListAdapter(
-    val filter: PicsFilter,
     layoutResId: Int,
 ) :
-    LBaseQuickAdapter<Illust, BaseViewHolder>(layoutResId, null) {
+    LBaseQuickAdapter<WorkRow, BaseViewHolder>(layoutResId, null) {
 
     var colorPrimary: Int = R.color.colorPrimary
     var colorPrimaryDark: Int = R.color.colorPrimaryDark
@@ -78,75 +71,27 @@ abstract class PicListAdapter(
     protected val likeDataID = "likeLiveData".hashCode()
     protected val followDataID = "followLiveData".hashCode()
 
-    var mData: MutableList<Illust> = arrayListOf()
+    var onOpenWork: ((View, Illust) -> Unit)? = null
 
-    //TODO:consider RoaringBitmap
-    var hidedFlag = BitSet(128) // size of mData
-    var blockedFlag = BitSet(128)
-    var selectedFlag = BitSet(128)
-    var checkEmptyListener: ((Int) -> Unit)? = null // size of mData
+    init {
+        setDiffCallback(object : DiffUtil.ItemCallback<WorkRow>() {
+            override fun areItemsTheSame(oldItem: WorkRow, newItem: WorkRow) =
+                oldItem.illust.id == newItem.illust.id
 
-    class VHStatus(
-        val holder: BaseViewHolder,
-        //var item:Illust,
-        val position: Int,
-        var visible: Boolean = false,
-    )
-
-    private val _mBoundViewHolders = WeakHashMap<BaseViewHolder, VHStatus>() //holder: visible
-    private val mBoundViewHolders: MutableCollection<VHStatus> = _mBoundViewHolders.values
-
-    //private val mBoundPosition = HashSet<Int>()
-    private val mVisiblePosition = HashSet<Int>()
-    fun initData(initData: MutableList<Illust>) {
-        mData = initData
-        resetFilterFlag()
+            override fun areContentsTheSame(oldItem: WorkRow, newItem: WorkRow) =
+                oldItem.illust === newItem.illust &&
+                    oldItem.visibility == newItem.visibility &&
+                    oldItem.selected == newItem.selected
+        })
     }
 
-    fun resetFilterFlag(notify: Boolean = true) {
-        hidedFlag.clear()
-        blockedFlag.clear()
-        data.clear()
-        if (mData.isNotEmpty()) addFilterData(mData, notify = false)
-        if (notify) notifyDataSetChanged()
-    }
-
-    fun resetFilterTag(tag: String) {
-        updateBlockedFlags { item -> item.tags.any { it.name == tag } }
-    }
-
-    fun resetFilterUser(uid: Int) {
-        updateBlockedFlags { item -> item.user.id == uid }
-    }
-
-    private inline fun updateBlockedFlags(matches: (Illust) -> Boolean) {
-        mData.forEachIndexed { index, item ->
-            if (matches(item)) {
-                blockedFlag[index] = filter.needBlock(item)
-                val position = getItemPosition(item)
-                if (position >= 0) {
-                    notifyItemChanged(position + headerLayoutCount, Payload("filter"))
-                }
-            }
-        }
-    }
-
-    fun notifyFilterChanged() {
-        if (mData.isEmpty() or mBoundViewHolders.isEmpty()) {
-            notifyDataSetChanged()
+    fun submitRows(rows: List<WorkRow>, onCommitted: (() -> Unit)? = null) {
+        if (data.isEmpty() && rows.isEmpty()) {
+            onCommitted?.invoke()
         } else {
-            // 带 Payload("filter") → 走 convert(payloads) 的轻量路径(只重算过滤态+主图,
-            // 跳过 binder 重建;图片命中缓存即时绘制),避免全量 convert 重 bind。
-            mBoundViewHolders.forEach {
-                notifyItemChanged(it.position, Payload("filter"))
-            }
+            setDiffNewData(rows.toMutableList(), onCommitted?.let { callback -> Runnable(callback) })
         }
     }
-
-    /**
-     * 包括header位置的position
-     */
-    fun getItemRealPosition(item: Illust) = getItemPosition(item) + headerLayoutCount
 
     /*override fun onCreateDefViewHolder(parent: ViewGroup, viewType: Int): BaseViewHolder {
         return createBaseViewHolder(parent, layoutResId)
@@ -161,9 +106,9 @@ abstract class PicListAdapter(
     open fun setAction(CollectMode: Int) {
         if (CollectMode == 2) {
             setOnItemClickListener { adapter, view, position ->
-                if (position > adapter.data.size)
+                if (position >= adapter.data.size)
                     return@setOnItemClickListener
-                (adapter.data as MutableList<Illust>)[position].let { item ->
+                (adapter.data as MutableList<WorkRow>)[position].illust.let { item ->
                     view.context.withDownloadRoot { Works.imageDownloadAll(item) }
                     if (!item.is_bookmarked) {
                         InteractionUtil.like(item)
@@ -175,18 +120,18 @@ abstract class PicListAdapter(
                 }
             }
             setOnItemLongClickListener { adapter, view, position ->
-                viewPics(adapter as PicListAdapter, view, position)
+                onOpenWork?.invoke(view, (adapter.data as MutableList<WorkRow>)[position].illust)
                 true
             }
         } else {
             setOnItemClickListener { adapter, view, position ->
-                viewPics(adapter as PicListAdapter, view, position)
+                onOpenWork?.invoke(view, (adapter.data as MutableList<WorkRow>)[position].illust)
             }
             setOnItemLongClickListener { adapter, view, position ->
-                if (position > adapter.data.size)
+                if (position >= adapter.data.size)
                     return@setOnItemLongClickListener true
                 // show detail of illust
-                (adapter.data as MutableList<Illust>)[position].let { item ->
+                (adapter.data as MutableList<WorkRow>)[position].illust.let { item ->
                     MaterialAlertDialogBuilder(context as Activity)
                         .setMessage(item.toDetailString())
                         .setTitle("Detail")
@@ -204,20 +149,6 @@ abstract class PicListAdapter(
                 true
             }
         }
-    }
-
-    fun viewPics(adapter: PicListAdapter, view: View, position: Int) {
-        DataHolder.setIllustList(adapter.data)
-//      DataHolder.setIllustList(adapter.data.subList(
-//                max(position - 30, 0),
-//                min(
-//                    adapter.data.size,
-//                    max(position - 30, 0) + 60
-//                )
-//            ).toList())
-        val illust = adapter.data[position]
-        val options = if (PxEZApp.animationEnable) viewPicsOptions(view, illust) else null
-        PictureActivity.start(context, illust.id, position, options = options)
     }
 
     open fun viewPicsOptions(view: View, illust: Illust): Bundle {
@@ -265,35 +196,6 @@ abstract class PicListAdapter(
         quality = PxEZApp.instance.pre.getString("quality", "0")?.toInt() ?: 0
     }
 
-    override fun onBindViewHolder(holder: BaseViewHolder, position: Int) {
-        super.onBindViewHolder(holder, position)
-        _mBoundViewHolders[holder] = VHStatus(holder, position, false)
-        //println("onBindViewHolder $holder ${holder.bindingAdapterPosition}")
-        //mBoundPosition.add(holder.bindingAdapterPosition)
-    }
-
-    override fun onViewAttachedToWindow(holder: BaseViewHolder) {
-        super.onViewAttachedToWindow(holder)
-        //println("onViewAttachedToWindow $holder ${holder.bindingAdapterPosition}")
-        _mBoundViewHolders[holder]?.visible = true
-        mVisiblePosition.add(holder.bindingAdapterPosition)
-    }
-
-    override fun onViewDetachedFromWindow(holder: BaseViewHolder) {
-        super.onViewDetachedFromWindow(holder)
-        //println("onViewDetachedFromWindow $holder ${holder.bindingAdapterPosition}")
-        _mBoundViewHolders[holder]?.visible = false
-        mVisiblePosition.remove(holder.bindingAdapterPosition)
-    }
-
-    override fun onViewRecycled(holder: BaseViewHolder) {
-        super.onViewRecycled(holder)
-        super.onViewDetachedFromWindow(holder)
-        _mBoundViewHolders.remove(holder)
-        //println("onViewRecycled $holder ${holder.bindingAdapterPosition}")
-        //mBoundPosition.remove(holder.bindingAdapterPosition)
-    }
-
     //Fix setOnItemClick when using RecyclerViewPool
     protected val adapterID = "adapter".hashCode()
     override fun setOnItemClick(v: View, position: Int) {
@@ -310,14 +212,15 @@ abstract class PicListAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): BaseViewHolder {
         val holder = super.onCreateViewHolder(parent, viewType)
-        val likeLiveData = DMutableLiveData(lastValue = false, onlyIfChanged = true)
-        likeLiveData.observeAfterSet(parent.context as LifecycleOwner) {
+        val owner = requireNotNull(parent.findViewTreeLifecycleOwner())
+        val likeLiveData = MutableLiveData<Boolean>()
+        likeLiveData.observe(owner) {
             setUILike(it, holder)
         }
         holder.itemView.setTag(likeDataID, likeLiveData)
         if (withUser) {
-            val followLiveData = DMutableLiveData(lastValue = false, onlyIfChanged = true)
-            followLiveData.observeAfterSet(parent.context as LifecycleOwner) {
+            val followLiveData = MutableLiveData<Boolean>()
+            followLiveData.observe(owner) {
                 setUIFollow(it, holder)
             }
             holder.itemView.setTag(followDataID, followLiveData)
@@ -327,40 +230,32 @@ abstract class PicListAdapter(
 
     protected val illustID = "illust".hashCode()
     @SuppressLint("SetTextI18n")
-    override fun convert(holder: BaseViewHolder, item: Illust) {
-        (holder.itemView.getTag(likeDataID) as DMutableLiveData<Boolean>?)?.let {
+    override fun convert(holder: BaseViewHolder, row: WorkRow) {
+        val item = row.illust
+        (holder.itemView.getTag(likeDataID) as MutableLiveData<Boolean>?)?.let {
             (holder.itemView.getTag(illustID) as Illust?)?.removeBinder(it)
-            it.triggerValue(item.is_bookmarked)
+            it.value = item.is_bookmarked
             item.addBinder("${item.id}|${this.hashCode()}", it)
         }
         if (withUser) {
-            (holder.itemView.getTag(followDataID) as DMutableLiveData<Boolean>?)?.let {
+            (holder.itemView.getTag(followDataID) as MutableLiveData<Boolean>?)?.let {
                 (holder.itemView.getTag(illustID) as Illust?)?.user?.removeBinder(it)
-                it.triggerValue(item.user.is_followed)
+                it.value = item.user.is_followed
                 item.user.addBinder("${item.id}-${this.hashCode()}", it)
             }
         }
         holder.itemView.setTag(illustID, item)
         holder.itemView.setTag(adapterID, this)
-        bindFilterContent(holder, item)
+        bindRowContent(holder, item, row.visibility)
     }
 
-    // 过滤态 + 图片绑定:可见性 / block / sanity 模糊 / 张数角标 / 主图。
-    // 抽出以复用 —— filter 变更经 Payload("filter") 只重跑这部分,跳过上面的
-    // like/follow binder 与 tag 设置;图片走内存/RESOURCE 缓存即时命中,不重新解码。
-    private fun bindFilterContent(holder: BaseViewHolder, item: Illust) {
-        val blocked = filter.needBlock(item)
-        val blockSanity = filter.blockSanity(item)
-        if (!filter.showBlocked and (blocked or blockSanity)) {
-            hideItemView(holder)
-            return
-        }
-        showItemView(holder.itemView)
+    private fun bindRowContent(holder: BaseViewHolder, item: Illust, visibility: WorkVisibility) {
+        val blocked = visibility == WorkVisibility.Blocked
+        val blockSanity = visibility == WorkVisibility.Blurred
         val needSmall = Works.needSmall(item, quality)
         val needFullSpan = !needSmall and ((1.0 * item.width / item.height) >
                 ((context.resources.configuration.orientation == ORIENTATION_LANDSCAPE).Int() * 2 + 2.1))
-        if (!blocked)
-            setFullSpan(holder, needFullSpan)
+        setFullSpan(holder, !blocked && needFullSpan)
 
         val numLayout = holder.getView<TextView>(R.id.textview_num)
         if (item.type == "ugoira") {
@@ -438,77 +333,7 @@ abstract class PicListAdapter(
             })
     }
 
-    override fun convert(holder: BaseViewHolder, item: Illust, payloads: List<Any>) {
-        super.convert(holder, item, payloads)
-        val payload = payloads[0] as Payload
-        when (payload.type) {
-            "filter" -> {
-                // filter 变更:只重算可见性/block/sanity 并按需更新主图,
-                // 不重建 like/follow binder。
-                bindFilterContent(holder, item)
-            }
-
-            "bookmarked" -> {
-                setUILike(item.is_bookmarked, holder)
-            }
-
-            "followed" -> {
-                setUIFollow(
-                    item.user.is_followed,
-                    holder.getView<NiceImageView>(R.id.imageview_user)
-                )
-            }
-        }
-    }
-
-    private fun showItemView(itemView: View) {
-        itemView.visibility = View.VISIBLE
-        itemView.layoutParams.apply {
-            height = LinearLayout.LayoutParams.WRAP_CONTENT
-            width = LinearLayout.LayoutParams.MATCH_PARENT
-        }
-    }
-
-    private fun hideItemView(holder: BaseViewHolder) {
-        holder.itemView.visibility = View.GONE
-        holder.itemView.layoutParams.apply { width = 0; height = 0 }
-    }
-
-    //TODO: ?????
-    override fun addData(newData: Collection<Illust>) {
-        throw NotImplementedError("not filtered")
-    }
-
-    fun addFilterData(newData: Collection<Illust>, notify: Boolean = true): Int {
-        if (newData != mData)
-            mData.addAll(newData)
-        val newData = newData //chunked(32)
-            .filterIndexed { i, illust ->
-                //see Alt1: which also on the flight test
-                val i = i + mData.size - newData.size
-                blockedFlag[i] = filter.needBlock(illust)
-                val hidden = filter.needHide(illust, checkSanity = !filter.showBlocked)
-                hidedFlag[i] = hidden
-                !hidden
-            }
-        this.data.addAll(newData)
-        checkEmptyListener?.invoke(newData.size)
-        //emptyLayout?.findViewById<TextView>(R.id.text)?.text
-        //setFooterView()
-        if (notify && recyclerViewOrNull?.layoutManager?.isAttachedToWindow == true) {
-            notifyItemRangeInserted(
-                this.data.size - newData.size + headerLayoutCount,
-                newData.size
-            )
-            compatibilityDataSizeChanged(newData.size)
-        }
-        DataHolder.picPagerAdapter?.notifyDataSetChanged().also {
-            DataHolder.picPagerAdapter = null
-        }
-        return newData.size
-    }
-
-    fun getViewByAdapterPosition(position: Int, @IdRes viewId: Int): View? {
+    fun getViewByAdapterPosition(position: Int, viewId: Int): View? {
         return getViewByPosition(position + headerLayoutCount, viewId)
     }
 

@@ -40,13 +40,13 @@ import com.perol.asdpl.pixivez.services.Works
  *  simple Adapter for image item with save/like button
  */
 open class PicListBtnAdapter(
-    filter: PicsFilter,
     layoutResId: Int = R.layout.view_recommand_item,
 ) :
-    PicListAdapter(filter, layoutResId) {
+    PicListAdapter(layoutResId) {
 
-    override fun convert(holder: BaseViewHolder, item: Illust) {
-        super.convert(holder, item)
+    override fun convert(holder: BaseViewHolder, row: WorkRow) {
+        super.convert(holder, row)
+        val item = row.illust
 
         holder.setText(R.id.title, item.title)
         val likeBtn = holder.getView<MaterialButton>(R.id.like)

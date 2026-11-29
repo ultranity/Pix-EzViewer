@@ -24,21 +24,29 @@
 
 package com.perol.asdpl.pixivez.ui.home.pixivision
 
-import androidx.lifecycle.MutableLiveData
 import com.perol.asdpl.pixivez.base.BaseViewModel
-import com.perol.asdpl.pixivez.data.model.SpotlightArticlesBean
+import com.perol.asdpl.pixivez.core.paging.NextUrlPager
+import com.perol.asdpl.pixivez.core.paging.Page
 
 class PixivisionModel : BaseViewModel() {
-    val data = MutableLiveData<MutableList<SpotlightArticlesBean>?>()
-    val dataAdded = MutableLiveData<MutableList<SpotlightArticlesBean>?>()
-    var nextUrl = MutableLiveData<String?>()
+    val pager = NextUrlPager(
+        firstPage = {
+            retrofit.api.getPixivisionArticles().let { Page(it.data(), it.next_url) }
+        },
+        nextPage = { nextUrl ->
+            retrofit.getNextPixivisionArticles(nextUrl).let { Page(it.data(), it.next_url) }
+        }
+    )
 
-    fun onLoadMoreBannerRequested() = subscribeNext({ retrofit.getNextPixivisionArticles(nextUrl.value!!) }, dataAdded, nextUrl)
+    fun onLoadMoreBannerRequested() {
+        launchUI { pager.loadMore() }
+    }
 
     fun onRefreshListener() {
-        /*if (!PxEZApp.instance.pre.getBoolean("banner_auto_loop", true)) {
-            nextUrl.value = it.next_url
-        }*/
-        subscribeNext({ retrofit.api.getPixivisionArticles() }, data, nextUrl)
+        launchUI { pager.refresh() }
+    }
+
+    fun retry() {
+        launchUI { pager.retry() }
     }
 }

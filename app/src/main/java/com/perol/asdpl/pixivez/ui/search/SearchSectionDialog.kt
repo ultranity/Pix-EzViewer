@@ -45,9 +45,9 @@ class SearchSectionDialog : BaseDialogFragment<DialogSearchSectionBinding>() {
 
     @SuppressLint("SetTextI18n")
     override fun onCreateDialogBinding(builder: MaterialAlertDialogBuilder) {
-        val word = requireArguments().getString("word", "")
+        val word = requireNotNull(requireArguments().getString("word"))
         val viewModel =
-            ViewModelProvider(requireActivity())[SearchResultViewModel::class.java]
+            ViewModelProvider(requireActivity(), SearchResultViewModel.factory(word))[SearchResultViewModel::class.java]
         var searchTargeti = viewModel.searchTarget
         binding.tablayoutSearchTarget.apply {
             clearOnTabSelectedListeners()
@@ -64,7 +64,7 @@ class SearchSectionDialog : BaseDialogFragment<DialogSearchSectionBinding>() {
                 }
             })
         }
-        var sorti = viewModel.sort.value
+        var sorti = viewModel.sort
         binding.tablayoutSort.apply {
             clearOnTabSelectedListeners()
             sorti.let { getTabAt(it)?.select() }
@@ -144,11 +144,9 @@ class SearchSectionDialog : BaseDialogFragment<DialogSearchSectionBinding>() {
         builder
             .cancelButton()
             .confirmButton { _, _ ->
-                viewModel.sort.value = sorti
+                viewModel.sort = sorti
                 viewModel.searchTarget = searchTargeti
-                if (word != null) {
-                    viewModel.firstSetData(word)
-                }
+                viewModel.search(word)
             }
     }
 }

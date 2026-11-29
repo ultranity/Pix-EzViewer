@@ -50,23 +50,18 @@ fun ImageView.setLike(context: Context, status: Boolean) {
     }
 }
 
-class Payload(
-    val type: String,
-    val value: Any? = null
-)
-
 /**
  *  simple Adapter for image item with heart icon
  */
 // TODO: rename
 open class PicListXAdapter(
-    filter: PicsFilter,
     layoutResId: Int = R.layout.view_recommand_item_s,
 ) :
-    PicListAdapter(filter, layoutResId) {
+    PicListAdapter(layoutResId) {
 
-    override fun convert(holder: BaseViewHolder, item: Illust) {
-        super.convert(holder, item)
+    override fun convert(holder: BaseViewHolder, row: WorkRow) {
+        super.convert(holder, row)
+        val item = row.illust
         val likeView = holder.getView<NiceImageView>(R.id.imageview_like)
         if (PxEZApp.CollectMode == 1) {
             likeView.setOnClickListener {

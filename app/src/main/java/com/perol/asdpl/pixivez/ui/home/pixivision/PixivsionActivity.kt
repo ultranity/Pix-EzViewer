@@ -28,12 +28,19 @@ package com.perol.asdpl.pixivez.ui.home.pixivision
 import android.content.Intent
 import android.os.Bundle
 import android.view.MenuItem
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.GridLayoutManager
+import com.perol.asdpl.pixivez.core.paging.LoadState
+import com.perol.asdpl.pixivez.core.paging.renderPagerFooter
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.base.factory.sharedViewModel
 import com.perol.asdpl.pixivez.databinding.ActivityPixivisionBinding
 import com.perol.asdpl.pixivez.ui.WebViewActivity
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 
 class PixivsionActivity : RinkActivity() {
     private lateinit var binding: ActivityPixivisionBinding
@@ -47,7 +54,8 @@ class PixivsionActivity : RinkActivity() {
         setSupportActionBar(binding.toobarPixivision)
         supportActionBar!!.setDisplayHomeAsUpEnabled(true)
         initbind()
-        if (viewmodel.data.value == null) {
+        val state = viewmodel.pager.state.value
+        if (state.loadState == LoadState.Idle && state.nextUrl == null) {
             viewmodel.onRefreshListener()
         }
     }
@@ -67,26 +75,21 @@ class PixivsionActivity : RinkActivity() {
             R.layout.view_pixivision_item,
             null
         )
-        viewmodel.data.observe(this) {
-            if (it != null) {
-                pixiVisionAdapter.setNewInstance(it)
+        pixiVisionAdapter.setOnLoadMoreListener {
+            if (viewmodel.pager.state.value.loadState is LoadState.Error) {
+                viewmodel.retry()
             } else {
-                pixiVisionAdapter.loadMoreFail()
+                viewmodel.onLoadMoreBannerRequested()
             }
         }
-        viewmodel.dataAdded.observe(this) {
-            if (it != null) {
-                pixiVisionAdapter.addData(it)
-            } else {
-                pixiVisionAdapter.loadMoreFail()
-            }
-        }
-        viewmodel.nextUrl.observe(this) {
-            if (::pixiVisionAdapter.isInitialized) {
-                if (it == null) {
-                    pixiVisionAdapter.loadMoreEnd()
-                } else {
-                    pixiVisionAdapter.loadMoreComplete()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewmodel.pager.state.collect { state ->
+                    if (pixiVisionAdapter.data != state.items) {
+                        pixiVisionAdapter.setNewInstance(state.items.toMutableList())
+                    }
+                    pixiVisionAdapter.isAutoLoadMore = state.loadState == LoadState.Idle
+                    pixiVisionAdapter.renderPagerFooter(state)
                 }
             }
         }

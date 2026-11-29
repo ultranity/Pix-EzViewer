@@ -30,7 +30,6 @@ import kotlinx.serialization.json.JsonEncoder
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonObject
 import org.roaringbitmap.RoaringBitmap
-import java.util.BitSet
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.pow
@@ -125,16 +124,6 @@ object UtilFunc {
             .setDuration(1000)
             .setInterpolator(AccelerateDecelerateInterpolator())
             .start()
-    }
-
-    fun <T> BitSet.mapSetBits(endExclusive: Int, transform: (Int) -> T): List<T> {
-        val result = mutableListOf<T>()
-        var index = nextSetBit(0)
-        while (index >= 0 && index < endExclusive) {
-            result.add(transform(index))
-            index = nextSetBit(index + 1)
-        }
-        return result
     }
 
     val RoaringBitmap.size: Int

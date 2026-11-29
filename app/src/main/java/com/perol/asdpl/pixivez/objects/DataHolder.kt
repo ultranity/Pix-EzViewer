@@ -27,7 +27,6 @@ package com.perol.asdpl.pixivez.objects
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
-import androidx.viewpager.widget.PagerAdapter
 import com.perol.asdpl.pixivez.base.KotlinUtil.asMutableList
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.User
@@ -67,7 +66,6 @@ interface CopyFrom<T> {
 class DataHolder {
     companion object {
         private var illustListStack: Stack<List<Illust>?> = Stack<List<Illust>?>()
-        var picPagerAdapter: PagerAdapter? = null
 
         fun peekIllustList(): List<Illust>? {
             return if (this.illustListStack.empty()) {
@@ -87,9 +85,8 @@ class DataHolder {
 
         // --------DownloadFragment tmp ref---------
         var nextUrlRef: String? = null
-        var dataListRef: MutableList<Illust>? = null
+        var dataListRef: List<Illust>? = null
 
-        //var dataAddedRef: MutableList<Illust>? = null
         // -----------------
         fun getIllustList(): List<Illust>? {
             return if (this.illustListStack.empty()) {

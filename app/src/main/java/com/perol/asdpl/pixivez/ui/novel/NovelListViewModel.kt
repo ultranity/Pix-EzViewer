@@ -1,31 +1,45 @@
 package com.perol.asdpl.pixivez.ui.novel
 
-import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.viewModelScope
 import com.perol.asdpl.pixivez.base.BaseViewModel
-import com.perol.asdpl.pixivez.base.DMutableLiveData
+import com.perol.asdpl.pixivez.core.paging.LoadState
+import com.perol.asdpl.pixivez.core.paging.NextUrlPager
+import com.perol.asdpl.pixivez.core.paging.Page
+import com.perol.asdpl.pixivez.core.paging.PagerState
 import com.perol.asdpl.pixivez.data.model.Novel
 import com.perol.asdpl.pixivez.data.model.NovelResponse
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.StateFlow
 
 // 小说列表数据源类型:决定首屏拉取哪个端点
 enum class NOVEL_TAG {
     Recommend, Rank, Follow, UserNovels, UserBookmark, Search
 }
 
-// 泛化小说列表数据源:按 NOVEL_TAG 选端点,next_url 分页,数据流照 UserListViewModel。
 // Follow / UserBookmark 经 restrict 切换公开/非公开。
 class NovelListViewModel : BaseViewModel() {
-    val data = MutableLiveData<MutableList<Novel>?>()
-    val dataAdded = MutableLiveData<MutableList<Novel>?>()
-    val nextUrl = MutableLiveData<String?>()
-    val isRefreshing = DMutableLiveData(false)
-    val restrict = DMutableLiveData("public")
+    private lateinit var pager: NextUrlPager<Novel>
+    val state: StateFlow<PagerState<Novel>>
+        get() = pager.state
+
+    val restrict = MutableStateFlow("public")
 
     lateinit var tag: NOVEL_TAG
+        private set
     private var args: MutableMap<String, Any?> = mutableMapOf()
 
     fun setup(tag: NOVEL_TAG, args: MutableMap<String, Any?>?) {
         this.tag = tag
         if (args != null) this.args = args
+        if (::pager.isInitialized) return
+
+        pager = NextUrlPager(
+            firstPage = { loadFirstPage() },
+            nextPage = { url ->
+                retrofit.getNextNovels(url).let { Page(it.novels, it.next_url) }
+            }
+        )
     }
 
     private fun loadFirstRx(): suspend () -> NovelResponse = when (tag) {
@@ -64,14 +78,19 @@ class NovelListViewModel : BaseViewModel() {
         }
     }
 
-    fun onLoadFirst() {
-        isRefreshing.value = true
-        subscribeNext(loadFirstRx(), data, nextUrl) { isRefreshing.value = false }
+    private suspend fun loadFirstPage(): Page<Novel> {
+        val response = loadFirstRx()()
+        return Page(response.novels, response.next_url)
     }
 
-    fun onLoadMore() {
-        if (nextUrl.value != null) {
-            subscribeNext({ retrofit.getNextNovels(nextUrl.value!!) }, dataAdded, nextUrl)
+    fun refresh() {
+        viewModelScope.launch { pager.refresh() }
+    }
+
+    fun loadMore() {
+        viewModelScope.launch {
+            if (state.value.loadState is LoadState.Error) pager.retry()
+            else pager.loadMore()
         }
     }
 }

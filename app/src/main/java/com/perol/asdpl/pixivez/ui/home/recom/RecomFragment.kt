@@ -37,7 +37,9 @@ import android.view.animation.AnimationUtils
 import android.view.animation.LayoutAnimationController
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.setPadding
-import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
@@ -45,9 +47,9 @@ import com.chad.brvah.BaseQuickAdapter
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.factory.sharedViewModel
 import com.perol.asdpl.pixivez.core.PicListFragment
-import com.perol.asdpl.pixivez.core.PicListViewModel
-import com.perol.asdpl.pixivez.core.TAG_TYPE
-import com.perol.asdpl.pixivez.data.model.IllustNext
+import com.perol.asdpl.pixivez.core.ListSource
+import com.perol.asdpl.pixivez.core.paging.LoadState
+import com.perol.asdpl.pixivez.core.paging.renderPagerFooter
 import com.perol.asdpl.pixivez.objects.dp
 import com.perol.asdpl.pixivez.objects.screenWidthPx
 import com.perol.asdpl.pixivez.services.PxEZApp
@@ -57,70 +59,45 @@ import com.perol.asdpl.pixivez.ui.home.pixivision.PixivisionModel
 import com.perol.asdpl.pixivez.ui.home.pixivision.PixivsionActivity
 import com.perol.asdpl.pixivez.view.LinearItemDecoration
 import com.perol.asdpl.pixivez.view.RepeatLayoutManager
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 
-
-class RecomViewModel : PicListViewModel() {
-    lateinit var bannerLoader: () -> Unit
-    var loadNew = false
-    val onLoadFirstDataRx = suspend {
-        if (loadNew)
-            retrofit.api.getIllustNew()
-        else
-            retrofit.api.getIllustRecommend().let { IllustNext(it.illusts, it.next_url) }
-    }
-
-    override fun setonLoadFirstRx(mode: String, extraArgs: MutableMap<String, Any?>?) {
-        onLoadFirstRx = {
-            bannerLoader()
-            onLoadFirstDataRx()
-        }
-    }
-}
 
 class RecomFragment : PicListFragment() {
-    override var TAG: String = TAG_TYPE.Recommend.name
+    override val initialSource = ListSource.Recommend()
 
     private fun initViewModel() {
-        pixivisionModel.data.observe(viewLifecycleOwner) {
-            if (it != null) {
-                //TODO: check if loaded
-                spotlightView.setPadding(0)
-                spotlightView.layoutManager =
-                    RepeatLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL)
-                pixiVisionAdapter.setNewInstance(it)
-            }
-        }
-        pixivisionModel.dataAdded.observe(viewLifecycleOwner) {
-            if (it != null) {
-                pixiVisionAdapter.addData(it)
-            } else {
-                pixiVisionAdapter.loadMoreFail()
-            }
-        }
-        pixivisionModel.nextUrl.observe(viewLifecycleOwner) {
-            if (::pixiVisionAdapter.isInitialized) {
-                if (it == null) {
-                    pixiVisionAdapter.loadMoreEnd()
-                } else {
-                    pixiVisionAdapter.loadMoreComplete()
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                pixivisionModel.pager.state.collect { state ->
+                    if (pixiVisionAdapter.data != state.items) {
+                        pixiVisionAdapter.setNewInstance(state.items.toMutableList())
+                    }
+                    if (state.items.isNotEmpty() && spotlightView.layoutManager !is RepeatLayoutManager) {
+                        spotlightView.setPadding(0)
+                        spotlightView.layoutManager =
+                            RepeatLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL)
+                    }
+                    pixiVisionAdapter.isAutoLoadMore = state.loadState == LoadState.Idle
+                    pixiVisionAdapter.renderPagerFooter(state)
                 }
             }
         }
     }
 
     private val pixivisionModel: PixivisionModel by sharedViewModel("pixivision")
-    override val viewModel: RecomViewModel by viewModels({ requireActivity() })
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        viewModel.bannerLoader = pixivisionModel::onRefreshListener
+    override fun requestFirstLoad() {
+        pixivisionModel.onRefreshListener()
+        super.requestFirstLoad()
     }
 
     private lateinit var headerLogo: View
     private lateinit var spotlightView: RecyclerView
     private lateinit var pixiVisionAdapter: PixiVisionAdapter
-    override fun configByTAG() {
+    override fun configSourceControls() {
+        val current = viewModel.source as ListSource.Recommend
         headerBinding.imgBtnR.apply {
-            setText(R.string.newwork)
+            setText(if (current.showNew) R.string.recommend else R.string.newwork)
             setIconResource(R.drawable.ic_menu_gallery)
             setTextColor(
                 AppCompatResources.getColorStateList(
@@ -130,18 +107,15 @@ class RecomFragment : PicListFragment() {
             )
         }
         headerBinding.imgBtnR.setOnClickListener {
-            viewModel.apply {
-                loadNew = loadNew.not()
-                setonLoadFirstRx(TAG)
-                onLoadFirst(onLoadFirstDataRx)
-                headerBinding.imgBtnR.setText(if (loadNew) R.string.recommend else R.string.newwork)
-            }
+            val source = viewModel.source as ListSource.Recommend
+            val newSource = source.copy(showNew = !source.showNew)
+            viewModel.refresh(newSource)
+            headerBinding.imgBtnR.setText(if (newSource.showNew) R.string.recommend else R.string.newwork)
         }
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        initViewModel()
         // pixivision
         spotlightView = LayoutInflater.from(requireContext())
             .inflate(R.layout.header_pixivision, null).rootView as RecyclerView
@@ -165,7 +139,8 @@ class RecomFragment : PicListFragment() {
             R.layout.view_pixivision_item_small,
             null
         )
-        picListAdapter.apply {
+        initViewModel()
+        listAdapter.apply {
             setItemAnimation(BaseQuickAdapter.AnimationType.SlideInBottom)
             stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY
             headerWithEmptyEnable = true
@@ -192,8 +167,10 @@ class RecomFragment : PicListFragment() {
             .getBoolean("banner_auto_loop", true)
         spotlightView.layoutManager =
             LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
-        if (!autoLoop) {
-            pixiVisionAdapter.setOnLoadMoreListener {
+        if (!autoLoop) pixiVisionAdapter.setOnLoadMoreListener {
+            if (pixivisionModel.pager.state.value.loadState is LoadState.Error) {
+                pixivisionModel.retry()
+            } else {
                 pixivisionModel.onLoadMoreBannerRequested()
             }
         }
@@ -201,7 +178,7 @@ class RecomFragment : PicListFragment() {
         //    spotlightView.visibility = View.GONE
         //} else {
         //    headerLogo.visibility = View.GONE
-        if (pixivisionModel.data.value.isNullOrEmpty()) {
+        if (pixivisionModel.pager.state.value.items.isEmpty()) {
             headerLogo.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
             val padding: Int = (screenWidthPx() - headerLogo.measuredWidth) / 2 - 20.dp
             spotlightView.setPadding(padding, 0, padding, 0)

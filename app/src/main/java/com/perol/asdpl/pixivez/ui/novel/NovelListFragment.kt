@@ -3,6 +3,9 @@ package com.perol.asdpl.pixivez.ui.novel
 import android.os.Bundle
 import android.view.View
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseVBFragment
@@ -10,6 +13,10 @@ import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.databinding.FragmentNovelListBinding
 import com.perol.asdpl.pixivez.objects.argument
 import com.perol.asdpl.pixivez.objects.argumentNullable
+import com.perol.asdpl.pixivez.core.paging.LoadState
+import com.perol.asdpl.pixivez.core.paging.renderPagerFooter
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 
 // 泛化小说列表:按 NOVEL_TAG 选数据源,next_url 上拉分页。
 // Follow / UserBookmark 顶部提供 公开/非公开 切换。
@@ -25,11 +32,12 @@ class NovelListFragment : BaseVBFragment<FragmentNovelListBinding>() {
     }
 
     override fun loadData() {
-        viewModel.onLoadFirst()
+        viewModel.refresh()
     }
 
     override fun onResume() {
-        isLoaded = novelListAdapter.data.isNotEmpty()
+        val state = viewModel.state.value
+        isLoaded = state.loadState != LoadState.Idle || state.nextUrl != null
         super.onResume()
     }
 
@@ -41,8 +49,12 @@ class NovelListFragment : BaseVBFragment<FragmentNovelListBinding>() {
             adapter = novelListAdapter
             layoutManager = LinearLayoutManager(requireContext())
         }
-        novelListAdapter.setOnLoadMoreListener { viewModel.onLoadMore() }
-        binding.swipeRefreshLayout.setOnRefreshListener { viewModel.onLoadFirst() }
+        novelListAdapter.setOnLoadMoreListener {
+            viewModel.loadMore()
+        }
+        binding.swipeRefreshLayout.setOnRefreshListener {
+            viewModel.refresh()
+        }
         configRestrict()
     }
 
@@ -65,7 +77,7 @@ class NovelListFragment : BaseVBFragment<FragmentNovelListBinding>() {
                 ) { _, index ->
                     viewModel.restrict.value = if (index == 0) "public" else "private"
                     renderRestrict()
-                    viewModel.onLoadFirst()
+                    viewModel.refresh()
                 }
             }
         }
@@ -78,17 +90,16 @@ class NovelListFragment : BaseVBFragment<FragmentNovelListBinding>() {
     }
 
     private fun initViewModel() {
-        viewModel.data.observe(viewLifecycleOwner) {
-            if (it != null) novelListAdapter.setList(it) else novelListAdapter.loadMoreFail()
-        }
-        viewModel.nextUrl.observe(viewLifecycleOwner) {
-            if (it != null) novelListAdapter.loadMoreComplete() else novelListAdapter.loadMoreEnd()
-        }
-        viewModel.dataAdded.observe(viewLifecycleOwner) {
-            if (it != null) novelListAdapter.addData(it) else novelListAdapter.loadMoreFail()
-        }
-        viewModel.isRefreshing.observe(viewLifecycleOwner) {
-            binding.swipeRefreshLayout.isRefreshing = it
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.state.collect { state ->
+                    if (novelListAdapter.data != state.items) {
+                        novelListAdapter.setList(state.items.toMutableList())
+                    }
+                    binding.swipeRefreshLayout.isRefreshing = state.loadState == LoadState.LoadingFirst
+                    novelListAdapter.renderPagerFooter(state)
+                }
+            }
         }
     }
 

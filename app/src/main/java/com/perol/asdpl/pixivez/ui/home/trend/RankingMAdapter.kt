@@ -28,7 +28,7 @@ package com.perol.asdpl.pixivez.ui.home.trend
 import androidx.fragment.app.Fragment
 import androidx.viewpager2.adapter.FragmentStateAdapter
 import com.perol.asdpl.pixivez.core.PicListFragment
-import com.perol.asdpl.pixivez.core.TAG_TYPE
+import com.perol.asdpl.pixivez.core.ListSource
 import com.perol.asdpl.pixivez.objects.WeakValueHashMap
 
 class RankingMAdapter(fragment: Fragment, private val restrictLevel: Int = 0) :
@@ -52,9 +52,7 @@ class RankingMAdapter(fragment: Fragment, private val restrictLevel: Int = 0) :
     override fun createFragment(position: Int): Fragment {
         if (fragments[position] == null) {
             fragments[position] = PicListFragment.newInstance(
-                TAG_TYPE.Rank.name, position, mutableMapOf(
-                    "mode" to modeList[position]
-                )
+                ListSource.Rank(modeList[position])
             )
         }
         return fragments[position]!!

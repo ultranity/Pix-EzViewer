@@ -30,318 +30,171 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.children
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.MaterialDialogs
-import com.perol.asdpl.pixivez.base.checkUpdate
+import com.perol.asdpl.pixivez.core.paging.LoadState
+import com.perol.asdpl.pixivez.core.paging.PagerState
+import com.perol.asdpl.pixivez.core.paging.renderPagerFooter
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.FragmentListFabBinding
 import com.perol.asdpl.pixivez.databinding.HeaderFilterBinding
 import com.perol.asdpl.pixivez.networks.NetworkRecovery
-import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.DataHolder
 import com.perol.asdpl.pixivez.objects.ToastQ
 import com.perol.asdpl.pixivez.objects.argument
-import com.perol.asdpl.pixivez.objects.argumentNullable
 import com.perol.asdpl.pixivez.services.Event
 import com.perol.asdpl.pixivez.services.FlowEventBus
+import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.ui.FragmentActivity
 import com.perol.asdpl.pixivez.ui.home.trend.CalendarViewModel
+import com.perol.asdpl.pixivez.ui.pic.PictureActivity
 import com.perol.asdpl.pixivez.ui.settings.BlockViewModel
 import com.perol.asdpl.pixivez.ui.user.TagsShowDialog
 import com.perol.asdpl.pixivez.view.BounceEdgeEffectFactory
 import com.perol.asdpl.pixivez.view.SafeStaggeredGridLayoutManager
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 open class PicListFragment : Fragment() {
-    private enum class ListState {
-        Hidden,
-        Loading,
-        Failed,
-        Empty,
-    }
-
     companion object {
-        @JvmStatic
-        fun newInstance(
-            mode: String,
-            tabPosition: Int = 0,
-            extraArgs: MutableMap<String, Any?>? = null
-        ) = PicListFragment().apply {
-            this.TAG = mode
-            this.tabPosition = tabPosition
-            this.extraArgs = extraArgs
+        fun newInstance(source: ListSource) = PicListFragment().apply {
+            sourceArgument = source
         }
     }
 
-    protected open var TAG: String by argument("PicListFragment")
-    private var tabPosition: Int by argument(0)
-    var extraArgs: MutableMap<String, Any?>? by argumentNullable()
+    private var sourceArgument: ListSource by argument()
+    protected open val initialSource: ListSource get() = sourceArgument
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        viewModel.setonLoadFirstRx(TAG, extraArgs)
-        filterModel.TAG = TAG
+    private val sharedRankFilter: FilterViewModel by viewModels({ requireParentFragment() })
+    protected open val viewModel: PicListViewModel by viewModels {
+        viewModelFactory {
+            initializer {
+                if (initialSource is ListSource.Rank) PicListViewModel(initialSource, sharedRankFilter)
+                else PicListViewModel(initialSource)
+            }
+        }
     }
-
-    var isLoaded = false
+    protected val filterModel get() = viewModel.filters
 
     private var _binding: FragmentListFabBinding? = null
     private var _headerBinding: HeaderFilterBinding? = null
-    private var listStateView: View? = null
-    private var loadAttempted = false
+    protected val binding get() = requireNotNull(_binding)
+    protected val headerBinding get() = requireNotNull(_headerBinding)
+    private lateinit var picListAdapter: PicListAdapter
+    protected val listAdapter get() = picListAdapter
 
-    // This property is only valid between onCreateView and onDestroyView.
-    protected val binding get() = _binding!!
-    protected val headerBinding get() = _headerBinding!!
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
-        savedInstanceState: Bundle?
+        savedInstanceState: Bundle?,
     ): View {
         _binding = FragmentListFabBinding.inflate(inflater, container, false)
         _headerBinding = HeaderFilterBinding.inflate(inflater)
-        listStateView = binding.root.findViewById(R.id.list_state)
         return binding.root
     }
 
     override fun onDestroyView() {
+        binding.recyclerview.adapter = null
         super.onDestroyView()
         _binding = null
         _headerBinding = null
-        listStateView = null
     }
 
     override fun onPause() {
-        // 停掉惯性滑动:ViewFlinger 由 Choreographer 驱动,不随 tab 切走而停。
-        // 否则切走的 tab 其 RecyclerView 仍在逐帧 scroll,而切回时数据加载回调会全量
-        // 重置 adapter,两者在主线程相邻帧交错使 SGLM 的 mSpans 为 null -> recycleFromStart NPE。
+        // Stop the staggered grid's fling before a hidden tab receives list updates.
         _binding?.recyclerview?.stopScroll()
         super.onPause()
     }
 
     override fun onResume() {
-        isLoaded = viewModel.data.value != null
         super.onResume()
-        CrashHandler.instance.d("PicListFragment", "$TAG $tabPosition resume $isLoaded")
-        if (!isLoaded) {
-            isLoaded = true
+        filterModel.publishFilter()
+        viewModel.refreshVisibility()
+        if (viewModel.pageState.value.loadState == LoadState.Idle &&
+            viewModel.pageState.value.nextUrl == null
+        ) {
             requestFirstLoad()
-            CrashHandler.instance.d("PicListFragment", "$TAG $tabPosition data reload")
-        } else {
-            //DataHolder.modifiedIllusts.forEach{
-            //    picListAdapter.notifyItemChanged(picListAdapter.getItemRealPosition(it))
-            //}
-            //picListAdapter.notifyBoundViewChanged()
         }
     }
 
-    open fun onDataLoadedListener(illusts: MutableList<Illust>): MutableList<Illust> {
-        return illusts
-    }
+    protected open fun requestFirstLoad() = viewModel.refresh()
 
-    protected open val onDataAddedListener: (() -> Unit) = { updateHintText() }
-
-    private fun requestFirstLoad() {
-        if (viewModel.isRefreshing.value) return
-        loadAttempted = true
-        if (picListAdapter.mData.isEmpty()) {
-            showListState(ListState.Loading)
-        }
-        viewModel.onLoadFirst()
-    }
-
-    private fun showListState(state: ListState) {
-        val stateView = listStateView ?: return
-        val loading = stateView.findViewById<View>(R.id.list_state_loading)
-        val message = stateView.findViewById<android.widget.TextView>(R.id.list_state_message)
-        val retry = stateView.findViewById<View>(R.id.list_state_retry)
-        when (state) {
-            ListState.Hidden -> {
-                stateView.visibility = View.GONE
-            }
-
-            ListState.Loading -> {
-                stateView.visibility = View.VISIBLE
-                loading.visibility = View.VISIBLE
-                message.setText(R.string.loading)
-                retry.visibility = View.GONE
-            }
-
-            ListState.Failed -> {
-                stateView.visibility = View.VISIBLE
-                loading.visibility = View.GONE
-                message.setText(R.string.list_load_failed)
-                retry.visibility = View.VISIBLE
-                retry.isEnabled = true
-            }
-
-            ListState.Empty -> {
-                stateView.visibility = View.VISIBLE
-                loading.visibility = View.GONE
-                message.setText(R.string.list_empty)
-                retry.visibility = View.VISIBLE
-                retry.isEnabled = true
-            }
-        }
-    }
-
-    open lateinit var picListAdapter: PicListAdapter
-    protected open fun ownerProducer(): ViewModelStoreOwner {
-        return when (TAG) {
-            TAG_TYPE.Rank.name -> {
-                requireParentFragment()//requireActivity()
-            }
-
-            else -> this
-        }
-    }
-
-    protected open val viewModel: PicListViewModel by viewModels()
-    protected val filterModel: FilterViewModel by viewModels(::ownerProducer)
-    private var emptyLoadNum: Int = 0
-    private var manualLoadNum: Int = 1
-
-    @SuppressLint("SetTextI18n")
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        //viewModel.filterModel = filterModel
-        filterModel.init(TAG)
-        filterModel.spanNum = 2 * requireContext().resources.configuration.orientation
+        filterModel.spanNum = 2 * resources.configuration.orientation
+        filterModel.updateBlocked(BlockViewModel.getBlockTagString(), BlockViewModel.getBlockUIDs())
         binding.recyclerview.layoutManager = SafeStaggeredGridLayoutManager(
-            filterModel.spanNum,
-            StaggeredGridLayoutManager.VERTICAL
+            filterModel.spanNum, StaggeredGridLayoutManager.VERTICAL,
         )
-        configAdapter(false)
-        picListAdapter.checkEmptyListener = {
-            if (picListAdapter.data.isEmpty()) picListAdapter.showEmptyView(false)
-            if (it == 0) {
-                emptyLoadNum++
-                //stop autoload as a warning if filter risky!
-                if ((picListAdapter.mData.isNotEmpty()) and (emptyLoadNum >= manualLoadNum)) {
-                    picListAdapter.isAutoLoadMore = false
-                    picListAdapter.setOnManualLoadMoreListener {
-                        emptyLoadNum = 0
-                        manualLoadNum *= 2
-                        picListAdapter.isAutoLoadMore = true
-                        picListAdapter.setOnManualLoadMoreListener(null)
-                    }
-                }
-            }
-            updateHintText()
-        }
-        viewModel.isRefreshing.observe(viewLifecycleOwner) {
-            binding.swipeRefreshLayout.isRefreshing = it
-            if (it && picListAdapter.mData.isEmpty()) {
-                showListState(ListState.Loading)
-            }
-        }
-        binding.root.findViewById<View>(R.id.list_state_retry).setOnClickListener {
-            requestFirstLoad()
-        }
-        filterModel.filter.blockTags = BlockViewModel.getBlockTagString()
-        filterModel.filter.blockUsers = BlockViewModel.getBlockUIDs()
-        viewModel.data.observe(viewLifecycleOwner) {
-            if (it != null) {
-                val loaded = onDataLoadedListener(it)
-                picListAdapter.initData(loaded)
-                //TODO: IllustCacheRepo.register(this, picListAdapter.mData)
-                if (loaded.isNotEmpty()) {
-                    binding.recyclerview.edgeEffectFactory = BounceEdgeEffectFactory()
-                    showListState(ListState.Hidden)
-                } else {
-                    showListState(ListState.Empty)
-                }
-            } else {
-                if (picListAdapter.mData.isEmpty()) //show error only if first load
-                    showListState(ListState.Failed)
-                else
-                    showListState(ListState.Hidden)
-            }
-            isLoaded = true
-            viewModel.isRefreshing.value = false
-        }
-        viewModel.dataAdded.observe(viewLifecycleOwner) {
-            if (it != null) {
-                picListAdapter.addFilterData(it)
-                if (picListAdapter.mData.isNotEmpty()) showListState(ListState.Hidden)
-                onDataAddedListener.invoke()
-            } else {
-                picListAdapter.loadMoreFail()
-            }
-        }
-        viewModel.nextUrl.observe(viewLifecycleOwner) {
-            if (it != null) {
-                picListAdapter.loadMoreComplete()
-            } else {
-                picListAdapter.loadMoreEnd()
-            }
-        }
+        binding.recyclerview.edgeEffectFactory = BounceEdgeEffectFactory()
+        configAdapter(renew = false)
 
-        lifecycleScope.launch {
-            //check change
-            FlowEventBus.observe<Event.BlockTagsChanged>(viewLifecycleOwner) {
-                filterModel.filter.blockTags = it.blockTags
-                it.diff?.apply { picListAdapter.resetFilterTag(this) }
-                    ?: picListAdapter.resetFilterFlag()
-            }
-
-            FlowEventBus.observe<Event.BlockUsersChanged>(viewLifecycleOwner) {
-                filterModel.filter.blockUsers = it.blockUsers
-                it.diff?.apply { picListAdapter.resetFilterUser(this) }
-                    ?: picListAdapter.resetFilterFlag()
-            }
+        FlowEventBus.observe<Event.BlockTagsChanged>(viewLifecycleOwner) {
+            filterModel.updateBlockTags(it.blockTags)
+        }
+        FlowEventBus.observe<Event.BlockUsersChanged>(viewLifecycleOwner) {
+            filterModel.updateBlockUsers(it.blockUsers)
         }
         headerBinding.imgBtnConfig.setOnLongClickListener {
-            picListAdapter.isAutoLoadMore = picListAdapter.isAutoLoadMore.not()
-            ToastQ.post(if (picListAdapter.isAutoLoadMore) R.string.all_stop else R.string.loading)
+            viewModel.toggleAutoLoad()
+            ToastQ.post(if (viewModel.canAutoLoad) R.string.loading else R.string.all_stop)
             true
         }
         headerBinding.imgBtnConfig.setOnClickListener {
-            //TODO: support other layoutManager
-            val layoutManager = binding.recyclerview.layoutManager as StaggeredGridLayoutManager
             showFilterDialog(
                 requireContext(),
                 this,
                 filterModel,
                 layoutInflater,
-                layoutManager,
+                binding.recyclerview.layoutManager as StaggeredGridLayoutManager,
             ).apply {
-                if (TAG != TAG_TYPE.Collect.name)
+                if (initialSource !is ListSource.Collect) {
                     neutralButton(R.string.download) {
-                        DataHolder.dataListRef = viewModel.data.value
-                        DataHolder.nextUrlRef = viewModel.nextUrl.value
-                        FragmentActivity.start(requireContext(), TAG_TYPE.Collect.name)
+                        val page = viewModel.pageState.value
+                        DataHolder.dataListRef = page.items
+                        DataHolder.nextUrlRef = page.nextUrl
+                        FragmentActivity.start(requireContext(), ListSource.Collect.tag)
                     }
+                }
             }
         }
-        configByTAG()
-        //TODO: check 
-        // binding.recyclerview.addItemDecoration(GridItemDecoration())
-        binding.swipeRefreshLayout.setOnRefreshListener {
-            requestFirstLoad()
+        configSourceControls()
+        binding.swipeRefreshLayout.setOnRefreshListener { requestFirstLoad() }
+        view.findViewById<View>(R.id.list_state_retry).setOnClickListener {
+            if (viewModel.pageState.value.loadState is LoadState.Error) viewModel.retry()
+            else requestFirstLoad()
         }
-        picListAdapter.setOnLoadMoreListener {
-            viewModel.onLoadMore()
-        }
-        if (loadAttempted && viewModel.data.value == null && !viewModel.isRefreshing.value
-            && picListAdapter.mData.isEmpty()
-        ) {
-            showListState(ListState.Failed)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(
+                    viewModel.pageState,
+                    viewModel.visibleItems,
+                    viewModel.selectedIds,
+                    viewModel.autoLoad,
+                ) { page, visible, selected, _ ->
+                    val rows = if (selected.isEmpty()) visible else visible.map {
+                        it.copy(selected = it.illust.id.toLong() in selected)
+                    }
+                    page to rows
+                }.collect { (page, rows) -> render(page, rows) }
+            }
         }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 NetworkRecovery.events.collect {
-                    if (isLoaded && viewModel.data.value == null && picListAdapter.mData.isEmpty()
-                        && !viewModel.isRefreshing.value
+                    if ((viewModel.pageState.value.loadState as? LoadState.Error)?.isFirstPage == true
+                        && viewModel.pageState.value.items.isEmpty()
                     ) {
                         requestFirstLoad()
                     }
@@ -350,104 +203,159 @@ open class PicListFragment : Fragment() {
         }
     }
 
-    @SuppressLint("SetTextI18n")
-    private fun updateHintText() {
-        headerBinding.imgBtnConfig.text = "${picListAdapter.data.size}/${picListAdapter.mData.size}"
+    private fun render(page: PagerState<Illust>, rows: List<WorkRow>) {
+        binding.swipeRefreshLayout.isRefreshing = page.loadState == LoadState.LoadingFirst
+        val adapter = picListAdapter
+        adapter.isAutoLoadMore = viewModel.canAutoLoad && page.loadState == LoadState.Idle
+        adapter.submitRows(rows) {
+            if (_binding != null && binding.recyclerview.adapter === adapter) {
+                renderFooter(adapter, viewModel.pageState.value)
+            }
+        }
+        val message = if (rows.isNotEmpty()) null else when (page.loadState) {
+            LoadState.LoadingFirst -> R.string.loading
+            is LoadState.Error -> R.string.list_load_failed
+            LoadState.End -> R.string.list_empty
+            else -> null
+        }
+        val stateView = binding.root.findViewById<View>(R.id.list_state)
+        stateView.visibility = if (message == null) View.GONE else View.VISIBLE
+        if (message != null) {
+            val loading = page.loadState == LoadState.LoadingFirst
+            stateView.findViewById<View>(R.id.list_state_loading).visibility =
+                if (loading) View.VISIBLE else View.GONE
+            stateView.findViewById<TextView>(R.id.list_state_message).setText(message)
+            stateView.findViewById<View>(R.id.list_state_retry).visibility =
+                if (loading) View.GONE else View.VISIBLE
+        }
+        updateHeader(page, rows)
     }
 
-    open fun configByTAG() = when (TAG) {
-        TAG_TYPE.UserBookmark.name -> {
-            headerBinding.imgBtnR.setText(R.string.publics)
-            headerBinding.imgBtnR.setOnClickListener {
-                val id = extraArgs!!["userid"] as Int
-                TagsShowDialog.newInstance(id).also {
-                    it.callback =
-                        TagsShowDialog.Callback { tag, public ->
-                            extraArgs!!["tag"] = tag
-                            extraArgs!!["pub"] = public
-                            headerBinding.imgBtnR.setText(if (public == "public") R.string.publics else R.string.privates)
-                            requestFirstLoad()
-                        }
-                }.show(childFragmentManager)
-            }
-        }
+    private fun renderFooter(adapter: PicListAdapter, page: PagerState<Illust>) {
+        adapter.isAutoLoadMore = viewModel.canAutoLoad && page.loadState == LoadState.Idle
+        adapter.renderPagerFooter(page)
+    }
 
-        TAG_TYPE.Rank.name -> {
-            val shareModel: CalendarViewModel by viewModels(::ownerProducer)
-            shareModel.picDateShare.value?.also { extraArgs!!["pickDate"] = it }
-            shareModel.picDateShare.observe(viewLifecycleOwner) {
-                requestFirstLoad()
-            }
-            //TODO: RecycledViewPool 导致 list 间 item click/longclick事件 错误配置
-            //binding.recyclerview.setRecycledViewPool(shareModel.pool)
-            headerBinding.imgBtnR.apply {
-                setText(R.string.choose_date)
-                setIconResource(R.drawable.ic_calendar)
-                setTextColor(
-                    AppCompatResources.getColorStateList(
-                        requireContext(),
-                        com.google.android.material.R.color.mtrl_tabs_icon_color_selector_colored
-                    )
+    @SuppressLint("SetTextI18n")
+    protected open fun updateHeader(page: PagerState<Illust>, rows: List<WorkRow>) {
+        headerBinding.imgBtnConfig.text = "${rows.size}/${page.items.size}"
+    }
+
+    protected open fun configSourceControls() {
+        when (val source = viewModel.source) {
+            is ListSource.UserBookmark -> configureBookmarks(source)
+            is ListSource.Rank -> configureRanking()
+            is ListSource.MyFollow -> configureFollow(source)
+            else -> headerBinding.imgBtnR.visibility = View.GONE
+        }
+    }
+
+    private fun configureBookmarks(source: ListSource.UserBookmark) {
+        fun showRestrict(restrict: String) {
+            headerBinding.imgBtnR.setText(if (restrict == "public") R.string.publics else R.string.privates)
+        }
+        showRestrict(source.restrict)
+        childFragmentManager.setFragmentResultListener(TagsShowDialog.RESULT_KEY, viewLifecycleOwner) { _, result ->
+            val tag = requireNotNull(result.getString(TagsShowDialog.RESULT_TAG))
+            val restrict = requireNotNull(result.getString(TagsShowDialog.RESULT_RESTRICT))
+            showRestrict(restrict)
+            viewModel.refresh(source.copy(restrict = restrict, bookmarkTag = tag))
+        }
+        headerBinding.imgBtnR.setOnClickListener {
+            val current = viewModel.source as ListSource.UserBookmark
+            val tab = if (current.restrict == "public") 0 else 1
+            TagsShowDialog.newInstance(source.userId, tab).show(childFragmentManager)
+        }
+    }
+
+    private fun configureRanking() {
+        val calendar: CalendarViewModel by viewModels({ requireParentFragment() })
+        calendar.picDateShare.observe(viewLifecycleOwner) { date ->
+            val source = viewModel.source as ListSource.Rank
+            if (source.date != date) viewModel.refresh(source.copy(date = date))
+        }
+        headerBinding.imgBtnR.apply {
+            setText(R.string.choose_date)
+            setIconResource(R.drawable.ic_calendar)
+            setTextColor(
+                AppCompatResources.getColorStateList(
+                    requireContext(),
+                    com.google.android.material.R.color.mtrl_tabs_icon_color_selector_colored,
                 )
-            }
-            headerBinding.imgBtnR.setOnClickListener {
-                val dateNow = shareModel.getDateStr()
-                shareModel.apply {
-                    DatePickerDialog(
-                        requireContext(),
-                        { p0, year, month, day ->
-                            ymd.setDate(year, month, day)
-                            if (ymd.toStr() == dateNow) {
-                                picDateShare.checkUpdate(null)
-                            } else {
-                                picDateShare.checkUpdate(ymd.toStr())
-                            }
-                            extraArgs!!["pickDate"] = picDateShare.value
-                        },
-                        ymd.year,
-                        ymd.month,
-                        ymd.day
-                    ).also { it.datePicker.maxDate = System.currentTimeMillis() }
-                        .show()
-                }
+            )
+            setOnClickListener {
+                val dateNow = calendar.getDateStr()
+                val ymd = calendar.ymd
+                DatePickerDialog(
+                    requireContext(),
+                    { _, year, month, day ->
+                        ymd.setDate(year, month, day)
+                        calendar.picDateShare.value = ymd.toStr().takeUnless { it == dateNow }
+                    },
+                    ymd.year, ymd.month, ymd.day,
+                ).also { it.datePicker.maxDate = System.currentTimeMillis() }.show()
             }
         }
+    }
 
-        else -> {
-            val restrictTypes = resources.getStringArray(R.array.restrict_type)
-            viewModel.restrict.observe(viewLifecycleOwner) {
-                if (viewModel.restrict.currentVersion > 0)
-                    requestFirstLoad()
-                headerBinding.imgBtnR.text = restrictTypes[viewModel.restrict.value.ordinal]
-            }
-            headerBinding.imgBtnR.setOnClickListener {
-                MaterialDialogs(requireContext()).show {
-                    setSingleChoiceItems(restrictTypes, viewModel.restrict.value.ordinal)
-                    { dialog, index ->
-                        viewModel.restrict.checkUpdate(RESTRICT_TYPE.entries[index])
+    private fun configureFollow(source: ListSource.MyFollow) {
+        val restrictTypes = resources.getStringArray(R.array.restrict_type)
+        headerBinding.imgBtnR.text = restrictTypes[source.restrict.ordinal]
+        headerBinding.imgBtnR.setOnClickListener {
+            val current = viewModel.source as ListSource.MyFollow
+            MaterialDialogs(requireContext()).show {
+                setSingleChoiceItems(restrictTypes, current.restrict.ordinal) { _, index ->
+                    val restrict = Restrict.entries[index]
+                    if (restrict != current.restrict) {
                         headerBinding.imgBtnR.text = restrictTypes[index]
+                        viewModel.refresh(current.copy(restrict = restrict))
                     }
                 }
             }
         }
     }
 
+    internal fun sortBy(sort: LocalSort) = viewModel.sortBy(sort)
+
+    protected open fun createAdapter(): PicListAdapter = filterModel.getAdapter()
+
     open fun configAdapter(renew: Boolean = true) {
-        var headers: List<View>? = null
-        if (renew) {
-            headers = picListAdapter.headerLayout?.children?.toList()
-            picListAdapter.removeAllHeaderView()
+        val headers = if (renew) {
+            picListAdapter.headerLayout?.children?.toList().orEmpty().also {
+                picListAdapter.removeAllHeaderView()
+            }
         } else {
-            if (::picListAdapter.isInitialized) {
-                binding.recyclerview.adapter = picListAdapter
-                return
+            listOf(headerBinding.root)
+        }
+        val adapter = createAdapter()
+        picListAdapter = adapter
+        headers.forEach { adapter.addHeaderView(it) }
+        adapter.onOpenWork = { view, clicked ->
+            val current = viewModel.visibleItems.value.map { it.illust }
+            // A row can still be on screen while DiffUtil removes it.
+            val index = current.indexOfFirst { it.id == clicked.id }
+            if (index >= 0) {
+                DataHolder.setIllustList(current)
+                val options = if (PxEZApp.animationEnable) adapter.viewPicsOptions(view, clicked) else null
+                PictureActivity.start(requireContext(), clicked.id, index, options = options)
             }
         }
-        picListAdapter = filterModel.getAdapter()
-        //TODO: decouple header view
-        headers?.forEach { picListAdapter.addHeaderView(it) }
-            ?: picListAdapter.addHeaderView(headerBinding.root)
-        //binding.recyclerview.swapAdapter(picListAdapter, true)
-        binding.recyclerview.adapter = picListAdapter
+        var manualRequest = false
+        adapter.setOnManualLoadMoreListener { manualRequest = true }
+        adapter.setOnLoadMoreListener {
+            val manual = manualRequest
+            manualRequest = false
+            if (adapter === picListAdapter && _binding != null &&
+                viewLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+            ) {
+                if (!viewModel.loadMore(manual)) {
+                    renderFooter(adapter, viewModel.pageState.value)
+                }
+            }
+        }
+        binding.recyclerview.adapter = adapter
+        val visible = viewModel.visibleItems.value
+        val selected = viewModel.selectedIds.value
+        render(viewModel.pageState.value, visible.map { it.copy(selected = it.illust.id.toLong() in selected) })
     }
 }

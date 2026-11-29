@@ -19,6 +19,9 @@
         <item name="textInputStyle">?attr/textInputOutlinedStyle</item>
         <item name="materialAlertDialogTheme">@style/ThemeOverlay.Material3Expressive.MaterialAlertDialog</item>
         <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Material3.BottomSheetDialog</item>
+        <item name="snackbarStyle">@style/Widget.PixEz.Snackbar</item>
+        <item name="snackbarTextViewStyle">@style/Widget.PixEz.Snackbar.TextView</item>
+        <item name="snackbarButtonStyle">@style/Widget.PixEz.Snackbar.Button</item>
         <item name="materialSwitchStyle">@style/Widget.Material3.CompoundButton.MaterialSwitch</item>
         <item name="badgeTextColor">@color/md_yellow_A400</item>
         <item name="workBookmarkColor">#F44444</item>

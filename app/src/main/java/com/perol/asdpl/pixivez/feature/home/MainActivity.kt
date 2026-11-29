@@ -85,6 +85,7 @@ import com.perol.asdpl.pixivez.feature.user.UserMActivity
 import com.perol.asdpl.pixivez.feature.web.WebViewActivity
 import com.perol.asdpl.pixivez.ui.common.FragmentActivity
 import com.perol.asdpl.pixivez.ui.common.MEDIUM_SCREEN_WIDTH_SIZE
+import com.perol.asdpl.pixivez.ui.common.SnackbarAnchor
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.UpToTopFragment
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
@@ -98,7 +99,10 @@ import com.google.android.material.R as MaterialR
 
 class MainActivity :
     RinkActivity(),
-    NavigationView.OnNavigationItemSelectedListener {
+    NavigationView.OnNavigationItemSelectedListener,
+    SnackbarAnchor {
+    override fun snackbarAnchor(): View? = if (::binding.isInitialized) binding.mainBottomBar else null
+
     private var closeDrawerOnStop = false
 
     override fun onNavigationItemSelected(item: MenuItem): Boolean {

@@ -44,12 +44,21 @@ import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.data.WorkAction
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.ActivityPictureBinding
+import com.perol.asdpl.pixivez.ui.common.SnackbarAnchor
 import com.perol.asdpl.pixivez.ui.common.paging.PagerSessionRegistry
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import com.google.android.material.R as MaterialR
 
-class PictureActivity : RinkActivity() {
+class PictureActivity :
+    RinkActivity(),
+    SnackbarAnchor {
+    // Only the page in front is resumed (BEHAVIOR_RESUME_ONLY_CURRENT_FRAGMENT).
+    override fun snackbarAnchor(): View? =
+        supportFragmentManager.fragments.firstNotNullOfOrNull { page ->
+            (page as? PictureXFragment)?.takeIf { it.isResumed }?.snackbarAnchor()
+        }
+
     companion object {
         private const val ARG_ILLUSTIDLIST = "illustidlist"
         private const val ARG_POSITION = "position"

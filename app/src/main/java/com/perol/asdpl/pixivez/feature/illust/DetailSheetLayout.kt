@@ -464,6 +464,18 @@ internal class DetailSheetLayout(
         if (!wide) info.root.isInvisible = state == DetailSheetState.Hidden && behavior?.state == BottomSheetBehavior.STATE_HIDDEN
     }
 
+    /**
+     * The view app-wide Snackbars sit above: the collapsed sheet's top edge, or the floating button once the sheet is
+     * hidden. An open sheet or the side panel leaves the Snackbar at the bottom of the page.
+     */
+    fun snackbarAnchor(): View? =
+        when {
+            wide || !available -> null
+            state == DetailSheetState.Collapsed -> info.root
+            state == DetailSheetState.Hidden -> binding.detailFabContainer
+            else -> null
+        }
+
     /** Hiding follows the artwork's scroll position, so a restored page starts from the collapsed header instead. */
     fun saveState(): DetailSheetState =
         when {

@@ -84,6 +84,9 @@ class PictureXFragment : BaseFragment() {
     private var _binding: FragmentPictureXBinding? = null
     private val binding get() = requireNotNull(_binding)
     private var sheetLayout: DetailSheetLayout? = null
+
+    internal fun snackbarAnchor() = sheetLayout?.snackbarAnchor()
+
     private var infoSheet: PictureInfoSheet? = null
     private var pageAdapter: PicturePageAdapter? = null
     private var savedSheetState = DetailSheetState.Collapsed

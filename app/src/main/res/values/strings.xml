@@ -142,7 +142,6 @@
     <string name="banner_summary">banner可循环滑动</string>
     <string name="banner_auto_loop">循环banner</string>
     <string name="download_progress">下载进度</string>
-    <string name="join_download_queue">加入下载队列</string>
     <string name="again_to_exit">再按一次返回键退出</string>
     <string name="dark_mode">深色主题</string>
     <string name="restart_now">立即生效</string>

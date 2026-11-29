@@ -85,7 +85,8 @@ class PxEZApp : Application() {
         }
 
     val applicationScope = CoroutineScope(Dispatchers.IO + SupervisorJob() + exceptionHandler)
-    private var resumedActivity: Activity? = null
+    internal var resumedActivity: Activity? = null
+        private set
     private var pendingLogin = false
     lateinit var ketch: Ketch
     private val downloadInitialization = CompletableDeferred<Unit>()

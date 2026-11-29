@@ -21,4 +21,6 @@
         <item quantity="one">Followed an artist</item>
         <item quantity="other">Followed %d artists</item>
     </plurals>
+    <string name="work_action_bookmarked_short">bookmarked</string>
+    <string name="work_action_unbookmarked_short">bookmark removed</string>
 </resources>

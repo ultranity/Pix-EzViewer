@@ -8,6 +8,7 @@
     <string name="remind_clipboard">复制到剪贴板</string>
     <string name="remind_comment">评论发布</string>
     <string name="feedback_copied">已复制</string>
-    <string name="feedback_bookmark_saved">已保存收藏</string>
-    <string name="feedback_bookmark_removed">已取消收藏</string>
+    <string name="feedback_bookmark_saved">已收藏「%1$s」</string>
+    <string name="feedback_bookmark_removed">已取消收藏「%1$s」</string>
+    <string name="feedback_download_started">开始下载「%1$s」</string>
 </resources>

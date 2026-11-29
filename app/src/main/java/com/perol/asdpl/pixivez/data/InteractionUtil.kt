@@ -40,7 +40,7 @@ object InteractionUtil {
             },
             {
                 if (IllustCacheRepo.confirmBookmark(item, true, mutation)) {
-                    FeedbackKind.Bookmark.toast(R.string.feedback_bookmark_saved)
+                    FeedbackKind.Bookmark.snackbar(PxEZApp.instance.getString(R.string.feedback_bookmark_saved, item.title))
                     callback()
                 }
             },
@@ -63,7 +63,7 @@ object InteractionUtil {
             retrofit.api.postUnlikeIllust(item.id)
         }, {
             if (IllustCacheRepo.confirmBookmark(item, false, mutation)) {
-                FeedbackKind.Bookmark.toast(R.string.feedback_bookmark_removed)
+                FeedbackKind.Bookmark.snackbar(PxEZApp.instance.getString(R.string.feedback_bookmark_removed, item.title))
                 callback()
             }
         }, {
@@ -131,10 +131,9 @@ object InteractionUtil {
 internal fun showFollowReminder(
     user: User,
     followed: Boolean,
-) = FeedbackKind.Follow.show {
-    val message = if (followed) R.string.detail_followed else R.string.detail_unfollowed
-    Toasty.show(PxEZApp.instance.getString(message, user.name))
-}
+) = FeedbackKind.Follow.snackbar(
+    PxEZApp.instance.getString(if (followed) R.string.detail_followed else R.string.detail_unfollowed, user.name),
+)
 
 internal fun resolveBookmarkPrivacy(
     isR18: Boolean,

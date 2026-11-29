@@ -60,6 +60,7 @@ import com.perol.asdpl.pixivez.feature.download.withDownloadRoot
 import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
 import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
 import com.perol.asdpl.pixivez.networks.ServiceFactory
+import com.perol.asdpl.pixivez.ui.common.SnackbarAnchor
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.UpToTopListener
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
@@ -81,7 +82,11 @@ internal fun userHeaderCollapseFraction(
     totalScrollRange: Int,
 ): Float = if (totalScrollRange <= 0) 0f else (abs(verticalOffset).toFloat() / totalScrollRange).coerceIn(0f, 1f)
 
-class UserMActivity : RinkActivity() {
+class UserMActivity :
+    RinkActivity(),
+    SnackbarAnchor {
+    override fun snackbarAnchor(): View? = if (::binding.isInitialized) binding.fab else null
+
     companion object {
         fun start(
             context: Context,

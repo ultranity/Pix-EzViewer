@@ -126,7 +126,6 @@
     <string name="banner_summary">バナーは繰り返しスライドできます</string>
     <string name="banner_auto_loop">バナーの自動ループ</string>
     <string name="download_progress">ダウンロードの進捗</string>
-    <string name="join_download_queue">ダウンロードキューに追加</string>
     <string name="again_to_exit">もう一度タップして終了</string>
     <string name="dark_mode">ダークモード</string>
     <string name="restart_now">今すぐ再起動</string>

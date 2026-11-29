@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material's inverse Snackbar is light on a dark page; in dark mode use a raised dark surface instead. -->
+    <style name="Widget.PixEz.Snackbar" parent="Widget.Material3.Snackbar">
+        <item name="backgroundTint">?attr/colorSurfaceContainerHighest</item>
+    </style>
+
+    <style name="Widget.PixEz.Snackbar.TextView" parent="Widget.Material3.Snackbar.TextView">
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+
+    <style name="Widget.PixEz.Snackbar.Button" parent="Widget.Material3.Button.TextButton.Snackbar">
+        <item name="materialThemeOverlay">@style/ThemeOverlay.PixEz.Snackbar.Button</item>
+    </style>
+
+    <style name="ThemeOverlay.PixEz.Snackbar.Button" parent="">
+        <item name="colorOnContainer">?attr/colorPrimary</item>
+    </style>
+</resources>

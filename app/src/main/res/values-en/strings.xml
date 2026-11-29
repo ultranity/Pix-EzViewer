@@ -127,7 +127,6 @@
     <string name="banner_summary">Pixivision spotlight banner</string>
     <string name="banner_auto_loop">Loop banner</string>
     <string name="download_progress">Downloads</string>
-    <string name="join_download_queue">Added to download queue</string>
     <string name="again_to_exit">Press again to exit</string>
     <string name="dark_mode">Dark Mode</string>
     <string name="restart_now">Restart Now</string>

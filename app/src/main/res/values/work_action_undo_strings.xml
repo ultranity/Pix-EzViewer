@@ -16,4 +16,6 @@
     <plurals name="work_action_followed">
         <item quantity="other">已关注 %d 位画师</item>
     </plurals>
+    <string name="work_action_bookmarked_short">已收藏</string>
+    <string name="work_action_unbookmarked_short">已取消收藏</string>
 </resources>

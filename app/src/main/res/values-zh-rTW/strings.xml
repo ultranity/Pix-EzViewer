@@ -126,7 +126,6 @@
     <string name="banner_summary">使用自適應的滑動式banner，減少交互層級</string>
     <string name="banner_auto_loop">循環banner</string>
     <string name="download_progress">下載進度</string>
-    <string name="join_download_queue">加入下載佇列</string>
     <string name="again_to_exit">再次點擊返回鍵以退出</string>
     <string name="dark_mode">深色主題</string>
     <string name="restart_now">立即重新啟動</string>

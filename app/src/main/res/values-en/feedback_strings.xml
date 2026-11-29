@@ -8,6 +8,7 @@
     <string name="remind_clipboard">Copied to clipboard</string>
     <string name="remind_comment">Comments posted</string>
     <string name="feedback_copied">Copied</string>
-    <string name="feedback_bookmark_saved">Bookmark saved</string>
-    <string name="feedback_bookmark_removed">Bookmark removed</string>
+    <string name="feedback_bookmark_saved">Bookmarked “%1$s”</string>
+    <string name="feedback_bookmark_removed">Removed bookmark “%1$s”</string>
+    <string name="feedback_download_started">Downloading “%1$s”</string>
 </resources>

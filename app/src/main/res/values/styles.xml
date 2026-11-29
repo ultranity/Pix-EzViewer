@@ -45,6 +45,11 @@
     </style>
 
     <!-- One entry of the detail sheet's metadata row: an icon followed by a short value. -->
+    <!-- Snackbars keep Material's inverse colors in light mode; values-night/styles.xml keeps them dark. -->
+    <style name="Widget.PixEz.Snackbar" parent="Widget.Material3.Snackbar" />
+    <style name="Widget.PixEz.Snackbar.TextView" parent="Widget.Material3.Snackbar.TextView" />
+    <style name="Widget.PixEz.Snackbar.Button" parent="Widget.Material3.Button.TextButton.Snackbar" />
+
     <style name="Widget.PixEz.DetailMeta" parent="">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>

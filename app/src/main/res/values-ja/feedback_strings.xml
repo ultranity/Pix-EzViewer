@@ -8,6 +8,7 @@
     <string name="remind_clipboard">クリップボードにコピー</string>
     <string name="remind_comment">コメントの投稿</string>
     <string name="feedback_copied">コピーしました</string>
-    <string name="feedback_bookmark_saved">ブックマークを保存しました</string>
-    <string name="feedback_bookmark_removed">ブックマークを削除しました</string>
+    <string name="feedback_bookmark_saved">「%1$s」をブックマークしました</string>
+    <string name="feedback_bookmark_removed">「%1$s」のブックマークを解除しました</string>
+    <string name="feedback_download_started">「%1$s」のダウンロードを開始</string>
 </resources>

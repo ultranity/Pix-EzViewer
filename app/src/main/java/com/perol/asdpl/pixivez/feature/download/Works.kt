@@ -326,7 +326,7 @@ object Works {
                 PageRequest.SAVED -> {}
             }
         }
-        if (queued && showQueueReminder) FeedbackKind.DownloadQueued.toast(R.string.join_download_queue)
+        if (queued && showQueueReminder) showDownloadStarted(illust)
         if (skipped.isEmpty()) return null
         return SkippedDownload(illust) { reminder -> imageDownloadParts(illust, skipped, reminder, checkHistory = false) }
     }
@@ -378,10 +378,13 @@ object Works {
             if (!UgoiraDownloads.enqueue(request)) {
                 Toasty.show(R.string.already_encoding)
             } else if (showQueueReminder) {
-                FeedbackKind.DownloadQueued.toast(R.string.join_download_queue)
+                showDownloadStarted(illust)
             }
             null
         }
+
+    private fun showDownloadStarted(illust: Illust) =
+        FeedbackKind.DownloadQueued.snackbar(PxEZApp.instance.getString(R.string.feedback_download_started, illust.title))
 
     /** Where [illust]'s ugoira ZIP or GIF is saved: the save format without its picture extension. */
     private fun ugoiraTarget(

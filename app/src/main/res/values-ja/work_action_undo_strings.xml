@@ -16,4 +16,6 @@
     <plurals name="work_action_followed">
         <item quantity="other">%d 人の作者をフォローしました</item>
     </plurals>
+    <string name="work_action_bookmarked_short">ブックマーク済み</string>
+    <string name="work_action_unbookmarked_short">ブックマーク解除</string>
 </resources>

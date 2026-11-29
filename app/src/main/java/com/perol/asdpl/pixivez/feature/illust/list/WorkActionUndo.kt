@@ -178,6 +178,7 @@ internal class WorkActionUndo(
         private val bookmarks = mutableListOf<BookmarkChange>()
         private val follows = linkedMapOf<Int, User>()
         private val downloads = mutableListOf<List<DownloadModel>>()
+        private val downloadedWorks = mutableListOf<Illust>()
         val skipped = mutableListOf<SkippedDownload>()
         val changedAny get() = downloads.isNotEmpty() || bookmarks.isNotEmpty() || follows.isNotEmpty()
         private var failed = false
@@ -230,6 +231,7 @@ internal class WorkActionUndo(
                         }
                     if (added.isNotEmpty()) {
                         downloads += added
+                        downloadedWorks += work
                         queued = true
                     }
                 }
@@ -237,9 +239,31 @@ internal class WorkActionUndo(
             return queued
         }
 
-        /** One line per kind of change, in the order download, bookmark, follow, for one summary with one undo. */
+        /**
+         * One line per kind of change, in the order download, bookmark, follow, for one summary with one undo. A change
+         * to a single work names it (once) and a single follow names the artist; several are counted.
+         */
         fun summary(view: View): List<Pair<FeedbackKind, String>> {
             val resources = view.resources
+            val works = (downloadedWorks.map { it.id } + bookmarks.map { it.work.id }).distinct()
+            val single = works.size == 1
+            val title = (downloadedWorks + bookmarks.map { it.work }).firstOrNull()?.title.orEmpty()
+            val bookmarkPart =
+                bookmarks.singleOrNull()?.takeIf { single }?.let { change ->
+                    val saved = change.previous == null
+                    when {
+                        // The download part already names the work.
+                        downloads.isNotEmpty() ->
+                            resources.getString(
+                                if (saved) R.string.work_action_bookmarked_short else R.string.work_action_unbookmarked_short,
+                            )
+                        else ->
+                            resources.getString(
+                                if (saved) R.string.feedback_bookmark_saved else R.string.feedback_bookmark_removed,
+                                title,
+                            )
+                    }
+                }
             val bookmarkLabel =
                 when {
                     bookmarks.all { it.previous == null } -> R.plurals.work_action_bookmarked
@@ -248,13 +272,23 @@ internal class WorkActionUndo(
                 }
             return listOfNotNull(
                 downloads.size.takeIf { it > 0 }?.let {
-                    FeedbackKind.DownloadQueued to resources.getQuantityString(R.plurals.work_action_downloaded, it, it)
+                    FeedbackKind.DownloadQueued to
+                        if (single) {
+                            resources.getString(R.string.feedback_download_started, title)
+                        } else {
+                            resources.getQuantityString(R.plurals.work_action_downloaded, it, it)
+                        }
                 },
                 bookmarks.size.takeIf { it > 0 }?.let {
-                    FeedbackKind.Bookmark to resources.getQuantityString(bookmarkLabel, it, it)
+                    FeedbackKind.Bookmark to (bookmarkPart ?: resources.getQuantityString(bookmarkLabel, it, it))
                 },
                 follows.size.takeIf { it > 0 }?.let {
-                    FeedbackKind.Follow to resources.getQuantityString(R.plurals.work_action_followed, it, it)
+                    FeedbackKind.Follow to
+                        if (it == 1) {
+                            resources.getString(R.string.detail_followed, follows.values.single().name)
+                        } else {
+                            resources.getQuantityString(R.plurals.work_action_followed, it, it)
+                        }
                 },
             )
         }

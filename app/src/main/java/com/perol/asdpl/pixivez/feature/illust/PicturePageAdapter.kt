@@ -383,6 +383,7 @@ internal class PicturePageAdapter(
         }
         binding.imageviewPlay.setOnClickListener { startAnimationDownload() }
         binding.progressbarGif.setProgressCompat(pictureXViewModel.progress.value, false)
+        mContext.supportStartPostponedEnterTransition()
     }
 
     private fun showGIFDialog(illust: Illust) {

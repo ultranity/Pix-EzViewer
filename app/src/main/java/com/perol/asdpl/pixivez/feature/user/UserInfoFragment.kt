@@ -45,8 +45,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.chip.Chip
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.model.UserDetail
+import com.perol.asdpl.pixivez.data.workHighlightColor
 import com.perol.asdpl.pixivez.databinding.FragmentUserInfoBinding
-import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
 import com.perol.asdpl.pixivez.feature.user.list.UserListFragment
 import com.perol.asdpl.pixivez.ui.common.argument
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
@@ -244,7 +244,7 @@ class UserInfoFragment : Fragment() {
             getChip(getString(R.string.related), "user_related") {
                 UserListFragment.start(requireContext(), userid, null, false)
             }.also {
-                it.setTextColor(ThemeUtil.getColorHighlight(requireContext()))
+                it.setTextColor(requireContext().workHighlightColor())
             },
         )
     }

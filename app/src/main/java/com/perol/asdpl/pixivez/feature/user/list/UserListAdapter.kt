@@ -38,6 +38,7 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.User
 import com.perol.asdpl.pixivez.data.model.UserPreviewsBean
+import com.perol.asdpl.pixivez.data.workHighlightColor
 import com.perol.asdpl.pixivez.databinding.ViewUsershowItemBinding
 import com.perol.asdpl.pixivez.feature.illust.SquareMediumAdapter
 import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
@@ -136,7 +137,7 @@ class UserListAdapter(
             val context = binding.root.context
             binding.imageviewUsershow.strokeColor =
                 ColorStateList.valueOf(
-                    if (followed) ThemeUtil.getColorHighlight(context) else ThemeUtil.getColorPrimary(context),
+                    if (followed) context.workHighlightColor() else ThemeUtil.getColorPrimary(context),
                 )
         }
 

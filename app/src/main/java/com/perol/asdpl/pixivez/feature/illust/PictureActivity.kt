@@ -37,6 +37,9 @@ import androidx.core.view.doOnPreDraw
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import androidx.viewpager.widget.ViewPager
+import com.google.android.material.transition.platform.MaterialArcMotion
+import com.google.android.material.transition.platform.MaterialContainerTransform
+import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.ActivityPictureBinding
@@ -100,6 +103,21 @@ class PictureActivity : RinkActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.sharedElementEnterTransition?.let { configuredTransition ->
+            val transitionTarget =
+                if (intent.getBooleanExtra(ARG_SHARE_WORK_ACTION, false)) {
+                    R.id.work_action_fab
+                } else {
+                    android.R.id.content
+                }
+            window.sharedElementEnterTransition =
+                MaterialContainerTransform(this, true).apply {
+                    duration = configuredTransition.duration
+                    interpolator = configuredTransition.interpolator
+                    pathMotion = MaterialArcMotion()
+                    addTarget(transitionTarget)
+                }
+        }
         binding = ActivityPictureBinding.inflate(layoutInflater)
         setContentView(binding.root)
         if (appSettings.showPictureActionBar) {
@@ -128,12 +146,15 @@ class PictureActivity : RinkActivity() {
                 }
             },
         )
+        val hasSharedElementTransition = window.sharedElementEnterTransition != null
         if (intent.getBooleanExtra(ARG_SHARE_WORK_ACTION, false)) {
             ActivityCompat.setEnterSharedElementCallback(this, null)
             window.sharedElementReturnTransition = window.sharedElementEnterTransition?.clone()
-            supportPostponeEnterTransition()
-            binding.viewpagePicture.doOnPreDraw { supportStartPostponedEnterTransition() }
-        } else if (appSettings.animation) {
+            if (hasSharedElementTransition) {
+                supportPostponeEnterTransition()
+                binding.viewpagePicture.doOnPreDraw { supportStartPostponedEnterTransition() }
+            }
+        } else if (hasSharedElementTransition) {
             supportPostponeEnterTransition()
         }
         loadMoreAtEnd()

@@ -14,6 +14,8 @@ import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.OnBackPressedDispatcher
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK
 import androidx.core.view.children
 import androidx.core.view.updateLayoutParams
 import androidx.dynamicanimation.animation.DynamicAnimation
@@ -22,6 +24,7 @@ import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.lifecycle.LifecycleOwner
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.motion.MotionUtils
@@ -44,7 +47,7 @@ internal val WorkAction.actionLabel: Int
     get() =
         when (this) {
             WorkAction.Open -> R.string.work_open_details
-            WorkAction.Bookmark -> R.string.bookmark
+            WorkAction.Bookmark -> R.string.work_bookmark
             WorkAction.Download -> R.string.download
             WorkAction.Select -> R.string.multi_select
             WorkAction.Details -> R.string.work_action_dialog
@@ -94,16 +97,16 @@ internal class WorkActionFab(
 ) {
     private val feedback = ActionFeedback(view)
     private val iconTint = ColorStateList.valueOf(MaterialColors.getColor(view, MaterialR.attr.colorOnPrimaryContainer))
-    private var icon = 0
+    private var currentIcon = 0
 
     fun render(
         action: WorkAction,
         bookmarked: Boolean = false,
+        icon: Int = action.icon(bookmarked),
         bookmarkedTint: Int? = null,
         downloaded: Boolean = false,
         highlightTint: Int? = null,
     ) {
-        val nextIcon = action.icon(bookmarked)
         view.supportImageTintList =
             if (action == WorkAction.Bookmark && bookmarked) {
                 bookmarkedTint?.let(ColorStateList::valueOf)
@@ -112,10 +115,10 @@ internal class WorkActionFab(
             } else {
                 iconTint
             }
-        if (nextIcon == icon) return
-        if (icon != 0 && view.isShown) feedback.play()
-        icon = nextIcon
-        view.setImageResource(nextIcon)
+        if (icon == currentIcon) return
+        if (currentIcon != 0 && view.isShown) feedback.play()
+        currentIcon = icon
+        view.setImageResource(icon)
     }
 }
 
@@ -125,20 +128,33 @@ internal class WorkActionFabMenu(
     private val actions: List<WorkAction>,
     private val lifecycleOwner: LifecycleOwner,
     private val backPressedDispatcher: OnBackPressedDispatcher,
+    private val onPrivateBookmark: (() -> Unit)? = null,
     private val onActionSelected: (WorkAction) -> Unit,
 ) {
     private var overlay: ViewWorkActionMenuBinding? = null
+    private var bookmarkButton: MaterialButton? = null
     private var backCallback: OnBackPressedCallback? = null
     private var dismissing = false
     private val runningAnimations = mutableMapOf<Pair<View, ViewProperty>, SpringAnimation>()
     private var stopWatchingVisibility: (() -> Unit)? = null
 
-    fun toggle(selectedAction: WorkAction) {
+    fun toggle(
+        selectedAction: WorkAction? = null,
+        bookmarked: Boolean = false,
+    ) {
         if (overlay == null) {
-            show(selectedAction)
+            show(selectedAction, bookmarked)
         } else {
             dismiss()
         }
+    }
+
+    fun renderBookmark(bookmarked: Boolean) {
+        val button = bookmarkButton ?: return
+        button.setText(if (bookmarked) R.string.dislike else WorkAction.Bookmark.actionLabel)
+        button.setIconResource(WorkAction.Bookmark.icon(bookmarked))
+        button.iconTint =
+            if (bookmarked) null else ColorStateList.valueOf(MaterialColors.getColor(button, MaterialR.attr.colorOnSecondaryContainer))
     }
 
     fun dismiss() {
@@ -167,7 +183,10 @@ internal class WorkActionFabMenu(
         }
     }
 
-    private fun show(selectedAction: WorkAction) {
+    private fun show(
+        selectedAction: WorkAction?,
+        bookmarked: Boolean,
+    ) {
         val inflater = LayoutInflater.from(parent.context)
         val menuOverlay = ViewWorkActionMenuBinding.inflate(inflater, parent, false)
         menuOverlay.scrim.setOnClickListener { dismiss() }
@@ -176,7 +195,24 @@ internal class WorkActionFabMenu(
             val button = ViewWorkActionMenuButtonBinding.inflate(inflater, menuOverlay.actionList, true).root
             button.text = parent.context.getString(action.actionLabel)
             button.setIconResource(action.icon())
+            button.isCheckable = selectedAction != null
             button.isChecked = action == selectedAction
+            if (action == WorkAction.Bookmark && onPrivateBookmark != null) {
+                bookmarkButton = button
+                renderBookmark(bookmarked)
+                button.setOnLongClickListener {
+                    if (!dismissing) {
+                        dismiss()
+                        onPrivateBookmark.invoke()
+                    }
+                    true
+                }
+                ViewCompat.replaceAccessibilityAction(
+                    button,
+                    ACTION_LONG_CLICK,
+                    parent.context.getString(R.string.bookmark_private),
+                ) { _, _ -> button.performLongClick() }
+            }
             button.setOnClickListener {
                 if (!dismissing) {
                     dismiss()
@@ -239,6 +275,7 @@ internal class WorkActionFabMenu(
         if (overlay !== menuOverlay) return
         parent.removeView(menuOverlay.root)
         overlay = null
+        bookmarkButton = null
         dismissing = false
         stopWatchingVisibility?.invoke()
         stopWatchingVisibility = null

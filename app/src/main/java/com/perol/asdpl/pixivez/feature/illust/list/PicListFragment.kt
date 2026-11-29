@@ -36,8 +36,10 @@ import android.view.ViewTreeObserver
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.addCallback
+import androidx.appcompat.widget.TooltipCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK
 import androidx.core.view.doOnLayout
 import androidx.core.view.get
 import androidx.core.view.isVisible
@@ -469,7 +471,7 @@ open class PicListFragment : Fragment() {
     }
 
     private fun transitionOptions(view: View?) =
-        if (view != null && appSettings.animation) {
+        if (view != null && view.context.workActionAnimationsEnabled()) {
             ActivityOptions
                 .makeSceneTransitionAnimation(
                     requireActivity(),
@@ -497,12 +499,14 @@ open class PicListFragment : Fragment() {
         sourceView: View? = null,
     ) {
         val fab = binding.workActionFab.root
-        val shareFab = appSettings.animation && fab.isShown
+        val shareFab = sourceView === fab && fab.isShown && fab.context.workActionAnimationsEnabled()
         val options =
             if (shareFab) {
                 ActivityOptions.makeSceneTransitionAnimation(requireActivity(), fab, WORK_ACTION_TRANSITION).toBundle()
-            } else {
+            } else if (sourceView !== fab) {
                 transitionOptions(sourceView)
+            } else {
+                null
             }
         val spanCount = (workGrid.layoutManager as StaggeredGridLayoutManager).spanCount
         PictureActivity.start(
@@ -601,7 +605,9 @@ open class PicListFragment : Fragment() {
             }
         binding.selectionClose.setOnClickListener { clearSelection() }
         binding.selectionDownload.setOnClickListener { downloadSelected() }
+        binding.selectionDownload.setSelectionShortcut(R.string.download_selected_immediately) { downloadSelected(confirm = false) }
         binding.selectionBookmark.setOnClickListener { bookmarkSelected() }
+        binding.selectionBookmark.setSelectionShortcut(R.string.bookmark_all_selected) { bookmarkSelected(bookmarkAll = true) }
         binding.selectionAll.setOnClickListener {
             viewModel.selectAll()
             restoreSelection()
@@ -610,6 +616,20 @@ open class PicListFragment : Fragment() {
             viewModel.invertSelection()
             restoreSelection()
         }
+    }
+
+    private fun View.setSelectionShortcut(
+        label: Int,
+        execute: () -> Unit,
+    ) {
+        val description = getString(label)
+        TooltipCompat.setTooltipText(this, description)
+        // View provides the long-press haptic when the listener handles the gesture.
+        setOnLongClickListener {
+            execute()
+            true
+        }
+        ViewCompat.replaceAccessibilityAction(this, ACTION_LONG_CLICK, description) { _, _ -> performLongClick() }
     }
 
     private fun clearSelection() {
@@ -684,9 +704,13 @@ open class PicListFragment : Fragment() {
         workGrid.updatePadding(bottom = workGridBottomPadding + mainListBottomInset + toolbarPadding)
     }
 
-    private fun downloadSelected() {
+    private fun downloadSelected(confirm: Boolean = true) {
         val works = viewModel.selectedWorks()
         if (works.isEmpty()) return
+        if (!confirm) {
+            WorkActions.download(requireContext(), works)
+            return
+        }
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.download)
             .setMessage(resources.getQuantityString(R.plurals.work_selection_count, works.size, works.size))
@@ -695,7 +719,7 @@ open class PicListFragment : Fragment() {
             }.show()
     }
 
-    private fun bookmarkSelected() {
+    private fun bookmarkSelected(bookmarkAll: Boolean = false) {
         val works = viewModel.selectedWorks()
         if (works.isEmpty()) return
 
@@ -704,6 +728,10 @@ open class PicListFragment : Fragment() {
                 val bookmark = target ?: !work.is_bookmarked
                 if (bookmark != work.is_bookmarked) WorkActions.bookmark(work, target = bookmark)
             }
+        }
+        if (bookmarkAll) {
+            applyBookmarks(true)
+            return
         }
         when {
             works.all { it.is_bookmarked } -> applyBookmarks(false)

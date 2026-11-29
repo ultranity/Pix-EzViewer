@@ -39,11 +39,14 @@ import android.util.Pair
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.appcompat.widget.TooltipCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.chip.Chip
 import com.google.android.material.color.MaterialColors
 import com.perol.asdpl.pixivez.R
+import com.perol.asdpl.pixivez.data.WorkAction
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.entity.BlockTagEntity
 import com.perol.asdpl.pixivez.data.model.AIType
@@ -51,7 +54,7 @@ import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.Tag
 import com.perol.asdpl.pixivez.data.workHighlightColor
 import com.perol.asdpl.pixivez.databinding.ViewPicturexDetailBinding
-import com.perol.asdpl.pixivez.feature.download.FileUtil
+import com.perol.asdpl.pixivez.feature.download.WorkDownloadState
 import com.perol.asdpl.pixivez.feature.search.SearchActivity
 import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
 import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
@@ -60,7 +63,7 @@ import com.perol.asdpl.pixivez.feature.user.UsersFragment
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
 import com.perol.asdpl.pixivez.ui.common.view.loadUserImage
 import kotlinx.coroutines.runBlocking
-import timber.log.Timber
+import com.google.android.material.R as MaterialR
 
 internal class PictureInfoAdapter(
     private val data: Illust,
@@ -68,11 +71,18 @@ internal class PictureInfoAdapter(
     private val onOpenRelated: () -> Unit,
     private val mViewCommentListen: () -> Unit,
     private val mUserPicLongClick: () -> Unit,
-    private val onDownloadAnimation: () -> Unit,
+    private val onDownload: () -> Unit,
+    private val onBookmarkTags: () -> Unit,
 ) : RecyclerView.Adapter<PictureInfoAdapter.DetailViewHolder>() {
     private object FollowChanged
 
     private object DownloadChanged
+
+    private object ActionChanged
+
+    private var fabAction = WorkAction.Bookmark
+    private var bookmarked = data.is_bookmarked
+    private var downloadState: WorkDownloadState? = null
 
     var userFollowed = data.user.is_followed
         set(value) {
@@ -81,7 +91,21 @@ internal class PictureInfoAdapter(
             notifyItemChanged(0, FollowChanged)
         }
 
-    fun refreshDownloadIndicator() = notifyItemChanged(0, DownloadChanged)
+    fun bindFabAction(
+        action: WorkAction,
+        isBookmarked: Boolean,
+    ) {
+        if (fabAction == action && bookmarked == isBookmarked) return
+        fabAction = action
+        bookmarked = isBookmarked
+        notifyItemChanged(0, ActionChanged)
+    }
+
+    fun bindDownloadState(state: WorkDownloadState?) {
+        if (downloadState == state) return
+        downloadState = state
+        notifyItemChanged(0, DownloadChanged)
+    }
 
     override fun getItemCount() = 1
 
@@ -95,7 +119,16 @@ internal class PictureInfoAdapter(
     override fun onBindViewHolder(
         holder: DetailViewHolder,
         position: Int,
-    ) = holder.updateWithPage(mContext, data, userFollowed, mViewCommentListen, mUserPicLongClick)
+    ) = holder.updateWithPage(
+        mContext,
+        data,
+        userFollowed,
+        bookmarked,
+        fabAction,
+        downloadState,
+        mViewCommentListen,
+        mUserPicLongClick,
+    )
 
     override fun onBindViewHolder(
         holder: DetailViewHolder,
@@ -107,20 +140,76 @@ internal class PictureInfoAdapter(
             return
         }
         if (FollowChanged in payloads) holder.bindFollow(userFollowed)
-        if (DownloadChanged in payloads) holder.refreshDownloadIndicator()
+        if (ActionChanged in payloads) holder.bindFabAction(fabAction, bookmarked)
+        if (DownloadChanged in payloads) holder.bindDownloadState(downloadState)
     }
 
     inner class DetailViewHolder(
         private val binding: ViewPicturexDetailBinding,
     ) : RecyclerView.ViewHolder(binding.root) {
-        fun refreshDownloadIndicator() {
+        fun bindDownloadState(state: WorkDownloadState?) {
+            val feedback = state.detailDownloadFeedback()
             val tint =
-                if (FileUtil.isDownloaded(data)) {
-                    mContext.workHighlightColor()
-                } else {
-                    ThemeUtil.getTextColorPrimary(mContext)
+                when (state) {
+                    WorkDownloadState.Done -> mContext.workHighlightColor()
+                    WorkDownloadState.Failed -> MaterialColors.getColor(binding.root, androidx.appcompat.R.attr.colorError)
+                    else -> ThemeUtil.getTextColorPrimary(mContext)
                 }
+            binding.imagebuttonDownload.setIconResource(feedback.iconRes)
             binding.imagebuttonDownload.iconTint = ColorStateList.valueOf(tint)
+            binding.downloadProgress.isIndeterminate = feedback.indeterminate
+            binding.downloadProgress.isVisible = feedback.indeterminate || feedback.progressPercent != null
+            feedback.progressPercent?.let { progress ->
+                binding.downloadProgress.setProgressCompat(progress, true)
+            }
+            val description =
+                feedback.stateDescriptionRes?.let { stringId ->
+                    if (feedback.progressPercent == null) {
+                        mContext.getString(stringId)
+                    } else {
+                        mContext.getString(stringId, feedback.progressPercent)
+                    }
+                }
+            ViewCompat.setStateDescription(
+                binding.imagebuttonDownload,
+                description,
+            )
+        }
+
+        fun bindFabAction(
+            action: WorkAction,
+            bookmarked: Boolean,
+        ) {
+            binding.imagebuttonBookmark.isChecked = bookmarked
+            binding.imagebuttonBookmark.setIconResource(WorkAction.Bookmark.icon(bookmarked))
+            binding.imagebuttonBookmark.iconTint =
+                if (bookmarked) {
+                    null
+                } else {
+                    ColorStateList.valueOf(
+                        MaterialColors.getColor(binding.imagebuttonBookmark, MaterialR.attr.colorOnSurfaceVariant),
+                    )
+                }
+            binding.imagebuttonBookmark.contentDescription =
+                mContext.getString(if (bookmarked) R.string.dislike else R.string.work_bookmark)
+            binding.imagebuttonBookmark.isVisible = action != WorkAction.Bookmark
+            binding.downloadActionContainer.isVisible = action != WorkAction.Download
+            val canOpenBookmarkTags = !bookmarked
+            val tooltip = if (canOpenBookmarkTags) mContext.getString(R.string.bookmark_tags) else null
+            val bookmarkTagsListener =
+                if (canOpenBookmarkTags) {
+                    View.OnLongClickListener {
+                        onBookmarkTags()
+                        true
+                    }
+                } else {
+                    null
+                }
+            listOf(binding.textviewBookmarked, binding.bookmarkedUserNum).forEach { view ->
+                TooltipCompat.setTooltipText(view, tooltip)
+                view.isLongClickable = canOpenBookmarkTags
+                view.setOnLongClickListener(bookmarkTagsListener)
+            }
         }
 
         @SuppressLint("SetTextI18n")
@@ -128,6 +217,9 @@ internal class PictureInfoAdapter(
             mContext: Context,
             illust: Illust,
             userFollowed: Boolean,
+            bookmarked: Boolean,
+            fabAction: WorkAction,
+            downloadState: WorkDownloadState?,
             mViewCommentListen: () -> Unit,
             mUserPicLongClick: () -> Unit,
         ) {
@@ -174,7 +266,6 @@ internal class PictureInfoAdapter(
             }
             binding.textviewCaption.text = Html.fromHtml(illust.caption.ifBlank { "~" })
             Linkify.addLinks(binding.textviewCaption, Linkify.WEB_URLS)
-            Timber.tag("url").d(binding.textviewCaption.urls.toString())
             binding.textviewCaption.movementMethod = LinkMovementMethod.getInstance()
 
             binding.btnViewRelated.setOnClickListener {
@@ -210,6 +301,7 @@ internal class PictureInfoAdapter(
             illust.tags.forEach { tag ->
                 val chip =
                     Chip(mContext).apply {
+                        setEnsureMinTouchTargetSize(false)
                         text = "#${tag.name}"
                         if (!tag.translated_name.isNullOrBlank()) {
                             text = "$text|${tag.translated_name}"
@@ -227,6 +319,11 @@ internal class PictureInfoAdapter(
                     }
                 binding.tagGroup.addView(chip)
             }
+            binding.imagebuttonBookmark.setOnClickListener { WorkActions.toggleBookmark(illust) }
+            binding.imagebuttonBookmark.setOnLongClickListener {
+                WorkActions.bookmark(illust, forcePrivate = true)
+                true
+            }
             binding.imagebuttonShare.setOnClickListener {
                 val textIntent = Intent(Intent.ACTION_SEND)
                 textIntent.type = "text/plain"
@@ -241,29 +338,27 @@ internal class PictureInfoAdapter(
                     ),
                 )
             }
-            refreshDownloadIndicator()
-            if (illust.type == "ugoira") {
-                binding.imagebuttonDownload.setOnClickListener {
-                    onDownloadAnimation()
-                }
-            } else {
-                binding.imagebuttonDownload.setOnClickListener {
-                    WorkActions.download(mContext, illust)
-                }
+            binding.imagebuttonDownload.setOnClickListener { onDownload() }
+            binding.imagebuttonDownload.setOnLongClickListener { showWorkDetails(illust) }
+            binding.textview11.setOnLongClickListener {
+                showWorkDetails(illust)
             }
-            binding.imagebuttonDownload.setOnLongClickListener {
-                MaterialDialogs(mContext).show {
-                    setMessage(illust.toDetailString(false))
-                    setTitle("Detail")
-                    confirmButton()
-                }
-                true
-            }
+            bindFabAction(fabAction, bookmarked)
+            bindDownloadState(downloadState)
         }
 
         fun bindFollow(followed: Boolean) {
             val tint = if (followed) mContext.workHighlightColor() else ThemeUtil.getColorPrimary(mContext)
             binding.imageviewUserPicX.strokeColor = ColorStateList.valueOf(tint)
+        }
+
+        private fun showWorkDetails(illust: Illust): Boolean {
+            MaterialDialogs(mContext).show {
+                setMessage(illust.toDetailString(false))
+                setTitle("Detail")
+                confirmButton()
+            }
+            return true
         }
 
         private fun showBlockTagDialog(

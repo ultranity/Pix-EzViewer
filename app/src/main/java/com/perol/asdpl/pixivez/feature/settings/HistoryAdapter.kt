@@ -33,6 +33,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.perol.asdpl.pixivez.data.entity.HistoryEntity
+import com.perol.asdpl.pixivez.data.workHighlightColor
 import com.perol.asdpl.pixivez.databinding.ViewHistoryItemBinding
 import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
 
@@ -79,7 +80,7 @@ class HistoryAdapter(
             .into(holder.binding.itemImg)
         holder.binding.title.text = item.title
         holder.binding.title.setTextColor(
-            if (item.isUser) ThemeUtil.getColorHighlight(context) else ThemeUtil.getTextColorPrimary(context),
+            if (item.isUser) context.workHighlightColor() else ThemeUtil.getTextColorPrimary(context),
         )
     }
 

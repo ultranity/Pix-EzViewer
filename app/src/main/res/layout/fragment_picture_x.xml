@@ -155,9 +155,28 @@
     </FrameLayout>
 
 
-    <include
-        android:id="@+id/work_action_fab"
-        layout="@layout/view_work_action_fab" />
+    <FrameLayout
+        android:id="@+id/detail_fab_container"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:visibility="gone">
+
+        <include
+            android:id="@+id/work_action_fab"
+            layout="@layout/view_work_action_fab" />
+
+        <com.google.android.material.progressindicator.CircularProgressIndicator
+            android:id="@+id/fab_download_progress"
+            style="@style/Widget.Material3.CircularProgressIndicator"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:visibility="gone"
+            app:indicatorColor="?attr/colorOnPrimaryContainer"
+            app:trackColor="?attr/colorPrimary" />
+    </FrameLayout>
 
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

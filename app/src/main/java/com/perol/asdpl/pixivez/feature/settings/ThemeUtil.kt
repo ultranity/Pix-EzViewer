@@ -108,8 +108,6 @@ object ThemeUtil {
 
     fun getColorPrimary(context: Context) = getAttrColor(context, androidx.appcompat.R.attr.colorPrimary)
 
-    fun getColorHighlight(context: Context) = getAttrColor(context, com.google.android.material.R.attr.colorTertiary)
-
     fun getTextColorPrimary(context: Context) = getAttrColor(context, android.R.attr.textColorPrimary)
 
     fun getTextColorPrimaryInverse(context: Context) = getAttrColor(context, android.R.attr.textColorPrimaryInverse)

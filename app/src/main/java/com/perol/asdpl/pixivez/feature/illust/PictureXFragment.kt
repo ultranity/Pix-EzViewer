@@ -36,6 +36,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
@@ -80,6 +81,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.properties.Delegates
 
@@ -92,6 +94,7 @@ class PictureXFragment : BaseFragment() {
     private val shareWorkAction
         get() = requireActivity().intent.getBooleanExtra(PictureActivity.ARG_SHARE_WORK_ACTION, false)
     private val fab get() = binding.workActionFab.root
+    private val fabAction get() = detailFabAction(appSettings.showQuickAction, appSettings.listTapAction)
 
     private val autoLoadRelated get() = appSettings.loadRelatedIllust
     private lateinit var pictureXViewModel: PictureXViewModel
@@ -115,7 +118,6 @@ class PictureXFragment : BaseFragment() {
         isLoaded = pictureXViewModel.illustDetail.value != null
         super.onResume()
         if (shareWorkAction) fab.transitionName = WORK_ACTION_TRANSITION
-        infoAdapter?.refreshDownloadIndicator()
         pageAdapter?.resumeAnimation()
     }
 
@@ -149,11 +151,12 @@ class PictureXFragment : BaseFragment() {
             binding.blockView.visibility = View.VISIBLE
             binding.recyclerview.visibility = View.GONE
             binding.blockView.bringToFront()
-            fab.isVisible = false
+            binding.detailFabContainer.isVisible = false
+            requireActivity().supportStartPostponedEnterTransition()
         } else {
             binding.blockView.visibility = View.GONE
             binding.recyclerview.visibility = View.VISIBLE
-            fab.isVisible = true
+            binding.detailFabContainer.isVisible = true
         }
         if (!illustBlocked && !illustLoaded) {
             val historyDatabase = HistoryDatabase.getInstance(PxEZApp.instance)
@@ -257,8 +260,14 @@ class PictureXFragment : BaseFragment() {
                 onOpenRelated = pictureXViewModel::getRelated,
                 mViewCommentListen = { CommentDialog.newInstance(illustid).show(childFragmentManager) },
                 mUserPicLongClick = pictureXViewModel::likeUser,
-                onDownloadAnimation = pages::downloadAnimation,
-            )
+                onDownload = ::download,
+                onBookmarkTags = {
+                    TagsBookMarkDialog().show(childFragmentManager, TagsBookMarkDialog.TAG)
+                },
+            ).apply {
+                bindFabAction(fabAction, pictureXViewModel.likeIllust.value)
+                bindDownloadState(WorkDownloadStates.states.value[illustid])
+            }
         val related = PictureRelatedAdapter(requireContext(), pictureXViewModel::onLoadMoreRelated)
         pageAdapter = pages
         infoAdapter = info
@@ -307,65 +316,95 @@ class PictureXFragment : BaseFragment() {
 
     var hasMoved = false
 
+    private fun download() {
+        val work = pictureXViewModel.illustDetail.value ?: return
+        if (work.type == "ugoira") {
+            pageAdapter?.downloadAnimation()
+        } else {
+            WorkActions.download(requireContext(), work)
+        }
+    }
+
+    private fun toggleBookmark() {
+        pictureXViewModel.illustDetail.value?.let(WorkActions::toggleBookmark)
+    }
+
+    private fun bookmarkPrivately() {
+        pictureXViewModel.illustDetail.value?.let { WorkActions.bookmark(it, forcePrivate = true) }
+    }
+
     private fun initView() {
         val renderer = WorkActionFab(fab)
         val bookmarkTint = requireContext().workBookmarkColor()
         val highlightTint = requireContext().workHighlightColor()
+        val menu =
+            WorkActionFabMenu(
+                fab,
+                binding.frameLayout,
+                listOf(WorkAction.Bookmark),
+                viewLifecycleOwner,
+                requireActivity().onBackPressedDispatcher,
+                onPrivateBookmark = ::bookmarkPrivately,
+            ) { toggleBookmark() }
 
         fun renderFab(
             action: WorkAction,
             bookmarked: Boolean,
-            downloaded: Boolean,
+            state: WorkDownloadState?,
         ) {
+            val download = if (action == WorkAction.Download) state.detailDownloadFeedback() else null
             renderer.render(
                 action,
                 bookmarked,
+                download?.iconRes ?: action.icon(bookmarked),
                 bookmarkTint,
-                downloaded,
+                state == WorkDownloadState.Done,
                 highlightTint,
             )
+            renderFabDownloadFeedback(download)
             fab.contentDescription =
                 getString(if (action == WorkAction.Bookmark && bookmarked) R.string.dislike else action.actionLabel)
+            val longAction = if (action == WorkAction.Download) R.string.work_action_dialog else R.string.bookmark_private
+            ViewCompat.replaceAccessibilityAction(fab, AccessibilityActionCompat.ACTION_LONG_CLICK, getString(longAction)) { _, _ ->
+                fab.performLongClick()
+            }
         }
-        val initialWork = pictureXViewModel.illustDetail.value
-        renderFab(
-            detailFabAction(appSettings.showQuickAction, appSettings.listTapAction),
-            pictureXViewModel.likeIllust.value,
-            initialWork?.let { WorkDownloadStates.states.value[it.id] == WorkDownloadState.Done } ?: false,
-        )
-        if (shareWorkAction) fab.isVisible = true
+        renderFab(fabAction, pictureXViewModel.likeIllust.value, WorkDownloadStates.states.value[illustid])
+        fab.isVisible = true
+        binding.detailFabContainer.isVisible = shareWorkAction
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(
                     appSettings.showQuickActionState,
                     appSettings.listTapActionState,
                     pictureXViewModel.likeIllust,
-                    WorkDownloadStates.states,
-                    pictureXViewModel.illustDetail,
-                ) { enabled, action, bookmarked, states, work ->
-                    Triple(
-                        detailFabAction(enabled, action),
-                        bookmarked,
-                        work?.let { states[it.id] == WorkDownloadState.Done } ?: false,
-                    )
-                }.distinctUntilChanged().collect { (action, bookmarked, downloaded) -> renderFab(action, bookmarked, downloaded) }
+                    WorkDownloadStates.states.map { it[illustid] }.distinctUntilChanged(),
+                ) { enabled, tapAction, bookmarked, state ->
+                    Triple(detailFabAction(enabled, tapAction), bookmarked, state)
+                }.collect { (action, bookmarked, state) ->
+                    if (action != WorkAction.Download) menu.dismiss()
+                    menu.renderBookmark(bookmarked)
+                    renderFab(action, bookmarked, state)
+                    infoAdapter?.bindFabAction(action, bookmarked)
+                    infoAdapter?.bindDownloadState(state)
+                }
             }
         }
 
         fab.setOnClickListener {
-            val work = pictureXViewModel.illustDetail.value ?: return@setOnClickListener
-            if (detailFabAction(appSettings.showQuickAction, appSettings.listTapAction) == WorkAction.Download) {
-                WorkActions.download(requireContext(), work)
+            if (fabAction == WorkAction.Download) {
+                download()
             } else {
-                WorkActions.toggleBookmark(work)
+                toggleBookmark()
             }
         }
         fab.setOnLongClickListener {
-            if (pictureXViewModel.illustDetail.value == null || pictureXViewModel.likeIllust.value) {
-                return@setOnLongClickListener true
+            if (pictureXViewModel.illustDetail.value == null) return@setOnLongClickListener false
+            if (fabAction == WorkAction.Download) {
+                menu.toggle(bookmarked = pictureXViewModel.likeIllust.value)
+            } else {
+                bookmarkPrivately()
             }
-            val tagsBookMarkDialog = TagsBookMarkDialog()
-            tagsBookMarkDialog.show(childFragmentManager, TagsBookMarkDialog.TAG)
             true
         }
         binding.imageButton.setOnClickListener {
@@ -419,12 +458,22 @@ class PictureXFragment : BaseFragment() {
                 setNeutralButton("Just Show IT") { _, _ ->
                     binding.blockView.visibility = View.GONE
                     binding.recyclerview.visibility = View.VISIBLE
-                    fab.isVisible = true
+                    binding.detailFabContainer.isVisible = true
                 }
                 cancelButton()
             }
             true
         }
+    }
+
+    private fun renderFabDownloadFeedback(feedback: DetailDownloadFeedback?) {
+        val indicator = binding.fabDownloadProgress
+        val indeterminate = feedback?.indeterminate == true
+        val progress = feedback?.progressPercent
+        indicator.isIndeterminate = indeterminate
+        progress?.let { indicator.setProgressCompat(it, indicator.isVisible) }
+        indicator.isVisible = indeterminate || progress != null
+        ViewCompat.setStateDescription(fab, feedback?.stateDescriptionRes?.let { getString(it, progress) })
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -455,10 +504,9 @@ class PictureXFragment : BaseFragment() {
     ) {
         super.onViewCreated(view, savedInstanceState)
         val list = binding.recyclerview
-        val initialTop = list.paddingTop
         val initialBottom = list.paddingBottom
         val bottomControls =
-            listOf(fab, binding.constraintLayoutFold).associateWith {
+            listOf(binding.detailFabContainer, binding.constraintLayoutFold).associateWith {
                 (it.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
             }
         list.clipToPadding = false
@@ -467,7 +515,8 @@ class PictureXFragment : BaseFragment() {
                 insets.getInsets(
                     WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
                 )
-            list.updatePadding(top = initialTop + safe.top, bottom = initialBottom + safe.bottom)
+            // The activity applies the top inset only when the detail status bar setting is on.
+            list.updatePadding(bottom = initialBottom + safe.bottom)
             bottomControls.forEach { (control, margin) ->
                 val safeMargin = margin + safe.bottom
                 if ((control.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin != safeMargin) {

@@ -27,7 +27,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:layout_toEndOf="@id/imageview_user_picX"
-            android:textAppearance="?attr/textAppearanceTitleLarge"
+            android:textAppearance="?attr/textAppearanceTitleMedium"
             tools:text="{illust.title}"
             android:transitionName="title"
             android:textIsSelectable="true" />
@@ -190,25 +190,57 @@
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
             app:icon="@drawable/ic_action_share"
-            app:layout_constraintEnd_toStartOf="@+id/imagebutton_download"
+            app:layout_constraintEnd_toStartOf="@+id/imagebutton_bookmark"
             app:layout_constraintBottom_toBottomOf="parent"
             android:contentDescription="@string/share" />
+
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/imagebutton_download"
+            android:id="@+id/imagebutton_bookmark"
             style="?attr/materialIconButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
-            app:icon="@drawable/ic_action_download"
+            android:checkable="true"
+            android:contentDescription="@string/work_bookmark"
+            android:hapticFeedbackEnabled="true"
+            app:icon="@drawable/ic_action_hearts"
+            app:toggleCheckedStateOnClick="false"
+            app:layout_constraintEnd_toStartOf="@+id/download_action_container"
+            app:layout_constraintBottom_toBottomOf="parent" />
+
+        <FrameLayout
+            android:id="@+id/download_action_container"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
             app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintBottom_toBottomOf="parent"
-            android:contentDescription="@string/download" />
+            app:layout_constraintBottom_toBottomOf="parent">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/imagebutton_download"
+                style="?attr/materialIconButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/download"
+                app:icon="@drawable/ic_action_download" />
+
+            <com.google.android.material.progressindicator.CircularProgressIndicator
+                android:id="@+id/download_progress"
+                style="@style/Widget.Material3.CircularProgressIndicator.Small"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:visibility="gone"
+                app:indicatorColor="?attr/colorPrimary"
+                app:trackColor="?attr/colorSurfaceVariant" />
+        </FrameLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
 
     <com.google.android.material.chip.ChipGroup
         android:id="@+id/tag_group"
-        app:chipSpacingHorizontal="4dp"
-        app:chipSpacingVertical="4dp"
+        app:chipSpacingHorizontal="1dp"
+        app:chipSpacingVertical="1dp"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_margin="4dp" />

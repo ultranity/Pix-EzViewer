@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="work_action_undo">元に戻す</string>
     <string name="work_action_failed">操作に失敗しました</string>
     <plurals name="work_action_downloaded">
         <item quantity="other">%d 件の作品をダウンロードに追加しました</item>

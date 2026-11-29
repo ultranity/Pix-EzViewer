@@ -413,7 +413,7 @@
     <string name="search_history_all">全部 %1$d</string>
     <string name="search_clear_all">全部清除</string>
     <string name="search_history_cleared">已清除搜索历史</string>
-    <string name="search_undo">撤销</string>
+    <string name="undo">撤销</string>
     <string name="search_delete_history_entry">删除“%1$s”</string>
     <string name="search_open">打开</string>
     <string name="search_open_work">打开作品 #%1$s</string>

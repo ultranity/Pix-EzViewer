@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="work_action_undo">Undo</string>
     <string name="work_action_failed">Action failed</string>
     <plurals name="work_action_downloaded">
         <item quantity="one">Added to downloads</item>

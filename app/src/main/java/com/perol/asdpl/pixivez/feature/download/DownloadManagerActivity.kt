@@ -368,7 +368,7 @@ class DownloadManagerActivity : RinkActivity() {
         val snackbar = Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG)
         undoSnackbar = snackbar
         snackbar
-            .setAction(R.string.download_undo) { removals.undo(tasks) }
+            .setAction(R.string.undo) { removals.undo(tasks) }
             .addCallback(
                 object : Snackbar.Callback() {
                     override fun onDismissed(

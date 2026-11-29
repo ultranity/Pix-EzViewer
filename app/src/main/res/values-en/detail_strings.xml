@@ -1,6 +1,5 @@
 <resources>
     <string name="detail_back">Back</string>
-    <string name="detail_more">More actions</string>
     <string name="detail_comments">Comments</string>
     <string name="detail_load_more">Load more</string>
     <string name="detail_views">%1$s views</string>
@@ -16,4 +15,7 @@
     <string name="detail_author_time">%1$s · %2$s</string>
     <string name="detail_date_size">%1$s · %2$d × %3$d</string>
     <string name="detail_comments_count">%1$s (%2$s)</string>
+    <string name="detail_followed">Following %1$s</string>
+    <string name="detail_unfollowed">Unfollowed %1$s</string>
+    <string name="detail_link_copied">Link copied</string>
 </resources>

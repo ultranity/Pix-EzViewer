@@ -34,7 +34,6 @@
     <string name="card_style_state_following">フォロー中</string>
     <string name="card_style_state_downloaded">保存済み</string>
     <string name="card_style_highlight_states">フォロー中・保存済み</string>
-    <string name="card_style_undo">元に戻す</string>
     <string name="card_style_dock_text">テキスト欄内</string>
     <string-array name="card_style_anchor_positions">
         <item>左上</item>

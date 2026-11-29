@@ -13,6 +13,7 @@ import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.GridLayoutManager
 import com.google.android.material.chip.Chip
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.snackbar.Snackbar
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.sharedElementOptions
 import com.perol.asdpl.pixivez.data.appSettings
@@ -32,6 +33,7 @@ import com.perol.asdpl.pixivez.ui.common.paging.PagerState
 import com.perol.asdpl.pixivez.ui.common.paging.SingleViewAdapter
 import com.perol.asdpl.pixivez.ui.common.paging.loadMoreNearEnd
 import com.perol.asdpl.pixivez.ui.common.view.loadUserImage
+import com.perol.asdpl.pixivez.util.ClipBoardUtil
 import com.perol.asdpl.pixivez.util.UtilFunc.firstCommonTags
 import java.text.NumberFormat
 import kotlin.time.ExperimentalTime
@@ -109,13 +111,28 @@ internal class PictureInfoSheet(
             authorImage.setOnClickListener { openAuthor() }
             authorName.setOnClickListener { openAuthor() }
             authorImage.setOnLongClickListener {
+                val wasFollowing = model.followUser.value
+                val wasPrivate = model.privateFollow.value
                 model.likeUser()
+                Snackbar
+                    .make(
+                        binding.root,
+                        context.getString(if (wasFollowing) R.string.detail_unfollowed else R.string.detail_followed, work.user.name),
+                        Snackbar.LENGTH_LONG,
+                    ).setAction(R.string.undo) {
+                        if (wasFollowing) model.setFollowPrivacy(wasPrivate) else model.unfollowUser()
+                    }.show()
                 true
             }
             follow.setOnClickListener { model.likeUser() }
             share.setOnClickListener {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, work.detailLink)
                 context.startActivity(Intent.createChooser(send, context.getString(R.string.share)))
+            }
+            share.setOnLongClickListener {
+                ClipBoardUtil.putTextIntoClipboard(context, work.detailLink, showHint = false)
+                Snackbar.make(binding.root, R.string.detail_link_copied, Snackbar.LENGTH_SHORT).show()
+                true
             }
             follow.setOnLongClickListener {
                 val options =

@@ -106,7 +106,7 @@ internal class WorkActionUndo(
             Snackbar
                 .make(viewport, message, Snackbar.LENGTH_LONG)
                 .setAnchorView(anchor)
-                .setAction(R.string.work_action_undo) {
+                .setAction(R.string.undo) {
                     PxEZApp.instance.applicationScope.launch { mutations.withLock { action.undo() } }
                 }.also {
                     it.setAnchorViewLayoutListenerEnabled(true)

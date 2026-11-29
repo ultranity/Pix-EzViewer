@@ -22,7 +22,6 @@
     <string name="download_again">Download again</string>
     <string name="download_details">Details</string>
     <string name="download_remove_task">Remove task</string>
-    <string name="download_undo">Undo</string>
     <string name="download_log_url">URL</string>
     <string name="download_log_filename">File name</string>
     <string name="download_log_full_info">Full details</string>

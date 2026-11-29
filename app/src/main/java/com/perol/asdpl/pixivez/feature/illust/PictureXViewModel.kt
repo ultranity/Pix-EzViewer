@@ -280,13 +280,14 @@ class PictureXViewModel : BaseViewModel() {
     }
 
     fun likeUser() {
-        val user = illust.user
         if (_followUser.value) {
-            InteractionUtil.unfollow(user)
+            unfollowUser()
         } else {
             setFollowPrivacy(privateFollow = false)
         }
     }
+
+    fun unfollowUser() = InteractionUtil.unfollow(illust.user)
 
     fun setFollowPrivacy(privateFollow: Boolean) {
         InteractionUtil.follow(illust.user, privateFollow) {

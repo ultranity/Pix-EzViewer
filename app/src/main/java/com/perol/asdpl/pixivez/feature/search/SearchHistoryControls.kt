@@ -83,7 +83,7 @@ internal class SearchHistoryControls(
                     Snackbar
                         .make(binding.root, R.string.search_history_cleared, Snackbar.LENGTH_LONG)
                         .setAnchorView(binding.searchBar)
-                        .setAction(R.string.search_undo) {
+                        .setAction(R.string.undo) {
                             activity.lifecycleScope.launch { dao.restore(snapshot) }
                         }.also { it.show() }
             }

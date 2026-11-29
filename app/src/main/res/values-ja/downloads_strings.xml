@@ -22,7 +22,6 @@
     <string name="download_again">もう一度ダウンロード</string>
     <string name="download_details">詳細</string>
     <string name="download_remove_task">タスクを取り除く</string>
-    <string name="download_undo">元に戻す</string>
     <string name="download_log_url">URL</string>
     <string name="download_log_filename">ファイル名</string>
     <string name="download_log_full_info">すべての情報</string>

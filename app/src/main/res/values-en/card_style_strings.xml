@@ -34,7 +34,6 @@
     <string name="card_style_state_following">Following</string>
     <string name="card_style_state_downloaded">Downloaded</string>
     <string name="card_style_highlight_states">Following · Downloaded</string>
-    <string name="card_style_undo">Undo</string>
     <string name="card_style_dock_text">In text bar</string>
     <string-array name="card_style_anchor_positions">
         <item>Top left</item>

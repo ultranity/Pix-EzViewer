@@ -34,7 +34,6 @@
     <string name="card_style_state_following">已关注</string>
     <string name="card_style_state_downloaded">已下载</string>
     <string name="card_style_highlight_states">已关注 · 已下载</string>
-    <string name="card_style_undo">撤销</string>
     <string name="card_style_dock_text">信息栏</string>
     <string-array name="card_style_anchor_positions">
         <item>左上</item>

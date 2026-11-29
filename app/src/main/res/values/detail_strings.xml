@@ -1,6 +1,5 @@
 <resources>
     <string name="detail_back">返回</string>
-    <string name="detail_more">更多操作</string>
     <string name="detail_comments">评论</string>
     <string name="detail_load_more">加载更多</string>
     <string name="detail_views">%1$s 次浏览</string>
@@ -17,4 +16,7 @@
     <string name="detail_comments_count">%1$s (%2$s)</string>
     <string name="detail_follow_privacy_failed">无法获取关注的隐私状态</string>
     <string name="detail_no_related">暂无相关作品</string>
+    <string name="detail_followed">已关注 %1$s</string>
+    <string name="detail_unfollowed">已取消关注 %1$s</string>
+    <string name="detail_link_copied">已复制链接</string>
 </resources>

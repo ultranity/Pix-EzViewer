@@ -376,7 +376,7 @@
     <string name="search_history_all">すべて %1$d 件</string>
     <string name="search_clear_all">すべて削除</string>
     <string name="search_history_cleared">検索履歴を削除しました</string>
-    <string name="search_undo">元に戻す</string>
+    <string name="undo">元に戻す</string>
     <string name="search_delete_history_entry">「%1$s」を削除</string>
     <string name="search_open">開く</string>
     <string name="search_open_work">作品 #%1$s を開く</string>
@@ -391,4 +391,5 @@
     <string name="search_clipboard_work">作品 #%1$d</string>
     <string name="search_clipboard_artist">作者 #%1$d</string>
     <string name="search_clipboard_novel">小説 #%1$d</string>
+    <string name="copy_link">リンクをコピー</string>
 </resources>

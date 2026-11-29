@@ -22,7 +22,6 @@
     <string name="download_again">重新下载</string>
     <string name="download_details">详细信息</string>
     <string name="download_remove_task">移除任务</string>
-    <string name="download_undo">撤销</string>
     <string name="download_log_url">网址</string>
     <string name="download_log_filename">文件名</string>
     <string name="download_log_full_info">完整信息</string>

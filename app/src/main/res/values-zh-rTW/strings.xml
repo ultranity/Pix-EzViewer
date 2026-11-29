@@ -376,7 +376,7 @@
     <string name="search_history_all">全部 %1$d</string>
     <string name="search_clear_all">全部清除</string>
     <string name="search_history_cleared">已清除搜尋記錄</string>
-    <string name="search_undo">復原</string>
+    <string name="undo">復原</string>
     <string name="search_delete_history_entry">刪除「%1$s」</string>
     <string name="search_open">開啟</string>
     <string name="search_open_work">開啟作品 #%1$s</string>
@@ -391,4 +391,5 @@
     <string name="search_clipboard_work">作品 #%1$d</string>
     <string name="search_clipboard_artist">繪師 #%1$d</string>
     <string name="search_clipboard_novel">小說 #%1$d</string>
+    <string name="copy_link">複製連結</string>
 </resources>

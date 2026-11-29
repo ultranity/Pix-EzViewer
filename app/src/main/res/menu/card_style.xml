@@ -4,6 +4,6 @@
     <item
         android:id="@+id/undo_card_style"
         android:icon="@drawable/ic_card_style_undo"
-        android:title="@string/card_style_undo"
+        android:title="@string/undo"
         app:showAsAction="always" />
 </menu>

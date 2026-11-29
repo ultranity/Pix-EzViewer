@@ -104,20 +104,6 @@
                 app:chipStrokeWidth="0dp"
                 app:ensureMinTouchTargetSize="false" />
 
-            <Space
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/detail_more"
-                style="@style/Widget.Material3Expressive.Button.IconButton.Filled"
-                android:layout_width="?attr/minTouchTargetSize"
-                android:layout_height="?attr/minTouchTargetSize"
-                android:contentDescription="@string/detail_more"
-                app:icon="@drawable/ic_detail_more"
-                app:iconTint="?attr/colorOnSurface"
-                android:enabled="false" />
         </LinearLayout>
 
     </FrameLayout>
@@ -143,13 +129,11 @@
         android:clipChildren="false"
         android:clipToPadding="false">
 
-        <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+        <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/work_action_fab"
-            style="@style/Widget.Material3Expressive.ExtendedFloatingActionButton.Small"
+            style="@style/Widget.Material3Expressive.FloatingActionButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            app:iconGravity="textStart"
-            app:behavior_autoShrink="false"
             app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.PixEz.Circle" />
 
         <com.google.android.material.progressindicator.CircularProgressIndicator

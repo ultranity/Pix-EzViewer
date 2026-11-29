@@ -70,7 +70,7 @@
             app:key="needactionbar"
             app:title="@string/detail_action_bar" />
         <SwitchPreferenceCompat
-            app:defaultValue="false"
+            app:defaultValue="true"
             app:key="auto_load_related_works"
             app:title="@string/detail_auto_load_related" />
     </PreferenceCategory>

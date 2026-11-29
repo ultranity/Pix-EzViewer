@@ -378,7 +378,7 @@
     <string name="search_history_all">All %1$d</string>
     <string name="search_clear_all">Clear all</string>
     <string name="search_history_cleared">Search history cleared</string>
-    <string name="search_undo">Undo</string>
+    <string name="undo">Undo</string>
     <string name="search_delete_history_entry">Delete “%1$s”</string>
     <string name="search_open">Open</string>
     <string name="search_open_work">Open work #%1$s</string>
@@ -393,4 +393,5 @@
     <string name="search_clipboard_work">Work #%1$d</string>
     <string name="search_clipboard_artist">Artist #%1$d</string>
     <string name="search_clipboard_novel">Novel #%1$d</string>
+    <string name="copy_link">Copy link</string>
 </resources>

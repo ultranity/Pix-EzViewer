@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="zh">
-    <string name="work_action_undo">撤销</string>
     <string name="work_action_failed">操作失败</string>
     <plurals name="work_action_downloaded">
         <item quantity="other">已将 %d 件作品加入下载队列</item>

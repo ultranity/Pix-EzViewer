@@ -34,7 +34,6 @@
     <string name="card_style_state_following">已追蹤</string>
     <string name="card_style_state_downloaded">已下載</string>
     <string name="card_style_highlight_states">已追蹤 · 已下載</string>
-    <string name="card_style_undo">復原</string>
     <string name="card_style_dock_text">資訊列內</string>
     <string-array name="card_style_anchor_positions">
         <item>左上</item>

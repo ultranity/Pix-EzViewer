@@ -82,13 +82,11 @@ internal class DetailSheetLayout(
             info.sheetRows.updatePadding(top = margin)
         }
         binding.detailBack.isVisible = showToolbar
-        binding.detailMore.isVisible = showToolbar
         val controlsColor =
             ColorStateList.valueOf(
                 ColorUtils.setAlphaComponent(MaterialColors.getColor(binding.root, MaterialR.attr.colorSurfaceContainerHigh), 184),
             )
         binding.detailBack.backgroundTintList = controlsColor
-        binding.detailMore.backgroundTintList = controlsColor
         binding.pageCounter.chipBackgroundColor = controlsColor
         val statusColor = MaterialColors.getColor(binding.root, MaterialR.attr.colorSurface)
         binding.statusScrim.background =
@@ -96,10 +94,10 @@ internal class DetailSheetLayout(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(ColorUtils.setAlphaComponent(statusColor, 222), ColorUtils.setAlphaComponent(statusColor, 184)),
             )
-        fab.setAnimationEnabled(context.systemAnimationsEnabled())
+        val fabSize = context.resources.getDimensionPixelSize(MaterialR.dimen.design_fab_size_normal)
         info.primaryActionSlot.updateLayoutParams<ViewGroup.LayoutParams> {
-            width = fab.collapsedSize
-            height = fab.collapsedSize
+            width = fabSize
+            height = fabSize
         }
         behavior?.apply {
             // Keep the page and its counter accessible with the standard sheet.
@@ -225,7 +223,6 @@ internal class DetailSheetLayout(
         controls.importantForAccessibility =
             if (hide) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
         binding.detailBack.isClickable = !hide
-        binding.detailMore.isClickable = !hide
         if (context.systemAnimationsEnabled()) {
             if (!hide) controls.isVisible = true
             fade.animateToFinalPosition(if (hide) 0f else 1f)

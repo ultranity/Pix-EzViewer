@@ -30,7 +30,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.appcompat.widget.PopupMenu
 import androidx.core.os.BundleCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
@@ -43,6 +42,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.app.PxEZApp
@@ -61,7 +61,6 @@ import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
 import com.perol.asdpl.pixivez.ui.common.FragmentActivity
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
 import com.perol.asdpl.pixivez.ui.common.view.BounceEdgeEffectFactory
-import com.perol.asdpl.pixivez.util.ClipBoardUtil
 import com.perol.asdpl.pixivez.util.Event
 import com.perol.asdpl.pixivez.util.FlowEventBus
 import com.perol.asdpl.pixivez.util.UtilFunc.firstCommonTags
@@ -147,24 +146,6 @@ class PictureXFragment : BaseFragment() {
         )
 
         binding.detailBack.setOnClickListener { pictureActivity.finishAfterTransition() }
-        binding.detailMore.setOnClickListener { anchor ->
-            val work = model.illustDetail.value ?: return@setOnClickListener
-            PopupMenu(requireContext(), anchor).apply {
-                menu.add(R.string.copy_link).setOnMenuItemClickListener {
-                    ClipBoardUtil.putTextIntoClipboard(requireContext(), work.detailLink)
-                    true
-                }
-                menu.add(R.string.work_detail).setOnMenuItemClickListener {
-                    MaterialDialogs(requireContext()).show {
-                        setTitle(R.string.work_detail)
-                        setMessage(work.toDetailString(showCaption = false))
-                        confirmButton()
-                    }
-                    true
-                }
-                show()
-            }
-        }
         binding.jumpButton.setOnClickListener { FragmentActivity.start(requireContext(), "Block") }
         binding.jumpButton.setOnLongClickListener {
             val work = model.illustDetail.value ?: return@setOnLongClickListener false
@@ -186,7 +167,6 @@ class PictureXFragment : BaseFragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
                     model.illustDetail.filterNotNull().collect {
-                        binding.detailMore.isEnabled = true
                         checkBlockThenShow(it)
                     }
                 }
@@ -302,7 +282,6 @@ class PictureXFragment : BaseFragment() {
             renderAction(binding.infoSheet.secondaryAction, binding.infoSheet.secondaryProgress, secondaryAction, bookmarked, download)
         }
         render(model.likeIllust.value, WorkDownloadStates.states.value[illustId])
-        binding.workActionFab.isExtended = false
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(
@@ -315,7 +294,7 @@ class PictureXFragment : BaseFragment() {
     }
 
     private fun bindAction(
-        button: MaterialButton,
+        button: View,
         action: WorkAction,
     ) {
         button.setOnClickListener {
@@ -342,7 +321,7 @@ class PictureXFragment : BaseFragment() {
     }
 
     private fun renderAction(
-        button: MaterialButton,
+        button: View,
         indicator: CircularProgressIndicator,
         action: WorkAction,
         bookmarked: Boolean,
@@ -359,8 +338,17 @@ class PictureXFragment : BaseFragment() {
                 primary -> MaterialColors.getColor(button, MaterialR.attr.colorOnPrimaryContainer)
                 else -> MaterialColors.getColor(button, MaterialR.attr.colorOnSurfaceVariant)
             }
-        button.setIconResource(download?.iconRes ?: action.icon(bookmarked))
-        button.iconTint = ColorStateList.valueOf(tint)
+        val icon = download?.iconRes ?: action.icon(bookmarked)
+        when (button) {
+            is FloatingActionButton -> {
+                button.setImageResource(icon)
+                button.imageTintList = ColorStateList.valueOf(tint)
+            }
+            is MaterialButton -> {
+                button.setIconResource(icon)
+                button.iconTint = ColorStateList.valueOf(tint)
+            }
+        }
         button.contentDescription = getString(if (action == WorkAction.Bookmark && bookmarked) R.string.dislike else action.actionLabel)
         val indeterminate = download?.indeterminate == true
         if (indicator.isIndeterminate != indeterminate) {

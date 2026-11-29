@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pix-EzViewer · 搜索页交互稿</title>
+<style>
+  :root {
+    --primary: #45599a; --on-primary: #fff; --primary-container: #dce1ff; --on-primary-container: #001550;
+    --secondary-container: #dee1f9; --on-secondary-container: #171b2c;
+    --surface: #faf8ff; --surface-c-low: #f4f3fa; --surface-c: #eeedf4; --surface-c-high: #e8e7ef; --surface-c-highest: #e3e1e9;
+    --on-surface: #1a1b21; --on-surface-variant: #45464f; --outline: #757780; --outline-variant: #c5c6d0;
+    --spring: cubic-bezier(.25,1.1,.35,1); --spring-fast: cubic-bezier(.3,1.25,.4,1);
+    font-family: "Google Sans", "Roboto", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: #e9e9ef; color: var(--on-surface); display: flex; gap: 32px; justify-content: center; align-items: flex-start; padding: 28px; min-height: 100vh; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  svg { width: 24px; height: 24px; fill: currentColor; display: block; flex: none; }
+  .notes { width: 400px; max-height: calc(100vh - 56px); overflow: auto; position: sticky; top: 28px; }
+  .notes h1 { font-size: 20px; margin: 0 0 4px; }
+  .notes .sub { color: var(--on-surface-variant); font-size: 13px; margin-bottom: 16px; }
+  .card-note { background: var(--surface); border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; font-size: 13.5px; line-height: 1.6; }
+  .card-note h2 { font-size: 15px; margin: 0 0 6px; }
+  .card-note ul { margin: 4px 0 0; padding-left: 18px; } .card-note li { margin: 2px 0; }
+  .card-note .q { border-top: 1px solid var(--outline-variant); margin-top: 10px; padding-top: 8px; }
+  .card-note .q b { color: var(--primary); }
+  .opt { display: flex; gap: 6px; margin: 6px 0 2px; flex-wrap: wrap; }
+  .opt button { font-size: 12.5px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--outline-variant); }
+  .opt button.on { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+  .try button { font-size: 12.5px; padding: 5px 10px; border-radius: 8px; background: var(--surface-c-high); margin: 3px 4px 0 0; }
+
+  .phone { width: 390px; height: 844px; border-radius: 44px; background: #111; padding: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.25); flex: none; }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 34px; overflow: hidden; background: var(--surface); user-select: none; }
+  .status { position: absolute; top: 0; left: 0; right: 0; height: 36px; display: flex; justify-content: space-between; align-items: center; padding: 0 26px; font-size: 13px; font-weight: 600; z-index: 50; pointer-events: none; }
+
+  /* home */
+  .home { position: absolute; inset: 0; padding: 40px 6px 0; overflow: hidden; }
+  .tabs { display: flex; justify-content: center; gap: 48px; height: 40px; align-items: center; font-size: 14px; font-weight: 600; color: var(--on-surface-variant); }
+  .tabs .on { color: var(--primary); }
+  .grid { columns: 2; column-gap: 6px; margin-top: 8px; }
+  .grid div { break-inside: avoid; margin-bottom: 6px; border-radius: 16px; }
+  .bottombar { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; padding-bottom: 14px; background: var(--surface-c); display: flex; align-items: center; justify-content: space-around; z-index: 10; }
+  .bottombar > * { transition: opacity .2s, transform .35s var(--spring); }
+  .searching .bottombar > .fade { opacity: 0; transform: translateY(10px); }
+  .nav { width: 64px; height: 32px; border-radius: 16px; display: grid; place-items: center; color: var(--on-surface-variant); }
+  .nav.on { background: var(--secondary-container); color: var(--on-secondary-container); }
+  .iconbtn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--on-surface-variant); }
+  #searchBtn { visibility: visible; }
+  .searching #searchBtn { visibility: hidden; }
+
+  /* search page */
+  .page { position: absolute; inset: 0; background: var(--surface); opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 20; }
+  .searching .page { opacity: 1; pointer-events: auto; }
+  .page .scroll { position: absolute; left: 0; right: 0; top: 36px; overflow-y: auto; padding: 8px 16px 12px; display: flex; flex-direction: column; scrollbar-width: none; transition: bottom .35s var(--spring); }
+  .page .scroll::-webkit-scrollbar { display: none; }
+  .page.near .scroll { flex-direction: column-reverse; }
+  .page.near .idle { display: flex; flex-direction: column-reverse; }
+  .page.near.typing .idle { display: none; }
+  .sec h3 { font-size: 14px; font-weight: 600; margin: 14px 0 8px; display: flex; align-items: center; }
+  .sec h3 span { flex: 1; }
+  .sec h3 button { color: var(--primary); font-size: 13px; font-weight: 600; padding: 4px 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--outline-variant); display: inline-flex; align-items: center; gap: 6px; font-size: 13px; background: var(--surface); }
+  .chip .x { display: none; width: 18px; height: 18px; } .chip.del .x { display: block; } .chip.del { border-color: var(--primary); }
+  .trend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .trend div { aspect-ratio: 1; border-radius: 12px; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 6px; color: #fff; font-size: 12.5px; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+  .trend div::before { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 45%, rgba(0,0,0,.45)); }
+  .trend div span { position: relative; } .trend div small { position: relative; font-weight: 400; opacity: .9; font-size: 11px; }
+
+  .sugg { display: none; flex-direction: column; }
+  .typing .sugg { display: flex; } .typing .idle { display: none; }
+  .page.near .sugg { flex-direction: column-reverse; }
+  .row { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 0 4px; border-radius: 12px; cursor: pointer; }
+  .row:active { background: var(--surface-c); }
+  .row .ic { width: 40px; height: 40px; border-radius: 50%; background: var(--surface-c-high); display: grid; place-items: center; color: var(--on-surface-variant); flex: none; }
+  .row.id .ic { background: var(--primary-container); color: var(--on-primary-container); }
+  .row .t { flex: 1; min-width: 0; font-size: 15px; } .row .t small { display: block; color: var(--on-surface-variant); font-size: 12.5px; }
+  .row .t b { font-weight: 600; }
+  .row .fill { color: var(--on-surface-variant); }
+  .clip { margin-top: 10px; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: var(--secondary-container); font-size: 13.5px; }
+  .clip span { flex: 1; } .clip button { color: var(--primary); font-weight: 600; }
+
+  /* the morphing search bar */
+  .bar { position: absolute; z-index: 30; display: flex; align-items: center; gap: 4px; background: var(--surface-c-highest); color: var(--on-surface-variant); overflow: hidden;
+         transition: left .38s var(--spring), width .38s var(--spring), bottom .38s var(--spring), height .38s var(--spring), border-radius .38s var(--spring-fast), background .2s; }
+  .bar .lead, .bar .trail { opacity: 0; transition: opacity .2s .12s; }
+  .bar > * { pointer-events: none; } .searching .bar > * { pointer-events: auto; }
+  .bar { cursor: pointer; } .searching .bar { cursor: auto; }
+  .bar input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 16px; color: var(--on-surface); outline: none; opacity: 0; transition: opacity .2s .12s; }
+  .searching .bar .lead, .searching .bar .trail, .searching .bar input { opacity: 1; }
+  .bar .icon { width: 44px; height: 44px; display: grid; place-items: center; flex: none; }
+  .bar .morphicon { pointer-events: none !important; position: absolute; transition: left .38s var(--spring), opacity .15s; }
+  .searching .bar .morphicon { opacity: 0; }
+
+  .kbd { position: absolute; left: 0; right: 0; bottom: 0; height: 270px; background: #d6d7de; z-index: 25; transform: translateY(100%); transition: transform .32s var(--spring); padding: 10px 4px 30px; display: flex; flex-direction: column; gap: 9px; }
+  .kbd.show { transform: none; }
+  .kbd .r { display: flex; gap: 5px; justify-content: center; }
+  .kbd .k { height: 42px; flex: 0 0 33px; border-radius: 6px; background: #fff; display: grid; place-items: center; font-size: 15px; box-shadow: 0 1px 0 rgba(0,0,0,.2); }
+  .kbd .k.w { flex: 0 0 170px; } .kbd .k.g { background: #b9bbc5; flex: 0 0 48px; }
+  .chip.all { background: var(--secondary-container); color: var(--on-secondary-container); border-color: transparent; font-weight: 600; }
+  .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.32); opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 40; }
+  .scrim.show { opacity: 1; pointer-events: auto; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; height: 74%; background: var(--surface-c-low); border-radius: 28px 28px 0 0; z-index: 41; transform: translateY(100%); transition: transform .38s var(--spring); display: flex; flex-direction: column; }
+  .sheet.show { transform: none; }
+  .sheet .handle { width: 32px; height: 4px; border-radius: 2px; background: var(--outline); opacity: .4; margin: 14px auto 6px; flex: none; }
+  .sheet h3 { display: flex; align-items: center; margin: 0; padding: 4px 16px 8px 24px; font-size: 16px; font-weight: 600; }
+  .sheet h3 span { flex: 1; } .sheet h3 small { color: var(--on-surface-variant); font-weight: 400; margin-left: 6px; }
+  .sheet h3 button { color: var(--primary); font-size: 13.5px; font-weight: 600; padding: 6px 8px; }
+  .sheet .list { flex: 1; overflow-y: auto; padding: 0 12px 24px; scrollbar-width: none; }
+  .sheet .row .ic { background: transparent; }
+  .toast { position: absolute; left: 50%; top: 45%; transform: translate(-50%,-50%); background: rgba(0,0,0,.75); color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 13px; opacity: 0; transition: opacity .2s; z-index: 60; pointer-events: none; white-space: nowrap; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="phone"><div class="screen" id="screen">
+  <div class="status"><span>9:41</span><span>▮▮ ◔</span></div>
+  <div class="home">
+    <div class="tabs"><span class="on">插画</span><span>用户</span></div>
+    <div class="grid" id="grid"></div>
+  </div>
+  <nav class="bottombar">
+    <button class="iconbtn fade"><svg viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2Zm0-5h18v-2H3v2Zm0-7v2h18V6H3Z"/></svg></button>
+    <button class="nav on fade"><svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></button>
+    <button class="nav fade"><svg viewBox="0 0 24 24"><path d="M4 18h10v-2H4v2Zm0-5h16v-2H4v2Zm0-7v2h16V6H4Z"/></svg></button>
+    <button class="nav fade"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4Z"/></svg></button>
+    <button class="iconbtn" id="searchBtn"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 9.5 16a6.5 6.5 0 0 0 4.2-1.6l.3.3v.8l5 5 1.5-1.5-5-5Zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9Z"/></svg></button>
+  </nav>
+
+  <section class="page" id="page">
+    <div class="scroll" id="scroll">
+      <div class="idle" id="idle">
+        <div class="sec" id="secHistory">
+          <h3><span>最近搜索</span></h3>
+          <div class="chips" id="hist"></div>
+        </div>
+        <div class="sec" id="secTrend">
+          <h3><span>热门标签</span></h3>
+          <div class="trend" id="trend"></div>
+        </div>
+      </div>
+      <div class="sugg" id="sugg"></div>
+    </div>
+  </section>
+
+  <div class="bar" id="bar">
+    <button class="icon lead" id="back"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2Z"/></svg></button>
+    <input id="q" placeholder="标签、作品 ID、画师 ID 或链接" autocomplete="off">
+    <button class="icon trail" id="trail"></button>
+    <span class="icon morphicon" id="morphIcon"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 9.5 16a6.5 6.5 0 0 0 4.2-1.6l.3.3v.8l5 5 1.5-1.5-5-5Zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9Z"/></svg></span>
+  </div>
+
+  <div class="kbd" id="kbd">
+    <div class="r"><span class="k">q</span><span class="k">w</span><span class="k">e</span><span class="k">r</span><span class="k">t</span><span class="k">y</span><span class="k">u</span><span class="k">i</span><span class="k">o</span><span class="k">p</span></div>
+    <div class="r"><span class="k">a</span><span class="k">s</span><span class="k">d</span><span class="k">f</span><span class="k">g</span><span class="k">h</span><span class="k">j</span><span class="k">k</span><span class="k">l</span></div>
+    <div class="r"><span class="k g">⇧</span><span class="k">z</span><span class="k">x</span><span class="k">c</span><span class="k">v</span><span class="k">b</span><span class="k">n</span><span class="k">m</span><span class="k g">⌫</span></div>
+    <div class="r"><span class="k g">123</span><span class="k w">空格</span><span class="k g" id="kbdGo">搜索</span></div>
+  </div>
+  <div class="scrim" id="scrim"></div>
+  <div class="sheet" id="sheet">
+    <div class="handle"></div>
+    <h3><span>最近搜索<small id="histCount"></small></span><button id="clearHist">全部清除</button></h3>
+    <div class="list" id="histList"></div>
+  </div>
+  <div class="toast" id="toast"></div>
+</div></div>
+
+<aside class="notes">
+  <h1>搜索页 交互稿</h1>
+  <div class="sub">点左侧底栏的放大镜进入。输入框可直接打字，也可用下面的示例。</div>
+  <div class="card-note">
+    <h2>进入与退出</h2>
+    <ul>
+      <li>底栏放大镜原地展开成搜索框，其余底栏按钮淡出；搜索框停在键盘正上方，拇指够得到。</li>
+      <li>返回（左上箭头或系统返回）时，搜索框缩回底栏的放大镜。</li>
+      <li>滑动内容会收起键盘，搜索框随之落到底部。</li>
+    </ul>
+  </div>
+  <div class="card-note">
+    <h2>空输入时</h2>
+    <ul>
+      <li><b>最近搜索</b>：标签式排列，最新的在前，再搜一次的词移到最前。点按即搜；长按某条出现删除。</li>
+      <li><b>热门标签</b>：带作品缩略图的方格，显示原名和译名。</li>
+      <li>输入框右侧是以图搜图（SauceNAO）入口，原来只在侧栏里。</li>
+      <li>剪贴板里有 pixiv 链接或作品 ID 时（沿用“检查剪贴板”设置），顶部出现一键打开的提示。</li>
+    </ul>
+    <div class="q"><b>待定</b>：最近搜索放在哪里？
+      <div class="opt" data-q="near"><button class="on" data-v="near">紧贴输入框（底部）</button><button data-v="top">页面顶部</button></div></div>
+  </div>
+  <div class="card-note">
+    <h2>最近搜索变多以后</h2>
+    <ul>
+      <li>页面上最多显示两行，最后一个标签是“全部 N”。不管存了多少条，搜索页的版面都不变。</li>
+      <li>“全部”打开底部面板：完整列表，每条右侧可删除，“全部清除”放在这里，不会误触。</li>
+      <li>找更早的词靠打字：输入时在<b>全部</b>历史里匹配，不只是露出来的两行。</li>
+      <li>不设条数上限，也不自动删旧记录，所以不会丢掉现有的历史。</li>
+    </ul>
+    <div class="try">试试：<button id="addMany">再加 30 条历史</button></div>
+  </div>
+  <div class="card-note">
+    <h2>输入时</h2>
+    <ul>
+      <li><b>纯数字</b>：首行是“打开作品 #ID”“打开画师 #ID”（小说模式下是“打开小说”），不再需要切换“关键词 / 作品 ID / 画师 ID”三个标签页。</li>
+      <li><b>pixiv 链接</b>：识别作品、画师、小说链接，直接给出打开项。</li>
+      <li><b>文字</b>：先列匹配的历史（时钟图标），再列联想标签（原名 + 译名）。点按即搜；右侧箭头把标签填入输入框，可继续拼多个标签。</li>
+      <li>回车搜索当前输入。</li>
+    </ul>
+    <div class="try">试试：<button data-try="123456">123456</button><button data-try="https://www.pixiv.net/users/11">画师链接</button><button data-try="原">原</button><button data-try="blue">blue</button></div>
+  </div>
+</aside>
+
+<script>
+const $ = s => document.querySelector(s);
+const ICON = {
+  search: '<svg viewBox="0 0 24 24"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 9.5 16a6.5 6.5 0 0 0 4.2-1.6l.3.3v.8l5 5 1.5-1.5-5-5Zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9Z"/></svg>',
+  history: '<svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.9 3.9L9 12H6a7 7 0 1 1 2.1 5l-1.4 1.4A9 9 0 1 0 13 3Zm-1 5v5l4.3 2.5.7-1.2-3.5-2.1V8H12Z"/></svg>',
+  tag: '<svg viewBox="0 0 24 24"><path d="M21.4 11.6 12.4 2.6A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7c0 .6.2 1.1.6 1.4l9 9a2 2 0 0 0 2.8 0l7-7a2 2 0 0 0 0-2.8ZM5.5 7A1.5 1.5 0 1 1 7 5.5 1.5 1.5 0 0 1 5.5 7Z"/></svg>',
+  image: '<svg viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Zm0 16H5V5h14v14Zm-5-7-3 3.7L9 13l-3 4h12l-4-5Z"/></svg>',
+  person: '<svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4Z"/></svg>',
+  book: '<svg viewBox="0 0 24 24"><path d="M18 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2ZM9 4h2v5l-1-.8L9 9V4Zm9 16H6V4h1v9l3-2.3 3 2.3V4h5v16Z"/></svg>',
+  fill: '<svg viewBox="0 0 24 24"><path d="M6.4 5H16V3H3v13h2V6.4L18.6 20 20 18.6 6.4 5Z"/></svg>',
+  clear: '<svg viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg>',
+  lens: '<svg viewBox="0 0 24 24"><path d="M9 3 7.2 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3H9Zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10Zm0-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/></svg>',
+  link: '<svg viewBox="0 0 24 24"><path d="M3.9 12A3.1 3.1 0 0 1 7 8.9h4V7H7a5 5 0 0 0 0 10h4v-1.9H7A3.1 3.1 0 0 1 3.9 12ZM8 13h8v-2H8v2Zm9-6h-4v1.9h4a3.1 3.1 0 0 1 0 6.2h-4V17h4a5 5 0 0 0 0-10Z"/></svg>',
+};
+const PAL = [['#ffd6a5','#ff9f9f'],['#a0c4ff','#bdb2ff'],['#caffbf','#9bf6ff'],['#ffc6ff','#fdffb6'],['#bde0fe','#a2d2ff'],['#ffadad','#ffd6a5'],['#d0f4de','#a9def9'],['#e4c1f9','#f694c1'],['#fcf6bd','#d0f4de']];
+const TAGS = [['原神','Genshin Impact'],['オリジナル','原创'],['ブルーアーカイブ','蔚蓝档案'],['風景','风景'],['女の子','女孩子'],['ホロライブ','hololive'],['猫','猫'],['東方Project','东方'],['創作','创作']];
+const AUTO = { '原': [['原神','Genshin Impact'],['原創','原创'],['原神10000users入り',''],['原画','']], 'blue': [['ブルーアーカイブ','Blue Archive'],['blue eyes','蓝眼睛'],['blue sky','蓝天']] };
+let history = ['ブルーアーカイブ', '風景', '猫耳', '初音ミク', '夕焼け', 'オリジナル10000users入り', '原神', '雪', '制服', '星空', '和服', 'ホロライブ', '眼鏡', '桜', '水着', '魔法少女', '花', 'ポニーテール', '青空'];
+const MORE = ['東方Project','百合','海','ドラゴン','背景','メカ','狐耳','ロリータ','雨','サイバーパンク','黒髪','ツインテール','夜景','ケモミミ','ファンタジー','着物','カフェ','廃墟','白髪','教室','うさ耳','バンド','夏','秋','冬','春','ゴシック','武器','天使','悪魔'];
+let near = true;
+
+document.getElementById('grid').innerHTML = [230,180,260,200,170,240].map((h,i) => `<div style="height:${h}px;background:linear-gradient(150deg,${PAL[i][0]},${PAL[i][1]})"></div>`).join('');
+$('#trend').innerHTML = TAGS.map(([a,b],i) => `<div style="background:linear-gradient(140deg,${PAL[i][0]},${PAL[i][1]})"><span>#${a}</span><small>${b}</small></div>`).join('');
+
+const MAX_ROWS = 2;
+function renderHist() {
+  $('#secHistory').style.display = history.length ? '' : 'none';
+  const box = $('#hist');
+  box.innerHTML = history.map(h => `<button class="chip" data-h="${h}">${h}<svg class="x" viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg></button>`).join('');
+  const chips = [...box.children]; if (!chips.length || !chips[0].offsetHeight) return renderList();
+  // rows are measured from the first chip each time: removing chips shifts the whole list in the reversed layout
+  const overflows = c => c.offsetTop - box.firstElementChild.offsetTop >= MAX_ROWS * (c.offsetHeight + 8) - 4;
+  const cut = chips.findIndex(overflows);
+  if (cut !== -1) {
+    chips.slice(cut).forEach(c => c.remove());
+    const all = document.createElement('button'); all.className = 'chip all'; all.id = 'allHist'; all.textContent = `全部 ${history.length}`;
+    box.append(all);
+    while (overflows(all) && all.previousElementSibling) all.previousElementSibling.remove();
+  }
+  renderList();
+}
+function renderList() {
+  $('#histCount').textContent = history.length;
+  const l = $('#histList'); l.innerHTML = '';
+  history.forEach(h => { const r = row('', ICON.history, h, '', () => { closeSheet(); go(h); }); 
+    const x = document.createElement('button'); x.className = 'iconbtn'; x.title = '删除'; x.innerHTML = ICON.clear;
+    x.onclick = e => { e.stopPropagation(); history = history.filter(v => v !== h); renderHist(); if (!history.length) closeSheet(); };
+    r.append(x); l.append(r); });
+}
+function openSheet() { $('#kbd').classList.remove('show'); $('#q').blur(); place(open()); renderList(); $('#scrim').classList.add('show'); $('#sheet').classList.add('show'); }
+function closeSheet() { $('#scrim').classList.remove('show'); $('#sheet').classList.remove('show'); }
+$('#scrim').onclick = closeSheet;
+renderHist();
+
+/* --- geometry of the morph --- */
+const screen = $('#screen'), bar = $('#bar');
+function rest() { const s = screen.getBoundingClientRect(), b = $('#searchBtn').getBoundingClientRect(); return { left: b.left - s.left, bottom: s.bottom - b.bottom, width: b.width, height: b.height, radius: b.height / 2 }; }
+function open() { const kb = $('#kbd').classList.contains('show') ? 270 : 14; return { left: 12, bottom: kb + 8, width: screen.clientWidth - 24, height: 56, radius: 28 }; }
+function place(g) { bar.style.left = g.left + 'px'; bar.style.bottom = g.bottom + 'px'; bar.style.width = g.width + 'px'; bar.style.height = g.height + 'px'; bar.style.borderRadius = g.radius + 'px';
+  $('#morphIcon').style.left = (g.width - 44) / 2 + 'px'; $('#scroll').style.bottom = (g.bottom + g.height + 4) + 'px'; }
+function restBar() { const g = rest(); place(g); bar.style.background = 'transparent'; }
+restBar();
+renderHist();
+
+function enter() {
+  screen.classList.add('searching'); bar.style.background = ''; $('#kbd').classList.add('show'); place(open());
+  setTimeout(() => $('#q').focus({ preventScroll: true }), 200); renderTrail(); clipHint(); renderHist();
+}
+function exit() {
+  $('#q').value = ''; update(); $('#kbd').classList.remove('show'); screen.classList.remove('searching'); $('#q').blur();
+  const g = rest(); place(g); setTimeout(() => { if (!screen.classList.contains('searching')) bar.style.background = 'transparent'; }, 300);
+}
+$('#searchBtn').onclick = enter; bar.addEventListener('click', e => { if (!screen.classList.contains('searching')) enter(); });
+$('#back').onclick = e => { e.stopPropagation(); exit(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && screen.classList.contains('searching')) exit(); });
+$('#scroll').addEventListener('scroll', () => { if ($('#kbd').classList.contains('show')) { $('#kbd').classList.remove('show'); place(open()); $('#q').blur(); } });
+$('#q').addEventListener('focus', () => { if (screen.classList.contains('searching') && !$('#kbd').classList.contains('show')) { $('#kbd').classList.add('show'); place(open()); } });
+
+/* --- trailing icon: image search when empty, clear when typing --- */
+function renderTrail() { const t = $('#trail'); if ($('#q').value) { t.innerHTML = ICON.clear; t.title = '清除'; } else { t.innerHTML = ICON.lens; t.title = '以图搜图'; } }
+$('#trail').onclick = e => { e.stopPropagation(); if ($('#q').value) { $('#q').value = ''; update(); $('#q').focus(); } else toast('打开以图搜图（SauceNAO）'); };
+
+/* --- clipboard hint --- */
+function clipHint() {
+  $('.clip')?.remove();
+  const el = document.createElement('div'); el.className = 'clip';
+  el.innerHTML = `${ICON.link}<span>剪贴板中的作品 #98765432</span><button>打开</button>`;
+  el.querySelector('button').onclick = () => toast('打开作品 #98765432');
+  $('#idle').insertBefore(el, $('#idle').firstChild);
+}
+
+/* --- suggestions --- */
+function parse(q) {
+  const t = q.trim();
+  if (/^\d{1,12}$/.test(t)) return { id: t };
+  const m = t.match(/pixiv\.net\/(?:\w+\/)?(artworks|users|novel\/show\.php\?id=)\/?(\d+)/);
+  if (m) return { link: m[1].startsWith('art') ? 'work' : m[1].startsWith('users') ? 'user' : 'novel', id: m[2] };
+  return { text: t };
+}
+function row(cls, icon, title, sub, onTap, fill) {
+  const r = document.createElement('div'); r.className = 'row ' + cls;
+  r.innerHTML = `<span class="ic">${icon}</span><span class="t">${title}${sub ? `<small>${sub}</small>` : ''}</span>${fill ? `<button class="iconbtn fill" title="填入">${ICON.fill}</button>` : ''}`;
+  r.onclick = e => { if (e.target.closest('.fill')) { fill(); return; } onTap(); };
+  return r;
+}
+function update() {
+  const q = $('#q').value, s = $('#sugg'); renderTrail();
+  $('#page').classList.toggle('typing', !!q.trim()); s.innerHTML = ''; if (!q.trim()) { renderHist(); return; }
+  const p = parse(q);
+  if (p.id && !p.link) {
+    s.append(row('id', ICON.image, `打开作品 <b>#${p.id}</b>`, '', () => toast(`打开作品 #${p.id}`)));
+    s.append(row('id', ICON.person, `打开画师 <b>#${p.id}</b>`, '', () => toast(`打开画师 #${p.id}`)));
+    s.append(row('', ICON.search, `搜索“${p.id}”`, '', () => go(p.id)));
+  } else if (p.link) {
+    const lbl = { work: ['打开作品', ICON.image], user: ['打开画师', ICON.person], novel: ['打开小说', ICON.book] }[p.link];
+    s.append(row('id', lbl[1], `${lbl[0]} <b>#${p.id}</b>`, '来自链接', () => toast(`${lbl[0]} #${p.id}`)));
+  } else {
+    const t = p.text.toLowerCase();
+    history.filter(h => h.toLowerCase().includes(t)).slice(0, 3).forEach(h => s.append(row('', ICON.history, h, '', () => go(h), () => setQ(h + ' '))));
+    const key = Object.keys(AUTO).find(k => t.startsWith(k.toLowerCase()));
+    (key ? AUTO[key] : [[p.text, ''], [p.text + ' 10000users入り', '']]).forEach(([a, b]) => s.append(row('', ICON.tag, a, b, () => go(a), () => setQ(a + ' '))));
+  }
+}
+function setQ(v) { $('#q').value = v; update(); $('#q').focus(); }
+function go(word) { history = [word, ...history.filter(h => h !== word)]; renderHist(); toast(`搜索“${word}”→ 结果页`); }
+$('#q').addEventListener('input', update);
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter' && $('#q').value.trim()) { const p = parse($('#q').value); p.text ? go(p.text) : toast(`打开 #${p.id}`); } });
+$('#kbdGo').onclick = () => { if ($('#q').value.trim()) go($('#q').value.trim()); };
+
+/* --- history chips: tap search, long-press delete --- */
+let lpTimer;
+$('#hist').addEventListener('pointerdown', e => { const c = e.target.closest('.chip'); if (!c || c.id === 'allHist') return; lpTimer = setTimeout(() => { c.classList.add('del'); c.dataset.armed = '1'; }, 450); });
+$('#hist').addEventListener('pointerup', e => { clearTimeout(lpTimer); const c = e.target.closest('.chip'); if (!c) return;
+  if (c.id === 'allHist') { openSheet(); return; }
+  if (c.dataset.armed === '2') { history = history.filter(h => h !== c.dataset.h); renderHist(); return; }
+  if (c.dataset.armed === '1') { c.dataset.armed = '2'; return; } go(c.dataset.h); });
+$('#hist').addEventListener('contextmenu', e => e.preventDefault());
+$('#clearHist').onclick = () => { history = []; renderHist(); closeSheet(); toast('已清除，可撤销'); };
+$('#addMany').onclick = () => { history = [...history, ...MORE.filter(m => !history.includes(m))]; if (!screen.classList.contains('searching')) enter(); setTimeout(renderHist, 60); };
+$('#trend').onclick = e => { const d = e.target.closest('div[style]'); if (d) go(d.querySelector('span').textContent.slice(1)); };
+
+/* --- notes controls --- */
+document.querySelectorAll('.opt').forEach(o => o.onclick = e => { const b = e.target.closest('button'); if (!b) return; [...o.children].forEach(x => x.classList.toggle('on', x === b));
+  if (o.dataset.q === 'near') { near = b.dataset.v === 'near'; $('#page').classList.toggle('near', near); } });
+$('#page').classList.toggle('near', near);
+document.querySelectorAll('[data-try]').forEach(b => b.onclick = () => { if (!screen.classList.contains('searching')) enter(); setTimeout(() => setQ(b.dataset.try), 260); });
+
+let tt; function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 1300); }
+window.addEventListener('resize', () => screen.classList.contains('searching') ? place(open()) : restBar());
+</script>
+</body>
+</html>

@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pix-EzViewer · 作品操作与详情页交互稿</title>
+<style>
+  :root {
+    --primary: #45599a; --on-primary: #fff;
+    --primary-container: #dce1ff; --on-primary-container: #001550;
+    --secondary-container: #dee1f9; --on-secondary-container: #171b2c;
+    --tertiary-container: #fdd7f0; --on-tertiary-container: #2f1129;
+    --surface: #faf8ff; --surface-c-low: #f4f3fa; --surface-c: #eeedf4; --surface-c-high: #e8e7ef; --surface-c-highest: #e3e1e9;
+    --on-surface: #1a1b21; --on-surface-variant: #45464f; --outline: #757780; --outline-variant: #c5c6d0;
+    --inverse-surface: #2f3036; --inverse-on-surface: #f1f0f7; --inverse-primary: #b5c4ff;
+    --heart: #e53935; --highlight: #f6c445; --scrim: rgba(0,0,0,.32);
+    --spring-fast: cubic-bezier(.3,1.25,.4,1); --spring: cubic-bezier(.25,1.1,.35,1);
+    font-family: "Google Sans", "Roboto", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: #e9e9ef; color: var(--on-surface); display: flex; gap: 32px; justify-content: center; align-items: flex-start; padding: 28px; min-height: 100vh; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  svg { width: 24px; height: 24px; fill: currentColor; display: block; }
+
+  /* ---------- side notes ---------- */
+  .notes { width: 400px; max-height: calc(100vh - 56px); overflow: auto; position: sticky; top: 28px; }
+  .notes h1 { font-size: 20px; margin: 0 0 4px; }
+  .notes .sub { color: var(--on-surface-variant); font-size: 13px; margin-bottom: 16px; }
+  .scenes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+  .scenes button { padding: 8px 14px; border-radius: 10px; background: var(--surface-c-high); font-size: 13px; }
+  .scenes button.on { background: var(--secondary-container); font-weight: 600; }
+  .card-note { background: var(--surface); border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; font-size: 13.5px; line-height: 1.6; }
+  .card-note h2 { font-size: 15px; margin: 0 0 6px; }
+  .card-note ul { margin: 4px 0 0; padding-left: 18px; }
+  .card-note li { margin: 2px 0; }
+  .card-note .q { border-top: 1px solid var(--outline-variant); margin-top: 10px; padding-top: 8px; }
+  .card-note .q b { color: var(--primary); }
+  .opt { display: flex; gap: 6px; margin: 6px 0 2px; flex-wrap: wrap; }
+  .opt button { font-size: 12.5px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--outline-variant); }
+  .opt button.on { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+  kbd { font-family: inherit; background: var(--surface-c-high); border-radius: 4px; padding: 0 4px; }
+
+  /* ---------- phone ---------- */
+  .phone { width: 390px; height: 844px; border-radius: 44px; background: #111; padding: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.25); flex: none; }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 34px; overflow: hidden; background: var(--surface); user-select: none; }
+  .status { position: absolute; top: 0; left: 0; right: 0; height: 36px; display: flex; justify-content: space-between; align-items: center; padding: 0 26px; font-size: 13px; font-weight: 600; z-index: 50; pointer-events: none; }
+  .status.light { color: #fff; }
+  .view { position: absolute; inset: 0; transition: transform .38s var(--spring), opacity .25s; }
+  .view.hidden { pointer-events: none; opacity: 0; transform: scale(.96); }
+
+  /* home grid */
+  #home .scroll { position: absolute; inset: 0; overflow-y: auto; padding: 40px 6px 110px; scrollbar-width: none; }
+  #home .scroll::-webkit-scrollbar { display: none; }
+  .tabs { display: flex; justify-content: center; gap: 48px; height: 40px; align-items: center; font-size: 14px; font-weight: 600; color: var(--on-surface-variant); }
+  .tabs .on { color: var(--primary); position: relative; }
+  .tabs .on::after { content: ""; position: absolute; left: 30%; right: 30%; bottom: -10px; height: 3px; border-radius: 3px; background: var(--primary); }
+  .grid { columns: 2; column-gap: 6px; margin-top: 8px; }
+  .card { break-inside: avoid; margin-bottom: 6px; border-radius: 16px; overflow: hidden; position: relative; transition: transform .25s var(--spring-fast); }
+  .card .art { width: 100%; display: block; }
+  .card.pressed { transform: scale(.97); }
+  .card .av { position: absolute; left: 6px; top: 6px; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--highlight); background: linear-gradient(135deg,#d7c6ff,#7fa5ff); opacity: .9; }
+  .card .badge { position: absolute; right: 6px; top: 6px; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 10px; background: rgba(0,0,0,.4); color: #fff; font-size: 11px; display: grid; place-items: center; }
+  .card .heart { position: absolute; right: 4px; bottom: 4px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff; }
+  .card .heart::before { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: rgba(0,0,0,.28); }
+  .card .heart svg { position: relative; width: 22px; height: 22px; transition: transform .3s var(--spring-fast); }
+  .card .heart.on { color: var(--heart); }
+  .card .heart.pop svg { transform: scale(1.3); }
+  .card .ring { position: absolute; left: 3px; top: 3px; width: 36px; height: 36px; transform: rotate(-90deg); pointer-events: none; }
+  .card .ring circle { fill: none; stroke: var(--highlight); stroke-width: 3; stroke-linecap: round; transition: stroke-dashoffset .2s linear; }
+  .card .check { position: absolute; left: 8px; top: 8px; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,.2); display: none; place-items: center; color: var(--on-primary); }
+  .selecting .card .check { display: grid; }
+  .selecting .card .av { opacity: 0; }
+  .card.sel { transform: scale(.92); border-radius: 22px; }
+  .card.sel .check { background: var(--primary); border-color: var(--primary); }
+  .card .modehint { position: absolute; inset: 0; display: none; place-items: center; }
+  .mode-bookmark .card .modehint, .mode-download .card .modehint { display: grid; }
+  .card .modehint span { width: 44px; height: 44px; border-radius: 50%; background: rgba(0,0,0,.28); color: #fff; display: grid; place-items: center; opacity: .0; transition: opacity .2s; }
+  .card.pressed .modehint span { opacity: 1; }
+
+  /* bottom bar */
+  .bottombar { position: absolute; left: 0; right: 0; bottom: 0; height: 84px; padding-bottom: 14px; background: var(--surface-c); display: flex; align-items: center; justify-content: space-around; transition: transform .3s var(--spring); z-index: 10; }
+  .bottombar.away { transform: translateY(100%); }
+  .bottombar .nav { width: 64px; height: 32px; border-radius: 16px; display: grid; place-items: center; color: var(--on-surface-variant); }
+  .bottombar .nav.on { background: var(--secondary-container); color: var(--on-secondary-container); }
+
+  /* FAB + menu */
+  .fab { position: absolute; right: 16px; bottom: 100px; height: 56px; min-width: 56px; border-radius: 16px; background: var(--primary-container); color: var(--on-primary-container); display: flex; align-items: center; gap: 8px; padding: 0 16px; box-shadow: 0 3px 8px rgba(0,0,0,.18); transition: bottom .3s var(--spring), background .2s, border-radius .3s var(--spring-fast), padding .3s var(--spring); z-index: 12; font-weight: 600; font-size: 14px; }
+  .fab.low { bottom: 24px; }
+  .fab .lbl { max-width: 0; overflow: hidden; white-space: nowrap; transition: max-width .3s var(--spring); }
+  .fab.ext .lbl { max-width: 120px; }
+  .fab.ext { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+  .fab.open { border-radius: 28px; background: var(--primary); color: var(--on-primary); }
+  .fabmenu { position: absolute; right: 16px; bottom: 166px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; z-index: 13; pointer-events: none; }
+  .fabmenu button { height: 52px; border-radius: 26px; padding: 0 20px 0 16px; display: flex; gap: 10px; align-items: center; background: var(--primary-container); color: var(--on-primary-container); font-weight: 600; font-size: 14px; opacity: 0; transform: translateY(16px) scale(.9); transition: transform .3s var(--spring-fast), opacity .18s; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+  .fabmenu button.cur { background: var(--primary); color: var(--on-primary); }
+  .fabmenu.show { pointer-events: auto; }
+  .fabmenu.show button { opacity: 1; transform: none; }
+  .fabmenu.show button:nth-last-child(2) { transition-delay: .03s; } .fabmenu.show button:nth-last-child(3) { transition-delay: .06s; } .fabmenu.show button:nth-last-child(4) { transition-delay: .09s; }
+  .menuscrim { position: absolute; inset: 0; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 11; }
+  .menuscrim.show { opacity: 1; pointer-events: auto; }
+
+  /* selection */
+  .selbar { position: absolute; top: 0; left: 0; right: 0; height: 92px; padding: 36px 8px 0; display: flex; align-items: center; gap: 8px; background: var(--surface-c-high); transform: translateY(-100%); transition: transform .3s var(--spring); z-index: 20; }
+  .selbar.show { transform: none; }
+  .selbar .count { flex: 1; font-size: 20px; }
+  .iconbtn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--on-surface-variant); }
+  .iconbtn:active { background: rgba(0,0,0,.08); }
+  .floattb { position: absolute; left: 50%; bottom: 24px; transform: translate(-50%, 140%); display: flex; gap: 4px; padding: 8px; border-radius: 28px; background: var(--primary-container); color: var(--on-primary-container); box-shadow: 0 3px 10px rgba(0,0,0,.2); transition: transform .35s var(--spring); z-index: 20; }
+  .floattb.show { transform: translate(-50%, 0); }
+  .floattb button { white-space: nowrap; height: 48px; padding: 0 14px; border-radius: 24px; display: flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 600; }
+  .floattb button.primary { background: var(--primary); color: var(--on-primary); }
+
+  /* snackbar */
+  .snack { position: absolute; left: 12px; right: 12px; bottom: 100px; min-height: 48px; border-radius: 8px; background: var(--inverse-surface); color: var(--inverse-on-surface); display: flex; align-items: center; padding: 0 8px 0 16px; font-size: 14px; transform: translateY(20px); opacity: 0; transition: transform .3s var(--spring-fast), opacity .2s; z-index: 30; pointer-events: none; }
+  .snack.show { transform: none; opacity: 1; pointer-events: auto; }
+  .snack span { flex: 1; }
+  .snack button { color: var(--inverse-primary); font-weight: 600; padding: 10px 12px; }
+
+  /* bookmark sheet (long-press heart) */
+  .modal { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface-c-low); border-radius: 28px 28px 0 0; padding: 8px 20px 28px; transform: translateY(105%); transition: transform .35s var(--spring); z-index: 41; }
+  .modal.show { transform: none; }
+  .handle { width: 32px; height: 4px; border-radius: 2px; background: var(--outline); opacity: .5; margin: 8px auto 14px; }
+  .modal h3 { margin: 0 0 12px; font-size: 18px; font-weight: 500; }
+  .seg { display: flex; gap: 2px; margin-bottom: 14px; }
+  .seg button { flex: 1; height: 40px; border: 1px solid var(--outline); font-size: 14px; }
+  .seg button:first-child { border-radius: 20px 4px 4px 20px; } .seg button:last-child { border-radius: 4px 20px 20px 4px; }
+  .seg button.on { background: var(--secondary-container); border-color: var(--secondary-container); font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--outline-variant); display: inline-flex; align-items: center; font-size: 13px; }
+  .chip.on { background: var(--secondary-container); border-color: transparent; }
+  .modal .done { margin-top: 18px; width: 100%; height: 48px; border-radius: 24px; background: var(--primary); color: var(--on-primary); font-weight: 600; }
+  .modalscrim { position: absolute; inset: 0; background: var(--scrim); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 40; }
+  .modalscrim.show { opacity: 1; pointer-events: auto; }
+
+  /* ---------- detail ---------- */
+  #detail { background: #0f0f12; }
+  #detail .imgs { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; }
+  #detail .imgs::-webkit-scrollbar { display: none; }
+  #detail .page { width: 100%; display: block; }
+  #detail .pager { position: absolute; top: 46px; left: 50%; transform: translateX(-50%); padding: 4px 10px; border-radius: 12px; background: rgba(0,0,0,.45); color: #fff; font-size: 12px; z-index: 5; transition: opacity .2s; }
+  #detail .topbar { position: absolute; top: 0; left: 0; right: 0; height: 96px; padding: 36px 4px 0; display: flex; justify-content: space-between; background: linear-gradient(rgba(0,0,0,.45), transparent); color: #fff; z-index: 5; transition: opacity .25s; pointer-events: none; }
+  #detail .topbar .iconbtn { color: #fff; pointer-events: auto; }
+  #detail.immersive .topbar { opacity: 0; }
+  .dfab { position: absolute; right: 16px; bottom: 24px; height: 56px; min-width: 56px; padding: 0 16px; gap: 0; justify-content: center; z-index: 9; background: var(--primary-container); color: var(--on-primary-container); transition: bottom .42s var(--spring), padding .35s var(--spring), gap .35s var(--spring), border-radius .35s var(--spring-fast), opacity .2s, background .2s; overflow: hidden; }
+  .dfab.docked { gap: 8px; padding: 0 20px 0 16px; border-radius: 28px; background: var(--primary); color: var(--on-primary); }
+  .dfab.docked.bk-on { background: var(--heart); color: #fff; }
+  .dfab.dragging { transition: none; }
+  .dfab .lbl { max-width: 0; overflow: hidden; white-space: nowrap; transition: max-width .35s var(--spring); }
+  .dfab.docked .lbl { max-width: 120px; }
+  .fabslot { width: 132px; flex: none; }
+  .dfab.bk-on { color: var(--heart); }
+  .dfab .prog { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--highlight); width: 0; transition: width .2s linear; }
+  .primarybtn.gone { display: none; }
+
+  .sheet { position: absolute; left: 0; right: 0; top: 0; height: 100%; background: var(--surface-c-low); border-radius: 28px 28px 0 0; z-index: 8; box-shadow: 0 -2px 12px rgba(0,0,0,.18); display: flex; flex-direction: column; transition: transform .42s var(--spring); will-change: transform; }
+  .sheet.dragging { transition: none; }
+  .sheet .grab { padding: 2px 16px 0; touch-action: none; cursor: grab; flex: none; }
+  .sheet .body { flex: 1; overflow-y: hidden; padding: 16px 16px 40px; scrollbar-width: none; }
+  .sheet.full .body { overflow-y: auto; }
+  .sheet .body::-webkit-scrollbar { display: none; }
+  .author { display: flex; align-items: center; gap: 10px; height: 44px; }
+  .author .a { width: 36px; height: 36px; border-radius: 50%; background: linear-gradient(135deg,#d7c6ff,#7fa5ff); border: 2px solid var(--highlight); flex: none; }
+  .author .n { flex: 1; min-width: 0; }
+  .author .n b { font-size: 14px; display: block; }
+  .author .n small { color: var(--on-surface-variant); font-size: 12px; }
+  .follow { height: 32px; padding: 0 14px; border-radius: 16px; background: var(--secondary-container); color: var(--on-secondary-container); font-size: 13px; font-weight: 600; }
+  .follow.on { background: transparent; border: 1px solid var(--outline-variant); color: var(--on-surface-variant); }
+  .title { font-size: 16px; font-weight: 600; margin: 6px 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .actions { display: flex; align-items: center; gap: 4px; height: 56px; }
+  .primarybtn { height: 48px; padding: 0 20px 0 16px; border-radius: 24px; background: var(--primary); color: var(--on-primary); display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; transition: border-radius .3s var(--spring-fast), background .2s; position: relative; overflow: hidden; }
+  .primarybtn:active { border-radius: 12px; }
+  .primarybtn.bk-on { background: var(--heart); }
+  .primarybtn .prog { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--highlight); width: 0; transition: width .2s linear; }
+  .actions .spacer { flex: 1; }
+  .actions .iconbtn.on { color: var(--heart); }
+  .actions .iconbtn.done { color: #c99a10; }
+  .sect { margin-top: 18px; }
+  .sect h4 { font-size: 14px; font-weight: 600; margin: 0 0 8px; color: var(--on-surface); }
+  .caption { font-size: 14px; line-height: 1.55; color: var(--on-surface-variant); }
+  .stats { display: flex; gap: 16px; font-size: 12px; color: var(--on-surface-variant); margin-top: 8px; }
+  .tagchip { height: 32px; padding: 0 12px; border-radius: 8px; background: var(--surface-c-high); display: inline-flex; align-items: center; font-size: 13px; }
+  .tagchip i { font-style: normal; color: var(--on-surface-variant); margin-left: 6px; font-size: 12px; }
+  .comment { display: flex; gap: 10px; padding: 8px 0; font-size: 13.5px; }
+  .comment .a { width: 28px; height: 28px; border-radius: 50%; flex: none; }
+  .comment b { font-size: 12.5px; display: block; color: var(--on-surface-variant); font-weight: 500; }
+  .textbtn { color: var(--primary); font-weight: 600; font-size: 14px; padding: 8px 0; }
+  .rel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .rel div { aspect-ratio: 1; border-radius: 10px; }
+  .toast { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); background: rgba(0,0,0,.7); color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 13px; opacity: 0; transition: opacity .2s; z-index: 60; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="phone"><div class="screen" id="screen">
+  <div class="status" id="status"><span>9:41</span><span>▮▮ ◔</span></div>
+
+  <!-- ===== HOME ===== -->
+  <section class="view" id="home">
+    <div class="scroll" id="homeScroll">
+      <div class="tabs"><span class="on">插画</span><span>用户</span></div>
+      <div class="grid" id="grid"></div>
+    </div>
+
+    <div class="selbar" id="selbar">
+      <button class="iconbtn" id="selClose" title="退出多选"><svg viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg></button>
+      <div class="count" id="selCount">已选 1</div>
+      <button class="iconbtn" id="selAll" title="全选"><svg viewBox="0 0 24 24"><path d="M3 5h2V3a2 2 0 0 0-2 2Zm0 8h2v-2H3v2Zm4 8h2v-2H7v2ZM3 9h2V7H3v2Zm10-6h-2v2h2V3Zm6 0v2h2a2 2 0 0 0-2-2ZM5 21v-2H3a2 2 0 0 0 2 2Zm-2-4h2v-2H3v2ZM9 3H7v2h2V3Zm2 18h2v-2h-2v2Zm8-8h2v-2h-2v2Zm0 8a2 2 0 0 0 2-2h-2v2Zm0-12h2V7h-2v2Zm0 8h2v-2h-2v2Zm-4 4h2v-2h-2v2Zm0-16h2V3h-2v2ZM7 17h10V7H7v10Zm2-8h6v6H9V9Z"/></svg></button>
+    </div>
+
+    <div class="menuscrim" id="menuScrim"></div>
+    <div class="fabmenu" id="fabMenu"></div>
+    <button class="fab" id="fab"><span id="fabIcon"></span><span class="lbl" id="fabLbl"></span></button>
+
+    <div class="floattb" id="floatTb">
+      <button class="primary" data-act="download"><svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2Zm7-3 5-5-1.4-1.4-2.6 2.6V4h-2v9.2l-2.6-2.6L7 12l5 5Z"/></svg>下载</button>
+      <button data-act="bookmark"><svg viewBox="0 0 24 24"><path d="m12 21-1.5-1.3C5.4 15.4 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.9-8.5 11.2L12 21Z"/></svg>收藏</button>
+      <button data-act="more"><svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg></button>
+    </div>
+
+    <nav class="bottombar" id="bottomBar">
+      <button class="iconbtn"><svg viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2Zm0-5h18v-2H3v2Zm0-7v2h18V6H3Z"/></svg></button>
+      <button class="nav on"><svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></button>
+      <button class="nav"><svg viewBox="0 0 24 24"><path d="M4 18h10v-2H4v2Zm0-5h16v-2H4v2Zm0-7v2h16V6H4Z"/></svg></button>
+      <button class="nav"><svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4Z"/></svg></button>
+      <button class="iconbtn"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 9.5 16a6.5 6.5 0 0 0 4.2-1.6l.3.3v.8l5 5 1.5-1.5-5-5Zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9Z"/></svg></button>
+    </nav>
+  </section>
+
+  <!-- ===== DETAIL ===== -->
+  <section class="view hidden" id="detail">
+    <div class="imgs" id="imgs"></div>
+    <div class="pager" id="pager">1 / 3</div>
+    <div class="topbar">
+      <button class="iconbtn" id="back"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2Z"/></svg></button>
+      <button class="iconbtn"><svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg></button>
+    </div>
+    <button class="fab dfab" id="dFab"><span id="dfIcon"></span><span class="lbl" id="dfLbl"></span><span class="prog" id="dfProg"></span></button>
+    <div class="sheet" id="sheet">
+      <div class="grab" id="grab">
+        <div class="handle"></div>
+        <div class="author">
+          <div class="a"></div>
+          <div class="n"><b>示例画师</b><small>3 小时前 · 1.2 万浏览</small></div>
+          <button class="follow on" id="follow">已关注</button>
+        </div>
+        <div class="title" id="dTitle">夏日的窗边</div>
+        <div class="actions">
+          <button class="iconbtn" id="secondary"></button>
+          <button class="iconbtn"><svg viewBox="0 0 24 24"><path d="M18 16a3 3 0 0 0-2 .8l-7.1-4.2a3.3 3.3 0 0 0 0-1.4L16 7.2A3 3 0 1 0 15 5c0 .2 0 .5.1.7L8 9.8a3 3 0 1 0 0 4.4l7.1 4.2-.1.6a3 3 0 1 0 3-3Z"/></svg></button>
+          <span class="spacer"></span>
+          <span class="fabslot"></span>
+        </div>
+      </div>
+      <div class="body" id="sheetBody">
+        <div class="caption">午后阳光穿过纱帘。第二张是线稿，第三张是配色草稿。</div>
+        <div class="stats"><span>♥ 2,341</span><span>👁 12,045</span><span>2026-11-28 14:05</span></div>
+        <div class="sect"><h4>标签</h4>
+          <div class="chips">
+            <span class="tagchip">原创<i>original</i></span><span class="tagchip">夏天</span><span class="tagchip">女孩子</span><span class="tagchip">窗</span><span class="tagchip">光影</span><span class="tagchip">3000users入り</span>
+          </div>
+        </div>
+        <div class="sect"><h4>评论 37</h4>
+          <div class="comment"><div class="a" style="background:#ffd8a8"></div><div><b>访客A</b>光线好舒服</div></div>
+          <div class="comment"><div class="a" style="background:#b2f2bb"></div><div><b>访客B</b>线稿也太干净了</div></div>
+          <div class="comment"><div class="a" style="background:#a5d8ff"></div><div><b>访客C</b>第三张的配色好喜欢</div></div>
+          <div class="comment"><div class="a" style="background:#d0bfff"></div><div><b>访客D</b>这个窗帘的透光感</div></div>
+          <div class="comment"><div class="a" style="background:#ffc9c9"></div><div><b>访客E</b>收藏了</div></div>
+          <div class="comment"><div class="a" style="background:#c3fae8"></div><div><b>访客F</b>想看夏天系列更多</div></div>
+          <div class="comment"><div class="a" style="background:#ffec99"></div><div><b>访客G</b>好治愈</div></div>
+          <div class="comment"><div class="a" style="background:#e9ecef"></div><div><b>访客H</b>背景细节好多</div></div>
+          <div class="comment"><div class="a" style="background:#fcc2d7"></div><div><b>访客I</b>请问有画集吗</div></div>
+          <div class="comment"><div class="a" style="background:#99e9f2"></div><div><b>访客J</b>最喜欢这一张</div></div>
+          <button class="textbtn">查看全部 37 条评论</button>
+        </div>
+        <div class="sect"><h4>相关作品</h4><div class="rel" id="rel"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="snack" id="snack"><span id="snackText"></span><button id="snackUndo">撤销</button></div>
+  <div class="modalscrim" id="modalScrim"></div>
+  <div class="modal" id="bkSheet">
+    <div class="handle"></div>
+    <h3>收藏</h3>
+    <div class="seg" id="bkSeg"><button class="on">公开</button><button>私密</button></div>
+    <div class="chips"><span class="chip on">夏天</span><span class="chip">原创</span><span class="chip">参考</span><span class="chip">+ 新标签</span></div>
+    <button class="done" id="bkDone">收藏</button>
+  </div>
+  <div class="toast" id="toast"></div>
+</div></div>
+
+<aside class="notes">
+  <h1>作品操作 · 详情页 交互稿</h1>
+  <div class="sub">左侧可直接点按、长按、拖动。这里列出相对现状的变化和需要你定的点。</div>
+  <div class="scenes" id="scenes">
+    <button data-scene="list" class="on">1 · 列表操作</button>
+    <button data-scene="select">1 · 多选</button>
+    <button data-scene="detail">5 · 详情页</button>
+  </div>
+
+  <div class="card-note" data-for="list">
+    <h2>1 · 列表上的作品操作</h2>
+    <ul>
+      <li><b>点按作品</b>：执行当前模式的动作（默认打开详情）。</li>
+      <li><b>点按红心</b>：任何模式下都是收藏 / 取消收藏。<b>长按红心</b>：收藏面板（公开/私密 + 标签），取代现在“长按 = 私密收藏”的隐藏手势。</li>
+      <li><b>快捷动作按钮</b>：点开选模式（打开 / 收藏 / 下载）。非默认模式时按钮展开成带文字的样式并换色，模式一直看得见；按住作品时会出现模式图标。</li>
+      <li><b>收藏、下载直接执行</b>，底部提示条给“撤销”，不再弹确认框。</li>
+    </ul>
+    <div class="q"><b>已定</b>：设置里的“点按动作”“长按动作”保留，默认点按 = 打开、长按 = 作品详情对话框。</div>
+  </div>
+
+  <div class="card-note" data-for="select">
+    <h2>1 · 多选</h2>
+    <ul>
+      <li>多选很少用，仍从二级入口进入：长按作品打开详情对话框，或把快捷动作切到“多选”。（左侧长按作品会模拟对话框，选“多选”进入。）</li>
+      <li>底部浮动工具栏：下载、收藏、更多。下载与全收藏/全取消直接执行并可撤销；选中里有收藏有未收藏时，收藏按钮仍弹出选择（收藏其余 / 全部取消 / 反选），长按 = 全部收藏。</li>
+    </ul>
+  </div>
+
+  <div class="card-note" data-for="detail">
+    <h2>5 · 详情页</h2>
+    <ul>
+      <li>图片铺满屏幕，状态栏透明；多页作品（几十页）竖向连续浏览，页码一直显示。</li>
+      <li>作品信息在可拖动的底部面板里：收起时只露作者、标题和操作行；上拉到一半看说明、标签、数据；拉满后看评论和相关作品。</li>
+      <li><b>向下翻图时面板和顶栏收走</b>，向上翻、翻到底或点图片再出现。</li>
+      <li><b>悬浮按钮保留</b>：从列表快捷动作按钮过渡而来，显示进入时列表的动作（下载模式 = 下载，其余 = 收藏），详情页里<b>不切换模式</b>。翻几十页图时它一直在右下角，随时可点；</li>
+      <li>面板出现时，同一个按钮从右下角滑进操作行最右侧的位置并展开成带文字的按钮；面板收走时缩回右下角的圆形按钮。始终在右侧，拖动面板时跟着走，不压内容，也不会同时出现两次。</li>
+      <li>收藏按钮长按打开收藏面板（公开/私密 + 标签）。</li>
+    </ul>
+    <div class="q">试法：先在列表用快捷动作按钮切到“下载”，再点作品进入；或打开带“24”角标的作品试长图。</div>
+    <div class="q"><b>已定</b>：评论内嵌显示接口返回的第一页，后面是“查看全部”，打开原有的分页评论对话框。</div>
+  </div>
+</aside>
+
+<script>
+const $ = s => document.querySelector(s);
+const ICON = {
+  open: '<svg viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Zm0 16H5V5h14v14Zm-5-7-3 3.7L9 13l-3 4h12l-4-5Z"/></svg>',
+  bookmark: '<svg viewBox="0 0 24 24"><path d="m12 21-1.5-1.3C5.4 15.4 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.9-8.5 11.2L12 21Z"/></svg>',
+  bookmarkO: '<svg viewBox="0 0 24 24"><path d="M16.5 3c-1.7 0-3.4.8-4.5 2.1C10.9 3.8 9.2 3 7.5 3 4.4 3 2 5.4 2 8.5c0 3.8 3.4 6.9 8.5 11.5L12 21l1.5-1.3C18.6 15.4 22 12.3 22 8.5 22 5.4 19.6 3 16.5 3Zm-4.4 15.1-.1.1-.1-.1C7.1 13.7 4 10.9 4 8.5 4 6.5 5.5 5 7.5 5c1.5 0 3 1 3.6 2.4h1.9C13.5 6 15 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.4-3.1 5.2-7.9 9.6Z"/></svg>',
+  download: '<svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5v2Zm7-3 5-5-1.4-1.4-2.6 2.6V4h-2v9.2l-2.6-2.6L7 12l5 5Z"/></svg>',
+  done: '<svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2Z"/></svg>',
+  check: '<svg viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2Z"/></svg>',
+  bolt: '<svg viewBox="0 0 24 24"><path d="M7 2v11h3v9l7-12h-4l4-8z"/></svg>',
+};
+const MODES = { open: ['打开', ICON.open], bookmark: ['收藏', ICON.bookmark], download: ['下载', ICON.download] };
+const PALETTE = [['#ffd6a5','#ff9f9f'],['#a0c4ff','#bdb2ff'],['#caffbf','#9bf6ff'],['#ffc6ff','#fdffb6'],['#bde0fe','#a2d2ff'],['#ffadad','#ffd6a5'],['#d0f4de','#a9def9'],['#e4c1f9','#f694c1'],['#fcf6bd','#d0f4de'],['#90dbf4','#8eecf5'],['#f1c0e8','#cfbaf0'],['#fbf8cc','#fde4cf']];
+const HEIGHTS = [230,180,260,200,170,240,210,190,250,175,220,205];
+const state = { mode: 'open', selecting: false, works: [], undo: null, detailWork: null, settingsMode: 'open' };
+
+/* ---------- home grid ---------- */
+function art(i, h) { const [a,b] = PALETTE[i % PALETTE.length]; return `<div class="art" style="height:${h}px;background:linear-gradient(150deg,${a},${b})"></div>`; }
+function buildGrid() {
+  const g = $('#grid'); g.innerHTML = '';
+  for (let i = 0; i < 12; i++) {
+    const w = { id: i, bookmarked: i % 4 === 1, download: i === 2 ? 1 : 0, pages: [1,3,1,4,1,1,2,1,1,24,1,1][i], selected: false };
+    state.works.push(w);
+    const el = document.createElement('div'); el.className = 'card'; el.dataset.id = i;
+    el.innerHTML = `${art(i, HEIGHTS[i])}
+      <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" stroke-dasharray="100.5" stroke-dashoffset="${100.5*(1-w.download)}"/></svg>
+      <div class="av"></div>${w.pages > 1 ? `<div class="badge">${w.pages}</div>` : ''}
+      <div class="modehint"><span></span></div>
+      <div class="check">${ICON.check}</div>
+      <button class="heart ${w.bookmarked ? 'on' : ''}">${w.bookmarked ? ICON.bookmark : ICON.bookmarkO}</button>`;
+    g.appendChild(el); w.el = el; bindCard(w);
+  }
+}
+function renderHeart(w) { const h = w.el.querySelector('.heart'); h.classList.toggle('on', w.bookmarked); h.innerHTML = w.bookmarked ? ICON.bookmark : ICON.bookmarkO; h.classList.remove('pop'); void h.offsetWidth; h.classList.add('pop'); }
+function setRing(w, p) { w.download = p; w.el.querySelector('.ring circle').style.strokeDashoffset = 100.5 * (1 - p); }
+
+function longPress(el, onLong, onTap, opts = {}) {
+  let t, sx, sy, fired = false, moved = false;
+  el.addEventListener('pointerdown', e => { if (opts.ignore && opts.ignore(e)) return; fired = false; moved = false; sx = e.clientX; sy = e.clientY; opts.down && opts.down();
+    t = setTimeout(() => { fired = true; opts.up && opts.up(); onLong(e); }, 450); });
+  el.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 8) { moved = true; clearTimeout(t); opts.up && opts.up(); } });
+  el.addEventListener('pointerup', e => { if (opts.ignore && opts.ignore(e)) return; clearTimeout(t); opts.up && opts.up(); if (!fired && !moved) onTap(e); });
+  el.addEventListener('pointerleave', () => { clearTimeout(t); opts.up && opts.up(); });
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+function bindCard(w) {
+  const heart = w.el.querySelector('.heart');
+  longPress(heart, () => openBookmarkSheet(w), () => { if (state.selecting) return toggleSelect(w); toggleBookmark(w, true); });
+  longPress(w.el, () => { if (!state.selecting) openDetailsDialog(w); }, () => {
+      if (state.selecting) return toggleSelect(w);
+      if (state.mode === 'open') return openDetail(w);
+      if (state.mode === 'bookmark') return toggleBookmark(w, true);
+      if (state.mode === 'download') return startDownload(w, true);
+    }, { ignore: e => e.target.closest('.heart'), down: () => { w.el.classList.add('pressed'); w.el.querySelector('.modehint span').innerHTML = MODES[state.mode][1]; }, up: () => w.el.classList.remove('pressed') });
+}
+
+/* ---------- actions with undo ---------- */
+function toggleBookmark(w, withUndo, priv) {
+  w.bookmarked = !w.bookmarked; renderHeart(w); syncDetail();
+  if (withUndo) snack(w.bookmarked ? (priv ? '已私密收藏' : '已收藏') : '已取消收藏', () => { w.bookmarked = !w.bookmarked; renderHeart(w); syncDetail(); });
+}
+function startDownload(w, withUndo) {
+  if (w.download >= 1) { snack('已下载过，再次下载会覆盖', null); return; }
+  let p = 0.02; setRing(w, p); clearInterval(w.timer);
+  w.timer = setInterval(() => { p = Math.min(1, p + 0.06); setRing(w, p); syncDetail(); if (p >= 1) clearInterval(w.timer); }, 120);
+  if (withUndo) snack('已加入下载', () => { clearInterval(w.timer); setRing(w, 0); syncDetail(); });
+}
+let snackTimer;
+function snack(text, undo) {
+  $('#snackText').textContent = text; $('#snackUndo').style.display = undo ? '' : 'none'; state.undo = undo;
+  $('#snack').style.bottom = (state.selecting || !$('#detail').classList.contains('hidden')) ? '96px' : ($('#bottomBar').classList.contains('away') ? '96px' : '172px');
+  $('#snack').classList.add('show'); clearTimeout(snackTimer); snackTimer = setTimeout(() => $('#snack').classList.remove('show'), 3200);
+}
+$('#snackUndo').onclick = () => { state.undo && state.undo(); state.undo = null; $('#snack').classList.remove('show'); };
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 1200); }
+
+/* ---------- bookmark sheet ---------- */
+let sheetWork = null;
+function openBookmarkSheet(w) { sheetWork = w; $('#bkDone').textContent = w.bookmarked ? '保存' : '收藏'; $('#modalScrim').classList.add('show'); $('#bkSheet').classList.add('show'); }
+function closeBookmarkSheet() { $('#modalScrim').classList.remove('show'); $('#bkSheet').classList.remove('show'); }
+$('#modalScrim').onclick = closeBookmarkSheet;
+$('#bkSeg').onclick = e => { if (e.target.tagName !== 'BUTTON') return; [...$('#bkSeg').children].forEach(b => b.classList.toggle('on', b === e.target)); };
+$('#bkDone').onclick = () => { const priv = $('#bkSeg').children[1].classList.contains('on'); if (!sheetWork.bookmarked) toggleBookmark(sheetWork, true, priv); else snack(priv ? '已改为私密收藏' : '已更新收藏', null); closeBookmarkSheet(); };
+
+/* ---------- FAB / modes ---------- */
+function renderFab() {
+  const fab = $('#fab'), [lbl, icon] = MODES[state.mode];
+  $('#fabIcon').innerHTML = state.mode === 'open' ? ICON.bolt : icon; $('#fabLbl').textContent = lbl;
+  fab.classList.toggle('ext', state.mode !== 'open');
+  document.querySelector('#home').className = 'view mode-' + state.mode + (state.selecting ? ' selecting' : '');
+  $('#fabMenu').innerHTML = Object.entries(MODES).map(([k,[l,i]]) => `<button data-mode="${k}" class="${k === state.mode ? 'cur' : ''}">${i}${l}</button>`).join('');
+}
+function toggleMenu(show) { $('#fabMenu').classList.toggle('show', show); $('#menuScrim').classList.toggle('show', show); $('#fab').classList.toggle('open', show); }
+$('#fab').onclick = () => toggleMenu(!$('#fabMenu').classList.contains('show'));
+$('#menuScrim').onclick = () => toggleMenu(false);
+$('#fabMenu').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.mode = b.dataset.mode; toggleMenu(false); renderFab(); syncDetail(); };
+
+/* ---------- long-press: work details dialog (secondary route to multi-select) ---------- */
+function openDetailsDialog(w) {
+  const d = document.createElement('div'); d.className = 'modal show'; d.style.zIndex = 42;
+  d.innerHTML = '<div class="handle"></div><h3>作品操作</h3><div class="chips"><span class="chip">复制链接</span><span class="chip">屏蔽画师</span><span class="chip">屏蔽标签</span><span class="chip" id="dlgSelect">多选</span></div>';
+  $('#modalScrim').classList.add('show'); $('#screen').appendChild(d);
+  const close = () => { d.remove(); $('#modalScrim').classList.remove('show'); };
+  $('#modalScrim').addEventListener('click', close, { once: true });
+  d.querySelector('#dlgSelect').onclick = () => { close(); enterSelect(w); };
+  d.querySelectorAll('.chip:not(#dlgSelect)').forEach(c => c.onclick = () => { close(); toast(c.textContent); });
+}
+
+/* ---------- selection ---------- */
+function enterSelect(w) { state.selecting = true; navigator.vibrate && navigator.vibrate(10); $('#selbar').classList.add('show'); $('#floatTb').classList.add('show'); $('#bottomBar').classList.add('away'); $('#fab').style.display = 'none'; renderFab(); toggleSelect(w); }
+function exitSelect() { state.selecting = false; state.works.forEach(w => { w.selected = false; w.el.classList.remove('sel'); }); $('#selbar').classList.remove('show'); $('#floatTb').classList.remove('show'); $('#bottomBar').classList.remove('away'); $('#fab').style.display = ''; renderFab(); }
+function toggleSelect(w) { w.selected = !w.selected; w.el.classList.toggle('sel', w.selected); const n = state.works.filter(x => x.selected).length; $('#selCount').textContent = `已选 ${n}`; if (n === 0) exitSelect(); }
+$('#selClose').onclick = exitSelect;
+$('#selAll').onclick = () => { state.works.forEach(w => { w.selected = true; w.el.classList.add('sel'); }); $('#selCount').textContent = `已选 ${state.works.length}`; };
+$('#floatTb').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; const sel = state.works.filter(w => w.selected);
+  if (b.dataset.act === 'more') { toast(sel.length === 1 ? '作品详情 · 屏蔽标签 · 复制链接' : '复制链接 · 屏蔽画师'); return; }
+  exitSelect();
+  if (b.dataset.act === 'download') { const todo = sel.filter(w => w.download < 1); todo.forEach(w => startDownload(w, false)); snack(`已加入下载 ${todo.length} 件`, () => todo.forEach(w => { clearInterval(w.timer); setRing(w, 0); })); }
+  if (b.dataset.act === 'bookmark') { const todo = sel.filter(w => !w.bookmarked); todo.forEach(w => { w.bookmarked = true; renderHeart(w); }); snack(`已收藏 ${todo.length} 件`, () => todo.forEach(w => { w.bookmarked = false; renderHeart(w); })); }
+};
+
+/* bottom bar hides on scroll, like the app */
+let lastY = 0;
+$('#homeScroll').addEventListener('scroll', e => { const y = e.target.scrollTop; if (!state.selecting) { const away = y > lastY && y > 40; $('#bottomBar').classList.toggle('away', away); $('#fab').classList.toggle('low', away); } lastY = y; });
+
+/* ---------- detail ---------- */
+const imgs = $('#imgs'), sheet = $('#sheet');
+let H = 824, snaps = {}, sheetState = 'peek';
+function measure() { H = $('#screen').clientHeight; const peek = $('#grab').offsetHeight + 14; snaps = { hidden: H + 10, peek: H - peek, half: Math.round(H * 0.42), full: 40 }; }
+function setSheet(s) { sheetState = s; sheet.style.transform = `translateY(${snaps[s]}px)`; placeFab(s); sheet.classList.toggle('full', s === 'full'); $('#detail').classList.toggle('immersive', s === 'hidden');
+  $('#status').classList.toggle('light', !$('#detail').classList.contains('hidden') && s !== 'full'); }
+function openDetail(w) {
+  state.detailWork = w; state.detailMode = state.mode; const n = w.pages;
+  imgs.innerHTML = Array.from({ length: n }, (_, k) => { const [a,b] = PALETTE[(w.id + k * 3) % PALETTE.length]; return `<div class="page" style="height:${k === 0 ? Math.round(HEIGHTS[w.id] * 1.7) : 480}px;background:linear-gradient(${150 + k * 40}deg,${a},${b})"></div>`; }).join('') + '<div style="height:160px"></div>';
+  $('#pager').textContent = `1 / ${n}`; $('#pager').style.display = n > 1 ? '' : 'none';
+  $('#rel').innerHTML = Array.from({ length: 9 }, (_, k) => { const [a,b] = PALETTE[(k + 5) % PALETTE.length]; return `<div style="background:linear-gradient(135deg,${a},${b})"></div>`; }).join('');
+  $('#home').classList.add('hidden'); $('#detail').classList.remove('hidden'); imgs.scrollTop = 0; $('#sheetBody').scrollTop = 0;
+  measure(); const f = $('#dFab'); f.style.transition = 'none'; f.style.bottom = '100px'; f.classList.remove('docked'); void f.offsetWidth; f.style.transition = '';
+  setSheet('peek'); syncDetail();
+}
+function closeDetail() { $('#detail').classList.add('hidden'); $('#home').classList.remove('hidden'); $('#status').classList.remove('light'); }
+$('#back').onclick = closeDetail;
+
+function detailPrimary() { return state.detailMode === 'download' ? 'download' : 'bookmark'; }
+function placeFab(st, y = snaps[st]) {
+  const fab = $('#dFab'), docked = st !== 'hidden';
+  fab.classList.toggle('docked', docked);
+  fab.style.bottom = (docked ? H - (y + $('.actions').offsetTop + 56) : 24) + 'px';
+}
+function renderAction(kind, w, iconEl, lblEl, progEl, host) {
+  if (kind === 'bookmark') {
+    iconEl.innerHTML = w.bookmarked ? ICON.bookmark : ICON.bookmarkO; if (lblEl) lblEl.textContent = w.bookmarked ? '已收藏' : '收藏';
+    host.classList.toggle('bk-on', w.bookmarked); progEl.style.width = 0;
+  } else {
+    iconEl.innerHTML = w.download >= 1 ? ICON.done : ICON.download; if (lblEl) lblEl.textContent = w.download >= 1 ? '已下载' : (w.download > 0 ? Math.round(w.download * 100) + '%' : '下载');
+    host.classList.remove('bk-on'); progEl.style.width = (w.download > 0 && w.download < 1 ? w.download * 100 : 0) + '%';
+  }
+}
+function syncDetail() {
+  const w = state.detailWork; if (!w) return;
+  const prim = detailPrimary();
+  renderAction(prim, w, $('#dfIcon'), $('#dfLbl'), $('#dfProg'), $('#dFab'));
+  const s = $('#secondary');
+  if (prim === 'bookmark') { s.innerHTML = w.download >= 1 ? ICON.done : ICON.download; s.className = 'iconbtn' + (w.download >= 1 ? ' done' : ''); }
+  else { s.innerHTML = w.bookmarked ? ICON.bookmark : ICON.bookmarkO; s.className = 'iconbtn' + (w.bookmarked ? ' on' : ''); }
+}
+function primaryTap() { const w = state.detailWork; detailPrimary() === 'bookmark' ? toggleBookmark(w, false) : startDownload(w, false); }
+function primaryLong() { if (detailPrimary() === 'bookmark') openBookmarkSheet(state.detailWork); }
+longPress($('#dFab'), primaryLong, primaryTap);
+longPress($('#secondary'), () => { if (detailPrimary() !== 'bookmark') openBookmarkSheet(state.detailWork); }, () => { const w = state.detailWork; detailPrimary() === 'bookmark' ? startDownload(w, false) : toggleBookmark(w, false); });
+$('#follow').onclick = e => { const f = e.currentTarget; f.classList.toggle('on'); f.textContent = f.classList.contains('on') ? '已关注' : '关注'; };
+
+/* images: hide sheet on scroll down, show on scroll up; tap toggles */
+let lastImgY = 0;
+imgs.addEventListener('scroll', () => {
+  const y = imgs.scrollTop, pages = [...imgs.querySelectorAll('.page')];
+  let idx = 0; pages.forEach((p, k) => { if (p.offsetTop - 200 <= y) idx = k; }); $('#pager').textContent = `${idx + 1} / ${pages.length}`;
+  if (sheetState === 'peek' && y > lastImgY + 4 && y > 30) setSheet('hidden');
+  else if (sheetState === 'hidden' && (y < lastImgY - 4 || y + imgs.clientHeight >= imgs.scrollHeight - 4)) setSheet('peek');
+  lastImgY = y;
+});
+imgs.addEventListener('click', () => { if (sheetState === 'hidden') setSheet('peek'); else if (sheetState === 'peek') setSheet('hidden'); else setSheet('peek'); });
+
+/* drag the sheet */
+let drag = null;
+$('#grab').addEventListener('pointerdown', e => { if (e.target.closest('button')) return; drag = { y0: e.clientY, t0: snaps[sheetState], last: e.clientY, time: performance.now(), v: 0 }; sheet.classList.add('dragging'); $('#grab').setPointerCapture(e.pointerId); });
+$('#grab').addEventListener('pointermove', e => { if (!drag) return; const now = performance.now(); drag.v = (e.clientY - drag.last) / Math.max(1, now - drag.time); drag.last = e.clientY; drag.time = now;
+  const y = Math.max(snaps.full, Math.min(snaps.peek + 40, drag.t0 + e.clientY - drag.y0)); sheet.style.transform = `translateY(${y}px)`; $('#dFab').classList.add('dragging'); placeFab('peek', y); });
+$('#grab').addEventListener('pointerup', e => { if (!drag) return; sheet.classList.remove('dragging'); $('#dFab').classList.remove('dragging'); const moved = Math.abs(e.clientY - drag.y0);
+  if (moved < 6) { setSheet(sheetState === 'peek' ? 'half' : sheetState === 'half' ? 'full' : 'peek'); drag = null; return; }
+  const y = drag.t0 + e.clientY - drag.y0, order = ['full', 'half', 'peek'];
+  let target = order.reduce((a, b) => Math.abs(snaps[b] - y) < Math.abs(snaps[a] - y) ? b : a);
+  if (drag.v < -0.6) target = y > snaps.half ? 'half' : 'full'; if (drag.v > 0.6) target = y < snaps.half ? 'half' : 'peek';
+  setSheet(target); drag = null; });
+$('#sheetBody').addEventListener('scroll', e => { if (sheetState === 'full' && e.target.scrollTop < -10) setSheet('half'); });
+
+/* ---------- notes / scenes ---------- */
+function scene(s) {
+  document.querySelectorAll('#scenes button').forEach(b => b.classList.toggle('on', b.dataset.scene === s));
+  document.querySelectorAll('.card-note').forEach(n => n.style.outline = n.dataset.for === s ? '2px solid var(--primary)' : 'none');
+  document.querySelector(`.card-note[data-for="${s}"]`).scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  if (s === 'detail') { if ($('#detail').classList.contains('hidden')) { if (state.selecting) exitSelect(); openDetail(state.works[9]); } }
+  else { if (!$('#detail').classList.contains('hidden')) closeDetail(); if (s === 'select' && !state.selecting) enterSelect(state.works[0]); if (s === 'list' && state.selecting) exitSelect(); }
+}
+$('#scenes').onclick = e => { const b = e.target.closest('button'); if (b) scene(b.dataset.scene); };
+document.querySelectorAll('.opt').forEach(o => o.onclick = e => { const b = e.target.closest('button'); if (!b) return; [...o.children].forEach(x => x.classList.toggle('on', x === b));
+});
+
+buildGrid(); renderFab();
+window.addEventListener('resize', () => { if (!$('#detail').classList.contains('hidden')) { measure(); setSheet(sheetState); } });
+</script>
+</body>
+</html>

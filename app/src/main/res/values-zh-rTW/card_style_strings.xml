@@ -1,16 +1,16 @@
 <resources>
-    <string name="card_style">卡片樣式</string>
+    <string name="card_style">作品卡片</string>
     <string name="card_style_avatar">頭像</string>
     <string name="card_style_bookmark">收藏</string>
     <string name="card_style_badge">角標</string>
-    <string name="card_style_text">文字欄</string>
+    <string name="card_style_text">文字列</string>
     <string name="card_style_visible">顯示</string>
-    <string name="card_style_reset_position">重設位置</string>
+    <string name="card_style_reset_position">恢復預設位置</string>
     <string name="card_style_preset_default">預設</string>
     <string name="card_style_preset_minimal">極簡</string>
     <string name="card_style_preset_info">資訊欄</string>
-    <string name="card_style_show_author">顯示作者名稱</string>
-    <string name="card_style_show_title">顯示作品標題</string>
+    <string name="card_style_show_author">作者</string>
+    <string name="card_style_show_title">標題</string>
     <string name="card_size_small">小</string>
     <string name="card_size_medium">中</string>
     <string name="card_size_large">大</string>
@@ -18,4 +18,37 @@
     <string name="card_preview_author">青木</string>
     <string name="card_style_opacity">不透明度</string>
     <string name="card_style_corner_radius">圓角</string>
+    <string name="detail_page">詳情頁</string>
+    <string name="card_style_theme_summary">版面配置、元素和狀態顏色</string>
+    <string name="dark_mode_system">跟隨系統</string>
+    <string name="dark_mode_light">淺色</string>
+    <string name="dark_mode_dark">深色</string>
+    <string name="card_style_custom">自訂</string>
+    <string name="card_style_on_image">圖片上</string>
+    <string name="card_style_size">大小</string>
+    <string name="card_style_x">水平位置</string>
+    <string name="card_style_y">垂直位置</string>
+    <string name="card_style_decrease">減少%1$s</string>
+    <string name="card_style_increase">增加%1$s</string>
+    <string name="card_style_state_bookmarked">已收藏</string>
+    <string name="card_style_state_following">已追蹤</string>
+    <string name="card_style_state_downloaded">已下載</string>
+    <string name="card_style_highlight_states">已追蹤 · 已下載</string>
+    <string name="card_style_undo">復原</string>
+    <string name="card_style_dock_text">資訊列內</string>
+    <string-array name="card_style_anchor_positions">
+        <item>左上</item>
+        <item>上方置中</item>
+        <item>右上</item>
+        <item>左側置中</item>
+        <item>正中央</item>
+        <item>右側置中</item>
+        <item>左下</item>
+        <item>下方置中</item>
+        <item>右下</item>
+    </string-array>
+    <string name="accent_color_choice">配色 %1$d</string>
+    <string name="card_style_state_colors">狀態顏色</string>
+    <string name="detail_status_bar">作品避開狀態列</string>
+    <string name="detail_action_bar">顯示操作列</string>
 </resources>

@@ -1,6 +1,7 @@
 package com.perol.asdpl.pixivez.feature.illust.list
 
 import com.perol.asdpl.pixivez.data.CardPosition
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /*
@@ -170,4 +171,32 @@ internal fun CardRect.avoidOverlays(
         }
     }
     return closest
+}
+
+/** Slider endpoints use the same overflow as dragging, expressed in stored position percent. */
+internal data class CardPositionSlider(
+    private val length: Int,
+    private val overlay: Int,
+) {
+    private val overflow = outsideRange(length, overlay)
+    val minimum = toPercent(-overflow)
+    val maximum = toPercent(1f + overflow)
+
+    fun toPercent(position: Float): Float = position * 100f
+
+    fun toPosition(percent: Float): Float = percent.coerceIn(minimum, maximum) / 100f
+
+    fun snap(percent: Float): Float {
+        if (percent <= minimum || percent >= maximum) return toPosition(percent)
+        return toPosition(percentAnchors.firstOrNull { abs(it - percent) < 2.5f } ?: percent.roundToInt().toFloat())
+    }
+
+    fun step(
+        position: Float,
+        direction: Int,
+    ): Float = toPosition(toPercent(position) + direction)
+
+    private companion object {
+        val percentAnchors = listOf(0f, 50f, 100f)
+    }
 }

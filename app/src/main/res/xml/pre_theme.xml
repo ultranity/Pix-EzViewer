@@ -1,29 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
-    <ListPreference
-        android:entryValues="@array/dark_mode_value"
-        app:entries="@array/dark_mode"
+    <com.perol.asdpl.pixivez.feature.settings.ThemeModePreference
         app:key="dark_mode"
         app:title="@string/dark_mode"
-        app:useSimpleSummaryProvider="true" />
-    <Preference
-        app:key="theme"
-        app:title="@string/title_theme_color" />
-    <Preference
-        app:key="work_highlight_color"
-        app:title="@string/work_highlight_color" />
-    <Preference
-        app:key="work_bookmark_color"
-        app:title="@string/work_bookmark_color" />
-    <com.perol.asdpl.pixivez.feature.settings.ThemeWorkCardPreviewPreference
-        app:key="work_card_preview" />
+        app:selectable="false" />
     <SwitchPreferenceCompat
         android:key="dynamicColor"
         android:title="@string/dynamic_color" />
+    <com.perol.asdpl.pixivez.feature.settings.ThemeAccentPreference
+        app:key="theme"
+        app:title="@string/title_theme_color"
+        app:selectable="false" />
     <SwitchPreferenceCompat
         android:key="harmonizeColor"
         android:title="@string/harmonize_color" />
+
+    <com.perol.asdpl.pixivez.feature.settings.ThemeWorkCardPreviewPreference
+        app:key="work_card_preview"
+        app:title="@string/card_style"
+        app:summary="@string/card_style_theme_summary" />
 
     <ListPreference
         android:entries="@array/language"
@@ -37,18 +33,4 @@
         app:icon="@drawable/nizhuren"
         app:title="@string/changeicons"
         app:summary="@string/icon_draw_by" />
-
-    <PreferenceCategory app:title="@string/layout_config">
-        <Preference
-            app:key="card_style_screen"
-            app:title="@string/card_style" />
-        <SwitchPreferenceCompat
-            android:summary="@string/needstatusbar_subtext"
-            app:key="needstatusbar"
-            app:title="@string/needstatusbar" />
-        <SwitchPreferenceCompat
-            android:summary="@string/needactionbar_subtext"
-            app:key="needactionbar"
-            app:title="@string/needactionbar" />
-    </PreferenceCategory>
 </androidx.preference.PreferenceScreen>

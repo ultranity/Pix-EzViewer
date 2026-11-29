@@ -118,7 +118,6 @@
     <string name="savegifsuccesserr">Ugoira save error</string>
     <string name="crash_report">Crash reports</string>
     <string name="feed_back">Feedback</string>
-    <string name="needstatusbar">Status bar</string>
     <string name="refreshTab">Automatic tab refresh</string>
     <string name="refreshTab_summary">Enable to reduce memory usage</string>
     <string name="changeicons">Change icons</string>
@@ -150,8 +149,6 @@
     <string name="title_save_path">Save path</string>
     <string name="title_change_icon">Change icons</string>
     <string name="title_theme_color">Accent color</string>
-    <string name="work_highlight_color">Work highlight color</string>
-    <string name="work_bookmark_color">Bookmark heart color</string>
     <string name="work_color_theme">Theme default</string>
     <string name="work_color_red">Red</string>
     <string name="work_color_orange">Orange</string>
@@ -223,7 +220,6 @@
     <string name="list_load_more_failed">Load failed. Tap to retry.</string>
     <string name="list_load_end">No more results</string>
     <string name="retry">Retry</string>
-    <string name="needstatusbar_subtext">For notched screens</string>
     <string name="ultranity_subtext">Current maintainer</string>
     <string name="notsf_subtext2">Original author</string>
     <string name="rightnow_subtext">Interface design and icons</string>
@@ -266,8 +262,6 @@
     <string name="login_expired">Login expired, please login again</string>
     <string name="login_help_new">Due to Pixiv verification restriction, login from China\'s mainland is required to prepare VPN in advance by yourself</string>
     <string name="open_in_external_browser">Click here to open in browser (may fix error)</string>
-    <string name="needactionbar">Show ActionBar</string>
-    <string name="needactionbar_subtext">Back and share buttons</string>
     <string name="main_destination_home">Home</string>
     <string name="main_destination_ranking">Ranking</string>
     <string name="main_destination_following">Following</string>

@@ -34,16 +34,16 @@ internal object WorkColorChoice {
     }
 }
 
-internal fun Context.workHighlightColor(): Int =
+internal fun Context.workHighlightColor(choice: String = appSettings.workHighlightColor): Int =
     WorkColorChoice.resolve(
-        appSettings.workHighlightColor,
+        choice,
         MaterialColors.getColor(this, com.google.android.material.R.attr.badgeTextColor, "workHighlightColor"),
         MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary, "workHighlightColor"),
     )
 
-internal fun Context.workBookmarkColor(): Int =
+internal fun Context.workBookmarkColor(choice: String = appSettings.workBookmarkColor): Int =
     WorkColorChoice.resolve(
-        appSettings.workBookmarkColor,
+        choice,
         MaterialColors.getColor(this, R.attr.workBookmarkColor, "workBookmarkColor"),
         MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary, "workBookmarkColor"),
     )

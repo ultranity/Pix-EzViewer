@@ -319,9 +319,12 @@ internal class WorkCard(
         views.bookmark.iconTint = ColorStateList.valueOf(color.withOpacity(opacity))
     }
 
-    fun refreshColors() {
-        highlight = context.workHighlightColor()
-        bookmarkColor = context.workBookmarkColor()
+    fun refreshColors(
+        highlight: Int = context.workHighlightColor(),
+        bookmark: Int = context.workBookmarkColor(),
+    ) {
+        this.highlight = highlight
+        bookmarkColor = bookmark
         tintActions()
         renderDownload()
     }

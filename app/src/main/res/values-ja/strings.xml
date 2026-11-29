@@ -117,7 +117,6 @@
     <string name="savegifsuccesserr">GIFを保存中にエラーが発生しました</string>
     <string name="crash_report">クラッシュリポート</string>
     <string name="feed_back">フィードバック</string>
-    <string name="needstatusbar">システムナビゲーションを没入型にしない</string>
     <string name="refreshTab">自動更新タブ</string>
     <string name="refreshTab_summary">メモリを節約するため、ホーム画面などから別の画面に移動すると、直前の状態はリセットされます</string>
     <string name="changeicons">アイコンを変更</string>
@@ -149,8 +148,6 @@
     <string name="title_save_path">保存パス</string>
     <string name="title_change_icon">アイコンの変更</string>
     <string name="title_theme_color">テーマの色</string>
-    <string name="work_highlight_color">作品の強調色</string>
-    <string name="work_bookmark_color">ブックマークのハート色</string>
     <string name="work_color_theme">テーマに合わせる</string>
     <string name="work_color_red">赤</string>
     <string name="work_color_orange">オレンジ</string>
@@ -217,7 +214,6 @@
     <string name="change_to_first">最初のものに変更</string>
     <string name="notsf_subtext">開発、テスト、リリース</string>
     <string name="loading">読み込んでいます…</string>
-    <string name="needstatusbar_subtext">ノッチ付きスクリーン用——v——</string>
     <string name="ultranity_subtext">開発・デバッグ (現在のメンテナー)</string>
     <string name="notsf_subtext2">開発・デバッグ (原作者)</string>
     <string name="rightnow_subtext">メインインターフェース、メインアイコンデザイン</string>
@@ -260,8 +256,6 @@
     <string name="login_expired">ログインの有効期限が切れました。再度ログインしてください</string>
     <string name="login_help_new">pixivの認証制限により、中国本土からログインするには事前にプロキシを有効にする必要があります。ご自身でご用意ください。</string>
     <string name="open_in_external_browser">エラーが発生した場合は、ここをクリックしてブラウザでログインを選択してください</string>
-    <string name="needactionbar">詳細ページにツールバーを表示</string>
-    <string name="needactionbar_subtext">戻るボタンと共有ボタンが上部に表示されます</string>
     <string name="main_destination_home">ホーム</string>
     <string name="main_destination_ranking">ランキング</string>
     <string name="main_destination_following">フォロー</string>

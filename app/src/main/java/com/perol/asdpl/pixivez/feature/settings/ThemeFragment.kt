@@ -11,12 +11,14 @@ import com.google.android.material.color.HarmonizedColors
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.AppSettings
 import com.perol.asdpl.pixivez.data.appSettings
-import com.perol.asdpl.pixivez.feature.settings.ThemeUtil.showColorThemeDialog
-import com.perol.asdpl.pixivez.feature.settings.ThemeUtil.showWorkColorDialog
-import com.perol.asdpl.pixivez.feature.settings.ThemeUtil.workColorLabel
 import com.perol.asdpl.pixivez.ui.common.FragmentActivity
 
 class ThemeFragment : PreferenceFragmentCompat() {
+    override fun onResume() {
+        super.onResume()
+        findPreference<ThemeWorkCardPreviewPreference>("work_card_preview")?.refresh()
+    }
+
     override fun onCreatePreferences(
         savedInstanceState: Bundle?,
         rootKey: String?,
@@ -31,10 +33,16 @@ class ThemeFragment : PreferenceFragmentCompat() {
             }
         }
         LauncherIconSettings(this).bind()
-        listValue(AppSettings.NIGHT_MODE, appSettings.nightMode).setOnPreferenceChangeListener { _, value ->
-            appSettings.nightMode = (value as String).toInt()
+        findPreference<ThemeModePreference>(AppSettings.NIGHT_MODE)!!.onModeSelected = { mode ->
+            appSettings.nightMode = mode
             ThemeUtil.applyNightMode()
-            true
+        }
+        findPreference<ThemeAccentPreference>("theme")!!.apply {
+            onAccentSelected = { key, color ->
+                appSettings.setThemeColor(key, color)
+                ThemeUtil.applyColors()
+            }
+            onCustomAccentRequested = { ThemeUtil.showCustomAccentPicker(requireContext()) }
         }
         switchValue(AppSettings.DYNAMIC_COLOR, appSettings.dynamicColor)
             .setOnPreferenceChangeListener { _, value ->
@@ -48,32 +56,13 @@ class ThemeFragment : PreferenceFragmentCompat() {
                 applyColors()
                 true
             }
-        findPreference<Preference>("theme")!!.setOnPreferenceClickListener {
-            showColorThemeDialog(this, it)
-            true
-        }
-        findPreference<Preference>(AppSettings.WORK_HIGHLIGHT_COLOR)!!.apply {
-            summary = getString(workColorLabel(appSettings.workHighlightColor))
+        findPreference<Preference>("work_card_preview")!!.apply {
             setOnPreferenceClickListener {
-                showWorkColorDialog(this@ThemeFragment, this, highlight = true)
+                FragmentActivity.start(requireContext(), "CardStyle")
                 true
             }
-        }
-        findPreference<Preference>(AppSettings.WORK_BOOKMARK_COLOR)!!.apply {
-            summary = getString(workColorLabel(appSettings.workBookmarkColor))
-            setOnPreferenceClickListener {
-                showWorkColorDialog(this@ThemeFragment, this, highlight = false)
-                true
-            }
-        }
-        findPreference<Preference>("card_style_screen")!!.setOnPreferenceClickListener {
-            FragmentActivity.start(requireContext(), "CardStyle")
-            true
         }
         updateColorControls()
-
-        switchValue(AppSettings.PICTURE_ACTION_BAR, appSettings.showPictureActionBar)
-        switchValue(AppSettings.PICTURE_STATUS_BAR, appSettings.showPictureStatusBar)
     }
 
     private fun updateColorControls() {
@@ -88,9 +77,10 @@ class ThemeFragment : PreferenceFragmentCompat() {
             isEnabled = supportsHarmonize && !dynamic
             summary = if (supportsHarmonize) null else getString(R.string.harmonizeColorAPIAlert)
         }
-        findPreference<Preference>("theme")!!.apply {
+        findPreference<ThemeAccentPreference>("theme")!!.apply {
             isEnabled = !dynamic
-            summary = if (dynamic) getString(R.string.dynamic_color) else appSettings.colorTheme
+            updateSwatchesEnabled(!dynamic)
+            updateSelection(ThemeUtil.accentSelection())
         }
     }
 

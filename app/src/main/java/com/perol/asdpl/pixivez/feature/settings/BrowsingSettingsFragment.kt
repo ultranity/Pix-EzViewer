@@ -62,6 +62,8 @@ class BrowsingSettingsFragment : PreferenceFragmentCompat() {
         switchValue(AppSettings.CHECK_CLIPBOARD, appSettings.checkClipboard)
         switchValue(AppSettings.LOAD_RELATED, appSettings.loadRelatedIllust)
         switchValue(AppSettings.R18_PRIVATE, appSettings.privateAdultBookmarks)
+        switchValue(AppSettings.PICTURE_STATUS_BAR, appSettings.showPictureStatusBar)
+        switchValue(AppSettings.PICTURE_ACTION_BAR, appSettings.showPictureActionBar)
         listOf(
             switchValue(AppSettings.REFRESH_TAB, appSettings.refreshTab),
             switchValue(AppSettings.BANNER_AUTO_LOOP, appSettings.bannerAutoLoop),

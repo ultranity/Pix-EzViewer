@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="70dp"
+    android:layout_height="88dp"
+    android:layoutDirection="ltr"
+    android:importantForAccessibility="noHideDescendants"
+    android:padding="4dp">
+
+    <include
+        android:id="@+id/preview_card"
+        layout="@layout/view_illust_card"
+        android:layout_width="148dp"
+        android:layout_height="wrap_content" />
+</FrameLayout>

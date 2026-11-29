@@ -134,7 +134,6 @@
     <string name="feed_back">反馈</string>
     <string name="title_activity_search_r" translatable="false">SearchActivity</string>
     <string name="title_activity_setting" translatable="false">SettingActivity</string>
-    <string name="needstatusbar">异形屏：详情状态栏不沉浸</string>
     <string name="refreshTab">tab自动刷新</string>
     <string name="refreshTab_summary">首页等切换后不保留先前状态，节省内存</string>
     <string name="changeicons">更换图标</string>
@@ -166,8 +165,6 @@
     <string name="title_save_path">保存路径</string>
     <string name="title_change_icon">更换图标</string>
     <string name="title_theme_color">主题颜色</string>
-    <string name="work_highlight_color">作品强调色</string>
-    <string name="work_bookmark_color">收藏爱心颜色</string>
     <string name="work_color_theme">跟随主题</string>
     <string name="work_color_red">红色</string>
     <string name="work_color_orange">橙色</string>
@@ -243,7 +240,6 @@
     <string name="list_load_more_failed">加载失败，点击重试</string>
     <string name="list_load_end">没有更多内容</string>
     <string name="retry">重试</string>
-    <string name="needstatusbar_subtext">——v——</string>
     <string name="ultranity_subtext">编写开发调试(当前维护者)</string>
     <string name="notsf_subtext2">编写开发调试(原作者)</string>
     <string name="rightnow_subtext">主界面,主Icon设计</string>
@@ -290,8 +286,6 @@
     <string name="login_expired">登录过期，请重新登录</string>
     <string name="login_help_new">受pixiv验证限制，中国大陆地区登录需要提前开启代理，请自行准备</string>
     <string name="open_in_external_browser">若出现错误点击此处选择浏览器登录</string>
-    <string name="needactionbar">详情页显示工具栏</string>
-    <string name="needactionbar_subtext">顶部显示返回、分享键</string>
     <string name="main_destination_home">首页</string>
     <string name="main_destination_ranking">排行</string>
     <string name="main_destination_following">关注</string>

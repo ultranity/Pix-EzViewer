@@ -1,16 +1,16 @@
 <resources>
-    <string name="card_style">Card style</string>
+    <string name="card_style">Work card</string>
     <string name="card_style_avatar">Avatar</string>
     <string name="card_style_bookmark">Bookmark</string>
     <string name="card_style_badge">Badge</string>
     <string name="card_style_text">Text bar</string>
     <string name="card_style_visible">Show</string>
-    <string name="card_style_reset_position">Reset position</string>
+    <string name="card_style_reset_position">Restore default position</string>
     <string name="card_style_preset_default">Default</string>
     <string name="card_style_preset_minimal">Minimal</string>
     <string name="card_style_preset_info">Info bar</string>
-    <string name="card_style_show_author">Show author name</string>
-    <string name="card_style_show_title">Show work title</string>
+    <string name="card_style_show_author">Author</string>
+    <string name="card_style_show_title">Title</string>
     <string name="card_size_small">Small</string>
     <string name="card_size_medium">Medium</string>
     <string name="card_size_large">Large</string>
@@ -18,4 +18,37 @@
     <string name="card_preview_author">Aoki</string>
     <string name="card_style_opacity">Opacity</string>
     <string name="card_style_corner_radius">Corner radius</string>
+    <string name="detail_page">Detail page</string>
+    <string name="card_style_theme_summary">Layout, elements, and state colors</string>
+    <string name="dark_mode_system">System</string>
+    <string name="dark_mode_light">Light</string>
+    <string name="dark_mode_dark">Dark</string>
+    <string name="card_style_custom">Custom</string>
+    <string name="card_style_on_image">On image</string>
+    <string name="card_style_size">Size</string>
+    <string name="card_style_x">Horizontal position</string>
+    <string name="card_style_y">Vertical position</string>
+    <string name="card_style_decrease">Decrease %1$s</string>
+    <string name="card_style_increase">Increase %1$s</string>
+    <string name="card_style_state_bookmarked">Bookmarked</string>
+    <string name="card_style_state_following">Following</string>
+    <string name="card_style_state_downloaded">Downloaded</string>
+    <string name="card_style_highlight_states">Following · Downloaded</string>
+    <string name="card_style_undo">Undo</string>
+    <string name="card_style_dock_text">In text bar</string>
+    <string-array name="card_style_anchor_positions">
+        <item>Top left</item>
+        <item>Top center</item>
+        <item>Top right</item>
+        <item>Center left</item>
+        <item>Center</item>
+        <item>Center right</item>
+        <item>Bottom left</item>
+        <item>Bottom center</item>
+        <item>Bottom right</item>
+    </string-array>
+    <string name="accent_color_choice">Palette %1$d</string>
+    <string name="card_style_state_colors">State colors</string>
+    <string name="detail_status_bar">Keep artwork below the status bar</string>
+    <string name="detail_action_bar">Show action bar</string>
 </resources>

@@ -40,13 +40,6 @@
         <item>R-18 Weekly</item>
         <item>R-18G Weekly</item>
     </string-array>
-    <string-array name="dark_mode">
-        <item>System setting</item>
-        <item>Based on time</item>
-        <item>Never</item>
-        <item>Always</item>
-        <item>Based on battery</item>
-    </string-array>
     <string-array name="user_profile">
         <item>Copy link</item>
         <item>Save avatar</item>

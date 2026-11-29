@@ -26,20 +26,15 @@
 package com.perol.asdpl.pixivez.feature.settings
 
 import android.content.Context
-import android.content.DialogInterface
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.util.TypedValue
-import androidx.annotation.ColorInt
-import androidx.annotation.StyleRes
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.appcompat.view.ContextThemeWrapper
 import androidx.core.graphics.ColorUtils
-import androidx.preference.Preference
 import com.github.dhaval2404.colorpicker.ColorPickerDialog
-import com.github.dhaval2404.colorpicker.model.ColorShape
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.HarmonizedColorAttributes
 import com.google.android.material.color.HarmonizedColors
@@ -49,10 +44,6 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.data.WorkColorChoice
 import com.perol.asdpl.pixivez.data.appSettings
-import com.perol.asdpl.pixivez.ui.common.dialog.DialogGridAdapter
-import com.perol.asdpl.pixivez.ui.common.dialog.DialogGridItem
-import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
-import com.perol.asdpl.pixivez.ui.common.dialog.setGrid
 import com.perol.asdpl.pixivez.ui.common.view.applySeedColorToActivityIfAvailable
 import kotlin.math.roundToInt
 
@@ -138,20 +129,6 @@ object ThemeUtil {
         return typedValue.resourceId
     }
 
-    @ColorInt
-    private fun Context.getColorFromStyle(
-        @StyleRes styleRes: Int,
-    ): Int {
-        val typedArray =
-            theme.obtainStyledAttributes(
-                styleRes,
-                intArrayOf(androidx.appcompat.R.attr.colorPrimary),
-            )
-        val textColor = typedArray.getColor(0, 0)
-        typedArray.recycle()
-        return textColor
-    }
-
     @JvmStatic
     fun themeInit(activity: AppCompatActivity) {
         activity.apply {
@@ -189,101 +166,50 @@ object ThemeUtil {
         }
     }
 
-    fun showColorThemeDialog(
-        themeFragment: ThemeFragment,
-        preference: Preference,
-    ) {
-        val context = themeFragment.requireActivity()
-        val items =
-            buildList {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    add(
-                        DialogGridItem(
-                            context.getString(R.string.custom_theme_color),
-                            icon = R.drawable.ic_color_palette,
-                            iconTint = getTextColorPrimary(context),
-                        ),
-                    )
-                }
-                colorThemeArray.drop(1).forEachIndexed { index, style ->
-                    add(DialogGridItem((index + 1).toString(), color = context.getColorFromStyle(style)))
-                }
+    internal fun accentSwatches(context: Context): List<ThemeColorSwatches.Swatch> =
+        buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                add(
+                    ThemeColorSwatches.Swatch(
+                        ThemeAccentPreference.CUSTOM_KEY,
+                        context.getString(R.string.custom_theme_color),
+                        appSettings.seedColor,
+                    ),
+                )
             }
-        lateinit var dialog: AlertDialog
-        dialog =
-            MaterialDialogs(context).show(themeFragment.viewLifecycleOwner) {
-                setTitle(R.string.title_theme_color)
-                val adapter =
-                    DialogGridAdapter(items, selectable = true) { position ->
-                        if (items[position].icon == R.drawable.ic_color_palette) {
-                            dialog.dismiss()
-                            ColorPickerDialog
-                                .Builder(context)
-                                .setTitle(R.string.custom_theme_color)
-                                .setPositiveButton(R.string.action_apply)
-                                .setNegativeButton(android.R.string.cancel)
-                                .setColorShape(ColorShape.SQAURE)
-                                .setDefaultColor(appSettings.seedColor)
-                                .setColorListener { color, colorHex ->
-                                    preference.summary = colorHex
-                                    appSettings.setThemeColor(colorHex, color)
-                                    applyColors()
-                                }.show()
-                        } else {
-                            dialog.getButton(DialogInterface.BUTTON_POSITIVE).isEnabled = true
-                        }
-                    }
-                setGrid(adapter)
-                cancelButton()
-                confirmButton(R.string.action_apply) { _, _ ->
-                    val item = items[adapter.selectedPosition]
-                    preference.summary = item.label
-                    appSettings.setThemeColor(item.label, item.color)
-                    applyColors()
-                }
-                onShow { it.getButton(DialogInterface.BUTTON_POSITIVE).isEnabled = false }
+            for (index in 1 until colorThemeArray.size) {
+                val palette = ContextThemeWrapper(context, colorThemeArray[index])
+                add(
+                    ThemeColorSwatches.Swatch(
+                        index.toString(),
+                        context.getString(R.string.accent_color_choice, index),
+                        getColorPrimary(palette),
+                        getAttrColor(palette, com.google.android.material.R.attr.colorPrimaryContainer),
+                    ),
+                )
             }
+        }
+
+    internal fun accentSelection(): String {
+        val index = ThemeColorSelection.presetIndex(appSettings.colorTheme, colorThemeArray.size)
+        return when {
+            index > 0 -> index.toString()
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> ThemeAccentPreference.CUSTOM_KEY
+            else -> "1"
+        }
     }
 
-    fun showWorkColorDialog(
-        fragment: ThemeFragment,
-        preference: Preference,
-        highlight: Boolean,
-    ) {
-        val context = preference.context
-        val choices = WorkColorChoice.choices
-        val defaultColor =
-            if (highlight) {
-                MaterialColors.getColor(context, com.google.android.material.R.attr.badgeTextColor, "ThemeUtil")
-            } else {
-                MaterialColors.getColor(context, R.attr.workBookmarkColor, "ThemeUtil")
-            }
-        val primary = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, "ThemeUtil")
-        val selectedChoice = if (highlight) appSettings.workHighlightColor else appSettings.workBookmarkColor
-        val items =
-            choices.map { choice ->
-                val color = WorkColorChoice.resolve(choice, defaultColor, primary)
-                DialogGridItem(context.getString(workColorLabel(choice)), color = color)
-            }
-        lateinit var dialog: AlertDialog
-        dialog =
-            MaterialDialogs(context).show(fragment.viewLifecycleOwner) {
-                setTitle(if (highlight) R.string.work_highlight_color else R.string.work_bookmark_color)
-                setGrid(
-                    DialogGridAdapter(
-                        items,
-                        selectable = true,
-                        initialSelectedPosition = choices.indexOf(selectedChoice).coerceAtLeast(0),
-                    ) { position ->
-                        val choice = choices[position]
-                        if (highlight) appSettings.workHighlightColor = choice else appSettings.workBookmarkColor = choice
-                        preference.summary = context.getString(workColorLabel(choice))
-                        dialog.dismiss()
-                        applyColors()
-                    },
-                )
-                cancelButton()
-            }
+    internal fun showCustomAccentPicker(context: Context) {
+        ColorPickerDialog
+            .Builder(context)
+            .setTitle(R.string.custom_theme_color)
+            .setPositiveButton(R.string.action_apply)
+            .setNegativeButton(android.R.string.cancel)
+            .setDefaultColor(appSettings.seedColor)
+            .setColorListener { color, colorHex ->
+                appSettings.setThemeColor(colorHex, color)
+                applyColors()
+            }.show()
     }
 
     internal fun workColorLabel(choice: String) =

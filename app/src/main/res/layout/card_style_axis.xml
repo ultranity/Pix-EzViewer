@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+    <TextView
+        android:id="@+id/direction"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:importantForAccessibility="no"
+        android:textAppearance="?attr/textAppearanceLabelLarge" />
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/decrement"
+        style="?attr/borderlessButtonStyle"
+        android:layout_width="@dimen/mtrl_min_touch_target_size"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/mtrl_min_touch_target_size"
+        android:minWidth="0dp"
+        android:padding="0dp" />
+    <com.perol.asdpl.pixivez.feature.settings.CardPositionSliderView
+        android:id="@+id/position"
+        style="@style/Widget.Material3Expressive.Slider.Small"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:valueTo="100"
+        android:saveEnabled="false" />
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/increment"
+        style="?attr/borderlessButtonStyle"
+        android:layout_width="@dimen/mtrl_min_touch_target_size"
+        android:layout_height="wrap_content"
+        android:minHeight="@dimen/mtrl_min_touch_target_size"
+        android:minWidth="0dp"
+        android:padding="0dp" />
+    <TextView
+        android:id="@+id/percent"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minEms="4"
+        android:gravity="end"
+        android:textAppearance="?attr/textAppearanceLabelMedium" />
+</LinearLayout>

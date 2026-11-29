@@ -117,7 +117,6 @@
     <string name="savegifsuccesserr">儲存動態圖失敗</string>
     <string name="crash_report">錯誤回報</string>
     <string name="feed_back">問題回報</string>
-    <string name="needstatusbar">熒幕凹口</string>
     <string name="refreshTab">tab自動刷新</string>
     <string name="refreshTab_summary">首頁等切換後不保留先前狀態，節省內存</string>
     <string name="changeicons">更換圖示</string>
@@ -149,8 +148,6 @@
     <string name="title_save_path">保存路徑</string>
     <string name="title_change_icon">更換圖標</string>
     <string name="title_theme_color">主題顏色</string>
-    <string name="work_highlight_color">作品強調色</string>
-    <string name="work_bookmark_color">收藏愛心顏色</string>
     <string name="work_color_theme">依照主題</string>
     <string name="work_color_red">紅色</string>
     <string name="work_color_orange">橘色</string>
@@ -216,7 +213,6 @@
     <string name="change_to_first">更改為第1個</string>
     <string name="notsf_subtext">開發,測試,發布</string>
     <string name="loading">正在加載…</string>
-    <string name="needstatusbar_subtext">——v——</string>
     <string name="ultranity_subtext">編寫開發調試(當前維護者)</string>
     <string name="notsf_subtext2">編寫開發調試(原作者)</string>
     <string name="rightnow_subtext">主界面,主Icon設計</string>
@@ -259,8 +255,6 @@
     <string name="login_expired">登錄狀態異常，請重新登錄</string>
     <string name="login_help_new">受pixiv驗證限制，中國大陸地區登錄需要提前開啟代理，請自行準備</string>
     <string name="open_in_external_browser">若出現錯誤點擊此處選擇瀏覽器登入</string>
-    <string name="needactionbar">詳情頁顯示工具欄</string>
-    <string name="needactionbar_subtext">頂部顯示返回、分享鍵</string>
     <string name="main_destination_home">首頁</string>
     <string name="main_destination_ranking">排行</string>
     <string name="main_destination_following">關注</string>

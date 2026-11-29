@@ -1,16 +1,16 @@
 <resources>
-    <string name="card_style">カードのスタイル</string>
+    <string name="card_style">作品カード</string>
     <string name="card_style_avatar">アイコン</string>
     <string name="card_style_bookmark">ブクマ</string>
     <string name="card_style_badge">バッジ</string>
-    <string name="card_style_text">テキスト</string>
+    <string name="card_style_text">テキスト欄</string>
     <string name="card_style_visible">表示する</string>
-    <string name="card_style_reset_position">位置をリセット</string>
+    <string name="card_style_reset_position">既定の位置に戻す</string>
     <string name="card_style_preset_default">標準</string>
     <string name="card_style_preset_minimal">最小限</string>
     <string name="card_style_preset_info">情報バー</string>
-    <string name="card_style_show_author">作者名を表示</string>
-    <string name="card_style_show_title">作品名を表示</string>
+    <string name="card_style_show_author">作者</string>
+    <string name="card_style_show_title">タイトル</string>
     <string name="card_size_small">小</string>
     <string name="card_size_medium">中</string>
     <string name="card_size_large">大</string>
@@ -18,4 +18,37 @@
     <string name="card_preview_author">青木</string>
     <string name="card_style_opacity">不透明度</string>
     <string name="card_style_corner_radius">角の丸み</string>
+    <string name="detail_page">詳細ページ</string>
+    <string name="card_style_theme_summary">配置、要素、状態の色</string>
+    <string name="dark_mode_system">システム</string>
+    <string name="dark_mode_light">ライト</string>
+    <string name="dark_mode_dark">ダーク</string>
+    <string name="card_style_custom">カスタム</string>
+    <string name="card_style_on_image">画像上</string>
+    <string name="card_style_size">サイズ</string>
+    <string name="card_style_x">横位置</string>
+    <string name="card_style_y">縦位置</string>
+    <string name="card_style_decrease">%1$sを減らす</string>
+    <string name="card_style_increase">%1$sを増やす</string>
+    <string name="card_style_state_bookmarked">ブックマーク済み</string>
+    <string name="card_style_state_following">フォロー中</string>
+    <string name="card_style_state_downloaded">保存済み</string>
+    <string name="card_style_highlight_states">フォロー中・保存済み</string>
+    <string name="card_style_undo">元に戻す</string>
+    <string name="card_style_dock_text">テキスト欄内</string>
+    <string-array name="card_style_anchor_positions">
+        <item>左上</item>
+        <item>上中央</item>
+        <item>右上</item>
+        <item>左中央</item>
+        <item>中央</item>
+        <item>右中央</item>
+        <item>左下</item>
+        <item>下中央</item>
+        <item>右下</item>
+    </string-array>
+    <string name="accent_color_choice">パレット %1$d</string>
+    <string name="card_style_state_colors">状態の色</string>
+    <string name="detail_status_bar">作品をステータスバーの下に表示</string>
+    <string name="detail_action_bar">操作バーを表示</string>
 </resources>

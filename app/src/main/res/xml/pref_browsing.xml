@@ -64,4 +64,13 @@
             app:key="R18Private"
             app:title="@string/R18_private" />
     </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/detail_page">
+        <SwitchPreferenceCompat
+            app:key="needstatusbar"
+            app:title="@string/detail_status_bar" />
+        <SwitchPreferenceCompat
+            app:key="needactionbar"
+            app:title="@string/detail_action_bar" />
+    </PreferenceCategory>
 </PreferenceScreen>

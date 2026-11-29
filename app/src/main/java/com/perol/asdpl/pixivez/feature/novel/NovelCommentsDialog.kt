@@ -88,8 +88,10 @@ class NovelCommentsDialog : BottomSheetDialogFragment() {
                     views.progress.isVisible = loading
                     views.retry.isVisible = firstPageFailed
                     views.empty.isVisible = state.loadState == LoadState.End && state.items.isEmpty()
-                    footer.render(state, hasItems = !firstPageFailed && (state.items.isNotEmpty() || state.nextUrl != null))
-                    comments.submitList(state.items) { scheduleLoad() }
+                    comments.submitList(state.items) {
+                        footer.render(state, hasItems = !firstPageFailed && (state.items.isNotEmpty() || state.nextUrl != null))
+                        scheduleLoad()
+                    }
                 }
             }
         }

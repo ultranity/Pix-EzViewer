@@ -107,11 +107,13 @@ class TagsShowDialog : BaseDialogFragment<ViewTagsShowBinding>() {
                         } else {
                             emptyList()
                         }
-                    footerAdapter.render(
-                        state,
-                        hasItems = visibleTags.isNotEmpty() || state.loadState is LoadState.Error,
-                    )
-                    tagsShowAdapter.submitList(visibleTags) { scheduleLoad() }
+                    tagsShowAdapter.submitList(visibleTags) {
+                        footerAdapter.render(
+                            state,
+                            hasItems = visibleTags.isNotEmpty() || state.loadState is LoadState.Error,
+                        )
+                        scheduleLoad()
+                    }
                 }
             }
         }

@@ -96,8 +96,10 @@ class RecomFragment : PicListFragment() {
                                 RepeatLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL)
                         }
                     }
-                    pagerFooterAdapter.render(state)
-                    pixiVisionAdapter.submitList(state.items) { loadMoreNearEnd() }
+                    pixiVisionAdapter.submitList(state.items) {
+                        pagerFooterAdapter.render(state)
+                        loadMoreNearEnd()
+                    }
                 }
             }
         }

@@ -113,11 +113,13 @@ class NovelListFragment : BaseVBFragment<FragmentNovelListBinding>() {
                     binding.initialLoading.visibility =
                         if (state.loadState == LoadState.LoadingFirst && state.items.isEmpty()) View.VISIBLE else View.GONE
                     binding.emptyFollow.isVisible = state.isEmptyFollowPage(viewModel.tag)
-                    footerAdapter.render(
-                        state,
-                        hasItems = state.items.isNotEmpty() || state.loadState is LoadState.Error,
-                    )
-                    novelListAdapter.submitList(state.items) { scheduleLoadMore() }
+                    novelListAdapter.submitList(state.items) {
+                        footerAdapter.render(
+                            state,
+                            hasItems = state.items.isNotEmpty() || state.loadState is LoadState.Error,
+                        )
+                        scheduleLoadMore()
+                    }
                 }
             }
         }

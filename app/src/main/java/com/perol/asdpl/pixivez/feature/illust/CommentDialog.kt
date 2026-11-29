@@ -182,8 +182,10 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(pager.state, submitting) { state, posting -> state to posting }.collect { (state, isSubmitting) ->
-                    footerAdapter.render(state, hasItems = state.items.isNotEmpty() || state.loadState is LoadState.Error)
-                    commentAdapter.submitList(state.items) { scheduleLoad() }
+                    commentAdapter.submitList(state.items) {
+                        footerAdapter.render(state, hasItems = state.items.isNotEmpty() || state.loadState is LoadState.Error)
+                        scheduleLoad()
+                    }
                     binding.button.isEnabled = !isSubmitting && state.loadState != LoadState.LoadingFirst
                 }
             }

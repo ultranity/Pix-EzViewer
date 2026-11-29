@@ -108,8 +108,10 @@ class PixivsionActivity : RinkActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewmodel.pager.state.collect { state ->
                     binding.loading.isVisible = state.loadState == LoadState.LoadingFirst
-                    footerAdapter.render(state)
-                    pixiVisionAdapter.submitList(state.items) { loadMoreNearEnd() }
+                    pixiVisionAdapter.submitList(state.items) {
+                        footerAdapter.render(state)
+                        loadMoreNearEnd()
+                    }
                 }
             }
         }

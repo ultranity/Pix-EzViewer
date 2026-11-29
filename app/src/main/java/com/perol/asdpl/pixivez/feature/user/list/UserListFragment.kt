@@ -232,8 +232,10 @@ class UserListFragment : BaseVBFragment<FragmentListBinding>() {
                     val loading = state.loadState == LoadState.LoadingFirst
                     binding.loading.visibility = if (loading && items.isEmpty()) View.VISIBLE else View.GONE
                     binding.swipeRefreshLayout.isRefreshing = loading && items.isNotEmpty()
-                    footerAdapter.render(state)
-                    userListAdapter.submitList(items) { if (grid.adapter != null) checkLoadMore() }
+                    userListAdapter.submitList(items) {
+                        footerAdapter.render(state)
+                        if (grid.adapter != null) checkLoadMore()
+                    }
                 }
             }
         }

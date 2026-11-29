@@ -110,7 +110,6 @@ internal class PictureRelatedAdapter(
         items: List<Illust>,
         state: PagerState<Illust>,
     ) {
-        relatedPictureAdapter.submitList(items)
-        relatedFooterAdapter.render(state, showInitialLoading = true)
+        relatedPictureAdapter.submitList(items) { relatedFooterAdapter.render(state, showInitialLoading = true) }
     }
 }

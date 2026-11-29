@@ -57,6 +57,13 @@ internal fun PagerState<*>.footerStatus(
         LoadState.End -> if (hasItems) PagerFooterStatus.End else null
     }
 
+/**
+ * Footer row placed after a list adapter in a [androidx.recyclerview.widget.ConcatAdapter].
+ *
+ * Call [render] from the list adapter's `submitList` commit callback. If the footer appears
+ * before the first page is committed, it is the only row, the layout manager anchors to it, and
+ * the incoming items are inserted above it, leaving the list scrolled to its end.
+ */
 internal class PagerFooterAdapter(
     private val onClick: () -> Unit,
 ) : RecyclerView.Adapter<PagerFooterAdapter.Holder>() {

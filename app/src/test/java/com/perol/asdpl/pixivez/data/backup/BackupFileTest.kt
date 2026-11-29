@@ -5,6 +5,10 @@ import com.perol.asdpl.pixivez.data.entity.BlockUserEntity
 import com.perol.asdpl.pixivez.data.entity.HistoryEntity
 import com.perol.asdpl.pixivez.data.entity.SearchHistoryEntity
 import com.perol.asdpl.pixivez.data.entity.UserEntity
+import com.perol.asdpl.pixivez.feature.download.DownloadHistoryTable
+import com.perol.asdpl.pixivez.feature.download.HistoryRecord
+import com.perol.asdpl.pixivez.feature.download.HistoryState
+import com.perol.asdpl.pixivez.feature.download.pageBits
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -75,6 +79,28 @@ class BackupFileTest {
                 .single()
                 .createdAt,
         )
+    }
+
+    @Test
+    fun downloadHistoryRoundTripsAndRestoreMergesPages() {
+        val exported =
+            DownloadHistoryTable.EMPTY
+                .record(100, 0, 1)
+                .record(200, 1, 4)
+                .record(200, 3, 4)
+                .rows()
+        val encoded = BackupFile(downloadHistory = exported.map(DownloadHistoryRow::of)).encode()
+        val rows = BackupFile.decode(encoded).downloadHistory!!
+
+        assertEquals(listOf(DownloadHistoryRow(100, 1), DownloadHistoryRow(200, 4, listOf(1, 3))), rows)
+        assertEquals(exported, rows.map(DownloadHistoryRow::toRecord))
+
+        val current = DownloadHistoryTable.EMPTY.record(200, 0, 4).record(300, 0, 1)
+        val restored = current.merge(rows.map(DownloadHistoryRow::toRecord)).table
+        assertEquals(HistoryState.partial(3, 4), restored.state(200, 4))
+        assertEquals(HistoryRecord(200, 4, pageBits(listOf(0, 1, 3))), restored.row(200))
+        assertEquals(HistoryState.complete(1), restored.state(300, 1))
+        assertEquals(HistoryState.complete(1), restored.state(100, 1))
     }
 
     @Test

@@ -8,6 +8,7 @@ import com.perol.asdpl.pixivez.data.AppDatabase
 import com.perol.asdpl.pixivez.data.AppSettings
 import com.perol.asdpl.pixivez.data.HistoryDatabase
 import com.perol.asdpl.pixivez.data.storage.Storage
+import com.perol.asdpl.pixivez.feature.download.DownloadHistory
 import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
 import com.perol.asdpl.pixivez.networks.DnsMode
 import com.perol.asdpl.pixivez.networks.SniMode
@@ -15,7 +16,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-internal enum class BackupSection { ACCOUNTS, SETTINGS, SEARCH_HISTORY, VIEW_HISTORY, BLOCKS }
+// Ordinals index R.array.backup_list.
+internal enum class BackupSection { ACCOUNTS, SETTINGS, SEARCH_HISTORY, VIEW_HISTORY, BLOCKS, DOWNLOAD_HISTORY }
 
 internal enum class BackupRestoreResult { RESTORED, SETTINGS_APPLIED, RESTART_REQUIRED, NO_MATCH }
 
@@ -56,6 +58,13 @@ internal object Backup {
                     } else {
                         null
                     },
+                downloadHistory =
+                    if (BackupSection.DOWNLOAD_HISTORY in sections) {
+                        DownloadHistory.awaitLoaded()
+                        DownloadHistory.rows().map(DownloadHistoryRow::of)
+                    } else {
+                        null
+                    },
             )
         val text = backup.encode()
         val stream =
@@ -79,6 +88,7 @@ internal object Backup {
             val search = backup.searchHistory?.takeIf { BackupSection.SEARCH_HISTORY in sections }
             val views = backup.viewHistory?.takeIf { BackupSection.VIEW_HISTORY in sections }
             val blocks = backup.blocks?.takeIf { BackupSection.BLOCKS in sections }
+            val downloads = backup.downloadHistory?.takeIf { BackupSection.DOWNLOAD_HISTORY in sections }
 
             val startupSettings = settings?.let { app.settings.startupSnapshot() }
             val oldRoot = app.settings.storageRoot
@@ -142,6 +152,12 @@ internal object Backup {
                 }
             }
 
+            // Restoring adds pages to the current history and never removes any.
+            if (downloads != null) {
+                DownloadHistory.awaitLoaded()
+                DownloadHistory.merge(downloads.map(DownloadHistoryRow::toRecord))
+            }
+
             if (settings != null) {
                 if (!restoresAccountSelection) {
                     restorePreferences(app, settings)
@@ -156,7 +172,8 @@ internal object Backup {
                 settings != null && app.settings.startupSnapshot() != startupSettings ->
                     BackupRestoreResult.RESTART_REQUIRED
                 settings != null -> BackupRestoreResult.SETTINGS_APPLIED
-                accounts != null || search != null || views != null || blocks != null -> BackupRestoreResult.RESTORED
+                accounts != null || search != null || views != null || blocks != null || downloads != null ->
+                    BackupRestoreResult.RESTORED
                 else -> BackupRestoreResult.NO_MATCH
             }
         }

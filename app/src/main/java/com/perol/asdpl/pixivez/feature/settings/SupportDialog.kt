@@ -19,7 +19,7 @@ import com.perol.asdpl.pixivez.base.BaseDialogFragment
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.DialogEmptyListBinding
 import com.perol.asdpl.pixivez.databinding.DialogWeixinUltranityBinding
-import com.perol.asdpl.pixivez.feature.download.FileUtil
+import com.perol.asdpl.pixivez.feature.download.DownloadHistory
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.linear
 import com.perol.asdpl.pixivez.ui.common.paging.SingleViewAdapter
@@ -65,7 +65,7 @@ class SupportDialog : BaseDialogFragment<DialogEmptyListBinding>() {
             full = it.getBoolean(ARG_PARAM1)
         }
         appSettings.lastSupportPromptAt = System.currentTimeMillis()
-        val totalDownloadCount = appSettings.supportDownloadCount ?: FileUtil.downloadCount
+        val totalDownloadCount = appSettings.supportDownloadCount ?: DownloadHistory.workCount
 
         val bindingWX = DialogWeixinUltranityBinding.inflate(layoutInflater)
         val spannableString =

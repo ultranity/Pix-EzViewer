@@ -38,6 +38,7 @@ import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.Restrict
 import com.perol.asdpl.pixivez.data.model.UgoiraMetadataBean
 import com.perol.asdpl.pixivez.data.storage.Storage
+import com.perol.asdpl.pixivez.feature.download.SkippedDownload
 import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.feature.illust.list.toPage
 import com.perol.asdpl.pixivez.ui.common.FeedbackKind
@@ -109,9 +110,9 @@ class PictureXViewModel : BaseViewModel() {
     val duration: Int
         get() = ugoiraDetail.value!!.frames[0].delay
 
-    suspend fun downloadUgoira() {
+    internal suspend fun downloadUgoira(): SkippedDownload? {
         val metadata = ugoiraDetail.value ?: loadUgoiraMetadata(illust.id)
-        Works.ugoiraDownloadAll(illust.extendUgoira(metadata.frames.size))
+        return Works.ugoiraDownloadAll(illust.extendUgoira(metadata.frames.size))
     }
 
     private val saveStem by lazy { Works.parseSaveFormat(illust).substringBeforeLast(".") }

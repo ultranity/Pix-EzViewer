@@ -17,7 +17,9 @@ import com.perol.asdpl.pixivez.data.cache.UserCacheRepo
 import com.perol.asdpl.pixivez.data.model.BookmarkDetailBean
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.User
+import com.perol.asdpl.pixivez.feature.download.SkippedDownload
 import com.perol.asdpl.pixivez.feature.download.Works
+import com.perol.asdpl.pixivez.feature.download.downloadedBeforeSnackbar
 import com.perol.asdpl.pixivez.feature.download.withDownloadRoot
 import com.perol.asdpl.pixivez.feature.illust.WorkActions
 import com.perol.asdpl.pixivez.ui.common.FeedbackKind
@@ -100,21 +102,31 @@ internal class WorkActionUndo(
         if (!canShow() || !action.hasActiveAccount()) {
             return
         }
+        // Works downloaded before need a decision, which outranks the undo reminder for the rest.
+        if (action.skipped.isNotEmpty()) {
+            present(viewport.downloadedBeforeSnackbar(action.skipped))
+            return
+        }
         val (kind, message) = action.message(viewport) ?: return
         kind.show {
-            dismiss()
-            updateAnchor()
-            snackbar =
+            present(
                 Snackbar
                     .make(viewport, message, Snackbar.LENGTH_LONG)
-                    .setAnchorView(anchor)
                     .setAction(R.string.undo) {
                         PxEZApp.instance.applicationScope.launch { mutations.withLock { action.undo() } }
-                    }.also {
-                        it.setAnchorViewLayoutListenerEnabled(true)
-                        it.show()
-                    }
+                    },
+            )
         }
+    }
+
+    private fun present(bar: Snackbar) {
+        dismiss()
+        updateAnchor()
+        snackbar =
+            bar.setAnchorView(anchor).also {
+                it.setAnchorViewLayoutListenerEnabled(true)
+                it.show()
+            }
     }
 
     private class Action {
@@ -122,6 +134,7 @@ internal class WorkActionUndo(
         private val bookmarks = mutableListOf<BookmarkChange>()
         private val follows = linkedMapOf<Int, User>()
         private val downloads = mutableListOf<List<DownloadModel>>()
+        val skipped = mutableListOf<SkippedDownload>()
         private var failed = false
 
         fun hasActiveAccount() = account != null && account == activeAccount()
@@ -159,7 +172,7 @@ internal class WorkActionUndo(
                 val tag = work.id.toString()
                 val before = ketch.getDownloadModelByTag(tag).associateBy { it.id }
                 try {
-                    Works.imageDownloadAll(work, showQueueReminder = false)
+                    Works.imageDownloadAll(work, showQueueReminder = false)?.let(skipped::add)
                 } finally {
                     val added =
                         ketch.getDownloadModelByTag(tag).filter { task ->

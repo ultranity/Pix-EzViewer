@@ -125,7 +125,7 @@ private fun prepareDownloadImport(
             suspend { records.forEach { app.enqueueRecorded(it.url, it.fileName, it.workId.toString(), it.metadata) } }
         }
         DownloadLogFormat.FILE -> {
-            val files = lines.mapNotNull(::parsePictureName)
+            val files = lines.mapNotNull(PictureNames::parse)
             suspend { files.forEach { Works.imgD(it.pid, it.part ?: 0) } }
         }
         DownloadLogFormat.INFO -> {

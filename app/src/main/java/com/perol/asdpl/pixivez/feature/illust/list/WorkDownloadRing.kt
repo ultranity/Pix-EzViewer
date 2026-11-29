@@ -67,6 +67,8 @@ internal class WorkDownloadRing(
         val target =
             when (state) {
                 is WorkDownloadState.Running -> state.progress
+                // Downloaded pages as an arc of the same track.
+                is WorkDownloadState.Partial -> if (state.pages > 0) state.downloaded.toFloat() / state.pages else 1f
                 WorkDownloadState.Done, WorkDownloadState.Failed -> 1f
                 else -> 0f
             }

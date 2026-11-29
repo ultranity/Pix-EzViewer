@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.DataOutputStream
 import java.io.File
 import java.io.RandomAccessFile
 import java.util.concurrent.Executors
@@ -15,38 +16,71 @@ class DownloadIndexTest {
     @get:Rule val temporaryFolder = TemporaryFolder()
 
     @Test
-    fun persistsPidAndExactTargetAndLoadsOnlyForMatchingRoot() {
+    fun persistsPictureAndExactTargetAndLoadsOnlyForMatchingRoot() {
         val file = File(temporaryFolder.root, "index.bin")
         DownloadIndex(file).also {
             it.load("tree:one")
-            it.rebuild(listOf(IndexRecord("artist/a.jpg", "content://doc/a", 12345678)), "tree:one")
+            it.rebuild(listOf(IndexRecord("artist/a.jpg", "content://doc/a", PictureName(12345678, 2))), "tree:one")
         }
 
         val restored = DownloadIndex(file)
         restored.load("tree:one")
-        assertTrue(restored.contains(12345678))
+        assertTrue(restored.hasRoot("tree:one"))
+        assertEquals("content://doc/a", restored.uri(12345678, 2))
         assertEquals("content://doc/a", restored.uri("artist/a.jpg"))
         assertFalse(restored.hasRoot("tree:two"))
 
         restored.load("tree:two")
-        assertFalse(restored.contains(12345678))
+        assertNull(restored.uri(12345678, 2))
         assertNull(restored.uri("artist/a.jpg"))
     }
 
     @Test
-    fun rebuildDropsDeletedEntriesAndKeepsExplicitIdsForExistingCustomNames() {
+    fun findsStillImagesByWorkAndPageButNotUgoiraArchives() {
+        val index = DownloadIndex(File(temporaryFolder.root, "index.bin"))
+        index.rebuild(
+            listOf(
+                IndexRecord("single.png", "content://doc/single", PictureName(7654321, null)),
+                IndexRecord("ugoira.zip", "content://doc/zip", PictureName(1234567, null)),
+            ),
+            "tree",
+        )
+
+        assertEquals("content://doc/single", index.uri(7654321, null))
+        assertNull(index.uri(7654321, 0))
+        assertNull(index.uri(1234567, null))
+    }
+
+    @Test
+    fun indexFromAnOlderFormatIsTreatedAsMissing() {
+        val file = File(temporaryFolder.root, "index.bin")
+        DataOutputStream(file.outputStream()).use {
+            it.writeUTF("tree")
+            it.writeUTF("")
+            it.writeUTF("a.jpg")
+            it.writeUTF("content://doc/a")
+            it.writeInt(12345678)
+        }
+
+        val index = DownloadIndex(file).apply { load("tree") }
+        assertFalse(index.hasRoot("tree"))
+        assertNull(index.uri("a.jpg"))
+    }
+
+    @Test
+    fun rebuildDropsDeletedEntriesAndKeepsNamesParsedWhenSaved() {
         val index = DownloadIndex(File(temporaryFolder.root, "index.bin"))
         index.load("tree")
         index.rebuild(
-            listOf(IndexRecord("custom/file.jpg", "content://doc/1", 7654321)),
+            listOf(IndexRecord("custom/file.jpg", "content://doc/1", PictureName(7654321, 1))),
             "tree",
         )
-        index.rebuild(listOf(IndexRecord("custom/file.jpg", "content://doc/1", null)), "tree")
+        val kept = index.rebuild(listOf(IndexRecord("custom/file.jpg", "content://doc/1", null)), "tree")
 
-        assertTrue(index.contains(7654321))
-        assertEquals("content://doc/1", index.uri("custom/file.jpg"))
+        assertEquals(PictureName(7654321, 1), kept.single().picture)
+        assertEquals("content://doc/1", index.uri(7654321, 1))
         index.rebuild(emptyList(), "tree")
-        assertFalse(index.contains(7654321))
+        assertNull(index.uri(7654321, 1))
         assertNull(index.uri("custom/file.jpg"))
     }
 
@@ -57,23 +91,23 @@ class DownloadIndexTest {
         index.rebuild(emptyList(), "tree")
         val executor = Executors.newFixedThreadPool(2)
         try {
-            val first = executor.submit { index.record("one.jpg", "content://doc/one", 12345678) }
-            val second = executor.submit { index.record("two.jpg", "content://doc/two", 12345678) }
+            val first = executor.submit { index.record("one.jpg", "content://doc/one", PictureName(12345678, 0)) }
+            val second = executor.submit { index.record("two.jpg", "content://doc/two", PictureName(12345678, 1)) }
             first.get()
             second.get()
         } finally {
             executor.shutdown()
         }
         index.renameByPath("one.jpg", "renamed.jpg", "content://doc/renamed")
-        index.record("two.jpg", "content://doc/two2", 23456789)
+        index.record("two.jpg", "content://doc/two2", PictureName(23456789, 0))
 
         val restored = DownloadIndex(file).apply { load("tree") }
         assertNull(restored.uri("one.jpg"))
         assertEquals("content://doc/renamed", restored.uri("renamed.jpg"))
+        assertEquals("content://doc/renamed", restored.uri(12345678, 0))
         assertEquals("content://doc/two2", restored.uri("two.jpg"))
-        assertEquals(2, restored.pidCount)
-        restored.record("renamed.jpg", "content://doc/renamed2", 23456789)
-        assertFalse(restored.contains(12345678))
+        assertEquals("content://doc/two2", restored.uri(23456789, 0))
+        assertNull(restored.uri(12345678, 1))
     }
 
     @Test
@@ -81,7 +115,7 @@ class DownloadIndexTest {
         val file = File(temporaryFolder.root, "index.bin")
         DownloadIndex(file).apply {
             rebuild(emptyList(), "tree")
-            record("one.jpg", "content://doc/one", 12345678)
+            record("one.jpg", "content://doc/one", PictureName(12345678, null))
         }
         RandomAccessFile(file, "rw").use {
             it.seek(it.length())
@@ -92,7 +126,7 @@ class DownloadIndexTest {
         DownloadIndex(file).apply {
             load("tree")
             assertNull(uri("unfinished.jpg"))
-            record("two.jpg", "content://doc/two", 23456789)
+            record("two.jpg", "content://doc/two", PictureName(23456789, null))
         }
 
         val restored = DownloadIndex(file).apply { load("tree") }

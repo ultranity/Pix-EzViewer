@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_history_skipped">Already downloaded</string>
+    <plurals name="download_history_skipped_works">
+        <item quantity="one">%d work already downloaded</item>
+        <item quantity="other">%d works already downloaded</item>
+    </plurals>
+    <string name="download_anyway">Download anyway</string>
+    <string name="download_partial">Downloaded %1$d/%2$d</string>
+    <string name="import_download_history">Import download history</string>
+    <plurals name="download_history_imported">
+        <item quantity="one">Added %d work</item>
+        <item quantity="other">Added %d works</item>
+    </plurals>
+    <string name="clear_download_history">Clear download history</string>
+    <string name="download_history_clear_confirmation">Clear all download history? Saved files are kept.</string>
+    <string name="download_history_cleared">Download history cleared</string>
+</resources>

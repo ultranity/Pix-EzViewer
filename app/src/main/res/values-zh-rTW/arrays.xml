@@ -46,6 +46,7 @@
         <item>搜尋紀錄</item>
         <item>瀏覽紀錄</item>
         <item>封鎖清單</item>
+        <item>下載紀錄</item>
     </string-array>
     <string-array name="dns_mode_entries">
         <item>Pixiv 源站 IP</item>

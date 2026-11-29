@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_history_skipped">ダウンロード済み</string>
+    <plurals name="download_history_skipped_works">
+        <item quantity="other">%d 件の作品はダウンロード済み</item>
+    </plurals>
+    <string name="download_anyway">それでもダウンロード</string>
+    <string name="download_partial">ダウンロード済み %1$d/%2$d</string>
+    <string name="import_download_history">ダウンロード履歴をインポート</string>
+    <plurals name="download_history_imported">
+        <item quantity="other">%d 件の作品を追加しました</item>
+    </plurals>
+    <string name="clear_download_history">ダウンロード履歴を消去</string>
+    <string name="download_history_clear_confirmation">ダウンロード履歴をすべて消去しますか？保存済みのファイルは残ります。</string>
+    <string name="download_history_cleared">ダウンロード履歴を消去しました</string>
+</resources>

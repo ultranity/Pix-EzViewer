@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_history_skipped">已下載過</string>
+    <plurals name="download_history_skipped_works">
+        <item quantity="other">%d 件作品已下載過</item>
+    </plurals>
+    <string name="download_anyway">仍然下載</string>
+    <string name="download_partial">已下載 %1$d/%2$d</string>
+    <string name="import_download_history">匯入下載紀錄</string>
+    <plurals name="download_history_imported">
+        <item quantity="other">已新增 %d 件作品</item>
+    </plurals>
+    <string name="clear_download_history">清除下載紀錄</string>
+    <string name="download_history_clear_confirmation">清除全部下載紀錄？已儲存的檔案會保留。</string>
+    <string name="download_history_cleared">已清除下載紀錄</string>
+</resources>

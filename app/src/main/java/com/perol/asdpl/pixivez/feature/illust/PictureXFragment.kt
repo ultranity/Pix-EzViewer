@@ -57,6 +57,7 @@ import com.perol.asdpl.pixivez.data.workHighlightColor
 import com.perol.asdpl.pixivez.databinding.FragmentPictureXBinding
 import com.perol.asdpl.pixivez.feature.download.WorkDownloadState
 import com.perol.asdpl.pixivez.feature.download.WorkDownloadStates
+import com.perol.asdpl.pixivez.feature.download.WorkDownloads
 import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
 import com.perol.asdpl.pixivez.ui.common.FragmentActivity
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
@@ -68,7 +69,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import com.google.android.material.R as MaterialR
 
@@ -229,7 +229,7 @@ class PictureXFragment : BaseFragment() {
         binding.recyclerview.isVisible = true
         if (pageAdapter == null) {
             val list = binding.recyclerview
-            val pages = PicturePageAdapter(work, model, pictureActivity)
+            val pages = PicturePageAdapter(work, model, pictureActivity, binding.detailFabContainer)
             pageAdapter = pages
             infoSheet =
                 PictureInfoSheet(
@@ -281,12 +281,18 @@ class PictureXFragment : BaseFragment() {
             renderAction(binding.workActionFab, binding.fabDownloadProgress, primaryAction, bookmarked, download, primary = true)
             renderAction(binding.infoSheet.secondaryAction, binding.infoSheet.secondaryProgress, secondaryAction, bookmarked, download)
         }
-        render(model.likeIllust.value, WorkDownloadStates.states.value[illustId])
+
+        // The page count is unknown until the work loads; history then tells complete from partial.
+        fun downloadState(
+            downloads: WorkDownloads,
+            work: Illust?,
+        ) = downloads.state(illustId, work?.meta?.size)
+        render(model.likeIllust.value, downloadState(WorkDownloadStates.current, model.illustDetail.value))
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(
                     model.likeIllust,
-                    WorkDownloadStates.states.map { it[illustId] }.distinctUntilChanged(),
+                    combine(WorkDownloadStates.updates, model.illustDetail, ::downloadState).distinctUntilChanged(),
                 ) { bookmarked, download -> bookmarked to download }
                     .collect { (bookmarked, download) -> render(bookmarked, download) }
             }
@@ -304,7 +310,7 @@ class PictureXFragment : BaseFragment() {
             } else if (work.type == "ugoira") {
                 pageAdapter?.downloadAnimation()
             } else {
-                WorkActions.download(requireContext(), work)
+                WorkActions.download(binding.root, work, binding.detailFabContainer)
             }
         }
         if (action == WorkAction.Bookmark) {
@@ -332,7 +338,7 @@ class PictureXFragment : BaseFragment() {
         val tint =
             when {
                 action == WorkAction.Bookmark && bookmarked -> requireContext().workBookmarkColor()
-                action == WorkAction.Download && state == WorkDownloadState.Done -> requireContext().workHighlightColor()
+                download?.highlighted == true -> requireContext().workHighlightColor()
                 action == WorkAction.Download && state == WorkDownloadState.Failed ->
                     MaterialColors.getColor(button, androidx.appcompat.R.attr.colorError)
                 primary -> MaterialColors.getColor(button, MaterialR.attr.colorOnPrimaryContainer)
@@ -361,7 +367,7 @@ class PictureXFragment : BaseFragment() {
             if (action == WorkAction.Bookmark && bookmarked) {
                 getString(R.string.bookmarked)
             } else {
-                download?.stateDescriptionRes?.let { getString(it, download.progressPercent) }
+                download?.stateDescription(requireContext())
             }
         ViewCompat.setStateDescription(button, description)
     }

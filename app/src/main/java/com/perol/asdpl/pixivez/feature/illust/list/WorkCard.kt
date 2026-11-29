@@ -354,6 +354,7 @@ internal class WorkCard(
         val description =
             when (state) {
                 WorkDownloadState.Done -> context.getString(R.string.downloaded)
+                is WorkDownloadState.Partial -> context.getString(R.string.download_partial, state.downloaded, state.pages)
                 WorkDownloadState.Queued -> context.getString(R.string.card_download_queued)
                 WorkDownloadState.Failed -> context.getString(R.string.card_download_failed)
                 is WorkDownloadState.Running -> context.getString(R.string.card_download_running, (state.progress * 100).roundToInt())
@@ -365,7 +366,7 @@ internal class WorkCard(
     private fun renderDownload(animate: Boolean = false) {
         val color =
             when (downloadState) {
-                WorkDownloadState.Done -> highlight
+                WorkDownloadState.Done, is WorkDownloadState.Partial -> highlight
                 WorkDownloadState.Failed -> error
                 else -> primary
             }

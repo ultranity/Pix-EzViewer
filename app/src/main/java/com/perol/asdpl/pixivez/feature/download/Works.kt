@@ -78,20 +78,31 @@ class IllustD(
     val restricted: Boolean = false,
     val title: String? = null,
     val thumbnailUrl: String? = null,
+    /** Page count of the work when queued; 0 for tasks queued before it was recorded. */
+    val pages: Int = 0,
 ) {
     fun pString(prefix: String = "p") = if (part == -1) "" else "$prefix$part"
+
+    /** The page as download history counts it: single-page works and ugoira frames are page 0. */
+    val historyPart: Int get() = if (part < 0 || pages == 1) 0 else part
+
+    /** The page as the file index stores it: null for names without a page number. */
+    internal val picture: PictureName get() = PictureName(id, part.takeIf { it >= 0 && pages != 1 })
 }
 
-fun Illust.toIllustD(part: Int? = null) =
-    IllustD(
-        id = id,
-        part = part ?: -1,
+fun Illust.toIllustD(
+    part: Int? = null,
+    pages: Int = meta.size,
+) = IllustD(
+    id = id,
+    part = part ?: -1,
 //            userName = name,
 //            userId = user.id,
-        restricted = restricted || isR18,
-        title = title,
-        thumbnailUrl = meta[part ?: 0].square_medium,
-    )
+    restricted = restricted || isR18,
+    title = title,
+    thumbnailUrl = meta[part ?: 0].square_medium,
+    pages = pages,
+)
 
 fun byteLimit(
     tags: List<String>,
@@ -223,7 +234,7 @@ object Works {
         file: File,
         part: Int?,
     ) {
-        save(illust, downloadTarget(illust, parseSaveFormat(illust, part)), file)
+        save(illust, downloadTarget(illust, parseSaveFormat(illust, part)), file, part)
         FeedbackKind.DownloadSaved.toast(R.string.savesuccess)
     }
 
@@ -241,17 +252,24 @@ object Works {
         }
     }
 
+    /** Saves a picture of [illust] and records it in history; [part] null saves the whole work, such as an ugoira GIF. */
     suspend fun save(
         illust: Illust,
         target: List<String>,
         src: File,
-    ): Uri = save(target, src, illust.restricted || illust.isR18, illust.id)
+        part: Int? = null,
+    ): Uri {
+        val page = part?.takeIf { illust.meta.size > 1 }
+        val saved = save(target, src, illust.restricted || illust.isR18, PictureName(illust.id, page))
+        DownloadHistory.record(illust.id, page ?: 0, if (page == null) 1 else illust.meta.size)
+        return saved
+    }
 
     private suspend fun save(
         target: List<String>,
         src: File,
         restricted: Boolean,
-        pid: Int,
+        picture: PictureName,
     ): Uri {
         val restrictedDir =
             if (restricted && appSettings.restrictFolder) {
@@ -259,7 +277,7 @@ object Works {
             } else {
                 null
             }
-        return Storage.copyIn(src, target, pid = pid, restrictedDir = restrictedDir)
+        return Storage.copyIn(src, target, picture = picture, restrictedDir = restrictedDir)
     }
 
     /** Commits a staged download, which stays available for retry until the save succeeds. */
@@ -268,29 +286,51 @@ object Works {
         val relative = staged.relativeTo(Storage.stagingRoot.canonicalFile)
         if (relative.path == ".." || relative.path.startsWith("../") || !staged.isFile) return null
         val illust = gson.decodeFromString<IllustD>(model.metaData)
-        val saved = save(Storage.relPath(relative.invariantSeparatorsPath), staged, illust.restricted, illust.id)
+        val saved = save(Storage.relPath(relative.invariantSeparatorsPath), staged, illust.restricted, illust.picture)
+        DownloadHistory.record(illust.id, illust.historyPart, illust.pages)
         if (!staged.delete()) throw IOException("Cannot remove staged download: ${staged.name}")
         return saved
     }
 
-    suspend fun imageDownloadAll(
+    internal suspend fun imageDownloadAll(
         illust: Illust,
         showQueueReminder: Boolean = true,
     ) = imageDownloadParts(illust, illust.meta.indices, showQueueReminder)
 
-    suspend fun imageDownloadParts(
+    /**
+     * Queues pages that are neither saved under the download folder nor, with [checkHistory], in download history.
+     * Returns the pages left out because of history, for the user to download anyway.
+     */
+    internal suspend fun imageDownloadParts(
         illust: Illust,
         parts: Iterable<Int>,
         showQueueReminder: Boolean = true,
-    ) {
+        checkHistory: Boolean = true,
+    ): SkippedDownload? {
+        if (checkHistory) DownloadHistory.awaitLoaded()
         var queued = false
+        val skipped = mutableListOf<Int>()
         for (part in parts) {
-            if (enqueueImage(illust, part)) queued = true
+            when (enqueueImage(illust, part, checkHistory)) {
+                PageRequest.QUEUED -> queued = true
+                PageRequest.DOWNLOADED_BEFORE -> skipped += part
+                PageRequest.SAVED -> {}
+            }
         }
         if (queued && showQueueReminder) FeedbackKind.DownloadQueued.toast(R.string.join_download_queue)
+        if (skipped.isEmpty()) return null
+        return SkippedDownload(illust.id) { imageDownloadParts(illust, skipped, checkHistory = false) }
     }
 
-    suspend fun ugoiraDownloadAll(ugoira: Illust) {
+    /** Queues every frame of [ugoira], which `extendUgoira` has expanded to one page per frame. */
+    internal suspend fun ugoiraDownloadAll(
+        ugoira: Illust,
+        checkHistory: Boolean = true,
+    ): SkippedDownload? {
+        if (checkHistory) {
+            DownloadHistory.awaitLoaded()
+            if (DownloadHistory.has(ugoira.id, 0)) return SkippedDownload(ugoira.id) { ugoiraDownloadAll(ugoira, false) }
+        }
         val path =
             stagingDir(
                 downloadTarget(ugoira, parseSaveFormat(ugoira).substringBeforeLast(".")),
@@ -302,10 +342,11 @@ object Works {
                 path,
                 url.substringAfterLast('/'),
                 tag = ugoira.id.toString(),
-                metaData = gson.encodeToString(ugoira.toIllustD(index)),
+                metaData = gson.encodeToString(ugoira.toIllustD(index, pages = 1)),
             )
         }
         if (ugoira.meta.isNotEmpty()) FeedbackKind.DownloadQueued.toast(R.string.join_download_queue)
+        return null
     }
 
     /** Path segments, relative to the storage root, of [filename] (which may contain `/`). */
@@ -323,10 +364,19 @@ object Works {
             filename,
         )
 
+    /** A saved still image of [part], found by work ID and page first, then by the current save format's path. */
     fun downloadedUri(
         illust: Illust,
         part: Int,
-    ): Uri? = Storage.downloadedUri(downloadTarget(illust, parseSaveFormat(illust, part)))
+    ): Uri? {
+        val byName =
+            if (illust.meta.size == 1) {
+                FileUtil.downloadedUri(illust.id, null) ?: FileUtil.downloadedUri(illust.id, 0)
+            } else {
+                FileUtil.downloadedUri(illust.id, part)
+            }
+        return byName ?: FileUtil.downloadedUri(downloadTarget(illust, parseSaveFormat(illust, part)))
+    }
 
     private fun stagingDir(rel: List<String>) = rel.fold(Storage.stagingRoot, ::File)
 
@@ -354,6 +404,7 @@ object Works {
                 .replace("{type}", type)
     }
 
+    /** Re-queues a page from an imported download log; the log is an explicit request, so history is not checked. */
     suspend fun imgD(
         pid: Int,
         part: Int,
@@ -364,26 +415,30 @@ object Works {
                 .api
                 .getIllust(pid)
                 .illust
-        enqueueImage(illust, part.coerceAtLeast(0))
+        enqueueImage(illust, part.coerceAtLeast(0), checkHistory = false)
     }
 
-    suspend fun imgD(
+    internal suspend fun imgD(
         illust: Illust,
         part: Int,
     ) = imageDownloadParts(illust, listOf(part))
 
+    private enum class PageRequest { QUEUED, SAVED, DOWNLOADED_BEFORE }
+
     private suspend fun enqueueImage(
         illust: Illust,
         part: Int,
-    ): Boolean =
+        checkHistory: Boolean,
+    ): PageRequest =
         withContext(Dispatchers.IO) {
             val page = if (illust.meta.size == 1) null else part
             val url = mirrorLink(getQualityUrl(illust, page ?: 0))
             val target = downloadTarget(illust, parseSaveFormat(illust, page))
-            if (Storage.find(target) != null) {
+            if (isSaved(illust, page ?: 0, target)) {
                 FeedbackKind.DownloadSaved.toast(R.string.alreadysaved)
-                return@withContext false
+                return@withContext PageRequest.SAVED
             }
+            if (checkHistory && DownloadHistory.has(illust.id, page ?: 0)) return@withContext PageRequest.DOWNLOADED_BEFORE
             ketch.downloadSync(
                 url,
                 stagingDir(target.dropLast(1)).path,
@@ -391,8 +446,18 @@ object Works {
                 tag = illust.id.toString(),
                 metaData = gson.encodeToString(illust.toIllustD(page)),
             )
-            true
+            PageRequest.QUEUED
         }
+
+    /** Whether the download folder has [part]: an indexed file that still exists, or a file at the exact [target]. */
+    private fun isSaved(
+        illust: Illust,
+        part: Int,
+        target: List<String>,
+    ): Boolean {
+        val indexed = downloadedUri(illust, part)
+        return (indexed != null && Storage.stat(indexed) != null) || Storage.find(target) != null
+    }
 
     private fun getQualityUrl(
         illust: Illust,

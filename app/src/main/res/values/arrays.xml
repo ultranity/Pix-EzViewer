@@ -81,6 +81,7 @@
         <item>搜索历史</item>
         <item>浏览历史</item>
         <item>屏蔽列表</item>
+        <item>下载记录</item>
     </string-array>
     <string-array name="dns_mode_entries">
         <item>Pixiv 源站 IP</item>

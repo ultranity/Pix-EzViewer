@@ -12,7 +12,8 @@ import android.webkit.MimeTypeMap
 import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.feature.download.FileUtil
-import com.perol.asdpl.pixivez.feature.download.parsePictureName
+import com.perol.asdpl.pixivez.feature.download.PictureName
+import com.perol.asdpl.pixivez.feature.download.PictureNames
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -42,6 +43,11 @@ internal fun hasUsableRoot(
 ) = preferenceExists && readGrantExists && writeGrantExists && documentExists
 
 internal fun isSafeStoragePath(rel: List<String>) = rel.all { it.isNotEmpty() && it != "." && it != ".." && '/' !in it && '\\' !in it }
+
+private val savedPictureExtensions = setOf("jpg", "jpeg", "png", "gif", "zip")
+
+/** Files the app saves for a work: pages, ugoira GIFs and ugoira ZIPs. */
+internal fun isSavedPicture(name: String) = name.substringAfterLast('.', "").lowercase() in savedPictureExtensions
 
 object Storage {
     private const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
@@ -236,10 +242,10 @@ object Storage {
             }
         }
 
-    suspend fun copyIn(
+    internal suspend fun copyIn(
         src: File,
         rel: List<String>,
-        pid: Int? = null,
+        picture: PictureName? = null,
         restrictedDir: List<String>? = null,
     ): Uri =
         ioMutex.withLock {
@@ -251,7 +257,7 @@ object Storage {
                 if (child(restricted, ".nomedia") == null) writeLocked(listOf(".nomedia"), restricted) {}
             }
             val uri = writeLocked(rel, root) { out -> src.inputStream().use { it.copyTo(out) } }
-            if (pid != null) FileUtil.recordSavedFile(relativePath(uri, root) ?: rel, uri, pid)
+            if (picture != null) FileUtil.recordSavedFile(relativePath(uri, root) ?: rel, uri, picture)
             uri
         }
 
@@ -319,8 +325,6 @@ object Storage {
 
     private fun delete(uri: Uri): Boolean = DocumentsContract.deleteDocument(resolver, uri)
 
-    fun downloadedUri(target: List<String>): Uri? = FileUtil.downloadedUri(target)
-
     fun mimeOf(name: String): String =
         MimeTypeMap
             .getSingleton()
@@ -351,25 +355,29 @@ object Storage {
 
     private fun scanRootLocked(root: Uri) {
         val saved = mutableListOf<SavedFile>()
-        val extensions = setOf("jpg", "jpeg", "png", "gif", "zip")
-
-        fun scan(
-            dir: Uri,
-            prefix: List<String>,
-        ) {
-            for (entry in list(dir)) {
-                if (entry.name.startsWith('.')) continue
-                val rel = prefix + entry.name
-                if (entry.isDirectory) {
-                    scan(entry.uri, rel)
-                } else if (entry.name.substringAfterLast('.', "").lowercase() in extensions) {
-                    val pid = parsePictureName(entry.name)?.pid.takeUnless { entry.name.startsWith("user_") }
-                    saved += SavedFile(rel, entry.uri, pid)
-                }
-            }
+        walk(root) { rel, entry ->
+            if (isSavedPicture(entry.name)) saved += SavedFile(rel, entry.uri, PictureNames.parse(entry.name))
         }
-        scan(root, emptyList())
         FileUtil.rebuildIndex(saved, root)
+    }
+
+    /** Visits every file below the folder [treeUri] picked with `OpenDocumentTree`. */
+    fun walkTree(
+        treeUri: Uri,
+        visit: (List<String>, Entry) -> Unit,
+    ) = walk(treeRoot(treeUri), visit = visit)
+
+    /** Visits every file below [dir] with its path relative to [dir]; hidden entries are skipped. */
+    private fun walk(
+        dir: Uri,
+        prefix: List<String> = emptyList(),
+        visit: (List<String>, Entry) -> Unit,
+    ) {
+        for (entry in list(dir)) {
+            if (entry.name.startsWith('.')) continue
+            val rel = prefix + entry.name
+            if (entry.isDirectory) walk(entry.uri, rel, visit) else visit(rel, entry)
+        }
     }
 
     private fun query(
@@ -397,5 +405,5 @@ object Storage {
 internal data class SavedFile(
     val path: List<String>,
     val uri: Uri,
-    val pid: Int?,
+    val picture: PictureName?,
 )

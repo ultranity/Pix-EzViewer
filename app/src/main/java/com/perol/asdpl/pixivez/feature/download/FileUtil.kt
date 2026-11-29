@@ -17,34 +17,16 @@ package com.perol.asdpl.pixivez.feature.download
 
 import android.net.Uri
 import com.perol.asdpl.pixivez.app.PxEZApp
-import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.storage.Entry
 import com.perol.asdpl.pixivez.data.storage.SavedFile
 import com.perol.asdpl.pixivez.data.storage.Storage
+import com.perol.asdpl.pixivez.data.storage.isSavedPicture
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-
-internal data class PictureName(
-    val pid: Int,
-    val part: Int?,
-)
-
-private val illustrationId = Regex("""(?<![0-9])[0-9]{7,9}(?![0-9])""")
-private val pageNumber = Regex("""_p?([0-9]+)$""")
-
-internal fun parsePictureName(name: String): PictureName? {
-    val pid = illustrationId.find(name)?.value?.toIntOrNull() ?: return null
-    val fileStem = name.substringBeforeLast('.')
-    val part =
-        pageNumber
-            .find(fileStem)
-            ?.groupValues
-            ?.get(1)
-            ?.toIntOrNull()
-    return PictureName(pid, part)
-}
 
 class FileInfo(
     entry: Entry,
@@ -58,16 +40,14 @@ class FileInfo(
     fun isPic() = listOf("jpg", "jpeg", "png", "gif").contains(ext.lowercase(Locale.ROOT))
 
     val ext get() = name.substringAfterLast('.', "")
-    val pid: Int? get() = parsePictureName(name)?.pid
-    val part: String get() = parsePictureName(name)?.part?.toString() ?: ""
+    val pid: Int? get() = PictureNames.parse(name)?.pid
+    val part: String get() = PictureNames.parse(name)?.part?.toString() ?: ""
 }
 
 object FileUtil {
     private val index by lazy {
         DownloadIndex(File(PxEZApp.instance.noBackupFilesDir, "download-index.bin"))
     }
-    internal val downloadedIllustIds get() = index.downloadedIds
-    val downloadCount: Int get() = index.pidCount
 
     fun listDir(dir: Uri): List<FileInfo> {
         val (dirs, files) =
@@ -95,11 +75,11 @@ object FileUtil {
         }
     }
 
-    fun recordSavedFile(
+    internal fun recordSavedFile(
         path: List<String>,
         uri: Uri,
-        pid: Int?,
-    ) = index.record(path.joinToString("/"), uri.toString(), pid)
+        picture: PictureName?,
+    ) = index.record(path.joinToString("/"), uri.toString(), picture)
 
     fun renameSavedUri(
         oldUri: Uri,
@@ -115,19 +95,42 @@ object FileUtil {
 
     fun downloadedUri(target: List<String>): Uri? = index.uri(target.joinToString("/"))?.let(Uri::parse)
 
+    /** A saved still image of page [part] of [pid]; [part] null finds single-page names without a page number. */
+    fun downloadedUri(
+        pid: Int,
+        part: Int?,
+    ): Uri? = index.uri(pid, part)?.let(Uri::parse)
+
     fun loadIndex(root: Uri?) = index.load(root?.toString())
 
     fun clearMemory() = index.clearMemory()
 
+    /** Rebuilds the file index; every picture found in the download folder also counts as downloaded in history. */
     internal fun rebuildIndex(
         scanned: List<SavedFile>,
         root: Uri,
-    ) = index.rebuild(
-        scanned.map { IndexRecord(it.path.joinToString("/"), it.uri.toString(), it.pid) },
-        root.toString(),
-    )
+    ) {
+        val records =
+            index.rebuild(
+                scanned.map { IndexRecord(it.path.joinToString("/"), it.uri.toString(), it.picture) },
+                root.toString(),
+            )
+        DownloadHistory.merge(records.mapNotNull { it.picture?.toHistoryRecord() })
+    }
 
     fun hasIndexedRoot(root: Uri) = index.hasRoot(root.toString())
 
-    fun isDownloaded(illust: Illust): Boolean = index.contains(illust.id)
+    /** Adds every picture below the picked folder [treeUri] to history and returns how many works are new. */
+    suspend fun importHistory(treeUri: Uri): Int =
+        withContext(Dispatchers.IO) {
+            val records = ArrayList<HistoryRecord>()
+            Storage.walkTree(treeUri) { _, entry ->
+                if (isSavedPicture(entry.name)) PictureNames.parse(entry.name)?.let { records += it.toHistoryRecord() }
+            }
+            DownloadHistory.awaitLoaded()
+            DownloadHistory.merge(records)
+        }
 }
+
+/** A page found by file name; the page count is unknown until the work is recorded again. */
+internal fun PictureName.toHistoryRecord() = HistoryRecord.page(pid, part ?: 0, 0)

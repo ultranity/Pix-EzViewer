@@ -302,7 +302,7 @@ open class PicListFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { appSettings.cardStyle.collect(gridAdapter::updateStyle) }
-                launch { WorkDownloadStates.states.collect(gridAdapter::updateDownloads) }
+                launch { WorkDownloadStates.updates.collect(gridAdapter::updateDownloads) }
             }
         }
         viewLifecycleOwner.lifecycleScope.launch {

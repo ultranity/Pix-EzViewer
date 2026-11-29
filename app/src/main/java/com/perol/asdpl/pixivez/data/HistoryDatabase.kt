@@ -25,24 +25,29 @@
 package com.perol.asdpl.pixivez.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import com.perol.asdpl.pixivez.app.PxEZApp
+import com.perol.asdpl.pixivez.data.dao.DownloadHistoryDao
 import com.perol.asdpl.pixivez.data.dao.SearchHistoryDao
 import com.perol.asdpl.pixivez.data.dao.ViewHistoryDao
+import com.perol.asdpl.pixivez.data.entity.DownloadHistoryEntity
 import com.perol.asdpl.pixivez.data.entity.HistoryEntity
 import com.perol.asdpl.pixivez.data.entity.SearchHistoryEntity
 
 @Database(
-    entities = [SearchHistoryEntity::class, HistoryEntity::class],
-    version = 2,
+    entities = [SearchHistoryEntity::class, HistoryEntity::class, DownloadHistoryEntity::class],
+    version = 3,
+    autoMigrations = [AutoMigration(2, 3)],
 )
 abstract class HistoryDatabase : RoomDatabase() {
     abstract fun searchHistoryDao(): SearchHistoryDao
 
-    // abstract fun downloadHistoryDao(): DownloadHistoryDao
+    abstract fun downloadHistoryDao(): DownloadHistoryDao
+
     abstract fun viewHistoryDao(): ViewHistoryDao
 
     companion object {

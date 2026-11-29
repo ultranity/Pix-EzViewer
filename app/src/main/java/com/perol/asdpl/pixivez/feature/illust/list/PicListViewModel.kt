@@ -5,7 +5,7 @@ import com.perol.asdpl.pixivez.base.BaseViewModel
 import com.perol.asdpl.pixivez.data.cache.IllustCacheRepo
 import com.perol.asdpl.pixivez.data.cache.UserCacheRepo
 import com.perol.asdpl.pixivez.data.model.Illust
-import com.perol.asdpl.pixivez.feature.download.FileUtil
+import com.perol.asdpl.pixivez.feature.download.DownloadHistory
 import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
 import com.perol.asdpl.pixivez.ui.common.paging.EmptyPageGuard
 import com.perol.asdpl.pixivez.ui.common.paging.LoadState
@@ -71,8 +71,10 @@ open class PicListViewModel(
     private val filterRefresh = MutableStateFlow(0)
     private val sortState = MutableStateFlow<LocalSort?>(null)
     private val loadedItems = pageState.map { it.items }.distinctUntilChanged()
+
+    // The "hide downloaded" filter refreshes once history has loaded.
     val visibleItems =
-        combine(loadedItems, filters.filterState, sortState, filterRefresh) { items, filter, sort, _ ->
+        combine(loadedItems, filters.filterState, sortState, filterRefresh, DownloadHistory.loaded) { items, filter, sort, _, _ ->
             visibleRows(items, filter, sort)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -277,5 +279,6 @@ open class PicListViewModel(
         emptyPageGuard.update { it.recordPage(newVisibleIds.isNotEmpty()) }
     }
 
-    private fun FilterState.visibilityFor(item: Illust) = evaluate(item, filterDownloads && FileUtil.isDownloaded(item))
+    private fun FilterState.visibilityFor(item: Illust) =
+        evaluate(item, filterDownloads && !DownloadHistory.state(item.id, item.meta.size).isNone)
 }

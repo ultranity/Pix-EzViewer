@@ -56,6 +56,8 @@ internal class PicturePageAdapter(
     private val data: Illust,
     private val pictureXViewModel: PictureXViewModel,
     private val mContext: FragmentActivity,
+    /** Where the "downloaded before" Snackbar appears above, the detail action button. */
+    private val downloadAnchor: View,
 ) : ListAdapter<PicturePageAdapter.Page, PicturePageAdapter.Holder>(Diff) {
     data class Page(
         val index: Int,
@@ -246,7 +248,7 @@ internal class PicturePageAdapter(
                 setMessage(data.toDetailString())
                 confirmButton { _, _ ->
                     val illust = data
-                    WorkActions.download(mContext, illust) { Works.imageDownloadParts(illust, listOf(position)) }
+                    WorkActions.download(downloadAnchor, illust, downloadAnchor) { Works.imageDownloadParts(illust, listOf(position)) }
                 }
                 cancelButton()
                 if (data.meta.size > 1) {
@@ -273,7 +275,7 @@ internal class PicturePageAdapter(
                                 confirmButton { _, _ ->
                                     val illust = data
                                     if (mSelectedItems.isNotEmpty()) {
-                                        WorkActions.download(mContext, illust) {
+                                        WorkActions.download(downloadAnchor, illust, downloadAnchor) {
                                             Works.imageDownloadParts(illust, mSelectedItems)
                                         }
                                     }
@@ -366,16 +368,23 @@ internal class PicturePageAdapter(
                 ),
             ) { _, index ->
                 val model = pictureXViewModel
-                WorkActions.download(mContext, illust) {
+                WorkActions.download(downloadAnchor, illust, downloadAnchor) {
                     when (index) {
                         0 -> Works.imgD(illust, 0)
                         1 -> model.downloadUgoira()
-                        2 -> model.saveGIF()
-                        3 -> model.saveZIP()
+                        2 -> {
+                            model.saveGIF()
+                            null
+                        }
+                        3 -> {
+                            model.saveZIP()
+                            null
+                        }
                         else -> {
-                            Works.imgD(illust, 0)
+                            val skipped = Works.imgD(illust, 0)
                             model.saveZIP()
                             model.saveGIF()
+                            skipped
                         }
                     }
                 }

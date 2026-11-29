@@ -52,8 +52,8 @@ import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.User
 import com.perol.asdpl.pixivez.databinding.ViewIllustCardBinding
-import com.perol.asdpl.pixivez.feature.download.WorkDownloadState
 import com.perol.asdpl.pixivez.feature.download.WorkDownloadStates
+import com.perol.asdpl.pixivez.feature.download.WorkDownloads
 import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.feature.illust.ActionFeedback
 import com.perol.asdpl.pixivez.feature.illust.WorkActions
@@ -129,7 +129,7 @@ internal class IllustGridAdapter(
     var selectionTracker: SelectionTracker<Long>? = null
 
     private var style = appSettings.cardStyle.value.forList()
-    private var downloads = WorkDownloadStates.states.value
+    private var downloads = WorkDownloadStates.current
 
     fun updateStyle(style: CardStyle) {
         val listStyle = style.forList()
@@ -140,12 +140,11 @@ internal class IllustGridAdapter(
 
     private fun CardStyle.forList(): CardStyle = if (singleAuthor && avatarVisible) copy(avatarVisible = false) else this
 
-    fun updateDownloads(states: Map<Int, WorkDownloadState>) {
+    fun updateDownloads(states: WorkDownloads) {
         val previous = downloads
         downloads = states
         currentList.forEachIndexed { position, row ->
-            val id = row.illust.id
-            if (previous[id] != states[id]) notifyItemChanged(position, GridPayload.Download)
+            if (previous.state(row.illust) != states.state(row.illust)) notifyItemChanged(position, GridPayload.Download)
         }
     }
 
@@ -201,7 +200,7 @@ internal class IllustGridAdapter(
         val fullBind = payloads.isEmpty()
         if (fullBind || GridPayload.Style in payloads) holder.applyStyle(style, item, glide, fullBind)
         if (fullBind || GridPayload.Download in payloads) {
-            holder.card.bindDownload(downloads[item.id], animate = !fullBind)
+            holder.card.bindDownload(downloads.state(item), animate = !fullBind)
         }
         if (!fullBind && payloads.all { it == GridPayload.Download }) return
         holder.bindWork(item)
@@ -240,13 +239,13 @@ internal class IllustGridAdapter(
         when (action) {
             WorkAction.Open -> onOpenWork(view, work)
             WorkAction.Bookmark -> WorkActions.toggleBookmark(work)
-            WorkAction.Download -> WorkActions.download(view.context, work)
+            WorkAction.Download -> onDownloadTap(work)
             WorkAction.Select -> onSelectWork(work)
             WorkAction.Details ->
                 MaterialAlertDialogBuilder(view.context)
                     .setTitle(R.string.work_detail)
                     .setMessage(work.toDetailString())
-                    .setPositiveButton(R.string.save) { _, _ -> WorkActions.download(view.context, work) }
+                    .setPositiveButton(R.string.save) { _, _ -> onDownloadTap(work) }
                     .setNeutralButton(R.string.bookmark) { _, _ -> WorkActions.bookmark(work) }
                     .setNegativeButton(R.string.follow) { _, _ -> InteractionUtil.follow(work) }
                     .show()
@@ -291,8 +290,8 @@ internal class IllustGridAdapter(
             views.bookmark.setOnClickListener {
                 withWork(WorkActions::toggleBookmark)
             }
-            views.bookmark.setOnLongClickListener { view ->
-                withWork { WorkActions.download(view.context, it) }
+            views.bookmark.setOnLongClickListener {
+                withWork { (bindingAdapter as IllustGridAdapter).onDownloadTap(it) }
             }
             views.avatar.setOnClickListener { view ->
                 withWork { (bindingAdapter as IllustGridAdapter).onOpenAuthor(view, it.user) }

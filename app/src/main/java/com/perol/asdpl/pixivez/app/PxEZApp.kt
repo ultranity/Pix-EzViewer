@@ -46,6 +46,7 @@ import com.perol.asdpl.pixivez.data.storage.Storage
 import com.perol.asdpl.pixivez.feature.account.LoginActivity
 import com.perol.asdpl.pixivez.feature.account.NewUserActivity
 import com.perol.asdpl.pixivez.feature.account.openLogin
+import com.perol.asdpl.pixivez.feature.download.DownloadHistory
 import com.perol.asdpl.pixivez.feature.download.DownloadProgressNotification
 import com.perol.asdpl.pixivez.feature.download.IllustD
 import com.perol.asdpl.pixivez.feature.download.WorkDownloadStates
@@ -106,6 +107,7 @@ class PxEZApp : Application() {
                 .setDownloadConfig(DownloadConfig(renameWhenConflict = false))
                 .build(this)
         DownloadProgressNotification(this).observe(ketch, applicationScope)
+        DownloadHistory.start(applicationScope)
 
         applicationScope.launch {
             try {

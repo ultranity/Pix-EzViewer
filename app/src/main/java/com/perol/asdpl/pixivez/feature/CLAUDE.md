@@ -24,7 +24,7 @@
 | `search/` | 搜索结果页。 |
 | `illust/` | 作品详情 / 图片浏览。 |
 | `user/` | 用户主页。 |
-| `download/` | 下载管理。 |
+| `download/` | 下载管理。作品是否下载过只看下载记录 `DownloadHistory`（Room 表 `download_history`，内存中为有序 `LongArray`），文件删除或移走不影响；`DownloadIndex` 只用来找本地文件显示；文件名解析统一走 `PictureNames`。 |
 | `settings/` | 设置页(含网络/SNI 配置)。 |
 | `home/MainActivity.kt` | 首页无顶栏。窄屏用含抽屉、目的地和搜索的短底栏，随当前列表滚动显隐。宽度达到 600dp 时改用窄侧轨。列表留出底栏和系统导航区，浮动控件跟随底栏。插画与小说各有一个 ViewPager2，使用不同的 Fragment ID 范围。抽屉项 `nav_novel_mode` 更新 `main_mode` 并切换可见 pager，各自保留当前标签和列表。 |
 | `../ui/common/FragmentActivity.kt` | 公共 Fragment 宿主。 |

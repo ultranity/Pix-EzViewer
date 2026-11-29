@@ -15,36 +15,44 @@ class WorkDownloadStatesTest {
                 downloadModel(Status.PROGRESS, progress = 50).toWorkDownloadTask(hasStagedFile = false, saveFailed = false)!!,
                 downloadModel(Status.QUEUED).toWorkDownloadTask(hasStagedFile = false, saveFailed = false)!!,
             )
-        assertEquals(WorkDownloadState.Running(0.5f), aggregateWorkDownloadStates(tasks, setOf(42))[42])
+        assertEquals(WorkDownloadState.Running(0.5f), aggregateWorkDownloadStates(tasks)[42])
     }
 
     @Test
-    fun pausedAndFailedPagesTakePrecedenceOverIndexedDone() {
+    fun pausedAndFailedPagesAreActiveStates() {
         val paused = downloadModel(Status.PAUSED).toWorkDownloadTask(hasStagedFile = false, saveFailed = false)!!
         val failed = downloadModel(Status.FAILED).toWorkDownloadTask(hasStagedFile = false, saveFailed = false)!!
 
-        assertEquals(WorkDownloadState.Queued, aggregateWorkDownloadStates(listOf(paused), setOf(42))[42])
-        assertEquals(WorkDownloadState.Failed, aggregateWorkDownloadStates(listOf(failed), setOf(42))[42])
+        assertEquals(WorkDownloadState.Queued, aggregateWorkDownloadStates(listOf(paused))[42])
+        assertEquals(WorkDownloadState.Failed, aggregateWorkDownloadStates(listOf(failed))[42])
     }
 
     @Test
-    fun stagedPageKeepsWorkRunningEvenWhenAnotherPageIsIndexed() {
+    fun stagedPageKeepsWorkRunningAndSavedPagesAreLeftToHistory() {
         val model = downloadModel(Status.SUCCESS)
         val saved = model.toWorkDownloadTask(hasStagedFile = false, saveFailed = false)!!
         val staged = model.toWorkDownloadTask(hasStagedFile = true, saveFailed = false)!!
         val failed = model.toWorkDownloadTask(hasStagedFile = true, saveFailed = true)!!
 
-        assertEquals(WorkDownloadState.Running(1f), aggregateWorkDownloadStates(listOf(saved, staged), setOf(42))[42])
-        assertEquals(WorkDownloadState.Failed, aggregateWorkDownloadStates(listOf(saved, failed), setOf(42))[42])
-        assertEquals(WorkDownloadState.Done, aggregateWorkDownloadStates(listOf(saved, saved), setOf(42))[42])
+        assertEquals(WorkDownloadState.Running(1f), aggregateWorkDownloadStates(listOf(saved, staged))[42])
+        assertEquals(WorkDownloadState.Failed, aggregateWorkDownloadStates(listOf(saved, failed))[42])
+        assertNull(aggregateWorkDownloadStates(listOf(saved, saved))[42])
     }
 
     @Test
-    fun onlyTheIndexRestoresDone() {
-        val previouslySaved = downloadModel(Status.SUCCESS).toWorkDownloadTask(hasStagedFile = false, saveFailed = false)!!
+    fun activeTasksWinOverHistoryWhichGivesCompleteAndPartial() {
+        val history =
+            DownloadHistoryTable.EMPTY
+                .record(42, 0, 3)
+                .record(42, 1, 3)
+                .record(7, 0, 1)
+        val downloads = WorkDownloads(mapOf(42 to WorkDownloadState.Queued), history)
 
-        assertNull(aggregateWorkDownloadStates(listOf(previouslySaved), emptySet())[42])
-        assertEquals(WorkDownloadState.Done, aggregateWorkDownloadStates(emptyList(), setOf(42))[42])
+        assertEquals(WorkDownloadState.Queued, downloads.state(42, 3))
+        assertEquals(WorkDownloadState.Partial(2, 3), WorkDownloads(emptyMap(), history).state(42, 3))
+        assertEquals(WorkDownloadState.Done, downloads.state(7, 1))
+        assertEquals(WorkDownloadState.Partial(1, 2), downloads.state(7, 2))
+        assertNull(downloads.state(8, 1))
     }
 
     @Test

@@ -30,4 +30,10 @@
     <SwitchPreferenceCompat
         app:key="download_progress_notification"
         app:title="@string/download_progress_notification" />
+    <Preference
+        app:key="import_download_history"
+        app:title="@string/import_download_history" />
+    <Preference
+        app:key="clear_download_history"
+        app:title="@string/clear_download_history" />
 </PreferenceScreen>

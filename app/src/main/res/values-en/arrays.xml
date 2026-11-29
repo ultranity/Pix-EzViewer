@@ -46,6 +46,7 @@
         <item>Search History</item>
         <item>View History</item>
         <item>Block list</item>
+        <item>Download history</item>
     </string-array>
     <string-array name="dns_mode_entries">
         <item>Pixiv origin IPs</item>

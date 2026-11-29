@@ -10,6 +10,7 @@ import com.perol.asdpl.pixivez.ui.common.Toasty
 
 class DownloadSettingsFragment : PreferenceFragmentCompat() {
     private val storage = StorageSettings(this)
+    private val history = DownloadHistorySettings(this)
 
     override fun onCreatePreferences(
         savedInstanceState: Bundle?,
@@ -25,6 +26,7 @@ class DownloadSettingsFragment : PreferenceFragmentCompat() {
             true
         }
         storage.bind()
+        history.bind()
     }
 
     override fun onViewCreated(

@@ -3,10 +3,11 @@ package com.perol.asdpl.pixivez.feature.download
 import com.ketch.DownloadModel
 import com.ketch.Ketch
 import com.ketch.Status
+import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.storage.Storage
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -21,7 +22,34 @@ internal sealed interface WorkDownloadState {
 
     data object Done : WorkDownloadState
 
+    /** History has [downloaded] of the work's [pages] pages. */
+    data class Partial(
+        val downloaded: Int,
+        val pages: Int,
+    ) : WorkDownloadState
+
     data object Failed : WorkDownloadState
+}
+
+internal fun HistoryState.toWorkDownloadState(): WorkDownloadState? =
+    when {
+        isComplete -> WorkDownloadState.Done
+        isPartial -> WorkDownloadState.Partial(downloaded, pages)
+        else -> null
+    }
+
+/** Download states of works: an active task wins over download history. */
+internal class WorkDownloads(
+    private val active: Map<Int, WorkDownloadState>,
+    private val history: DownloadHistoryTable,
+) {
+    /** [pages] is the work's current page count, null while unknown. */
+    fun state(
+        workId: Int,
+        pages: Int?,
+    ): WorkDownloadState? = active[workId] ?: history.state(workId, pages).toWorkDownloadState()
+
+    fun state(work: Illust): WorkDownloadState? = state(work.id, work.meta.size)
 }
 
 internal enum class WorkTaskStatus {
@@ -61,12 +89,9 @@ internal fun DownloadModel.toWorkDownloadTask(
     return WorkDownloadTask(workId, taskStatus, pageProgress)
 }
 
-internal fun aggregateWorkDownloadStates(
-    tasks: List<WorkDownloadTask>,
-    downloadedIds: Set<Int>,
-): Map<Int, WorkDownloadState> {
+/** States of works with unfinished tasks; saved pages are left to download history. */
+internal fun aggregateWorkDownloadStates(tasks: List<WorkDownloadTask>): Map<Int, WorkDownloadState> {
     val states = mutableMapOf<Int, WorkDownloadState>()
-    downloadedIds.forEach { states[it] = WorkDownloadState.Done }
     for ((workId, pages) in tasks.groupBy(WorkDownloadTask::workId)) {
         states[workId] =
             when {
@@ -87,11 +112,16 @@ internal object WorkDownloadStates {
         val failedIds: Set<Int> = emptySet(),
     )
 
-    private val _states = MutableStateFlow<Map<Int, WorkDownloadState>>(emptyMap())
-    val states = _states.asStateFlow()
+    private val active = MutableStateFlow<Map<Int, WorkDownloadState>>(emptyMap())
     private val saves = MutableStateFlow(Saves())
 
-    // The index may already include the work ID from a different page.
+    val current: WorkDownloads get() = WorkDownloads(active.value, DownloadHistory.table)
+
+    /** Emits whenever an active task or download history changes. */
+    val updates: Flow<WorkDownloads> =
+        combine(active, DownloadHistory.version) { states, _ -> WorkDownloads(states, DownloadHistory.table) }
+
+    // A saved page leaves the task list's state unchanged, so count saves to recompute the active states.
     fun onPageSaved(taskId: Int) {
         saves.update { Saves(it.completedCount + 1, it.failedIds - taskId) }
     }
@@ -105,7 +135,7 @@ internal object WorkDownloadStates {
         scope: CoroutineScope,
     ) {
         scope.launch {
-            combine(ketch.observeDownloads(), FileUtil.downloadedIllustIds, saves) { downloads, downloadedIds, saveState ->
+            combine(ketch.observeDownloads(), saves) { downloads, saveState ->
                 val tasks =
                     downloads.mapNotNull { download ->
                         val hasStagedFile =
@@ -114,8 +144,8 @@ internal object WorkDownloadStates {
                                 isInDownloadStaging(Storage.stagingRoot, download.path, download.fileName)
                         download.toWorkDownloadTask(hasStagedFile, download.id in saveState.failedIds)
                     }
-                aggregateWorkDownloadStates(tasks, downloadedIds)
-            }.collect { _states.value = it }
+                aggregateWorkDownloadStates(tasks)
+            }.collect { active.value = it }
         }
     }
 }

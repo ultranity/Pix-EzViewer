@@ -1,6 +1,6 @@
 package com.perol.asdpl.pixivez.feature.illust
 
-import android.content.Context
+import android.view.View
 import com.perol.asdpl.pixivez.data.InteractionUtil
 import com.perol.asdpl.pixivez.data.RetrofitRepository
 import com.perol.asdpl.pixivez.data.appSettings
@@ -10,8 +10,12 @@ import com.perol.asdpl.pixivez.data.model.BookmarkDetailBean
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.User
 import com.perol.asdpl.pixivez.data.resolveBookmarkPrivacy
+import com.perol.asdpl.pixivez.feature.download.SkippedDownload
 import com.perol.asdpl.pixivez.feature.download.Works
+import com.perol.asdpl.pixivez.feature.download.promptDownloadedBefore
 import com.perol.asdpl.pixivez.feature.download.withDownloadRoot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal object WorkActions {
     fun toggleBookmark(work: Illust) = bookmark(work, target = !work.is_bookmarked)
@@ -38,16 +42,33 @@ internal object WorkActions {
         )
     }
 
+    /**
+     * Downloads [work] and applies the download side effects. Pages left out because history marks them downloaded
+     * are offered in a Snackbar on [host], above [anchor] when it is shown.
+     */
     fun download(
-        context: Context,
+        host: View,
         work: Illust,
-        enqueue: suspend () -> Unit = { Works.imageDownloadAll(work) },
-    ) = withDownload(context, listOf(work)) { enqueue() }
-
-    fun download(
-        context: Context,
-        works: List<Illust>,
-    ) = withDownload(context, works) { Works.imageDownloadAll(it) }
+        anchor: View? = null,
+        enqueue: suspend () -> SkippedDownload? = { Works.imageDownloadAll(work) },
+    ) {
+        val bookmark = appSettings.downloadAlsoBookmarks
+        val follow = appSettings.bookmarkAlsoFollows
+        host.context.withDownloadRoot {
+            val skipped = enqueue()
+            applyBookmark(
+                work,
+                resolveBookmark(
+                    BookmarkRequest.Download,
+                    work.is_bookmarked,
+                    work.user.is_followed,
+                    bookmark,
+                    follow,
+                ),
+            )
+            if (skipped != null) withContext(Dispatchers.Main) { host.promptDownloadedBefore(listOf(skipped), anchor) }
+        }
+    }
 
     suspend fun bookmarkDetails(work: Illust): BookmarkDetailBean =
         RetrofitRepository
@@ -93,30 +114,6 @@ internal object WorkActions {
             api.postUnfollowUser(user.id).close()
         }
         return UserCacheRepo.confirmFollow(user, target, mutation)
-    }
-
-    private fun withDownload(
-        context: Context,
-        works: List<Illust>,
-        enqueue: suspend (Illust) -> Unit,
-    ) {
-        val bookmark = appSettings.downloadAlsoBookmarks
-        val follow = appSettings.bookmarkAlsoFollows
-        context.withDownloadRoot {
-            for (work in works) {
-                enqueue(work)
-                applyBookmark(
-                    work,
-                    resolveBookmark(
-                        BookmarkRequest.Download,
-                        work.is_bookmarked,
-                        work.user.is_followed,
-                        bookmark,
-                        follow,
-                    ),
-                )
-            }
-        }
     }
 
     private fun applyBookmark(

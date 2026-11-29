@@ -44,7 +44,7 @@ class AppSettingsTest {
         assertEquals(2, settings.downloadQuality)
         assertEquals(0, settings.imageQuality)
         assertFalse(settings.adultContent)
-        assertTrue(settings.autoLoadRelatedWorks)
+        assertEquals(RelatedAutoLoad.FirstPage, settings.relatedAutoLoad)
         assertTrue(settings.dynamicColor)
         assertTrue(settings.harmonizeColor)
         assertEquals(-16738310, settings.seedColor)
@@ -132,7 +132,7 @@ class AppSettingsTest {
         val preferences = MemoryPreferences()
         val settings = AppSettings(preferences)
 
-        settings.autoLoadRelatedWorks = false
+        settings.relatedAutoLoad = RelatedAutoLoad.All
         settings.restrictSanity = 4
         settings.novelTextSize = 19.5f
         settings.lastUpdateCheck = 123456789L
@@ -149,7 +149,8 @@ class AppSettingsTest {
         settings.replacementSniHost = "  example.org  "
         settings.dohProvider = ""
 
-        assertFalse(AppSettings(preferences).autoLoadRelatedWorks)
+        assertEquals(RelatedAutoLoad.All, AppSettings(preferences).relatedAutoLoad)
+        assertEquals("All", preferences.getString("related_auto_load", null))
         assertEquals(4, preferences.getInt("restrictSanity", 0))
         assertEquals(19.5f, preferences.getFloat("novel_text_size", 0f))
         assertEquals(123456789L, preferences.getLong("last_check_update", 0))

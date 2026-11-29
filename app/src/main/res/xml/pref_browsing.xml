@@ -69,10 +69,10 @@
         <SwitchPreferenceCompat
             app:key="needactionbar"
             app:title="@string/detail_action_bar" />
-        <SwitchPreferenceCompat
-            app:defaultValue="true"
-            app:key="auto_load_related_works"
-            app:title="@string/detail_auto_load_related" />
+        <ListPreference
+            app:key="related_auto_load"
+            app:title="@string/detail_auto_load_related"
+            app:useSimpleSummaryProvider="true" />
         <SwitchPreferenceCompat
             app:key="detail_ignores_linked_actions"
             app:title="@string/detail_ignores_linked_actions" />

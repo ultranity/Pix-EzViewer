@@ -9,6 +9,10 @@
     <string name="detail_comment_stamp">评论贴图</string>
     <string name="detail_auto_load_related">自动加载相关作品</string>
     <string name="detail_ignores_linked_actions">忽略“下载时收藏”和“收藏时关注作者”</string>
+||||||| parent of 44e06e12 (feat(detail): three levels for loading related works)
+    <string name="related_auto_load_off">关闭</string>
+    <string name="related_auto_load_first_page">自动加载首屏</string>
+    <string name="related_auto_load_all">自动加载更多</string>
     <string name="detail_related_action">相关</string>
     <string name="detail_follow_public">公开关注</string>
     <string name="detail_follow_private">私密关注</string>

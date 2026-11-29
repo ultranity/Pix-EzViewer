@@ -8,6 +8,10 @@
     <string name="detail_comment_stamp">コメントスタンプ</string>
     <string name="detail_auto_load_related">関連作品を自動で読み込む</string>
     <string name="detail_ignores_linked_actions">「ダウンロード時にブックマーク」と「ブックマーク時に作者をフォロー」を無視</string>
+||||||| parent of 44e06e12 (feat(detail): three levels for loading related works)
+    <string name="related_auto_load_off">オフ</string>
+    <string name="related_auto_load_first_page">最初のページ</string>
+    <string name="related_auto_load_all">続けて読み込む</string>
     <string name="detail_related_action">関連作品</string>
     <string name="detail_follow_public">公開でフォロー</string>
     <string name="detail_follow_private">非公開でフォロー</string>

@@ -36,14 +36,14 @@ internal class PictureRelatedAdapter(
     fun render(
         items: List<Illust>,
         state: PagerState<Illust>,
-        autoLoad: Boolean,
+        loadsMoreOnScroll: Boolean,
         onCommitted: () -> Unit,
     ) {
         grid.submitList(items) {
             val status = state.footerStatus(hasItems = true, showInitialLoading = true)
             footer.render(
                 when (status) {
-                    PagerFooterStatus.More -> status.takeUnless { autoLoad }
+                    PagerFooterStatus.More -> status.takeUnless { loadsMoreOnScroll }
                     PagerFooterStatus.End -> status.takeIf { items.isEmpty() }
                     else -> status
                 },

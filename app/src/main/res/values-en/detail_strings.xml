@@ -8,6 +8,10 @@
     <string name="detail_comment_stamp">Comment stamp</string>
     <string name="detail_auto_load_related">Auto-load related works</string>
     <string name="detail_ignores_linked_actions">Ignore “Bookmark on download” and “Follow the artist on bookmark”</string>
+||||||| parent of 44e06e12 (feat(detail): three levels for loading related works)
+    <string name="related_auto_load_off">Off</string>
+    <string name="related_auto_load_first_page">First page</string>
+    <string name="related_auto_load_all">Keep loading</string>
     <string name="detail_related_action">Related</string>
     <string name="detail_follow_public">Follow publicly</string>
     <string name="detail_follow_private">Follow privately</string>

@@ -1,5 +1,6 @@
 package com.perol.asdpl.pixivez.feature.illust
 
+import com.perol.asdpl.pixivez.data.RelatedAutoLoad
 import com.perol.asdpl.pixivez.ui.common.paging.LoadState
 import com.perol.asdpl.pixivez.ui.common.paging.PagerState
 
@@ -8,18 +9,19 @@ internal enum class RelatedLoadTrigger { UserTap, BodyVisible, NearEnd, Footer }
 internal enum class RelatedLoadRequest { First, More, Retry }
 
 internal fun PagerState<*>.relatedLoadRequest(
-    autoLoad: Boolean,
+    autoLoad: RelatedAutoLoad,
     trigger: RelatedLoadTrigger,
 ): RelatedLoadRequest? =
     when (val state = loadState) {
         LoadState.Idle ->
             if (nextUrl == null) {
                 RelatedLoadRequest.First.takeIf {
-                    trigger == RelatedLoadTrigger.UserTap || (autoLoad && trigger == RelatedLoadTrigger.BodyVisible)
+                    trigger == RelatedLoadTrigger.UserTap ||
+                        (autoLoad != RelatedAutoLoad.Off && trigger == RelatedLoadTrigger.BodyVisible)
                 }
             } else {
                 RelatedLoadRequest.More.takeIf {
-                    if (autoLoad) trigger == RelatedLoadTrigger.NearEnd else trigger == RelatedLoadTrigger.Footer
+                    trigger == if (autoLoad == RelatedAutoLoad.All) RelatedLoadTrigger.NearEnd else RelatedLoadTrigger.Footer
                 }
             }
         is LoadState.Error ->

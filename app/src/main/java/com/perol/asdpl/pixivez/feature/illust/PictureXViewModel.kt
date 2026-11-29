@@ -30,6 +30,7 @@ import androidx.lifecycle.viewModelScope
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseViewModel
 import com.perol.asdpl.pixivez.data.InteractionUtil
+import com.perol.asdpl.pixivez.data.RelatedAutoLoad
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.cache.IllustCacheRepo
 import com.perol.asdpl.pixivez.data.cache.UserCacheRepo
@@ -244,7 +245,7 @@ class PictureXViewModel : BaseViewModel() {
 
     internal fun onRelated(
         trigger: RelatedLoadTrigger,
-        autoLoad: Boolean,
+        autoLoad: RelatedAutoLoad,
     ) {
         viewModelScope.launch {
             when (related.value.relatedLoadRequest(autoLoad, trigger)) {

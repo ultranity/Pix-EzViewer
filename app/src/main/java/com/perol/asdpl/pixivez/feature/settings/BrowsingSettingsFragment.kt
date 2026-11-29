@@ -37,6 +37,7 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.AppSettings
+import com.perol.asdpl.pixivez.data.RelatedAutoLoad
 import com.perol.asdpl.pixivez.data.WorkAction
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.feature.illust.workActionText
@@ -67,7 +68,11 @@ class BrowsingSettingsFragment : PreferenceFragmentCompat() {
         switchValue(AppSettings.REMIND_FOLLOW, appSettings.remindFollow)
         switchValue(AppSettings.REMIND_CLIPBOARD, appSettings.remindClipboard)
         switchValue(AppSettings.REMIND_COMMENT, appSettings.remindComment)
-        switchValue(AppSettings.AUTO_LOAD_RELATED_WORKS, appSettings.autoLoadRelatedWorks)
+        findPreference<ListPreference>(AppSettings.RELATED_AUTO_LOAD)!!.apply {
+            entries = RelatedAutoLoad.entries.map { getString(it.label) }.toTypedArray()
+            entryValues = RelatedAutoLoad.entries.map { it.name }.toTypedArray()
+            value = appSettings.relatedAutoLoad.name
+        }
         switchValue(AppSettings.R18_PRIVATE, appSettings.privateAdultBookmarks)
         switchValue(AppSettings.PICTURE_STATUS_BAR, appSettings.showPictureStatusBar)
         switchValue(AppSettings.PICTURE_ACTION_BAR, appSettings.showPictureActionBar)
@@ -118,3 +123,11 @@ class BrowsingSettingsFragment : PreferenceFragmentCompat() {
         }
     }
 }
+
+private val RelatedAutoLoad.label: Int
+    get() =
+        when (this) {
+            RelatedAutoLoad.Off -> R.string.related_auto_load_off
+            RelatedAutoLoad.FirstPage -> R.string.related_auto_load_first_page
+            RelatedAutoLoad.All -> R.string.related_auto_load_all
+        }

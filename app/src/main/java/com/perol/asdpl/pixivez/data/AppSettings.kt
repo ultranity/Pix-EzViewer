@@ -30,8 +30,8 @@ internal class AppSettings(
     var remindFollow by boolean(REMIND_FOLLOW, true)
     var remindClipboard by boolean(REMIND_CLIPBOARD, true)
     var remindComment by boolean(REMIND_COMMENT, true)
-    var listTapAction by workAction(LIST_TAP_ACTION, WorkAction.Open)
-    var listLongPressAction by workAction(LIST_LONG_PRESS_ACTION, WorkAction.Details)
+    var listTapAction by enumValue(LIST_TAP_ACTION, WorkAction.Open)
+    var listLongPressAction by enumValue(LIST_LONG_PRESS_ACTION, WorkAction.Details)
     var downloadAlsoBookmarks by boolean(DOWNLOAD_ALSO_BOOKMARKS, false)
     var bookmarkAlsoFollows by boolean(BOOKMARK_ALSO_FOLLOWS, false)
     var detailIgnoresLinkedActions by boolean(DETAIL_IGNORES_LINKED_ACTIONS, false)
@@ -66,7 +66,7 @@ internal class AppSettings(
     var downloadQuality by listInt(DOWNLOAD_QUALITY, 2)
     var imageQuality by listInt(IMAGE_QUALITY, 0)
     var adultContent by boolean(ADULT_CONTENT, false)
-    var autoLoadRelatedWorks by boolean(AUTO_LOAD_RELATED_WORKS, true)
+    var relatedAutoLoad by enumValue(RELATED_AUTO_LOAD, RelatedAutoLoad.FirstPage)
 
     var dynamicColor by boolean(DYNAMIC_COLOR, true)
     var harmonizeColor by boolean(HARMONIZE_COLOR, true)
@@ -307,11 +307,12 @@ internal class AppSettings(
 
     private fun nullableText(key: String) = binding({ preferences.getString(key, null) }, { preferences.edit { putString(key, it) } })
 
-    private fun workAction(
+    // Enum settings persist the constant's name, which is also the ListPreference entry value.
+    private inline fun <reified E : Enum<E>> enumValue(
         key: String,
-        default: WorkAction,
+        default: E,
     ) = binding(
-        { WorkAction.valueOf(preferences.getString(key, default.name)!!) },
+        { enumValueOf<E>(preferences.getString(key, default.name)!!) },
         { preferences.edit { putString(key, it.name) } },
     )
 
@@ -381,7 +382,7 @@ internal class AppSettings(
         const val REMIND_FOLLOW = "remind_follow"
         const val REMIND_CLIPBOARD = "remind_clipboard"
         const val REMIND_COMMENT = "remind_comment"
-        const val AUTO_LOAD_RELATED_WORKS = "auto_load_related_works"
+        const val RELATED_AUTO_LOAD = "related_auto_load"
         const val DOWNLOAD_FOLDER_SPLIT = "download_folder_split"
         private const val LEGACY_DOWNLOAD_LOG_STAMP = "legacy_download_log_stamp"
         const val FIRST_PAGE = "firstpage"

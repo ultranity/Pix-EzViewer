@@ -21,6 +21,7 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.snackbar.Snackbar
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.sharedElementOptions
+import com.perol.asdpl.pixivez.data.RelatedAutoLoad
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.entity.BlockTagEntity
 import com.perol.asdpl.pixivez.data.model.Illust
@@ -69,7 +70,7 @@ internal class PictureInfoSheet(
     private val grid = GridLayoutManager(context, 3).also { binding.infoList.layoutManager = it }
     private val caption = ViewPicturexDetailBinding.inflate(inflater, binding.infoList, false)
     private val captionText = HtmlCompat.fromHtml(work.caption, HtmlCompat.FROM_HTML_MODE_LEGACY)
-    private val autoLoad = appSettings.autoLoadRelatedWorks
+    private val autoLoad = appSettings.relatedAutoLoad
     private val related = PictureRelatedAdapter(activity) { model.onRelated(RelatedLoadTrigger.Footer, autoLoad) }
     private val details = ConcatAdapter(SingleViewAdapter(caption.root), related.grid, related.footer)
     private var expanded = false
@@ -79,7 +80,7 @@ internal class PictureInfoSheet(
             preload = 6,
             canLoad = {
                 val state = model.related.value
-                autoLoad && expanded && state.loadState == LoadState.Idle && state.nextUrl != null
+                autoLoad == RelatedAutoLoad.All && expanded && state.loadState == LoadState.Idle && state.nextUrl != null
             },
             loadMore = { model.onRelated(RelatedLoadTrigger.NearEnd, autoLoad) },
         )
@@ -318,7 +319,7 @@ internal class PictureInfoSheet(
             state.items
                 .filterNot { it.user.id in blockedUsers || firstCommonTags(blockedTags, it.tags) != null }
                 .distinctBy { it.id }
-        related.render(items, state, autoLoad) {
+        related.render(items, state, loadsMoreOnScroll = autoLoad == RelatedAutoLoad.All) {
             scrollToRelated()
             scheduleRelatedLoad()
         }

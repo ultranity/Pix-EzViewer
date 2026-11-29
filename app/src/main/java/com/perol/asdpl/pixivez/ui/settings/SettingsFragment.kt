@@ -25,715 +25,125 @@
 
 package com.perol.asdpl.pixivez.ui.settings
 
-import android.annotation.SuppressLint
-import android.content.ComponentName
-import android.content.DialogInterface
 import android.content.Intent
-import android.net.Uri
-import android.content.pm.PackageManager
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.edit
-import androidx.core.net.toUri
-import androidx.core.widget.addTextChangedListener
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.preference.ListPreference
-import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SeekBarPreference
 import androidx.preference.SwitchPreferenceCompat
-import androidx.recyclerview.widget.DiffUtil
-import androidx.recyclerview.widget.ListAdapter
-import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.snackbar.Snackbar
-import com.perol.asdpl.pixivez.BuildConfig
 import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.base.DialogGridAdapter
-import com.perol.asdpl.pixivez.base.DialogGridItem
-import com.perol.asdpl.pixivez.base.MaterialDialogs
-import com.perol.asdpl.pixivez.base.getInputField
-import com.perol.asdpl.pixivez.base.linear
-import com.perol.asdpl.pixivez.base.setGrid
-import com.perol.asdpl.pixivez.base.setInput
-import com.perol.asdpl.pixivez.base.setScrollableView
-import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.AccountState
-import com.perol.asdpl.pixivez.data.backup.Backup
-import com.perol.asdpl.pixivez.data.backup.BackupSection
-import com.perol.asdpl.pixivez.data.backup.BackupRestoreResult
-import com.perol.asdpl.pixivez.data.backup.UnrecognizedBackupException
-import com.perol.asdpl.pixivez.databinding.DialogApiConfigBinding
-import com.perol.asdpl.pixivez.databinding.DialogMeBinding
-import com.perol.asdpl.pixivez.databinding.SimpleTextItemBinding
-import com.perol.asdpl.pixivez.networks.ImageHttpDns
-import com.perol.asdpl.pixivez.networks.ImageHttpDns.ipPattern
-import com.perol.asdpl.pixivez.networks.DnsMode
-import com.perol.asdpl.pixivez.networks.SniMode
-import com.perol.asdpl.pixivez.networks.DohConfig
-import com.perol.asdpl.pixivez.networks.SniReplaceConfig
-import com.perol.asdpl.pixivez.networks.VerifyConfig
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.CancellationException
-import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import com.perol.asdpl.pixivez.objects.ClipBoardUtil
-import com.perol.asdpl.pixivez.objects.CrashHandler
-import com.perol.asdpl.pixivez.objects.InteractionUtil
-import com.perol.asdpl.pixivez.objects.LanguageUtil
-import com.perol.asdpl.pixivez.objects.Storage
-import com.perol.asdpl.pixivez.objects.ToastQ
+import com.perol.asdpl.pixivez.data.AppDataRepo
+import com.perol.asdpl.pixivez.data.AppSettings
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.objects.Toasty
-import com.perol.asdpl.pixivez.services.AppUpdater
 import com.perol.asdpl.pixivez.services.PxEZApp
-import com.perol.asdpl.pixivez.services.Works
-import com.perol.asdpl.pixivez.ui.MainActivity
-import com.perol.asdpl.pixivez.ui.pic.PictureActivity
-import com.perol.asdpl.pixivez.ui.user.UserMActivity
-import java.io.File
-import java.io.IOException
-import java.io.FilenameFilter
+import kotlinx.coroutines.launch
 
 class SettingsFragment : PreferenceFragmentCompat() {
-    private val pickStorageRoot =
-        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-            uri ?: return@registerForActivityResult
-            lifecycleScope.launch(Dispatchers.IO) {
-                try {
-                    Storage.setRoot(uri)
-                } catch (e: SecurityException) {
-                    CrashHandler.instance.e("Settings", "storage root rejected", e, toast = true)
-                } catch (e: IOException) {
-                    CrashHandler.instance.e("Settings", "storage root unavailable", e, toast = true)
-                }
-            }
-        }
+    private val backup = BackupSettings(this) { promptProcessRestart(Snackbar.LENGTH_INDEFINITE) }
+    private val storage = StorageSettings(this)
+    private val network = NetworkSettings(this)
+    private val launcherIcon = LauncherIconSettings(this)
+    private val info = SettingsInfo(this)
 
-    /** backup_list indices chosen in the backup dialog, consumed by the document pickers */
-    private var backupIndices = intArrayOf(1)
-    private val exportBackupLauncher =
-        registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-            uri?.let(::exportBackup)
-        }
-    private val importBackupLauncher =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            uri?.let(::importBackup)
-        }
     override fun onCreate(savedInstanceState: Bundle?) {
+        backup.restoreState(savedInstanceState)
         super.onCreate(savedInstanceState)
-        savedInstanceState?.getIntArray("backupIndices")?.let { backupIndices = it }
-        defaultComponent =
-            ComponentName(requireContext().packageName, "com.perol.asdpl.pixivez.pure")
-        normalComponent =
-            ComponentName(requireContext().packageName, "com.perol.asdpl.pixivez.normal")
-        testComponent =
-            ComponentName(requireContext().packageName, "com.perol.asdpl.pixivez.triangle")
-        mdComponent = ComponentName(requireContext().packageName, "com.perol.asdpl.pixivez.md")
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putIntArray("backupIndices", backupIndices)
+        backup.saveState(outState)
     }
 
-    private lateinit var defaultComponent: ComponentName
-    private lateinit var normalComponent: ComponentName
-    private lateinit var testComponent: ComponentName
-    private lateinit var mdComponent: ComponentName
-    private fun enableComponent(componentName: ComponentName) {
-        CrashHandler.instance.d("compon", componentName.packageName)
-        val state = activity?.packageManager!!.getComponentEnabledSetting(componentName)
-        if (state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
-            return
-        }
-        activity?.packageManager!!.setComponentEnabledSetting(
-            componentName,
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-            PackageManager.DONT_KILL_APP
-        )
-    }
-
-    private fun disableComponent(componentName: ComponentName) {
-        val state = activity?.packageManager!!.getComponentEnabledSetting(componentName)
-        if (state == PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
-            return
-        }
-        activity?.packageManager!!.setComponentEnabledSetting(
-            componentName,
-            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-            PackageManager.DONT_KILL_APP
-        )
-    }
-
-    private fun getCrashReportFiles(): Array<String>? {
-        val filesDir = activity?.filesDir
-        val filter = FilenameFilter { dir, name -> name.endsWith(".cr") }
-        return filesDir?.list(filter)
-    }
-
-    private fun changeCompoent(position: Int) {
-        Toasty.warning(PxEZApp.instance, R.string.changeing_icon_tip)
-        when (position) {
-            0 -> {
-                enableComponent(defaultComponent)
-                disableComponent(normalComponent)
-                disableComponent(testComponent)
-                disableComponent(mdComponent)
-            }
-
-            1 -> {
-                enableComponent(normalComponent)
-                disableComponent(defaultComponent)
-                disableComponent(testComponent)
-                disableComponent(mdComponent)
-            }
-
-            2 -> {
-                enableComponent(testComponent)
-                disableComponent(defaultComponent)
-                disableComponent(normalComponent)
-                disableComponent(mdComponent)
-            }
-
-            else -> {
-                enableComponent(mdComponent)
-                disableComponent(defaultComponent)
-                disableComponent(normalComponent)
-                disableComponent(testComponent)
-            }
-        }
+    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+        appSettings.initializeMainPreferences()
+        addPreferencesFromResource(R.xml.pref_settings)
+        bindGeneralPreferences()
+        backup.bind()
+        storage.bind()
+        network.bind()
+        launcherIcon.bind()
+        info.bind()
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch(Dispatchers.IO) { Storage.revalidate() }
-                Storage.root.collect {
-                    findPreference<Preference>(Storage.KEY_ROOT)?.summary =
-                        Storage.displayPath ?: getString(R.string.download_folder_not_set)
+        storage.observeSummaries()
+        val owner = viewLifecycleOwner
+        owner.lifecycleScope.launch {
+            owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                appSettings.restrictSanityChanges.collect { sanity ->
+                    findPreference<SeekBarPreference>(AppSettings.RESTRICT_SANITY)!!.value = sanity
                 }
             }
         }
     }
 
-    @SuppressLint("CheckResult")
-    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
-        addPreferencesFromResource(R.xml.pref_settings)
-        findPreference<Preference>("APIConfig")!!.apply {
-            if (Works.apiMirror) {
-                summary = getString(R.string.mirror) + ":" + Works.mirrorURL
-            }
-            setOnPreferenceClickListener {
-                showAPIConfigDialog()
+    private fun bindGeneralPreferences() {
+        listValue(AppSettings.FIRST_PAGE, appSettings.firstPage)
+        listValue(AppSettings.IMAGE_QUALITY, appSettings.imageQuality)
+        listValue(AppSettings.DOWNLOAD_QUALITY, appSettings.downloadQuality)
+        listValue(AppSettings.LANGUAGE, appSettings.language).setOnPreferenceChangeListener { _, _ ->
+            promptProcessRestart()
+            true
+        }
+        listValue(AppSettings.COLLECT_MODE, appSettings.collectMode).setOnPreferenceChangeListener { _, _ ->
+            promptActivityRecreation()
+            true
+        }
+        switchValue(AppSettings.ADULT_CONTENT, appSettings.adultContent).setOnPreferenceChangeListener { _, _ ->
+            promptActivityRecreation()
+            true
+        }
+        switchValue(AppSettings.RESUME_TASKS, appSettings.resumeUnfinishedTask).setOnPreferenceChangeListener { _, _ ->
+            Toasty.normal(requireContext(), R.string.needtorestart)
+            true
+        }
+        switchValue(AppSettings.CHECK_CLIPBOARD, appSettings.checkClipboard)
+        switchValue(AppSettings.SHOW_DOWNLOAD_TOAST, appSettings.showDownloadToast)
+        switchValue(AppSettings.LOAD_RELATED, appSettings.loadRelatedIllust)
+        switchValue(AppSettings.ARTIST_FOLDER, appSettings.separateArtistFolder)
+        switchValue(AppSettings.RESTRICT_FOLDER, appSettings.restrictFolder)
+        switchValue(AppSettings.R18_PRIVATE, appSettings.privateAdultBookmarks)
+        switchValue(AppSettings.CRASH_REPORT, appSettings.crashReport)
+        findPreference<SeekBarPreference>(AppSettings.RESTRICT_SANITY)!!.apply {
+            val account = AppDataRepo.accountState.value as? AccountState.Ready
+            if (account != null) max = account.user.x_restrict + 6
+            value = appSettings.restrictSanity
+            setOnPreferenceChangeListener { _, newValue ->
+                appSettings.restrictSanity = newValue as Int
                 true
             }
         }
-
-        findPreference<Preference>("filesaveformat")!!.apply {
-            setDefaultValue(PxEZApp.saveformat)
-            summary = PxEZApp.saveformat
-        }
-        findPreference<Preference>("R18Folder")!!.summary = PxEZApp.RestrictFolderPath
-        findPreference<Preference>("version")!!.apply {
-            try {
-                // ---get the package info---
-                val pm = context.packageManager
-                val pi = pm.getPackageInfo(context.packageName, 0)
-                summary = pi.versionName
-            } catch (e: Exception) {
-                CrashHandler.instance.e("VersionInfo", "Exception", e)
-            }
-        }
-        findPreference<ListPreference>("language")!!.setOnPreferenceChangeListener { preference, newValue ->
-            PxEZApp.locale = LanguageUtil.langToLocale(newValue.toString().toInt())
-            snackbarForceRestart()
-            true
-        }
-
-        findPreference<SwitchPreferenceCompat>("r18on")!!.setOnPreferenceChangeListener { preference, newValue ->
-            snackbarRestart()
-            true
-        }
-        findPreference<SwitchPreferenceCompat>("resume_unfinished_task")!!.setOnPreferenceChangeListener { preference, newValue ->
-            Toasty.normal(PxEZApp.instance, R.string.needtorestart)
-            true
-        }
-        findPreference<SwitchPreferenceCompat>("R18Folder")!!.setOnPreferenceChangeListener { preference, newValue ->
-            PxEZApp.RestrictFolder = newValue as Boolean
-            true
-        }
-        findPreference<SwitchPreferenceCompat>("R18Private")!!.setOnPreferenceChangeListener { preference, newValue ->
-            PxEZApp.R18Private = newValue as Boolean
-            true
-        }
-        findPreference<SwitchPreferenceCompat>("ShowDownloadToast")!!.setOnPreferenceChangeListener { preference, newValue ->
-            PxEZApp.ShowDownloadToast = newValue as Boolean
-            true
-        }
-        findPreference<ListPreference>("CollectMode")!!.setOnPreferenceChangeListener { preference, newValue ->
-            PxEZApp.CollectMode = (newValue as String).toInt()
-            snackbarRestart()
-            true
-        }
-        findPreference<ListPreference>("qualityDownload")!!.setOnPreferenceChangeListener { preference, newValue ->
-            Works.qualityDownload = (newValue as String).toInt()
-            true
-        }
-        findPreference<SeekBarPreference>("restrictSanity")!!.apply {
-            (AppDataRepo.accountState.value as? AccountState.Ready)?.user?.let {
-                max = it.x_restrict + 6
-            }
-        }.setOnPreferenceChangeListener { preference, newValue ->
-            PxEZApp.restrictSanity = (newValue as Int)
-            true
-        }
-        findPreference<Preference>("backup")!!.setOnPreferenceClickListener {
-            val sections = resources.getTextArray(R.array.backup_list)
-            val checked = BooleanArray(sections.size) { it in backupIndices }
-            MaterialDialogs(requireContext()).show {
-                setTitle(R.string.setting)
-                setMultiChoiceItems(sections, checked) { _, index, isChecked ->
-                    if (isChecked) {
-                        backupIndices += index
-                        if (index == BackupSection.ACCOUNTS.ordinal) {
-                            MaterialDialogs(requireContext()).show {
-                                setTitle(android.R.string.dialog_alert_title)
-                                setMessage(R.string.token_warning)
-                                confirmButton(R.string.ok)
-                            }
-                        }
-                    } else {
-                        backupIndices = backupIndices.filter { it != index }.toIntArray()
-                    }
-                }
-                confirmButton(R.string.action_export) { _, _ ->
-                    if (backupIndices.isNotEmpty()) exportBackupLauncher.launch("PixEzViewer.config")
-                }
-                setNeutralButton(R.string.action_import) { _, _ ->
-                    if (backupIndices.isNotEmpty()) importBackupLauncher.launch(arrayOf("*/*"))
-                }
-                cancelButton()
-            }
-            true
-        }
-    }
-
-    private fun selectedBackupSections(): Set<BackupSection> =
-        backupIndices.map { BackupSection.entries[it] }.toSet()
-
-    private fun exportBackup(uri: Uri) {
-        val sections = selectedBackupSections()
-        viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                Backup.export(uri, sections)
-                ToastQ.post(R.string.backup_exported)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                CrashHandler.instance.e("Backup", "Export failed", e)
-                ToastQ.post(R.string.backup_export_failed)
-            }
-        }
-    }
-
-    private fun importBackup(uri: Uri) {
-        val sections = selectedBackupSections()
-        viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                when (Backup.restore(uri, sections)) {
-                    BackupRestoreResult.SETTINGS_RESTORED -> snackbarForceRestart(Snackbar.LENGTH_INDEFINITE)
-                    BackupRestoreResult.RESTORED -> ToastQ.post(R.string.backup_imported)
-                    BackupRestoreResult.NO_MATCH -> ToastQ.post(R.string.backup_no_match)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: UnrecognizedBackupException) {
-                ToastQ.post(R.string.backup_unrecognized)
-            } catch (e: Exception) {
-                CrashHandler.instance.e("Backup", "Import failed", e)
-                ToastQ.post(R.string.backup_import_failed)
-            }
-        }
-    }
-
-    private fun snackbarForceRestart(duration: Int = Snackbar.LENGTH_SHORT) {
-        Snackbar.make(requireView(), getString(R.string.needtorestart), duration)
-            .setAction(R.string.restart_now) {
-                // 真正重启进程(而非 recreate Activity):网络相关单例(DohApiDns 懒加载、
-                // RestClient 的 eager Retrofit 客户端等)只在进程重建时才会按新配置重新初始化。
-                val ctx = requireContext().applicationContext
-                ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
-                    ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                    ?.let { ctx.startActivity(it) }
-                Runtime.getRuntime().exit(0)
-            }.show()
-    }
-
-    private fun snackbarRestart() {
-        val snackbar =
-            Snackbar.make(requireView(), getString(R.string.needtorestart), Snackbar.LENGTH_SHORT)
-        snackbar.setAction(R.string.restart_now) {
-            PxEZApp.ActivityCollector.recreate()
-            snackbar.dismiss()
-        }.show()
-    }
-
-    @SuppressLint("CheckResult")
-    override fun onPreferenceTreeClick(preference: Preference): Boolean {
-        when (preference.key) {
-            "me" -> {
-                try {
-                    val binding = DialogMeBinding.inflate(layoutInflater)
-                    MaterialDialogs(requireContext()).show {
-                        setView(binding.root)
-                    }
-                    binding.bg.setOnClickListener {
-                        val url = if (BuildConfig.FLAVOR == "play") {
-                            "https://youtu.be/Wu4fVGsEn8s"
-                        } else {
-                            "https://www.bilibili.com/video/BV1E741137mf"
-                        }
-                        val uri = url.toUri()
-                        val intent = Intent(Intent.ACTION_VIEW, uri)
-                        startActivity(intent)
-                    }
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
-
-            "me0" -> {
-                val url = "https://github.com/ultranity"
-                val uri = url.toUri()
-                val intent = Intent(Intent.ACTION_VIEW, uri)
-                startActivity(intent)
-            }
-
-            "check" -> {
-                AppUpdater.checkUpgrade(requireActivity(), true)
-            }
-
-            Storage.KEY_ROOT -> {
-                pickStorageRoot.launch(Storage.root.value)
-            }
-
-            "filesaveformat" -> {
-                showSaveFormatDialog()
-            }
-
-            "R18Folder" -> {
-                if (PxEZApp.RestrictFolder) {
-                    // onPreferenceTreeClick called after switch change
-                    MaterialDialogs(requireContext()).show(viewLifecycleOwner) {
-                        setTitle(R.string.block_tag)
-                        setMessage(R.string.R18_folder)
-                        setInput(showIME = true) {
-                            hint = "xRestrict/"
-                            editText!!.apply {
-                                setSingleLine()
-                                setText(PxEZApp.RestrictFolderPath)
-                                setSelection(length())
-                            }
-                        }
-                        onShow { dialog ->
-                            val saveButton = dialog.getButton(DialogInterface.BUTTON_POSITIVE)
-                            val input = getInputField(dialog)
-                            saveButton.isEnabled = input.length() > 0
-                            input.addTextChangedListener { saveButton.isEnabled = !it.isNullOrEmpty() }
-                        }
-                        confirmButton(R.string.save) { dialog, _ ->
-                            val path = normalizeRestrictFolderPath(getInputField(dialog).text.toString())
-                            PxEZApp.RestrictFolderPath = path
-                            PxEZApp.instance.pre.edit { putString("R18FolderPath", path) }
-                            preference.summary = path
-                        }
-                        cancelButton()
-                    }
-                }
-            }
-
-            "version" -> {
-                val url = "https://github.com/ultranity/Pix-EzViewer"
-                val uri = url.toUri()
-                val intent = Intent(Intent.ACTION_VIEW, uri)
-                startActivity(intent)
-            }
-
-            "icons" -> {
-                showApplicationIconReplacementDialog()
-            }
-
-            "view_report" -> {
-                val list = getCrashReportFiles() ?: arrayOf()
-                val cr = list.map {
-                    File(activity?.filesDir, it)
-                        .readText().replace("\\n", "\n")
-                        .replace("\\t", "\t")
-                        .replace("\\:", ":")
-                }
-                MaterialDialogs(requireContext()).show {
-                    setTitle(R.string.crash_title)
-                    setLogItems(cr)
-                    confirmButton()
-                    setNeutralButton(R.string.clearhistory) { _, _ ->
-                        list.forEach {
-                            File(activity?.filesDir, it).delete()
-                        }
-                    }
-                }
-            }
-
-            "view_logs" -> {
-                MaterialDialogs(requireContext()).show {
-                    setTitle("Logs")
-                    setLogItems(CrashHandler.instance.logs.toList())
-                    setNegativeButton("Actions") { _, _ ->
-                        MaterialDialogs(requireContext()).show {
-                            setTitle("Failed Actions")
-                            setView(RecyclerView(context).linear().apply {
-                                adapter = LogListAdapter(InteractionUtil.failedActions.toList(), { (id, action) ->
-                                    when (action) {
-                                        "like", "unlike" ->
-                                            PictureActivity.start(requireContext(), id)
-
-                                        "follow", "unfollow" -> UserMActivity.start(requireContext(), id)
-
-                                        else -> Toasty.error(requireContext(), "Unknown action")
-                                    }
-                                })
-                            })
-                            confirmButton()
-                            setNeutralButton(R.string.clearhistory) { _, _ ->
-                                InteractionUtil.failedActions.clear()
-                            }
-                        }
-                    }
-                    confirmButton()
-                    setNeutralButton(R.string.clearhistory) { _, _ ->
-                        CrashHandler.instance.logs.clear()
-                    }
-                }
-            }
-        }
-
-        return super.onPreferenceTreeClick(preference)
-    }
-
-    private fun showAPIConfigDialog() {
-        val binding = DialogApiConfigBinding.inflate(layoutInflater)
-        val descTable = binding.formatDescTable
-        val urlInput = binding.urlInput
-        val formatInput = binding.formatInput
-        PxEZApp.instance.pre.run {
-            binding.shuffleIP.isChecked = getBoolean("shuffleIP", true)
-            binding.apiMirror.isChecked = getBoolean("enableMirror", false)
-            binding.verifyCert.isChecked = getBoolean(VerifyConfig.PREF_KEY, true)
-        }
-        // ── API 连接:ECH 自动模式，或 DNS(系统/DoH)× SNI(替换/空/明文) ──
-        fun spinnerAdapter(arrayRes: Int) = ArrayAdapter.createFromResource(
-            requireContext(), arrayRes, android.R.layout.simple_spinner_item
-        ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
-
-        val dnsOrder = DnsMode.displayOrder
-        binding.dnsModeSpinner.adapter = spinnerAdapter(R.array.dns_mode_entries)
-        binding.dnsModeSpinner.setSelection(dnsOrder.indexOf(DnsMode.current()).coerceAtLeast(0))
-
-        val sniOrder = SniMode.displayOrder
-        binding.sniModeSpinner.adapter = spinnerAdapter(R.array.sni_mode_entries)
-        binding.sniModeSpinner.setSelection(sniOrder.indexOf(SniMode.current()))
-        fun updateNetworkControls() {
-            val dns = dnsOrder[binding.dnsModeSpinner.selectedItemPosition]
-            val sni = sniOrder[binding.sniModeSpinner.selectedItemPosition]
-            binding.verifyCert.isEnabled = sni == SniMode.EMPTY || sni == SniMode.REPLACE
-            binding.shuffleIP.isEnabled = dns != DnsMode.SYSTEM
-            binding.ipInput.isEnabled = dns != DnsMode.SYSTEM
-            binding.refreshDNS.isEnabled = dns == DnsMode.DOH
-        }
-        val modeListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
-                updateNetworkControls()
-            }
-
-            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-        }
-        binding.sniModeSpinner.onItemSelectedListener = modeListener
-        binding.dnsModeSpinner.onItemSelectedListener = modeListener
-        updateNetworkControls()
-
-        binding.dohProvider.setText(DohConfig.provider())
-        // 自动选 SNI:读源站证书 SAN → 逐个实测(握手/421)→ 选当前网络可用的并落库,
-        // 同时把 DNS=直连源站、SNI=替换 选上,保存重启即生效。
-        binding.autoSni.setOnClickListener {
-            ToastQ.post("正在实测候选 SNI…")
-            // viewLifecycleOwner 作用域:视图销毁即取消;回主线程后再确认仍 attached,
-            // 避免向已关闭对话框的视图写入。autoSelect 已把选中 host 落库(立即生效语义)。
-            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-                val picked = SniReplaceConfig.autoSelect()
-                withContext(Dispatchers.Main) {
-                    if (!isAdded) return@withContext
-                    if (picked != null) {
-                        runCatching {
-                            binding.dnsModeSpinner.setSelection(dnsOrder.indexOf(DnsMode.DIRECT).coerceAtLeast(0))
-                            binding.sniModeSpinner.setSelection(sniOrder.indexOf(SniMode.REPLACE).coerceAtLeast(0))
-                        }
-                        ToastQ.post("已选 SNI=$picked(已应用),点保存并重启生效")
-                    } else {
-                        ToastQ.post("候选 SNI 均不可用,请检查网络 / 直连 IP")
-                    }
-                }
-            }
-        }
-        binding.ipInput.setText(ImageHttpDns.customIPs.joinToString())
-        binding.ipInput.addTextChangedListener(afterTextChanged = { s ->
-            if (!s.isNullOrEmpty()) {
-                val isValid = ipPattern.matches(s)
-                if (isValid) {
-                    binding.ipInput.error = null
-                } else {
-                    binding.ipInput.error = "Invalid IP address list format"
-                }
-            }
-        })
-        binding.refreshDNS.setOnClickListener {
-            ImageHttpDns.fetchIPs()
-        }
-        binding.refreshDNS.setOnLongClickListener {
-            MaterialDialogs(requireContext()).show {
-                setTitle(R.string.i_pximg_net_ip_list)
-                setMessage(ImageHttpDns.addressList.joinToString { it.hostAddress })
-                confirmButton()
-            }
-            true
-        }
-        urlInput.setText(Works.mirrorURL)
-        formatInput.setText(Works.mirrorFormat)
-        val urlInputEditable = formatInput.editableText
-        for (i in 1 until descTable.childCount)
-            descTable.getChildAt(i).setOnClickListener {
-                urlInputEditable.insert(formatInput.selectionStart, it.tag.toString())
-            }
-        MaterialDialogs(requireContext()).show(viewLifecycleOwner) {
-            setTitle(R.string.api_config)
-            setScrollableView(binding.root, horizontalPadding = true)
-            confirmButton(R.string.save) { _, _ ->
-                Works.mirrorURL = "${urlInput.text}"
-                Works.mirrorFormat = "${formatInput.text}"
-                ImageHttpDns.shuffleIP = binding.shuffleIP.isChecked
-                ImageHttpDns.setCustomIPs(binding.ipInput.text.toString())
-                Works.apiMirror = binding.apiMirror.isChecked
-                findPreference<Preference>("APIConfig")!!.apply {
-                    summary = Works.mirrorURL + Works.mirrorFormat
-                }
-                PxEZApp.instance.pre.edit {
-                    putString("mirrorURL", Works.mirrorURL)
-                    putString("mirrorFormat", Works.mirrorFormat)
-                    putString(
-                        DnsMode.PREF_KEY,
-                        dnsOrder[binding.dnsModeSpinner.selectedItemPosition].code
-                    )
-                    putString(
-                        SniMode.PREF_KEY,
-                        sniOrder[binding.sniModeSpinner.selectedItemPosition].code
-                    )
-                    putString(
-                        DohConfig.PREF_KEY,
-                        binding.dohProvider.text.toString().trim().ifBlank { DohConfig.DEFAULT }
-                    )
-                    putBoolean(VerifyConfig.PREF_KEY, binding.verifyCert.isChecked)
-                    putBoolean("shuffleIP", ImageHttpDns.shuffleIP)
-                    putString("customIPs", ImageHttpDns.customIPs.joinToString())
-                    putBoolean("enableMirror", Works.apiMirror)
-                }
-                snackbarForceRestart()
-            }
-            cancelButton()
-        }
-    }
-
-    private fun showSaveFormatDialog() {
-        showSaveFormatDialog(
-            requireContext(), viewLifecycleOwner, PxEZApp.saveformat, PxEZApp.TagSeparator
-        ) { format, separator ->
-            PxEZApp.saveformat = format
-            PxEZApp.TagSeparator = separator
-            PxEZApp.instance.pre.edit {
-                putString("filesaveformat", format)
-                putString("TagSeparator", separator)
-            }
-            findPreference<Preference>("filesaveformat")!!.summary = format
-        }
-    }
-
-    private fun showApplicationIconReplacementDialog() {
-        val items = listOf(
-            DialogGridItem("Pure", icon = R.mipmap.ic_launcher_blue),
-            DialogGridItem("MD", icon = R.mipmap.ic_launcher),
-            DialogGridItem("Triangle", icon = R.mipmap.ic_launcherep),
-            DialogGridItem("Probe", icon = R.mipmap.ic_launchermd)
-        )
-        val adapter = DialogGridAdapter(items, selectable = true)
-        MaterialDialogs(requireContext()).show(viewLifecycleOwner) {
-            setTitle(R.string.title_change_icon)
-            setGrid(adapter)
-            cancelButton()
-            confirmButton(R.string.action_change) { _, _ ->
-                val selected = adapter.selectedPosition
-                if (selected != RecyclerView.NO_POSITION) changeCompoent(selected)
-            }
-        }
-    }
-
-    private fun MaterialDialogs.setLogItems(items: List<Any>) {
-        setView(RecyclerView(context).linear().apply {
-            adapter = LogListAdapter(
-                items,
-                onClick = { item ->
-                    MaterialDialogs(requireContext()).show { setMessage(item.toString()) }
-                },
-                onLongClick = { item ->
-                    ClipBoardUtil.putTextIntoClipboard(requireContext(), item.toString())
-                }
-            )
-        })
     }
 }
 
-internal fun normalizeRestrictFolderPath(text: String): String =
-    if (text.isBlank()) "xRestrict/" else text.removePrefix("/").removeSuffix("/") + "/"
+internal fun PreferenceFragmentCompat.switchValue(key: String, checked: Boolean) =
+    findPreference<SwitchPreferenceCompat>(key)!!.apply { isChecked = checked }
 
-private class LogListAdapter<T : Any>(
-    items: List<T>,
-    private val onClick: (T) -> Unit,
-    private val onLongClick: ((T) -> Unit)? = null
-) : ListAdapter<T, LogListAdapter.Holder>(object : DiffUtil.ItemCallback<T>() {
-    override fun areItemsTheSame(oldItem: T, newItem: T) = oldItem == newItem
-    override fun areContentsTheSame(oldItem: T, newItem: T) = oldItem == newItem
-}) {
-    init {
-        submitList(items)
-    }
+internal fun PreferenceFragmentCompat.listValue(key: String, selected: Int) =
+    findPreference<ListPreference>(key)!!.apply { value = selected.toString() }
 
-    class Holder(val binding: SimpleTextItemBinding) : RecyclerView.ViewHolder(binding.root)
+internal fun PreferenceFragmentCompat.promptProcessRestart(duration: Int = Snackbar.LENGTH_SHORT) {
+    Snackbar.make(requireView(), getString(R.string.needtorestart), duration)
+        .setAction(R.string.restart_now) {
+            val context = requireContext().applicationContext
+            context.packageManager.getLaunchIntentForPackage(context.packageName)
+                ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                ?.let(context::startActivity)
+            Runtime.getRuntime().exit(0)
+        }.show()
+}
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
-        Holder(SimpleTextItemBinding.inflate(LayoutInflater.from(parent.context), parent, false))
-
-    override fun onBindViewHolder(holder: Holder, position: Int) {
-        val item = getItem(position)
-        holder.binding.text.text = item.toString()
-        holder.itemView.setOnClickListener { onClick(item) }
-        onLongClick?.let { callback ->
-            holder.itemView.setOnLongClickListener {
-                callback(item)
-                true
-            }
-        }
-    }
+internal fun PreferenceFragmentCompat.promptActivityRecreation(message: Int = R.string.needtorestart) {
+    Snackbar.make(requireView(), getString(message), Snackbar.LENGTH_SHORT)
+        .setAction(R.string.restart_now) { PxEZApp.ActivityCollector.recreate() }
+        .show()
 }

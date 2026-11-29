@@ -35,8 +35,8 @@ import androidx.annotation.ColorRes
 import androidx.annotation.StyleRes
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
-import androidx.core.content.edit
 import androidx.core.graphics.ColorUtils
 import androidx.preference.Preference
 import androidx.recyclerview.widget.RecyclerView
@@ -48,6 +48,7 @@ import com.perol.asdpl.pixivez.base.DialogGridAdapter
 import com.perol.asdpl.pixivez.base.DialogGridItem
 import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.base.setGrid
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.ui.settings.ThemeFragment
 import com.perol.asdpl.pixivez.view.applySeedColorToActivityIfAvailable
@@ -91,8 +92,17 @@ object ThemeUtil {
     private val colorMap = HashMap<Int, Int>()
     const val HALF_TRANS = 0x089a9a9a
     const val TRANSPARENT = 0x00000000
-    fun resetColor(context: Context) {
+    fun resetColor() {
         colorMap.clear()
+    }
+
+    fun applyNightMode() {
+        val mode = appSettings.nightMode
+        if (AppCompatDelegate.getDefaultNightMode() != mode) {
+            resetColor()
+            AppCompatDelegate.setDefaultNightMode(mode)
+            PxEZApp.instance.setTheme(R.style.AppThemeBase)
+        }
     }
 
     fun getColorPrimary(context: Context) =
@@ -172,17 +182,17 @@ object ThemeUtil {
     @JvmStatic
     fun themeInit(activity: AppCompatActivity) {
         activity.apply {
-            val theme3 = PxEZApp.instance.pre.getBoolean("material3", true)
-            val dynamicColor = PxEZApp.instance.pre.getBoolean("dynamicColor", true)
+            val theme3 = appSettings.material3
+            val dynamicColor = appSettings.dynamicColor
             val harmonizeColor = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
-                    && PxEZApp.instance.pre.getBoolean("harmonizeColor", true)
-            val seedColor = PxEZApp.instance.pre.getInt("color_int", -16738310)
-            val colorTheme = PxEZApp.instance.pre.getString("color_theme", "1")
-            val colorIndex = colorTheme?.toIntOrNull()?.coerceIn(0, colorThemeArray.size - 1) ?: 0
+                    && appSettings.harmonizeColor
+            val seedColor = appSettings.seedColor
+            val colorTheme = appSettings.colorTheme
+            val colorIndex = colorTheme.toIntOrNull()?.coerceIn(0, colorThemeArray.size - 1) ?: 0
             if (theme3) {
                 setTheme(colorThemeArray[0])
             }
-            if (dynamicColor and DynamicColors.isDynamicColorAvailable()) {
+            if (dynamicColor && DynamicColors.isDynamicColorAvailable()) {
                 DynamicColors.applyToActivityIfAvailable(activity)
                 //DynamicColors.applyToActivitiesIfAvailable(PxEZApp.instance)
             } else {
@@ -213,7 +223,7 @@ object ThemeUtil {
 
     fun showColorThemeDialog(themeFragment: ThemeFragment, preference: Preference) {
         val context = themeFragment.requireActivity()
-        val seedColor = PxEZApp.instance.pre.getInt("color_int", -16738310)
+        val seedColor = appSettings.seedColor
         val items = colorThemeArray.mapIndexed { index, style ->
             if (index == 0) {
                 DialogGridItem(
@@ -235,11 +245,8 @@ object ThemeUtil {
                     .setDefaultColor(seedColor)
                     .setColorListener { color, colorHex ->
                         preference.summary = colorHex
-                        PxEZApp.instance.pre.edit {
-                            putString("color_theme", colorHex)
-                            putInt("color_int", color)
-                        }
-                        resetColor(context)
+                        appSettings.setThemeColor(colorHex, color)
+                        resetColor()
                         PxEZApp.ActivityCollector.recreate()
                     }
                     .show()
@@ -247,11 +254,8 @@ object ThemeUtil {
                 else -> {
                     val item = items[selected]
                     preference.summary = item.label
-                    PxEZApp.instance.pre.edit {
-                        putString("color_theme", item.label)
-                        putInt("color_int", item.color)
-                    }
-                    resetColor(context)
+                    appSettings.setThemeColor(item.label, item.color)
+                    resetColor()
                     PxEZApp.ActivityCollector.recreate()
                 }
             }

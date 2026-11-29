@@ -43,10 +43,10 @@ import com.davemorrissey.labs.subscaleview.ImageSource
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.withDownloadRoot
 import com.perol.asdpl.pixivez.base.MaterialDialogs
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.ViewPagerZoomBinding
 import com.perol.asdpl.pixivez.networks.ProgressInterceptor
-import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.services.Works
 import java.io.File
 
@@ -67,7 +67,7 @@ class ZoomPagerAdapter(
     @SuppressLint("ClickableViewAccessibility")
     override fun instantiateItem(container: ViewGroup, position: Int): Any {
         origin = illust.meta.map { it.original }
-        preview = if (PxEZApp.instance.pre.getString("quality", "0")?.toInt() == 0) {
+        preview = if (appSettings.imageQuality == 0) {
             illust.meta.map { it.medium }
         } else {
             illust.meta.map { it.large }
@@ -164,7 +164,7 @@ class ZoomPagerAdapter(
         } else {
             binding.photoviewZoom.setImage(ImageSource.uri(saved))
             // saved originals need no network fetch (and no long-press save)
-            if (Works.qualityDownload == 2) {
+            if (appSettings.downloadQuality == 2) {
                 binding.progressbarOrigin.visibility = View.GONE
                 container.addView(binding.root)
                 return binding.root

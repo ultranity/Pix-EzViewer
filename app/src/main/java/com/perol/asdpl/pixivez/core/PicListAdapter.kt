@@ -34,11 +34,11 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.withDownloadRoot
 import com.perol.asdpl.pixivez.base.KotlinUtil.Int
 import com.perol.asdpl.pixivez.base.LBaseQuickAdapter
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.objects.InteractionUtil
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.objects.dp
-import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.services.Works
 import com.perol.asdpl.pixivez.view.PixelationTransformation
 import com.perol.asdpl.pixivez.view.ResizeTransformation
@@ -124,7 +124,7 @@ abstract class PicListAdapter(
                 row.selectionId?.let { id ->
                     if (tracker.isSelected(id)) tracker.deselect(id) else tracker.select(id)
                 }
-            } else if (PxEZApp.CollectMode == 2) {
+            } else if (appSettings.collectMode == 2) {
                 view.context.withDownloadRoot { Works.imageDownloadAll(item) }
                 if (!item.is_bookmarked) InteractionUtil.like(item)
                 if (!item.user.is_followed) InteractionUtil.follow(item)
@@ -176,7 +176,7 @@ abstract class PicListAdapter(
         colorPrimaryDark = ThemeUtil.getColorPrimaryDark(context)
         badgeTextColor = ThemeUtil.getColorHighlight(context)
         bindWorkClicks()
-        quality = PxEZApp.instance.pre.getString("quality", "0")?.toInt() ?: 0
+        quality = appSettings.imageQuality
     }
 
     //Fix setOnItemClick when using RecyclerViewPool

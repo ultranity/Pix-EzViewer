@@ -36,10 +36,10 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.KotlinUtil.launchCatching
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.data.RetrofitRepository
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.ActivitySpotlightBinding
 import com.perol.asdpl.pixivez.networks.NetworkHttpClient
 import com.perol.asdpl.pixivez.objects.Spotlight
-import com.perol.asdpl.pixivez.services.PxEZApp
 import kotlinx.coroutines.launch
 import okhttp3.Request
 import org.jsoup.Jsoup
@@ -83,7 +83,7 @@ class SpotlightActivity : RinkActivity() {
             val okHttpClient = builder.build()
             val request = Request.Builder()
                 .url(pageUrl)
-                .addHeader("Accept-Language", "${PxEZApp.locale.toLanguageTag()}")
+                .addHeader("Accept-Language", "${appSettings.locale.toLanguageTag()}")
                 .build()
             val response = okHttpClient.newCall(request).execute()
             val result = response.body!!.string()

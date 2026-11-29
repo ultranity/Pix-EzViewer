@@ -9,7 +9,7 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
-import androidx.core.content.edit
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.services.PxEZApp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,9 +44,6 @@ internal fun isSafeStoragePath(rel: List<String>) =
     rel.all { it.isNotEmpty() && it != "." && it != ".." && '/' !in it && '\\' !in it }
 
 object Storage {
-    const val KEY_ROOT = "storage_root"
-    const val KEY_BROWSE_DIR = "ImgManagerDir"
-    private val GRANT_KEYS = arrayOf(KEY_ROOT, KEY_BROWSE_DIR)
     private const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
     private const val OCTET_STREAM = "application/octet-stream"
     private val PROJECTION = arrayOf(
@@ -81,9 +78,9 @@ object Storage {
     }
 
     private fun validatedRoot(): Entry? {
-        val entry = grantedEntry(KEY_ROOT)
-        if (entry == null && PxEZApp.instance.pre.contains(KEY_ROOT)) {
-            PxEZApp.instance.pre.edit(commit = true) { remove(KEY_ROOT) }
+        val entry = grantedEntry(appSettings.storageRoot)
+        if (entry == null && appSettings.storageRoot != null) {
+            appSettings.saveStorageFolder(downloadRoot = true, uri = null)
         }
         return entry
     }
@@ -101,21 +98,21 @@ object Storage {
     suspend fun setRoot(treeUri: Uri) = ioMutex.withLock {
         val entry = stat(treeRoot(treeUri))?.takeIf { it.isDirectory }
             ?: throw IOException("Selected storage folder is unavailable")
-        grantLocked(KEY_ROOT, treeUri)
+        grantLocked(treeUri, downloadRoot = true)
         val changed = mutableRoot.value != entry.uri
         if (changed) FileUtil.loadIndex(entry.uri)
         publishRoot(entry, refresh = changed)
     }
 
-    suspend fun grant(key: String, treeUri: Uri) = ioMutex.withLock { grantLocked(key, treeUri) }
+    suspend fun setImageManagerDirectory(treeUri: Uri) = ioMutex.withLock {
+        grantLocked(treeUri, downloadRoot = false)
+    }
 
-    private fun grantLocked(key: String, treeUri: Uri) {
-        require(key in GRANT_KEYS)
+    private fun grantLocked(treeUri: Uri, downloadRoot: Boolean) {
         resolver.takePersistableUriPermission(treeUri, PERMISSION_FLAGS)
-        val pre = PxEZApp.instance.pre
-        val oldUri = pre.getString(key, null)
-        pre.edit(commit = true) { putString(key, treeUri.toString()) }
-        val kept = GRANT_KEYS.mapNotNull { pre.getString(it, null) }.toSet()
+        val oldUri = if (downloadRoot) appSettings.storageRoot else appSettings.imageManagerDirectory
+        appSettings.saveStorageFolder(downloadRoot, treeUri.toString())
+        val kept = listOf(appSettings.storageRoot, appSettings.imageManagerDirectory)
         if (oldUri != null && oldUri !in kept) {
             resolver.persistedUriPermissions.firstOrNull { it.uri.toString() == oldUri }?.let { permission ->
                 var flags = 0
@@ -126,10 +123,10 @@ object Storage {
         }
     }
 
-    fun granted(key: String): Uri? = grantedEntry(key)?.uri
+    fun imageManagerDirectory(): Uri? = grantedEntry(appSettings.imageManagerDirectory)?.uri
 
-    private fun grantedEntry(key: String): Entry? {
-        val uri = PxEZApp.instance.pre.getString(key, null)?.let(Uri::parse) ?: return null
+    private fun grantedEntry(folder: String?): Entry? {
+        val uri = folder?.let(Uri::parse) ?: return null
         val permission = resolver.persistedUriPermissions.firstOrNull { it.uri == uri }
         val entry = if (permission?.isReadPermission == true && permission.isWritePermission) {
             try {

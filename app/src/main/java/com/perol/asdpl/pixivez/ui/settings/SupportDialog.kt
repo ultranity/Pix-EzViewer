@@ -19,12 +19,11 @@ import com.perol.asdpl.pixivez.BuildConfig
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseDialogFragment
 import com.perol.asdpl.pixivez.base.linear
-import com.perol.asdpl.pixivez.data.AppDataRepo
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.DialogEmptyListBinding
 import com.perol.asdpl.pixivez.databinding.DialogWeixinUltranityBinding
 import com.perol.asdpl.pixivez.objects.FileUtil
 import com.perol.asdpl.pixivez.objects.Toasty
-import com.perol.asdpl.pixivez.services.PxEZApp
 import java.util.concurrent.TimeUnit
 
 class SupportDialog : BaseDialogFragment<DialogEmptyListBinding>() {
@@ -66,18 +65,12 @@ class SupportDialog : BaseDialogFragment<DialogEmptyListBinding>() {
         arguments?.let {
             full = it.getBoolean(ARG_PARAM1)
         }
-        AppDataRepo.pre.setLong(
-            "last_time_ms",
-            System.currentTimeMillis()
-        )
-        val totaldownloadcount = AppDataRepo.pre.getInt(
-            "totaldownloadcount",
-            FileUtil.downloadCount
-        )
+        appSettings.lastSupportPromptAt = System.currentTimeMillis()
+        val totalDownloadCount = appSettings.supportDownloadCount ?: FileUtil.downloadCount
 
         val bindingWX = DialogWeixinUltranityBinding.inflate(layoutInflater)
         val spannableString =
-            SpannableString(getString(R.string.support_static).format(totaldownloadcount))
+            SpannableString(getString(R.string.support_static).format(totalDownloadCount))
         val colorSpan = ForegroundColorSpan("#F44336".toColorInt())
         if (!full) {
             bindingWX.qrCode.visibility = View.GONE
@@ -97,17 +90,13 @@ class SupportDialog : BaseDialogFragment<DialogEmptyListBinding>() {
         builder
             .setTitle(R.string.support_popup_title)
             .setOnDismissListener {
-                AppDataRepo.pre.setLong(
-                    "last_time_ms",
-                    System.currentTimeMillis() - TimeUnit.DAYS.toMillis(30)
-                )
+                appSettings.lastSupportPromptAt = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(30)
             }
             .apply {
                 if (full) {
                     setNegativeButton(R.string.wechat) { _, _ ->
                         gotoWeChat()
-                        AppDataRepo.pre.setLong("last_time_ms", System.currentTimeMillis())
-                        AppDataRepo.pre.setIntpp("supports")
+                        appSettings.lastSupportPromptAt = System.currentTimeMillis()
                     }
                     setPositiveButton(R.string.ali) { _, _ ->
                         val clipboard =
@@ -124,8 +113,7 @@ class SupportDialog : BaseDialogFragment<DialogEmptyListBinding>() {
                         )
                         clipboard.setPrimaryClip(clip)
                         gotoAliPay()
-                        AppDataRepo.pre.setLong("last_time_ms", System.currentTimeMillis())
-                        AppDataRepo.pre.setIntpp("supports")
+                        appSettings.lastSupportPromptAt = System.currentTimeMillis()
                     }
                 } else {
                     setPositiveButton(R.string.supporttitle) { _, _ ->
@@ -156,19 +144,16 @@ class SupportDialog : BaseDialogFragment<DialogEmptyListBinding>() {
 
         fun checkTime(supportFragmentManager: FragmentManager): Boolean {
             val time: Long = System.currentTimeMillis()
+            val lastPrompt = appSettings.lastSupportPromptAt
             return if (BuildConfig.FLAVOR == "git" &&
                 TimeUnit.MILLISECONDS.toDays(
-                    (time - AppDataRepo.pre.getLong("last_time_ms", time))
+                    time - (lastPrompt ?: time)
                 ) >= 90
             ) {
                 SupportDialog().show(supportFragmentManager, TAG)
                 false
             } else {
-                AppDataRepo.pre
-                    .setLong(
-                        "last_time_ms",
-                        AppDataRepo.pre.getLong("last_time_ms") - 1
-                    )
+                appSettings.lastSupportPromptAt = (lastPrompt ?: 0) - 1
                 true
             }
         }

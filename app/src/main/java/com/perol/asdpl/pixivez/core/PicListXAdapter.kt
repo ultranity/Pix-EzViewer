@@ -32,10 +32,10 @@ import com.bumptech.glide.Glide
 import com.chad.brvah.viewholder.BaseViewHolder
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.withDownloadRoot
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.objects.FileUtil
 import com.perol.asdpl.pixivez.objects.InteractionUtil
-import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.services.Works
 import com.perol.asdpl.pixivez.view.NiceImageView
 
@@ -63,7 +63,7 @@ open class PicListXAdapter(
         super.convert(holder, row)
         val item = row.illust
         val likeView = holder.getView<NiceImageView>(R.id.imageview_like)
-        if (PxEZApp.CollectMode == 1) {
+        if (appSettings.collectMode == 1) {
             likeView.setOnClickListener {
                 // download
                 likeView.context.withDownloadRoot { Works.imageDownloadAll(item) }

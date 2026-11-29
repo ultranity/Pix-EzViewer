@@ -6,7 +6,7 @@ import android.text.Html
 import androidx.fragment.app.DialogFragment
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.MaterialDialogs
-import com.perol.asdpl.pixivez.data.AppDataRepo
+import com.perol.asdpl.pixivez.data.appSettings
 
 class FirstInfoDialog : DialogFragment() {
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
@@ -14,7 +14,7 @@ class FirstInfoDialog : DialogFragment() {
             setTitle(R.string.read_it)
             setMessage(R.string.app_help)
             setPositiveButton(R.string.I_know) { _, _ ->
-                AppDataRepo.pre.setBoolean("firstinfo", true)
+                appSettings.firstInfoSeen = true
             }
             setNeutralButton(R.string.other) { _, _ ->
                 MaterialDialogs(requireContext()).show {

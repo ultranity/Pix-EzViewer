@@ -32,7 +32,6 @@ import android.view.View
 import android.widget.Checkable
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
-import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.core.text.parseAsHtml
 import androidx.lifecycle.ViewModel
@@ -41,9 +40,9 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.KotlinUtil.Int
 import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.base.setScrollableView
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.DialogPicListFilterBinding
-import com.perol.asdpl.pixivez.objects.KVData
-import com.perol.asdpl.pixivez.services.PxEZApp
+import com.perol.asdpl.pixivez.data.ListFilterSettings
 import kotlin.reflect.KMutableProperty0
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,55 +55,23 @@ enum class ADAPTER_TYPE {
     PIC_USER_BTN,
 }
 
-class PicsFilter(tag: String) : KVData(tag) {
-    init {
-        kv.disableAutoCommit()
-    }
-
-    fun applyConfig() {
-        kv.commit()
-    }
-
-    var adapterType by int("adapter_type", -1)
-    var localSanity by int("max_sanity", 7)
-    val maxSanity: Int
-        get() = localSanity.coerceAtMost(PxEZApp.restrictSanity)
-    var showBlocked by boolean("showBlocked", false)
-
-    var showBookmarked by boolean("showBookmarked", true)
-    var showNotBookmarked by boolean("showNotBookmarked", true)
-    var showDownloaded by boolean("showDownloaded", true)
-    var showNotDownloaded by boolean("showNotDownloaded", true)
-
-    var showIllust by boolean("showIllust", true)
-    var showManga by boolean("showManga", true)
-    var showUgoira by boolean("showUgoira", true)
-
-    var showFollowed by boolean("showFollowed", true)
-    var showNotFollowed by boolean("showNotFollowed", true)
-
-    var showAINone by boolean("showAINone", true)
-    var showAIHalf by boolean("showAIHalf", true)
-    var showAIFull by boolean("showAIFull", true)
-
-    var showPrivate by boolean("showPrivate", true)
-    var showPublic by boolean("showPublic", true)
-
-    var blockTags: Set<String>? = null
-    var blockUsers: Set<Int>? = null
-}
-
 class FilterViewModel : ViewModel() {
     var spanNum = 2
-    lateinit var filter: PicsFilter
+    internal lateinit var filter: ListFilterSettings
+        private set
+    private lateinit var tag: String
+    private var blockTags = emptySet<String>()
+    private var blockUsers = emptySet<Int>()
+    internal val maxSanity: Int get() = filter.localSanity.coerceAtMost(appSettings.restrictSanity)
     var adapterType = ADAPTER_TYPE.PIC_USER_LIKE
     private val _filterState = MutableStateFlow(FilterState())
     val filterState: StateFlow<FilterState> = _filterState.asStateFlow()
 
     fun init(tag: String, isUserContent: Boolean) {
         if (::filter.isInitialized) return
-        filter = PicsFilter(tag)
-        if (!PxEZApp.instance.pre.getBoolean("r18on", false))
+        this.tag = tag
+        filter = appSettings.listFilter(tag)
+        if (!appSettings.adultContent)
             filter.showPrivate = false
         if (filter.adapterType >= 0)
             adapterType = ADAPTER_TYPE.entries[filter.adapterType]
@@ -113,16 +80,16 @@ class FilterViewModel : ViewModel() {
         publishFilter()
     }
 
-    fun applyConfig() = filter.applyConfig()
+    fun applyConfig() = appSettings.saveListFilter(tag, filter)
     fun publishFilter() {
         _filterState.value = filter.toFilterState()
     }
 
-    fun updateBlockTags(tags: Set<String>) { filter.blockTags = tags; publishFilter() }
-    fun updateBlockUsers(users: Set<Int>) { filter.blockUsers = users; publishFilter() }
+    fun updateBlockTags(tags: Set<String>) { blockTags = tags; publishFilter() }
+    fun updateBlockUsers(users: Set<Int>) { blockUsers = users; publishFilter() }
     fun updateBlocked(tags: Set<String>, users: Set<Int>) {
-        filter.blockTags = tags
-        filter.blockUsers = users
+        blockTags = tags
+        blockUsers = users
         publishFilter()
     }
 
@@ -132,29 +99,29 @@ class FilterViewModel : ViewModel() {
         ADAPTER_TYPE.PIC_LIKE -> PicListXAdapter()
         ADAPTER_TYPE.PIC_USER_LIKE -> PicListXUserAdapter()
     }
-}
 
-private fun PicsFilter.toFilterState() = FilterState(
-    maxSanity = maxSanity,
-    restrictSanity = PxEZApp.restrictSanity,
-    blockTags = blockTags.orEmpty().toSet(),
-    blockUsers = blockUsers.orEmpty().toSet(),
-    showBlocked = showBlocked,
-    showPrivate = showPrivate,
-    showPublic = showPublic,
-    showBookmarked = showBookmarked,
-    showNotBookmarked = showNotBookmarked,
-    showDownloaded = showDownloaded,
-    showNotDownloaded = showNotDownloaded,
-    showIllust = showIllust,
-    showManga = showManga,
-    showUgoira = showUgoira,
-    showFollowed = showFollowed,
-    showNotFollowed = showNotFollowed,
-    showAINone = showAINone,
-    showAIHalf = showAIHalf,
-    showAIFull = showAIFull,
-)
+    private fun ListFilterSettings.toFilterState() = FilterState(
+        maxSanity = maxSanity,
+        restrictSanity = appSettings.restrictSanity,
+        blockTags = blockTags.toSet(),
+        blockUsers = blockUsers.toSet(),
+        showBlocked = showBlocked,
+        showPrivate = showPrivate,
+        showPublic = showPublic,
+        showBookmarked = showBookmarked,
+        showNotBookmarked = showNotBookmarked,
+        showDownloaded = showDownloaded,
+        showNotDownloaded = showNotDownloaded,
+        showIllust = showIllust,
+        showManga = showManga,
+        showUgoira = showUgoira,
+        showFollowed = showFollowed,
+        showNotFollowed = showNotFollowed,
+        showAINone = showAINone,
+        showAIHalf = showAIHalf,
+        showAIFull = showAIFull,
+    )
+}
 
 fun showFilterDialog(
     context: Context,
@@ -171,16 +138,16 @@ fun showFilterDialog(
 
     val dialog = DialogPicListFilterBinding.inflate(layoutInflater)
     dialog.apply {
-        if (!PxEZApp.instance.pre.getBoolean("init_download_filter", false))
+        if (!appSettings.downloadFilterExplained)
             toggleDownload.setOnClickListener {
                 showFilterDownloadDialog(context)
             }
-        if (PxEZApp.instance.pre.getBoolean("r18on", false)) {
+        if (appSettings.adultContent) {
             dialog.toggleRestrict.visibility = View.VISIBLE
         }
         val filter = filterModel.filter
-        sliderSanity.valueTo = PxEZApp.restrictSanity.toFloat()
-        sliderSanity.value = filter.maxSanity.toFloat()
+        sliderSanity.valueTo = appSettings.restrictSanity.toFloat()
+        sliderSanity.value = filterModel.maxSanity.toFloat()
         sliderSpan.value = layoutManager.spanCount.toFloat()
         //filterModel.spanNum.value!!.toFloat()
         pairBtnFilter(showBlocked, filter::showBlocked)
@@ -257,9 +224,7 @@ fun showFilterDialog(
 }
 
 fun showFilterDownloadDialog(context: Context) = MaterialDialogs(context).show {
-    PxEZApp.instance.pre.edit {
-        putBoolean("init_download_filter", true)
-    }
+    appSettings.downloadFilterExplained = true
     setTitle(R.string.hide_downloaded)
     setMessage(context.getString(R.string.hide_downloaded_detail).parseAsHtml())
     onShow {

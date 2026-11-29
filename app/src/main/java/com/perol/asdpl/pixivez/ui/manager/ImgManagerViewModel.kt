@@ -17,19 +17,17 @@ package com.perol.asdpl.pixivez.ui.manager
 
 import android.net.Uri
 import android.util.Log
+import android.util.LruCache
 import androidx.lifecycle.viewModelScope
 import com.perol.asdpl.pixivez.base.BaseViewModel
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
-import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
 import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.Entry
 import com.perol.asdpl.pixivez.objects.FileInfo
 import com.perol.asdpl.pixivez.objects.FileUtil
 import com.perol.asdpl.pixivez.objects.Storage
-import com.perol.asdpl.pixivez.objects.getFastKV
-import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.services.Works
-import io.fastkv.FastKV
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +36,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.encodeToString
 
 data class ImgManagerRow(
     val uri: Uri,
@@ -53,7 +50,6 @@ data class ImgManagerRow(
 )
 
 class ImgManagerViewModel : BaseViewModel() {
-    val pre = PxEZApp.instance.pre
     private val _dir = MutableStateFlow<Uri?>(null)
     val dir = _dir.asStateFlow()
     private val sourceFiles = mutableListOf<FileInfo>()
@@ -68,11 +64,10 @@ class ImgManagerViewModel : BaseViewModel() {
     private var listingJob: Job? = null
     private var infoJob: Job? = null
     private var operationGeneration = 0
-    var saveformat = pre.getString("ImgManagerSaveFormat", PxEZApp.saveformat)!!
-    var TagSeparator = pre.getString("ImgManagerTagSeparator", PxEZApp.TagSeparator)!!
+    var saveformat = appSettings.imageManagerSaveFormat
+    var TagSeparator = appSettings.imageManagerTagSeparator
     var length_filter = false
     var rename_once = false
-    private val kv = getFastKV("ImgMgr")
 
     fun browse(top: Uri) {
         parents.clear()
@@ -146,8 +141,8 @@ class ImgManagerViewModel : BaseViewModel() {
             if (file.isDirectory || (filterLongNames && file.name.length >= 50)) continue
             val pid = file.pid ?: continue
             val illust = withContext(Dispatchers.IO) {
-                kv.decodeSerializable<Illust>(pid.toString()) ?: try {
-                    retrofit.api.getIllust(pid).illust.also { kv.encode(pid.toString(), it) }
+                ImgManagerIllustCache[pid] ?: try {
+                    retrofit.api.getIllust(pid).illust.also { ImgManagerIllustCache.put(pid, it) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -225,8 +220,12 @@ class ImgManagerViewModel : BaseViewModel() {
 
 const val PARENT = ".."
 
-private inline fun <reified T : Any> FastKV.encode(key: String, target: T?) =
-    putString(key, gson.encodeToString(target))
+private object ImgManagerIllustCache {
+    private val cache = LruCache<Int, Illust>(100)
 
-private inline fun <reified T : Any> FastKV.decodeSerializable(key: String): T? =
-    getString(key)?.let { gson.decodeFromString<T>(it) }
+    operator fun get(id: Int): Illust? = cache.get(id)
+
+    fun put(id: Int, illust: Illust) {
+        cache.put(id, illust)
+    }
+}

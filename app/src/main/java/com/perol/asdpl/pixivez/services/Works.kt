@@ -25,11 +25,13 @@
 
 package com.perol.asdpl.pixivez.services
 
+import com.perol.asdpl.pixivez.data.AppSettings
 import android.net.Uri
 import com.bumptech.glide.Glide
 import com.ketch.DownloadModel
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.RetrofitRepository
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.ImageUrlsX
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
@@ -91,14 +93,13 @@ fun byteLimit(tags: List<String>, title: String, TagSeparator: String, blimit: I
 
 object Works {
 
-    private val pre by lazy { PxEZApp.instance.pre }
     private val ketch by lazy { PxEZApp.instance.ketch }
 
     fun parseSaveFormat(
         illust: Illust,
         part: Int? = null,
-        saveformat: String = PxEZApp.saveformat,
-        TagSeparator: String = PxEZApp.TagSeparator
+        saveformat: String = appSettings.saveFormat,
+        TagSeparator: String = appSettings.tagSeparator
     ): String {
         val url: String
         var filename = saveformat.replace("{illustid}", illust.id.toString())
@@ -170,7 +171,7 @@ object Works {
     /** Saves an already fetched image, such as a Glide cache file. */
     suspend fun imageDownloadWithFile(illust: Illust, file: File, part: Int?) {
         save(illust, downloadTarget(illust, parseSaveFormat(illust, part)), file)
-        if (PxEZApp.ShowDownloadToast) ToastQ.post(R.string.savesuccess)
+        if (appSettings.showDownloadToast) ToastQ.post(R.string.savesuccess)
     }
 
     suspend fun saveProfileImage(url: String, name: String) {
@@ -188,8 +189,8 @@ object Works {
         save(target, src, illust.restricted || illust.isR18, illust.id)
 
     private suspend fun save(target: List<String>, src: File, restricted: Boolean, pid: Int): Uri {
-        val restrictedDir = if (restricted && PxEZApp.RestrictFolder) {
-            Storage.relPath(PxEZApp.RestrictFolderPath)
+        val restrictedDir = if (restricted && appSettings.restrictFolder) {
+            Storage.relPath(appSettings.restrictFolderPath)
         } else null
         return Storage.copyIn(src, target, pid = pid, restrictedDir = restrictedDir)
     }
@@ -212,7 +213,7 @@ object Works {
     suspend fun imageDownloadAll(illust: Illust) = imageDownloadParts(illust, illust.meta.indices)
 
     suspend fun imageDownloadParts(illust: Illust, parts: Iterable<Int>) {
-        if (PxEZApp.ShowDownloadToast) ToastQ.post(R.string.join_download_queue)
+        if (appSettings.showDownloadToast) ToastQ.post(R.string.join_download_queue)
         for (part in parts) imgD(illust, part)
     }
 
@@ -221,7 +222,7 @@ object Works {
             downloadTarget(ugoira, parseSaveFormat(ugoira).substringBeforeLast("."))
         ).path
         ugoira.meta.forEachIndexed { index, urls ->
-            val url = mirrorLink(qualityUrl(urls, qualityDownload))
+            val url = mirrorLink(qualityUrl(urls, appSettings.downloadQuality))
             ketch.downloadSync(
                 url,
                 path,
@@ -234,8 +235,8 @@ object Works {
 
     /** Path segments, relative to the storage root, of [filename] (which may contain `/`). */
     fun downloadTarget(illust: Illust, filename: String): List<String> = Storage.relPath(
-        if (PxEZApp.RestrictFolder && (illust.restricted || illust.isR18)) PxEZApp.RestrictFolderPath else "",
-        if (pre.getBoolean("needcreatefold", false))
+        if (appSettings.restrictFolder && (illust.restricted || illust.isR18)) appSettings.restrictFolderPath else "",
+        if (appSettings.separateArtistFolder)
             "${illust.user.name.toLegal()}_${illust.user.id}" else "",
         filename
     )
@@ -245,23 +246,22 @@ object Works {
 
     private fun stagingDir(rel: List<String>) = rel.fold(Storage.stagingRoot, ::File)
 
-    var apiMirror = pre.getBoolean("enableMirror", false)
-    private const val I_PXIMG_NET = "i.pximg.net"
-    var mirrorURL = pre.getString("mirrorURL", I_PXIMG_NET)!!
-    var mirrorFormat = pre.getString("mirrorFormat", "{host}/{params}")!!
     fun mirrorLink(url: String): String {
-        if (!url.startsWith("https://$I_PXIMG_NET/")) return url
-        if (mirrorFormat == "{host}/{params}") {
-            return url.replace(I_PXIMG_NET, mirrorURL)
+        val imageHost = AppSettings.DEFAULT_IMAGE_HOST
+        if (!url.startsWith("https://$imageHost/")) return url
+        val mirrorFormat = appSettings.imageMirrorFormat
+        val mirrorHost = appSettings.imageMirrorHost
+        if (mirrorFormat == AppSettings.DEFAULT_MIRROR_FORMAT) {
+            return url.replace(imageHost, mirrorHost)
         }
 
-        var params = url.substringAfterLast(I_PXIMG_NET)
+        var params = url.substringAfterLast(imageHost)
         val pname = params.substringAfterLast('/')
         params = params.trimStart('/').substringBeforeLast('/')
         val illustid = pname.substringBeforeLast("_p").toIntOrNull()
         val part = pname.substringAfterLast("_p").substringBeforeLast(".").toIntOrNull()
         val type = "." + pname.substringAfterLast(".")
-        return "https://" + mirrorFormat.replace("{host}", mirrorURL)
+        return "https://" + mirrorFormat.replace("{host}", mirrorHost)
             .replace("{params}", params)
             .replace("{illustid}", illustid.toString())
             .replace("{part}", part.toString())
@@ -291,11 +291,10 @@ object Works {
         Unit
     }
 
-    var qualityDownload: Int = pre.getString("qualityDownload", "2")!!.toInt()
     private fun getQualityUrl(illust: Illust, part: Int = 0): String {
         //TODO if need: val part = part.coerceAtMost(illust.meta_pages.size - 1)
         val urls = illust.meta[part]
-        return qualityUrl(urls, qualityDownload)
+        return qualityUrl(urls, appSettings.downloadQuality)
     }
 
     fun qualityUrl(urls: ImageUrlsX, quality: Int): String = when (quality) {

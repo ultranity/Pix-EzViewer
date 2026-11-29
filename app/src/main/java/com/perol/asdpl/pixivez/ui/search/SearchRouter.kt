@@ -2,7 +2,7 @@ package com.perol.asdpl.pixivez.ui.search
 
 import android.app.Activity
 import android.content.Intent
-import com.perol.asdpl.pixivez.services.PxEZApp
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.ui.novel.NovelSearchResultActivity
 
 // 搜索词统一分派入口:所有"按词搜索"一律走这里,按 main_mode 落地
@@ -12,7 +12,7 @@ object SearchRouter {
     const val REQUEST_WORD = 775
 
     fun startWordSearch(caller: Activity, word: String, initialTab: Int = 0) {
-        if (PxEZApp.instance.pre.getString("main_mode", "illust") == "novel") {
+        if (appSettings.novelMode) {
             NovelSearchResultActivity.start(caller, word)
         } else {
             caller.startActivityForResult(

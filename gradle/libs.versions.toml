@@ -2,7 +2,6 @@
 agp = "8.11.0"
 annotation = "1.9.1"
 databindingRuntime = "8.11.0"
-fastkvJava = "1.2.7"
 kotlin = "2.2.0"
 ksp = "2.2.0-2.0.2"
 aboutlibraries = "12.2.3"
@@ -68,7 +67,6 @@ androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "w
 androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "workRuntimeKtx" }
 colorPicker = { group = "com.github.Dhaval2404", name = "ColorPicker", version.ref = "colorPicker" }
 conscrypt-android = { module = "org.conscrypt:conscrypt-android", version.ref = "conscrypt" }
-fastkv-java = { module = "io.github.billywei01:fastkv-java", version.ref = "fastkvJava" }
 flexbox = { group = "com.google.android.flexbox", name = "flexbox", version.ref = "flexbox" }
 glide = { group = "com.github.bumptech.glide", name = "glide", version.ref = "glide" }
 glide-annotations = { group = "com.github.bumptech.glide", name = "annotations", version.ref = "glide" }

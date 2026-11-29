@@ -42,10 +42,10 @@ import com.google.android.material.chip.Chip
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.KotlinUtil.asMutableList
 import com.perol.asdpl.pixivez.base.MaterialDialogs
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.FragmentSearchTrendBinding
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.objects.getMaxColumn
-import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.ui.pic.PictureActivity
 
 class TrendTagFragment : Fragment() {
@@ -79,7 +79,7 @@ class TrendTagFragment : Fragment() {
             viewModel.addHistory(keyword)
         }
         trendTagAdapter.setOnItemLongClickListener { adapter, view, position ->
-            val options = if (PxEZApp.animationEnable) {
+            val options = if (appSettings.animation) {
                 val mainimage = view.findViewById<ImageView>(R.id.imageview_trendingtag)
                 ActivityOptions.makeSceneTransitionAnimation(
                     context as Activity,

@@ -183,7 +183,6 @@ dependencies {
 
     implementation(libs.androidx.recyclerview.selection)
 
-    implementation(libs.fastkv.java)
     implementation(libs.roaringBitmap)
 
     testImplementation(libs.junit)

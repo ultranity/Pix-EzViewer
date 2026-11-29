@@ -30,6 +30,7 @@ import androidx.lifecycle.viewModelScope
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseViewModel
 import com.perol.asdpl.pixivez.base.KotlinUtil.launchCatching
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.BookmarkDetailBean
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.UgoiraMetadataBean
@@ -163,8 +164,8 @@ class PictureXViewModel : BaseViewModel() {
         val metadata = ugoiraDetail.value ?: loadUgoiraMetadata(illust.id)
         if (restoreCachedZip() && ZipFile(fileCachedZIP).isValidZipFile) return@withLock
         val medium = metadata.zip_urls.medium
-        val quality = PxEZApp.instance.pre.getString("quality", "0")!!.toInt()
-        val mediaUrl = if (maxOf(quality, Works.qualityDownload) == 0) medium
+        val quality = appSettings.imageQuality
+        val mediaUrl = if (maxOf(quality, appSettings.downloadQuality) == 0) medium
             else medium.replace("600x600", "1920x1080")
         downloadUgoiraZip(mediaUrl)
     }

@@ -2,14 +2,14 @@ package com.perol.asdpl.pixivez.objects
 
 import com.perol.asdpl.pixivez.base.KotlinUtil.launchCatching
 import com.perol.asdpl.pixivez.data.RetrofitRepository
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.User
-import com.perol.asdpl.pixivez.services.PxEZApp
 import kotlinx.coroutines.MainScope
 
 object InteractionUtil {
     private val retrofit: RetrofitRepository = RetrofitRepository.getInstance()
-    fun visRestrictTag(item: Illust): String = visRestrictTag(PxEZApp.R18Private && item.isR18)
+    fun visRestrictTag(item: Illust): String = visRestrictTag(appSettings.privateAdultBookmarks && item.isR18)
     fun visRestrictTag(restrict: Boolean): String = if (restrict) "private" else "public"
     val failedActions = mutableListOf<Pair<Int, String>>() //TODO: persistence
     fun like(

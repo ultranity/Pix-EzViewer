@@ -60,6 +60,7 @@ import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.withDownloadRoot
 import com.perol.asdpl.pixivez.base.MaterialDialogs
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.entity.BlockTagEntity
 import com.perol.asdpl.pixivez.data.model.AIType
 import com.perol.asdpl.pixivez.data.model.Illust
@@ -99,7 +100,6 @@ class PictureXAdapter(
     private var quality by Delegates.notNull<Int>()
     private lateinit var imageUrls: List<String>
     private lateinit var imageThumbnail: String
-    val pre = PxEZApp.instance.pre
     private lateinit var mOnLoadListen: () -> Unit
     private lateinit var mViewCommentListen: () -> Unit
     private lateinit var mUserPicLongClick: () -> Unit
@@ -117,7 +117,7 @@ class PictureXAdapter(
 
 
     private fun initConfig() {
-        quality = pre.getString("quality", "0")?.toInt() ?: 0
+        quality = appSettings.imageQuality
         imageUrls = data.meta.map { Works.qualityUrl(it, quality) }
         val needSmall = (mContext as FragmentActivity).intent
             .getBooleanExtra(PictureActivity.ARG_THUMB_HINT, false) || Works.needSmall(
@@ -191,7 +191,7 @@ class PictureXAdapter(
                 true
             }
             binding.imageviewUserPicX.setOnClickListener {
-                val options = if (PxEZApp.animationEnable) {
+                val options = if (appSettings.animation) {
                     ActivityOptions.makeSceneTransitionAnimation(
                         mContext as Activity,
                         Pair(binding.imageviewUserPicX, "shared_element_container")//"userimage")
@@ -518,7 +518,7 @@ class PictureXAdapter(
         mainImage.setOnClickListener {
             ZoomFragment.start(mContext, position, pictureXViewModel.illustDetail.value!!)
         }
-        if (position == 0 && PxEZApp.animationEnable) {
+        if (position == 0 && appSettings.animation) {
             mainImage.transitionName = "mainimage"
         }
         (mContext as FragmentActivity).supportStartPostponedEnterTransition()
@@ -666,7 +666,7 @@ class PictureXAdapter(
             val data = adapter.data as MutableList<Illust>
             PictureActivity.start(
                 mContext, data.map { it.id }.toIntArray(), position, squareThumbHint = true,
-                options = if (PxEZApp.animationEnable) {
+                options = if (appSettings.animation) {
                     ActivityOptions.makeSceneTransitionAnimation(
                         mContext as Activity,
                         Pair(view, "shared_element_container")

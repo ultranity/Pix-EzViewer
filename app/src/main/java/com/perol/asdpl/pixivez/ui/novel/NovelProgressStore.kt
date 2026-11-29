@@ -1,7 +1,7 @@
 package com.perol.asdpl.pixivez.ui.novel
 
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
-import com.perol.asdpl.pixivez.services.PxEZApp
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 
@@ -15,12 +15,11 @@ fun trimLru(map: Map<Int, NovelProgress>, limit: Int): Map<Int, NovelProgress> =
         .associate { it.key to it.value }
 
 object NovelProgressStore {
-    private const val PREF_KEY = "novel_progress"
     private const val LIMIT = 200
 
     private fun all(): Map<Int, NovelProgress> = runCatching {
         gson.decodeFromString<Map<Int, NovelProgress>>(
-            PxEZApp.instance.pre.getString(PREF_KEY, null) ?: return emptyMap()
+            appSettings.novelProgressJson ?: return emptyMap()
         )
     }.getOrDefault(emptyMap())
 
@@ -31,7 +30,6 @@ object NovelProgressStore {
             all() + (novelId to NovelProgress(position, offset, System.currentTimeMillis())),
             LIMIT
         )
-        PxEZApp.instance.pre.edit()
-            .putString(PREF_KEY, gson.encodeToString(next)).apply()
+        appSettings.novelProgressJson = gson.encodeToString(next)
     }
 }

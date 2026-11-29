@@ -40,7 +40,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.updatePadding
 import androidx.core.content.ContextCompat
-import androidx.core.content.edit
 import androidx.core.view.GravityCompat
 import androidx.core.view.get
 import androidx.core.view.isVisible
@@ -58,6 +57,7 @@ import com.perol.asdpl.pixivez.base.setInput
 import com.perol.asdpl.pixivez.core.ListSource
 import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.data.AppDataRepo
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.entity.UserEntity
 import com.perol.asdpl.pixivez.databinding.AppMainBinding
 import com.perol.asdpl.pixivez.databinding.NavHeaderMainBinding
@@ -67,7 +67,6 @@ import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.objects.UpToTopFragment
 import com.perol.asdpl.pixivez.objects.dp
 import com.perol.asdpl.pixivez.services.AppUpdater
-import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.ui.account.observeAccount
 import com.perol.asdpl.pixivez.ui.account.showAccountLoading
 import com.perol.asdpl.pixivez.ui.home.HelloMainViewPager
@@ -105,7 +104,7 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
             binding.navToolbar.visibility = View.VISIBLE
             binding.navRail.visibility = View.GONE
             binding.navDrawer.visibility = View.GONE
-            val useBottomBar = PxEZApp.instance.pre.getBoolean("bottomAppbar", true)
+            val useBottomBar = appSettings.bottomAppBar
             if (useBottomBar) {
                 binding.appBarLayout.visibility = View.GONE
                 binding.navToolbar.removeAllViews()
@@ -177,10 +176,7 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
             }
 
             R.id.nav_novel_mode -> {
-                val cur = PxEZApp.instance.pre.getString("main_mode", "illust")
-                PxEZApp.instance.pre.edit {
-                    putString("main_mode", if (cur == "novel") "illust" else "novel")
-                }
+                appSettings.novelMode = !appSettings.novelMode
                 // 模式切换必须全新实例:recreate() 的 savedInstanceState 会让
                 // FragmentPagerAdapter 按 tag 复用旧模式 fragment(两模式 tag 相同)
                 finish()
@@ -292,7 +288,7 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
         //initView()
         binding.tablayout.setupWithViewPager(binding.contentView)
         // 首页模式:插画 / 小说,由抽屉切换、经 recreate() 重新装配
-        val novelMode = PxEZApp.instance.pre.getString("main_mode", "illust") == "novel"
+        val novelMode = appSettings.novelMode
         binding.navView.menu.findItem(R.id.nav_novel_mode)?.setTitle(
             if (novelMode) R.string.switch_to_illust else R.string.switch_to_novel
         )
@@ -301,9 +297,9 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
             else HelloMainViewPager(supportFragmentManager)
 
         binding.contentView.offscreenPageLimit =
-            if (PxEZApp.instance.pre.getBoolean("refreshTab", false)) 0 else 3
+            if (appSettings.refreshTab) 0 else 3
 
-        val position = PxEZApp.instance.pre.getString("firstpage", "0")?.toInt() ?: 0
+        val position = appSettings.firstPage
         binding.tablayout.selectTab(binding.tablayout.getTabAt(position)!!)
         binding.tablayout.addOnTabSelectedListener(object :
             TabLayout.OnTabSelectedListener {
@@ -379,7 +375,7 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
         super.onResume()
         if (!::binding.isInitialized) return
         //if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S)
-        if (PxEZApp.instance.pre.getBoolean("check_clipboard", false))
+        if (appSettings.checkClipboard)
             this.window.decorView.post(Runnable {
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                 if (!clipboard.hasPrimaryClip()) return@Runnable
@@ -397,8 +393,7 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
                         .find(text)?.groupValues?.last()?.trim()
                     ?: return@Runnable
 
-                    val pre = PxEZApp.instance.pre
-                    if (item == pre.getString("lastclip2", "")) {
+                    if (item == appSettings.lastClipboard) {
                         return@Runnable
                     }
                     MaterialDialogs(this).show {
@@ -422,7 +417,7 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
                         }
                         cancelButton()
                         setOnDismissListener {
-                            pre.edit { putString("lastclip2", item) }
+                            appSettings.lastClipboard = item
                         }
                     }
                     // }

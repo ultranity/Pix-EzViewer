@@ -50,6 +50,7 @@ import com.perol.asdpl.pixivez.base.BaseFragment
 import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.base.UtilFunc.firstCommonTags
 import com.perol.asdpl.pixivez.data.HistoryDatabase
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.entity.HistoryEntity
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.FragmentPictureXBinding
@@ -75,8 +76,7 @@ class PictureXFragment : BaseFragment() {
 
     private var illustid by Delegates.notNull<Int>()
 
-    private val pre = PxEZApp.instance.pre
-    private val autoLoadRelated by lazy { pre.getBoolean("AutoLoadRelatedIllust", true) }
+    private val autoLoadRelated get() = appSettings.loadRelatedIllust
     private lateinit var pictureXViewModel: PictureXViewModel
     override fun loadData() {
         pictureXViewModel.firstGet(illustid)
@@ -286,7 +286,7 @@ class PictureXFragment : BaseFragment() {
             true
         }
         binding.imageviewUserPicX.setOnClickListener { _ ->
-            val options = if (PxEZApp.animationEnable) {
+            val options = if (appSettings.animation) {
                 ActivityOptions.makeSceneTransitionAnimation(
                     context as Activity,
                     Pair(binding.imageviewUserPicX, "shared_element_container")//"userimage")

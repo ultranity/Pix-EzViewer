@@ -45,13 +45,6 @@
         <item>2</item>
     </string-array>
     <!-- Reply Preference -->
-    <string-array name="thread_num_entries">
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-        <item>8</item>
-    </string-array>
     <string-array name="mode_list">
         <item>每日</item>
         <item>男性</item>

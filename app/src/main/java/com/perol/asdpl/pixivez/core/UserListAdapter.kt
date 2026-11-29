@@ -42,11 +42,11 @@ import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withC
 import com.chad.brvah.viewholder.BaseViewHolder
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.LBaseQuickAdapter
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.User
 import com.perol.asdpl.pixivez.data.model.UserPreviewsBean
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.objects.dp
-import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.ui.pic.PictureActivity
 import com.perol.asdpl.pixivez.ui.pic.SquareMediumAdapter
 import com.perol.asdpl.pixivez.ui.user.UserMActivity
@@ -88,7 +88,7 @@ class UserListAdapter(layoutResId: Int) :
         stateRestorationPolicy = StateRestorationPolicy.PREVENT_WHEN_EMPTY
         setOnItemClickListener { _, view, position ->
             val user = this.data[position].user
-            val options = if (PxEZApp.animationEnable) {
+            val options = if (appSettings.animation) {
                 ActivityOptions.makeSceneTransitionAnimation(
                     context as Activity,
                     Pair(view, "shared_element_container")
@@ -137,7 +137,7 @@ class UserListAdapter(layoutResId: Int) :
             }
 
             userShowIllustAdapter.setOnItemClickListener { _, view, position ->
-                val options = if (PxEZApp.animationEnable) {
+                val options = if (appSettings.animation) {
                     val mainimage = view.findViewById<ImageView>(R.id.imageview)
                     ActivityOptions.makeSceneTransitionAnimation(
                         context as Activity,

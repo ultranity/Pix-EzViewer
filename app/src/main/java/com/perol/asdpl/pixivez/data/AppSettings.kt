@@ -1,0 +1,311 @@
+package com.perol.asdpl.pixivez.data
+
+import android.content.SharedPreferences
+import androidx.core.content.edit
+import com.perol.asdpl.pixivez.networks.DnsMode
+import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
+import com.perol.asdpl.pixivez.networks.SniMode
+import com.perol.asdpl.pixivez.objects.LanguageUtil
+import com.perol.asdpl.pixivez.services.PxEZApp
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.serialization.Serializable
+import java.io.IOException
+import kotlin.properties.ReadWriteProperty
+import kotlin.reflect.KProperty
+
+internal val appSettings: AppSettings get() = PxEZApp.instance.settings
+
+internal class AppSettings(internal val preferences: SharedPreferences) {
+    var animation by boolean(ANIMATION, false)
+    var showDownloadToast by boolean(SHOW_DOWNLOAD_TOAST, true)
+    var collectMode by listInt(COLLECT_MODE, 0)
+    var privateAdultBookmarks by boolean(R18_PRIVATE, true)
+    var restrictFolder by boolean(RESTRICT_FOLDER, false)
+    var restrictFolderPath by text(RESTRICT_FOLDER_PATH, DEFAULT_RESTRICT_FOLDER_PATH)
+    var restrictSanity by integer(RESTRICT_SANITY, 8)
+    var tagSeparator by text(TAG_SEPARATOR, "#")
+    var saveFormat by text(SAVE_FORMAT, "{illustid}({userid})_{title}_{part}{type}")
+    var language by listInt(LANGUAGE, -1)
+    val locale get() = LanguageUtil.langToLocale(language)
+    var nightMode by listInt(NIGHT_MODE, -1)
+    var crashReport by boolean(CRASH_REPORT, true)
+    var resumeUnfinishedTask by boolean(RESUME_TASKS, true)
+    var separateArtistFolder by boolean(ARTIST_FOLDER, false)
+    var downloadQuality by listInt(DOWNLOAD_QUALITY, 2)
+    var imageQuality by listInt(IMAGE_QUALITY, 0)
+    var adultContent by boolean(ADULT_CONTENT, false)
+    var loadRelatedIllust by boolean(LOAD_RELATED, true)
+
+    var material3 by boolean(MATERIAL3, true)
+    var dynamicColor by boolean(DYNAMIC_COLOR, true)
+    var harmonizeColor by boolean(HARMONIZE_COLOR, true)
+    var seedColor by integer(SEED_COLOR, -16738310)
+    var colorTheme by text(COLOR_THEME, "1")
+    var bottomAppBar by boolean(BOTTOM_APP_BAR, true)
+    var refreshTab by boolean(REFRESH_TAB, false)
+    var firstPage by listInt(FIRST_PAGE, 0)
+    var bannerAutoLoop by boolean(BANNER_AUTO_LOOP, true)
+    var showPictureActionBar by boolean(PICTURE_ACTION_BAR, false)
+    var showPictureStatusBar by boolean(PICTURE_STATUS_BAR, false)
+
+    var checkClipboard by boolean(CHECK_CLIPBOARD, false)
+    var lastClipboard by text("lastclip2", "")
+    var novelMode by binding(
+        read = { preferences.getString(MAIN_MODE, "illust") == "novel" },
+        write = { preferences.edit { putString(MAIN_MODE, if (it) "novel" else "illust") } },
+    )
+    var novelTextSize by decimal("novel_text_size", 16f)
+    var novelBackground by integer("novel_bg", 0)
+    var novelLineSpacing by decimal("novel_line_space", 1.4f)
+    var novelProgressJson by nullableText("novel_progress")
+    var downloadNotificationRequested by boolean("download_notification_permission_requested", false)
+    var downloadFilterExplained by boolean("init_download_filter", false)
+    var lastUpdateCheck by long("last_check_update", 0)
+
+    var dnsMode by binding(
+        read = { DnsMode.fromCode(preferences.getString(DNS_MODE, null)) },
+        write = { preferences.edit { putString(DNS_MODE, it.code) } },
+    )
+    var sniMode by binding(
+        read = { SniMode.fromCode(preferences.getString(SNI_MODE, null)) },
+        write = { preferences.edit { putString(SNI_MODE, it.code) } },
+    )
+    var verifyCertificates by boolean(VERIFY_CERTIFICATES, true)
+    var replacementSniHost by binding(
+        read = { preferences.getString(SNI_HOST, DEFAULT_SNI_HOST)!!.trim().ifBlank { DEFAULT_SNI_HOST } },
+        write = { preferences.edit { putString(SNI_HOST, it) } },
+    )
+    var dohProvider by binding(
+        read = { preferences.getString(DOH_PROVIDER, DEFAULT_DOH_PROVIDER)!!.ifBlank { DEFAULT_DOH_PROVIDER } },
+        write = { preferences.edit { putString(DOH_PROVIDER, it) } },
+    )
+    var directApiIps by nullableText(DIRECT_API_IPS)
+    var shuffleImageIps by boolean(SHUFFLE_IMAGE_IPS, true)
+    var customImageIps by nullableText(CUSTOM_IMAGE_IPS)
+    var imageMirrorEnabled by boolean(IMAGE_MIRROR_ENABLED, false)
+    var imageMirrorHost by text(IMAGE_MIRROR_HOST, DEFAULT_IMAGE_HOST)
+    var imageMirrorFormat by text(IMAGE_MIRROR_FORMAT, DEFAULT_MIRROR_FORMAT)
+
+    val storageRoot by nullableText(STORAGE_ROOT)
+    val imageManagerDirectory by nullableText(IMAGE_MANAGER_DIRECTORY)
+    private var imageManagerSaveFormatOverride by nullableText(IMAGE_MANAGER_SAVE_FORMAT)
+    private var imageManagerTagSeparatorOverride by nullableText(IMAGE_MANAGER_TAG_SEPARATOR)
+    val imageManagerSaveFormat get() = imageManagerSaveFormatOverride ?: saveFormat
+    val imageManagerTagSeparator get() = imageManagerTagSeparatorOverride ?: tagSeparator
+
+    var selectedAccountIndex by integer(SELECTED_ACCOUNT_INDEX, 0)
+    var firstInfoSeen by boolean("firstinfo", false)
+    val supportDownloadCount: Int?
+        get() = if (preferences.contains(SUPPORT_DOWNLOAD_COUNT)) {
+            preferences.getInt(SUPPORT_DOWNLOAD_COUNT, 0)
+        } else null
+    var lastSupportPromptAt by binding<Long?>(
+        read = {
+            if (preferences.contains(LAST_SUPPORT_PROMPT)) preferences.getLong(LAST_SUPPORT_PROMPT, 0)
+            else null
+        },
+        write = { value ->
+            preferences.edit {
+                if (value == null) remove(LAST_SUPPORT_PROMPT) else putLong(LAST_SUPPORT_PROMPT, value)
+            }
+        },
+    )
+
+    val restrictSanityChanges: Flow<Int> = changes(RESTRICT_SANITY) { restrictSanity }
+    val restrictFolderPathChanges: Flow<String> = changes(RESTRICT_FOLDER_PATH) { restrictFolderPath }
+    val saveFormatChanges: Flow<String> = changes(SAVE_FORMAT) { saveFormat }
+
+    // These three defaults were previously persisted by XML when the respective screen first opened.
+    fun initializeMainPreferences() {
+        if (!preferences.contains(RESTRICT_SANITY)) restrictSanity = 7
+    }
+
+    fun initializeThemePreferences() {
+        if (!preferences.contains(BANNER_AUTO_LOOP)) bannerAutoLoop = false
+        if (!preferences.contains(PICTURE_ACTION_BAR)) showPictureActionBar = true
+    }
+
+    fun setDownloadNaming(format: String, separator: String) = preferences.edit {
+        putString(SAVE_FORMAT, format)
+        putString(TAG_SEPARATOR, separator)
+    }
+
+    fun setImageManagerNaming(format: String, separator: String) = preferences.edit {
+        putString(IMAGE_MANAGER_SAVE_FORMAT, format)
+        putString(IMAGE_MANAGER_TAG_SEPARATOR, separator)
+    }
+
+    fun setThemeColor(label: String, color: Int) = preferences.edit {
+        putString(COLOR_THEME, label)
+        putInt(SEED_COLOR, color)
+    }
+
+    fun saveNetworkConfig(
+        dns: DnsMode, sni: SniMode, doh: String, verify: Boolean, shuffle: Boolean,
+        customIps: String, mirrorEnabled: Boolean, mirrorHost: String, mirrorFormat: String,
+    ) = preferences.edit {
+        putString(DNS_MODE, dns.code)
+        putString(SNI_MODE, sni.code)
+        putString(DOH_PROVIDER, doh.trim().ifBlank { DEFAULT_DOH_PROVIDER })
+        putBoolean(VERIFY_CERTIFICATES, verify)
+        putBoolean(SHUFFLE_IMAGE_IPS, shuffle)
+        putString(CUSTOM_IMAGE_IPS, customIps)
+        putBoolean(IMAGE_MIRROR_ENABLED, mirrorEnabled)
+        putString(IMAGE_MIRROR_HOST, mirrorHost)
+        putString(IMAGE_MIRROR_FORMAT, mirrorFormat)
+    }
+
+    fun saveStorageFolder(downloadRoot: Boolean, uri: String?) {
+        val key = if (downloadRoot) STORAGE_ROOT else IMAGE_MANAGER_DIRECTORY
+        if (!preferences.edit().putString(key, uri).commit()) {
+            throw IOException("Could not save the selected storage folder")
+        }
+    }
+
+    fun listFilter(tag: String): ListFilterSettings =
+        preferences.getString(listFilterKey(tag), null)?.let { gson.decodeFromString(it) }
+            ?: ListFilterSettings()
+
+    fun saveListFilter(tag: String, filter: ListFilterSettings) = preferences.edit {
+        putString(listFilterKey(tag), gson.encodeToString(filter))
+    }
+
+    private fun listFilterKey(tag: String) = "listFilter.$tag"
+
+    data class ImageDnsCache(val timestamp: Long, val addresses: String)
+
+    fun readImageDnsCache(host: String): ImageDnsCache? =
+        preferences.getString(imageDnsAddressesKey(host), null)?.let {
+            ImageDnsCache(preferences.getLong(imageDnsTimestampKey(host), 0), it)
+        }
+
+    fun writeImageDnsCache(host: String, timestamp: Long, addresses: String) = preferences.edit {
+        putLong(imageDnsTimestampKey(host), timestamp)
+        putString(imageDnsAddressesKey(host), addresses)
+    }
+
+    private fun imageDnsAddressesKey(host: String) = "imageDns.$host.addresses"
+    private fun imageDnsTimestampKey(host: String) = "imageDns.$host.at"
+
+    private fun boolean(key: String, default: Boolean) =
+        binding({ preferences.getBoolean(key, default) }, { preferences.edit { putBoolean(key, it) } })
+
+    private fun integer(key: String, default: Int) =
+        binding({ preferences.getInt(key, default) }, { preferences.edit { putInt(key, it) } })
+
+    private fun long(key: String, default: Long) =
+        binding({ preferences.getLong(key, default) }, { preferences.edit { putLong(key, it) } })
+
+    private fun decimal(key: String, default: Float) =
+        binding({ preferences.getFloat(key, default) }, { preferences.edit { putFloat(key, it) } })
+
+    private fun text(key: String, default: String) =
+        binding({ preferences.getString(key, default)!! }, { preferences.edit { putString(key, it) } })
+
+    private fun nullableText(key: String) =
+        binding({ preferences.getString(key, null) }, { preferences.edit { putString(key, it) } })
+
+    // ListPreference persists the entry value as a String, even for a numeric setting.
+    private fun listInt(key: String, default: Int) = binding(
+        { preferences.getString(key, default.toString())!!.toInt() },
+        { preferences.edit { putString(key, it.toString()) } },
+    )
+
+    private fun <T> binding(read: () -> T, write: (T) -> Unit) =
+        object : ReadWriteProperty<AppSettings, T> {
+            override fun getValue(thisRef: AppSettings, property: KProperty<*>) = read()
+            override fun setValue(thisRef: AppSettings, property: KProperty<*>, value: T) = write(value)
+        }
+
+    private fun <T> changes(key: String, read: () -> T): Flow<T> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
+            if (changed == null || changed == key) trySend(read())
+        }
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        trySend(read())
+        awaitClose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.conflate().distinctUntilChanged()
+
+    companion object {
+        const val SELECTED_ACCOUNT_INDEX = "usernum"
+        const val STORAGE_ROOT = "storage_root"
+        const val IMAGE_MANAGER_DIRECTORY = "ImgManagerDir"
+        const val SAVE_FORMAT = "filesaveformat"
+        const val RESTRICT_FOLDER = "R18Folder"
+        const val RESTRICT_SANITY = "restrictSanity"
+        const val COLLECT_MODE = "CollectMode"
+        const val R18_PRIVATE = "R18Private"
+        const val ADULT_CONTENT = "r18on"
+        const val LANGUAGE = "language"
+        const val NIGHT_MODE = "dark_mode"
+        const val RESUME_TASKS = "resume_unfinished_task"
+        const val CHECK_CLIPBOARD = "check_clipboard"
+        const val SHOW_DOWNLOAD_TOAST = "ShowDownloadToast"
+        const val LOAD_RELATED = "AutoLoadRelatedIllust"
+        const val ARTIST_FOLDER = "needcreatefold"
+        const val FIRST_PAGE = "firstpage"
+        const val IMAGE_QUALITY = "quality"
+        const val DOWNLOAD_QUALITY = "qualityDownload"
+        const val CRASH_REPORT = "crashreport"
+        const val MATERIAL3 = "material3"
+        const val DYNAMIC_COLOR = "dynamicColor"
+        const val HARMONIZE_COLOR = "harmonizeColor"
+        const val BOTTOM_APP_BAR = "bottomAppbar"
+        const val PICTURE_STATUS_BAR = "needstatusbar"
+        const val PICTURE_ACTION_BAR = "needactionbar"
+        const val REFRESH_TAB = "refreshTab"
+        const val ANIMATION = "animation"
+        const val BANNER_AUTO_LOOP = "banner_auto_loop"
+
+        const val DEFAULT_RESTRICT_FOLDER_PATH = "xRestrict/"
+        const val DEFAULT_IMAGE_HOST = "i.pximg.net"
+        const val DEFAULT_MIRROR_FORMAT = "{host}/{params}"
+        private const val DEFAULT_DOH_PROVIDER = "https://1dot1dot1dot1.cloudflare-dns.com"
+        private const val DEFAULT_SNI_HOST = "pixiv.me"
+        private const val TAG_SEPARATOR = "TagSeparator"
+        private const val RESTRICT_FOLDER_PATH = "R18FolderPath"
+        private const val MAIN_MODE = "main_mode"
+        private const val SEED_COLOR = "color_int"
+        private const val COLOR_THEME = "color_theme"
+        private const val DNS_MODE = "apiDnsMode"
+        private const val SNI_MODE = "apiSniMode"
+        private const val VERIFY_CERTIFICATES = "apiVerifyCert"
+        private const val SNI_HOST = "apiSniReplaceHost"
+        private const val DOH_PROVIDER = "apiDohProvider"
+        private const val DIRECT_API_IPS = "apiDirectIPs"
+        private const val SHUFFLE_IMAGE_IPS = "shuffleIP"
+        private const val CUSTOM_IMAGE_IPS = "customIPs"
+        private const val IMAGE_MIRROR_ENABLED = "enableMirror"
+        private const val IMAGE_MIRROR_HOST = "mirrorURL"
+        private const val IMAGE_MIRROR_FORMAT = "mirrorFormat"
+        private const val IMAGE_MANAGER_SAVE_FORMAT = "ImgManagerSaveFormat"
+        private const val IMAGE_MANAGER_TAG_SEPARATOR = "ImgManagerTagSeparator"
+        private const val SUPPORT_DOWNLOAD_COUNT = "totaldownloadcount"
+        private const val LAST_SUPPORT_PROMPT = "last_time_ms"
+    }
+}
+
+@Serializable
+internal data class ListFilterSettings(
+    var adapterType: Int = -1,
+    var localSanity: Int = 7,
+    var showBlocked: Boolean = false,
+    var showBookmarked: Boolean = true,
+    var showNotBookmarked: Boolean = true,
+    var showDownloaded: Boolean = true,
+    var showNotDownloaded: Boolean = true,
+    var showIllust: Boolean = true,
+    var showManga: Boolean = true,
+    var showUgoira: Boolean = true,
+    var showFollowed: Boolean = true,
+    var showNotFollowed: Boolean = true,
+    var showAINone: Boolean = true,
+    var showAIHalf: Boolean = true,
+    var showAIFull: Boolean = true,
+    var showPrivate: Boolean = true,
+    var showPublic: Boolean = true,
+)

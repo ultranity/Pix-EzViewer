@@ -35,15 +35,15 @@ import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withC
 import com.chad.brvah.viewholder.BaseViewHolder
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.LBaseQuickAdapter
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.User
-import com.perol.asdpl.pixivez.services.PxEZApp
 
 class UsersAdapter(layoutResId: Int) :
     LBaseQuickAdapter<User, BaseViewHolder>(layoutResId) {
 
     init {
         setOnItemClickListener { adapter, view, position ->
-            val options = if (PxEZApp.animationEnable) {
+            val options = if (appSettings.animation) {
                 ActivityOptions.makeSceneTransitionAnimation(
                     context as Activity,
                     Pair(view, "shared_element_container")

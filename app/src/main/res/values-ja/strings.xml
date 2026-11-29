@@ -175,9 +175,6 @@
     <string name="block_tag">タグをブロック</string>
     <string name="block_user">ユーザーをブロック</string>
     <string name="title_activity_manager_settings">設定</string>
-    <string name="max_task_num">最大タスク数</string>
-    <string name="thread_num">スレッド</string>
-    <string name="task_setting">Task Setting</string>
     <string name="all_resume">すべてを再開</string>
     <string name="all_stop">すべてを一時停止</string>
     <string name="all_cancel">キューをクリア</string>
@@ -237,7 +234,6 @@
     <string name="only_bookmarked">ブックマークしたイラストのみ表示</string>
     <string name="comment_successful">コメント成功！</string>
     <string name="rate_limited">少し休憩しましょうか、頻度が高すぎます…(￣０￣)ノ</string>
-    <string name="enableonlybookmarked">ブクマ済作品のみ表示できるようにする</string>
     <string name="supportsummary">このアプリが良いなと思ったら、ぜひサポートをお願いします！</string>
     <string name="welcomePR">このアプリの改善に貢献したい、そしてそのためのスキルがあるという方は、Pull Requestも大歓迎です！</string>
     <string name="donate">寄付</string>

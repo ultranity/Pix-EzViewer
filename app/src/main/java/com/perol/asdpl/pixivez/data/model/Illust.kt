@@ -28,9 +28,9 @@ package com.perol.asdpl.pixivez.data.model
 import android.text.Html
 import androidx.lifecycle.MutableLiveData
 import com.perol.asdpl.pixivez.base.EmptyAsNullJsonTransformingSerializer
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.objects.CopyFrom
 import com.perol.asdpl.pixivez.objects.IllustCacheRepo
-import com.perol.asdpl.pixivez.services.PxEZApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -149,8 +149,7 @@ data class IllustX(
         get() = sanity_level + x_restrict
     val restricted: Boolean
         get() {
-            // if (PxEZApp.restrictSanity ==7) return x_restrict >= 1 else
-            return sanity > PxEZApp.restrictSanity
+            return sanity > appSettings.restrictSanity
         }
     val isR18: Boolean
         get() = x_restrict > 0

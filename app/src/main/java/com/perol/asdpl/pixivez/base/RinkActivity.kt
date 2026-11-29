@@ -37,7 +37,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.core.content.edit
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
@@ -48,6 +47,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.transition.platform.MaterialArcMotion
 import com.google.android.material.transition.platform.MaterialContainerTransform
 import com.google.android.material.transition.platform.MaterialContainerTransformSharedElementCallback
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.LanguageUtil
 import com.perol.asdpl.pixivez.objects.Storage
@@ -139,16 +139,14 @@ abstract class RinkActivity : AppCompatActivity() {
     //private val Activity.simpleName get() = javaClass.simpleName
 
     private fun requestDownloadNotifications(): Boolean {
-        val preferences = PxEZApp.instance.pre
-        val preferenceKey = "download_notification_permission_requested"
         val permission = Manifest.permission.POST_NOTIFICATIONS
         val granted = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
-        val previouslyRequested = preferences.getBoolean(preferenceKey, false)
+        val previouslyRequested = appSettings.downloadNotificationRequested
         if (!shouldRequestDownloadNotifications(Build.VERSION.SDK_INT, granted, previouslyRequested)) return false
 
         requestNotificationPermission.launch(permission)
         downloadRequests.requestingNotifications = true
-        preferences.edit { putBoolean(preferenceKey, true) }
+        appSettings.downloadNotificationRequested = true
         return true
     }
 
@@ -229,7 +227,7 @@ abstract class RinkActivity : AppCompatActivity() {
             duration = 250L
         }
         super.onCreate(savedInstanceState)
-        LanguageUtil.setLocale(this, PxEZApp.locale)
+        LanguageUtil.setLocale(this, appSettings.locale)
         ThemeUtil.themeInit(this)
         enableEdgeToEdge()
     }

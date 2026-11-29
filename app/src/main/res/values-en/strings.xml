@@ -175,9 +175,6 @@
     <string name="add_to_block_tag_list">Add to block tag list</string>
     <string name="block_tag">Blocked tags</string>
     <string name="title_activity_manager_settings">Settings</string>
-    <string name="max_task_num">Max task count</string>
-    <string name="thread_num">Thread count</string>
-    <string name="task_setting">Settings</string>
     <string name="all_resume">Resume all</string>
     <string name="all_stop">Stop all</string>
     <string name="all_cancel">Clear queue</string>
@@ -240,7 +237,6 @@
     <string name="only_bookmarked">Bookmarked Only</string>
     <string name="comment_successful">Comment successful!</string>
     <string name="rate_limited">Rate limited.</string>
-    <string name="enableonlybookmarked">Showing only allow collection</string>
     <string name="supportsummary">If you think this app is useful, support us!</string>
     <string name="welcomePR">If you want and have the ability to help improve this application, submit PR to us!</string>
     <string name="donate">Donate</string>

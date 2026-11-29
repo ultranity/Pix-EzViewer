@@ -30,10 +30,10 @@ import com.chad.brvah.viewholder.BaseViewHolder
 import com.google.android.material.button.MaterialButton
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.withDownloadRoot
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.objects.FileUtil
 import com.perol.asdpl.pixivez.objects.InteractionUtil
-import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.services.Works
 
 /**
@@ -53,7 +53,7 @@ open class PicListBtnAdapter(
         val saveBtn = holder.getView<MaterialButton>(R.id.save)
         saveBtn.setTextColor(if (FileUtil.isDownloaded(item)) badgeTextColor else colorPrimary)
 
-        if (PxEZApp.CollectMode == 1) {
+        if (appSettings.collectMode == 1) {
             saveBtn.setOnClickListener {
                 saveBtn.context.withDownloadRoot { Works.imageDownloadAll(item) }
                 if (!item.is_bookmarked) {

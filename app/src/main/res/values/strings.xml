@@ -193,9 +193,6 @@
     <string name="block_user">屏蔽用户</string>
     <string name="block_face" translatable="false"><![CDATA[>_<]]></string>
     <string name="title_activity_manager_settings">设置</string>
-    <string name="max_task_num">最大任务数</string>
-    <string name="thread_num">线程数</string>
-    <string name="task_setting">任务设置</string>
     <string name="all_resume">全部恢复</string>
     <string name="all_stop">全部暂停</string>
     <string name="all_cancel">清空列队</string>
@@ -261,7 +258,6 @@
     <string name="only_bookmarked">只显示已收藏</string>
     <string name="comment_successful">评论成功！</string>
     <string name="rate_limited" tools:ignore="TypographyEllipsis">缓一缓吧，太频繁了...(*￣０￣)ノ</string>
-    <string name="enableonlybookmarked">允许仅显示已收藏</string>
     <string name="supportsummary">如果你觉得这个应用还不错，支持一下吧</string>
     <string name="welcomePR">如果你希望且有能力帮助改进这个应用，欢迎PR</string>
     <string name="donate">捐赠</string>

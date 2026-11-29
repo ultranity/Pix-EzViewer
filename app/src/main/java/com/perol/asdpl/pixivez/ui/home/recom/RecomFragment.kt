@@ -50,9 +50,9 @@ import com.perol.asdpl.pixivez.core.PicListFragment
 import com.perol.asdpl.pixivez.core.ListSource
 import com.perol.asdpl.pixivez.core.paging.LoadState
 import com.perol.asdpl.pixivez.core.paging.renderPagerFooter
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.objects.dp
 import com.perol.asdpl.pixivez.objects.screenWidthPx
-import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.ui.WebViewActivity
 import com.perol.asdpl.pixivez.ui.home.pixivision.PixiVisionAdapter
 import com.perol.asdpl.pixivez.ui.home.pixivision.PixivisionModel
@@ -122,7 +122,7 @@ class RecomFragment : PicListFragment() {
         headerLogo =
             LayoutInflater.from(requireContext()).inflate(R.layout.header_banner_empty, null)
         headerLogo.setOnClickListener {
-            val options = if (PxEZApp.animationEnable) {
+            val options = if (appSettings.animation) {
                 ActivityOptions.makeSceneTransitionAnimation(
                     context as Activity,
                     Pair(headerLogo, "shared_element_container")
@@ -163,8 +163,7 @@ class RecomFragment : PicListFragment() {
             startActivity(intent)
             view.findViewById<View>(R.id.pixivision_viewed).setBackgroundColor(Color.YELLOW)
         }
-        val autoLoop = PxEZApp.instance.pre
-            .getBoolean("banner_auto_loop", true)
+        val autoLoop = appSettings.bannerAutoLoop
         spotlightView.layoutManager =
             LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
         if (!autoLoop) pixiVisionAdapter.setOnLoadMoreListener {

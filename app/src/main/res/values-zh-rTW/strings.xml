@@ -174,9 +174,6 @@
     <string name="add_to_block_tag_list">添加到屏蔽標簽列表</string>
     <string name="block_tag">標簽屏蔽</string>
     <string name="title_activity_manager_settings">設置</string>
-    <string name="max_task_num">最大任務數</string>
-    <string name="thread_num">線程數</string>
-    <string name="task_setting">任務設定</string>
     <string name="all_resume">全部恢復</string>
     <string name="all_stop">全部暂停</string>
     <string name="all_cancel">清空佇列</string>
@@ -236,7 +233,6 @@
     <string name="only_bookmarked">只顯示已收藏</string>
     <string name="comment_successful">评论成功！</string>
     <string name="rate_limited">速率受限</string>
-    <string name="enableonlybookmarked">允許僅顯示已收藏</string>
     <string name="supportsummary">如果你覺得這個應用還不錯，支持一下吧</string>
     <string name="welcomePR">如果你希望且有能力幫助改進這個應用，歡迎PR</string>
     <string name="donate">捐贈</string>

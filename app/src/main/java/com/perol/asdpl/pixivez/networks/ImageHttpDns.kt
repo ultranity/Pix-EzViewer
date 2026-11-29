@@ -24,8 +24,7 @@
 
 package com.perol.asdpl.pixivez.networks
 
-import androidx.core.content.edit
-import com.perol.asdpl.pixivez.services.PxEZApp
+import com.perol.asdpl.pixivez.data.appSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,36 +34,31 @@ import java.net.InetAddress
 
 object ImageHttpDns : Dns {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    @Volatile var shuffleIP = PxEZApp.instance.pre.getBoolean("shuffleIP", true)
     private val defaultList = listOf(
         "210.140.139.133", "210.140.139.129", "210.140.139.137",
     ).map { InetAddress.getByName(it) }
     const val IP_LIST_PATTERN =
         "^((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(,\\s*((25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.){3}(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?))*\$"
     val ipPattern = Regex(IP_LIST_PATTERN)
-    @Volatile var customIPs: List<String> = emptyList()
-        private set
-    @Volatile private var customList: List<InetAddress> = emptyList()
+    val customIPs: List<String> get() = parseIPs(appSettings.customImageIps)
+    private val customAddresses get() = customIPs.map { InetAddress.getByName(it) }
 
     private val resolver = RefreshingDns(
         upstream = DnsLookup { DohApiDns.transport.lookup(it) },
         fallback = { defaultList },
         accepts = ImageDnsHosts::contains,
-        preferred = { customList },
-        order = { if (shuffleIP) it.shuffled() else it },
+        preferred = { customAddresses },
+        order = { if (appSettings.shuffleImageIps) it.shuffled() else it },
         load = { host ->
-            val pre = PxEZApp.instance.pre
-            val raw = pre.getString("imageDns.$host.addresses", null)
-            val ips = parseIPs(raw).map { InetAddress.getByName(it) }
-            ips.takeIf { it.isNotEmpty() }?.let {
-                RefreshingDns.Saved(pre.getLong("imageDns.$host.at", 0), it)
+            appSettings.readImageDnsCache(host)?.let { saved ->
+                val ips = parseIPs(saved.addresses).map { InetAddress.getByName(it) }
+                ips.takeIf { it.isNotEmpty() }?.let { RefreshingDns.Saved(saved.timestamp, it) }
             }
         },
         save = { host, answer ->
-            PxEZApp.instance.pre.edit {
-                putLong("imageDns.$host.at", answer.at)
-                putString("imageDns.$host.addresses", answer.addresses.joinToString(",") { it.hostAddress!! })
-            }
+            appSettings.writeImageDnsCache(
+                host, answer.at, answer.addresses.joinToString(",") { it.hostAddress!! }
+            )
         },
     )
 
@@ -74,15 +68,8 @@ object ImageHttpDns : Dns {
     internal val addressList: List<InetAddress>
         get() = imageHosts.flatMap(resolver::cached).distinct()
 
-    init { setCustomIPs(PxEZApp.instance.pre.getString("customIPs", null)) }
-
-    private fun parseIPs(raw: String?): List<String> = raw?.trim()?.takeIf(ipPattern::matches)
+    internal fun parseIPs(raw: String?): List<String> = raw?.trim()?.takeIf(ipPattern::matches)
         ?.split(",")?.map { it.trim() }?.distinct().orEmpty()
-
-    fun setCustomIPs(string: String?) {
-        customIPs = parseIPs(string)
-        customList = customIPs.map { InetAddress.getByName(it) }
-    }
 
     /** Expire on a real HTTPS failure, never on ICMP reachability (often blocked). */
     fun connectionFailed(host: String) {
@@ -100,7 +87,7 @@ object ImageHttpDns : Dns {
 
     fun lookupDirect(hostname: String): List<InetAddress> =
         if (ImageDnsHosts.contains(hostname)) {
-            (customList + if (shuffleIP) defaultList.shuffled() else defaultList).distinct()
+            (customAddresses + if (appSettings.shuffleImageIps) defaultList.shuffled() else defaultList).distinct()
         } else {
             Dns.SYSTEM.lookup(hostname)
         }

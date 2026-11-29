@@ -53,6 +53,7 @@ import com.perol.asdpl.pixivez.base.withDownloadRoot
 import com.perol.asdpl.pixivez.core.paging.LoadState
 import com.perol.asdpl.pixivez.core.paging.PagerState
 import com.perol.asdpl.pixivez.core.paging.renderPagerFooter
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.FragmentListFabBinding
 import com.perol.asdpl.pixivez.databinding.HeaderFilterBinding
@@ -62,7 +63,6 @@ import com.perol.asdpl.pixivez.objects.ToastQ
 import com.perol.asdpl.pixivez.objects.argument
 import com.perol.asdpl.pixivez.services.Event
 import com.perol.asdpl.pixivez.services.FlowEventBus
-import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.services.Works
 import com.perol.asdpl.pixivez.ui.home.trend.CalendarViewModel
 import com.perol.asdpl.pixivez.ui.pic.PictureActivity
@@ -388,7 +388,7 @@ open class PicListFragment : Fragment() {
         val index = ids.indexOf(clicked.id)
         // A row can still be on screen while DiffUtil removes it.
         if (index < 0) return
-        val options = if (view != null && PxEZApp.animationEnable) {
+        val options = if (view != null && appSettings.animation) {
             picListAdapter.viewPicsOptions(view, clicked)
         } else null
         PictureActivity.start(requireContext(), ids, index, viewModel.detailPagerKey(), options = options)
@@ -439,7 +439,7 @@ open class PicListFragment : Fragment() {
         binding.workSelectionBar.apply {
             isVisible = selecting
             if (selecting) title = resources.getQuantityString(R.plurals.work_selection_count, count, count)
-            menu.findItem(R.id.selection_view).isVisible = count == 1 && PxEZApp.CollectMode == 2
+            menu.findItem(R.id.selection_view).isVisible = count == 1 && appSettings.collectMode == 2
         }
     }
 

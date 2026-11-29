@@ -41,12 +41,12 @@ import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.base.linear
 import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.AccountState
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.FragmentHelloTrendingBinding
 import com.perol.asdpl.pixivez.databinding.ViewTagsItemBinding
 import com.perol.asdpl.pixivez.objects.UpToTopFragment
 import com.perol.asdpl.pixivez.objects.UpToTopListener
 import com.perol.asdpl.pixivez.objects.dpf
-import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.view.NotCrossScrollableLinearLayoutManager
 
 class HelloTrendingFragment : UpToTopFragment() {
@@ -54,10 +54,7 @@ class HelloTrendingFragment : UpToTopFragment() {
     private val restrictLevel by lazy {
         val restrict = (AppDataRepo.accountState.value as? AccountState.Ready)?.user
             ?.x_restrict ?: 0
-        if (!PxEZApp.instance.pre.getBoolean(
-                "r18on",
-                false
-            ) or (restrict == 0)
+        if (!appSettings.adultContent or (restrict == 0)
         ) 5
         else if (restrict == 1) 1 else 0
     }

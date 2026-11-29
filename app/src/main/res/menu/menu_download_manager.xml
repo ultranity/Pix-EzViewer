@@ -2,12 +2,6 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
-        android:id="@+id/action_settings"
-        android:icon="@drawable/ic_settings"
-        app:iconTint="?android:colorControlNormal"
-        android:title="@string/task_setting"
-        app:showAsAction ="ifRoom" />
-    <item
         android:id="@+id/action_resume"
         android:title="@string/all_resume"
         app:showAsAction="never" />

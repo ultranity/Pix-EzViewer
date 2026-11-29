@@ -20,7 +20,6 @@ import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.base.withDownloadRoot
 import com.perol.asdpl.pixivez.databinding.ActivityDownloadManagerBinding
-import com.perol.asdpl.pixivez.databinding.DialogDownloadConfigBinding
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
 import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.parsePictureName
@@ -107,30 +106,6 @@ class DownloadManagerActivity : RinkActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
-            R.id.action_settings -> {
-                val configDialog = DialogDownloadConfigBinding.inflate(layoutInflater)
-                configDialog.spinnerMaxTaskNum.setSelection(
-                    PxEZApp.instance.pre.getString(
-                        "max_task_num",
-                        "2"
-                    )!!.toInt() - 1
-                )
-                configDialog.spinnerThreadNum.setSelection(
-                    PxEZApp.instance.pre.getString(
-                        "thread_num",
-                        "2"
-                    )!!.toInt() - 1
-                )
-                MaterialDialogs(this).show {
-                    setTitle(R.string.task_setting)
-                    setView(configDialog.root)
-                    cancelButton()
-                    confirmButton { _, _ ->
-                        //TODO: set ketch download thread config
-                    }
-                }
-            }
-
             R.id.action_resume -> {
                 withDownloadRoot {
                     PxEZApp.instance.resumeAllDownloads()

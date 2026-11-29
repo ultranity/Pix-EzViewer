@@ -29,13 +29,13 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.perol.asdpl.pixivez.IntentActivity
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.RinkActivity
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Novel
 import com.perol.asdpl.pixivez.data.model.NovelNaviItem
 import com.perol.asdpl.pixivez.databinding.ActivityNovelBinding
 import com.perol.asdpl.pixivez.databinding.ViewNovelChunkBinding
 import com.perol.asdpl.pixivez.databinding.ViewNovelHeaderBinding
 import com.perol.asdpl.pixivez.databinding.ViewNovelImageBinding
-import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.ui.pic.PictureActivity
 import com.perol.asdpl.pixivez.ui.user.UserMActivity
 
@@ -48,7 +48,7 @@ class NovelActivity : RinkActivity() {
     private var novelId: Int = 0
     private var prev: NovelNaviItem? = null
     private var next: NovelNaviItem? = null
-    private var textSize: Float = DEFAULT_TEXT_SIZE
+    private var textSize: Float = appSettings.novelTextSize
 
     // 进度恢复只在首次数据就绪时执行一次
     private var progressRestored = false
@@ -62,7 +62,6 @@ class NovelActivity : RinkActivity() {
         supportActionBar?.title = getString(R.string.novel)
 
         novelId = intent.getIntExtra(EXTRA_NOVEL_ID, 0)
-        textSize = PxEZApp.instance.pre.getFloat(PREF_TEXT_SIZE, DEFAULT_TEXT_SIZE)
         adapter.textSize = textSize
         binding.novelRecycler.adapter = adapter
         applyReaderTheme()
@@ -85,11 +84,11 @@ class NovelActivity : RinkActivity() {
     )
 
     private fun applyReaderTheme() {
-        val bg = PxEZApp.instance.pre.getInt("novel_bg", 0)
+        val bg = appSettings.novelBackground
         val (color, textColor) = bgThemes.getOrElse(bg) { bgThemes[0] }
         if (bg != 0) binding.root.setBackgroundColor(color)
         adapter.chunkTextColor = textColor
-        adapter.lineSpacing = PxEZApp.instance.pre.getFloat("novel_line_space", 1.4f)
+        adapter.lineSpacing = appSettings.novelLineSpacing
         adapter.notifyItemRangeChanged(1, adapter.chunks.size)
     }
 
@@ -161,11 +160,11 @@ class NovelActivity : RinkActivity() {
                     getString(R.string.novel_bg_follow), getString(R.string.novel_bg_paper),
                     getString(R.string.novel_bg_sepia), getString(R.string.novel_bg_black)
                 )
-                val cur = PxEZApp.instance.pre.getInt("novel_bg", 0)
+                val cur = appSettings.novelBackground
                 MaterialAlertDialogBuilder(this)
                     .setTitle(R.string.novel_background)
                     .setSingleChoiceItems(labels, cur) { d, i ->
-                        PxEZApp.instance.pre.edit().putInt("novel_bg", i).apply()
+                        appSettings.novelBackground = i
                         d.dismiss()
                         // 跟随主题需要清掉已染的背景,直接重建最干净
                         recreate()
@@ -175,12 +174,12 @@ class NovelActivity : RinkActivity() {
                 val values = floatArrayOf(1.2f, 1.4f, 1.8f)
                 val labels = arrayOf("1.2", "1.4", "1.8")
                 val cur = values.indexOfFirst {
-                    it == PxEZApp.instance.pre.getFloat("novel_line_space", 1.4f)
+                    it == appSettings.novelLineSpacing
                 }.coerceAtLeast(0)
                 MaterialAlertDialogBuilder(this)
                     .setTitle(R.string.novel_line_space)
                     .setSingleChoiceItems(labels, cur) { d, i ->
-                        PxEZApp.instance.pre.edit().putFloat("novel_line_space", values[i]).apply()
+                        appSettings.novelLineSpacing = values[i]
                         applyReaderTheme()
                         d.dismiss()
                     }.show()
@@ -195,7 +194,7 @@ class NovelActivity : RinkActivity() {
         textSize = (textSize + delta).coerceIn(MIN_TEXT_SIZE, MAX_TEXT_SIZE)
         adapter.textSize = textSize
         adapter.notifyItemRangeChanged(1, adapter.chunks.size)
-        PxEZApp.instance.pre.edit().putFloat(PREF_TEXT_SIZE, textSize).apply()
+        appSettings.novelTextSize = textSize
     }
 
     // [jump:N] N 为 1 起页号;目标 = 首个 page==N-1 的块(header 占位 +1)
@@ -227,8 +226,6 @@ class NovelActivity : RinkActivity() {
 
     companion object {
         private const val EXTRA_NOVEL_ID = "novel_id"
-        private const val PREF_TEXT_SIZE = "novel_text_size"
-        private const val DEFAULT_TEXT_SIZE = 16f
         private const val MIN_TEXT_SIZE = 12f
         private const val MAX_TEXT_SIZE = 32f
 

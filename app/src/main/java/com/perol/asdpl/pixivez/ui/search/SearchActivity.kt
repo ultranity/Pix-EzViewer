@@ -39,8 +39,8 @@ import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.tabs.TabLayout
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.RinkActivity
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.ActivitySearchBinding
-import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.ui.novel.NovelActivity
 import com.perol.asdpl.pixivez.ui.pic.PictureActivity
 import com.perol.asdpl.pixivez.ui.user.UserMActivity
@@ -58,7 +58,7 @@ class SearchActivity : RinkActivity() {
 
     // 首页模式决定搜索结果落地页,由 MainActivity 的 main_mode 决定
     private val novelMode: Boolean
-        get() = PxEZApp.instance.pre.getString("main_mode", "illust") == "novel"
+        get() = appSettings.novelMode
 
     lateinit var searchSuggestionFragment: SearchSuggestionFragment
     lateinit var trendTagFragment: TrendTagFragment

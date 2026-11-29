@@ -52,11 +52,11 @@ import com.perol.asdpl.pixivez.IntentActivity
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.base.RinkActivity
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.ActivityWebViewBinding
 import com.perol.asdpl.pixivez.networks.RestClient
 import com.perol.asdpl.pixivez.networks.bypass.WebViewBypassInterceptor
 import com.perol.asdpl.pixivez.objects.CrashHandler
-import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.ui.user.UserMActivity
 
 class WebViewActivity : RinkActivity() {
@@ -72,7 +72,7 @@ class WebViewActivity : RinkActivity() {
         setupChrome()
         setupWebView()
 
-        val lang = PxEZApp.locale.language
+        val lang = appSettings.locale.language
         val url = intent.getStringExtra("url")!!.replace("/ja/", "/$lang/")
         binding.webview.loadUrl(url)
     }

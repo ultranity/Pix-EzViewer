@@ -8,7 +8,7 @@
 
 ## 模式装配(入口在 ui/MainActivity)
 
-`main_mode` pref("illust"/"novel",`PxEZApp.instance.pre`)决定 MainActivity
+`appSettings.novelMode` 决定 MainActivity
 装配哪个 pager:`NovelMainViewPager` 或 `HelloMainViewPager`。抽屉项
 `nav_novel_mode` 翻转 pref 后 `finish() + startActivity` 全新实例重装——
 不能用 `recreate()`:其 savedInstanceState 会让 FragmentPagerAdapter 按

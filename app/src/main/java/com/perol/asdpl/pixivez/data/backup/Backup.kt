@@ -4,7 +4,10 @@ import android.net.Uri
 import androidx.room.withTransaction
 import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.AppDatabase
+import com.perol.asdpl.pixivez.data.AppSettings
 import com.perol.asdpl.pixivez.data.HistoryDatabase
+import com.perol.asdpl.pixivez.networks.DnsMode
+import com.perol.asdpl.pixivez.networks.SniMode
 import com.perol.asdpl.pixivez.objects.Storage
 import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.ui.settings.BlockViewModel
@@ -14,7 +17,7 @@ import java.io.IOException
 
 internal enum class BackupSection { ACCOUNTS, SETTINGS, SEARCH_HISTORY, VIEW_HISTORY, BLOCKS }
 
-internal enum class BackupRestoreResult { RESTORED, SETTINGS_RESTORED, NO_MATCH }
+internal enum class BackupRestoreResult { RESTORED, SETTINGS_APPLIED, RESTART_REQUIRED, NO_MATCH }
 
 internal object Backup {
     suspend fun export(uri: Uri, sections: Set<BackupSection>) = withContext(Dispatchers.IO) {
@@ -24,7 +27,7 @@ internal object Backup {
         val backup = BackupFile(
             accounts = if (BackupSection.ACCOUNTS in sections) appDb.userDao().getUsers() else null,
             settings = if (BackupSection.SETTINGS in sections) {
-                PreferenceValue.fromPreferences(app.pre.all)
+                PreferenceValue.fromPreferences(app.settings.preferences.all)
             } else null,
             searchHistory = if (BackupSection.SEARCH_HISTORY in sections) {
                 historyDb.searchHistoryDao().getAll()
@@ -55,6 +58,12 @@ internal object Backup {
         val views = backup.viewHistory?.takeIf { BackupSection.VIEW_HISTORY in sections }
         val blocks = backup.blocks?.takeIf { BackupSection.BLOCKS in sections }
 
+        val startupSettings = settings?.let { app.settings.startupSnapshot() }
+        val oldRoot = app.settings.storageRoot
+        val restoredAccountIndex = (settings?.get(AppSettings.SELECTED_ACCOUNT_INDEX) as? PreferenceValue.Integer)?.value
+        val restoresAccountSelection = restoredAccountIndex != null
+        val importedPixivUserId = restoredAccountIndex?.let { accounts?.getOrNull(it)?.userid }
+
         if (accounts != null || blocks != null) {
             val appDb = AppDatabase.getInstance(app)
             val restore = suspend {
@@ -79,7 +88,13 @@ internal object Backup {
                 }
             }
             if (accounts != null) {
-                AppDataRepo.restoreAccounts(restore)
+                AppDataRepo.restoreAccounts(
+                    preferCurrentAccount = !restoresAccountSelection,
+                    importedPixivUserId = importedPixivUserId,
+                ) {
+                    restore()
+                    if (settings != null && restoresAccountSelection) restorePreferences(app, settings)
+                }
             } else {
                 restore()
             }
@@ -105,25 +120,33 @@ internal object Backup {
         }
 
         if (settings != null) {
-            restorePreferences(app, settings)
-            app.reloadPreferenceMirrors()
+            if (!restoresAccountSelection) {
+                restorePreferences(app, settings)
+            } else if (accounts == null) {
+                AppDataRepo.restoreAccounts(preferCurrentAccount = false) {
+                    restorePreferences(app, settings)
+                }
+            }
+            if (app.settings.storageRoot != oldRoot) Storage.revalidate()
         }
         when {
-            settings != null -> BackupRestoreResult.SETTINGS_RESTORED
+            settings != null && app.settings.startupSnapshot() != startupSettings ->
+                BackupRestoreResult.RESTART_REQUIRED
+            settings != null -> BackupRestoreResult.SETTINGS_APPLIED
             accounts != null || search != null || views != null || blocks != null -> BackupRestoreResult.RESTORED
             else -> BackupRestoreResult.NO_MATCH
         }
     }
 
     private fun restorePreferences(app: PxEZApp, settings: Map<String, PreferenceValue>) {
-        val editor = app.pre.edit()
+        val editor = app.settings.preferences.edit()
         val grantedTrees = app.contentResolver.persistedUriPermissions
             .filter { it.isReadPermission && it.isWritePermission }
             .map { it.uri.toString() }
             .toSet()
 
         for ((key, value) in settings) {
-            if ((key == Storage.KEY_ROOT || key == Storage.KEY_BROWSE_DIR) && value.value !in grantedTrees) {
+            if ((key == AppSettings.STORAGE_ROOT || key == AppSettings.IMAGE_MANAGER_DIRECTORY) && value.value !in grantedTrees) {
                 continue
             }
             when (value) {
@@ -138,3 +161,21 @@ internal object Backup {
         if (!editor.commit()) throw IOException("Could not save restored settings")
     }
 }
+
+// These settings are consumed during process or client initialization.
+internal data class StartupSettings(
+    val language: Int,
+    val novelMode: Boolean,
+    val crashReport: Boolean,
+    val resumeUnfinishedTask: Boolean,
+    val dns: DnsMode,
+    val sni: SniMode,
+    val verify: Boolean,
+    val replacementHost: String,
+    val dohProvider: String,
+)
+
+internal fun AppSettings.startupSnapshot() = StartupSettings(
+    language, novelMode, crashReport, resumeUnfinishedTask,
+    dnsMode, sniMode, verifyCertificates, replacementSniHost, dohProvider,
+)

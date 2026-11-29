@@ -29,7 +29,6 @@ import android.view.LayoutInflater
 import android.view.MenuItem
 import android.content.ContentResolver
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.edit
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -38,6 +37,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.bumptech.glide.Glide
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.RinkActivity
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.ActivityImgManagerBinding
 import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.Storage
@@ -58,13 +58,13 @@ class ImgManagerActivity : RinkActivity() {
             uri ?: return@registerForActivityResult
             lifecycleScope.launch {
                 try {
-                    withContext(Dispatchers.IO) { Storage.grant(Storage.KEY_BROWSE_DIR, uri) }
+                    withContext(Dispatchers.IO) { Storage.setImageManagerDirectory(uri) }
                 } catch (e: SecurityException) {
                     CrashHandler.instance.e("ImgManager", "folder rejected", e, toast = true)
                     return@launch
                 }
                 val folder = withContext(Dispatchers.IO) {
-                    Storage.granted(Storage.KEY_BROWSE_DIR)
+                    Storage.imageManagerDirectory()
                 }
                 if (folder == null) {
                     CrashHandler.instance.e("ImgManager", "selected folder is unavailable", toast = true)
@@ -123,7 +123,7 @@ class ImgManagerActivity : RinkActivity() {
         }
         if (viewModel.dir.value == null) lifecycleScope.launch {
             val folder = withContext(Dispatchers.IO) {
-                Storage.granted(Storage.KEY_BROWSE_DIR) ?: Storage.revalidate()
+                Storage.imageManagerDirectory() ?: Storage.revalidate()
             }
             folder?.let(viewModel::browse)
         }
@@ -182,10 +182,7 @@ class ImgManagerActivity : RinkActivity() {
             showSaveFormatDialog(this, this, viewModel.saveformat, viewModel.TagSeparator) { format, separator ->
                 viewModel.saveformat = format
                 viewModel.TagSeparator = separator
-                viewModel.pre.edit {
-                    putString("ImgManagerSaveFormat", format)
-                    putString("ImgManagerTagSeparator", separator)
-                }
+                appSettings.setImageManagerNaming(format, separator)
                 getInfo = false
                 reset()
             }

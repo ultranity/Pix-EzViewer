@@ -35,9 +35,9 @@ import com.bumptech.glide.request.target.ImageViewTarget
 import com.bumptech.glide.request.transition.Transition
 import com.chad.brvah.viewholder.BaseViewHolder
 import com.perol.asdpl.pixivez.R
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.objects.InteractionUtil
-import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.ui.user.UserMActivity
 import com.perol.asdpl.pixivez.view.NiceImageView
 
@@ -77,7 +77,7 @@ class PicListXUserAdapter(
             val user = illust.user
             val imageViewUser = holder.getView<NiceImageView>(R.id.imageview_user)
             imageViewUser.setOnClickListener {
-                val options = if (PxEZApp.animationEnable) {
+                val options = if (appSettings.animation) {
                     ActivityOptions.makeSceneTransitionAnimation(
                         picListAdapter.context as Activity,
                         Pair(imageViewUser, "shared_element_container")//"userimage")

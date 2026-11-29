@@ -25,6 +25,7 @@
 
 package com.perol.asdpl.pixivez.ui.account
 
+import com.perol.asdpl.pixivez.data.AppDataRepo
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
@@ -42,7 +43,7 @@ import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.base.getInputField
 import com.perol.asdpl.pixivez.base.setInput
 import com.perol.asdpl.pixivez.data.AccountState
-import com.perol.asdpl.pixivez.data.AppDataRepo
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.ActivityLoginBinding
 import com.perol.asdpl.pixivez.networks.Pkce
 import com.perol.asdpl.pixivez.networks.RefreshToken
@@ -95,7 +96,7 @@ class LoginActivity : RinkActivity() {
 
     @SuppressLint("CheckResult")
     private fun initBind() {
-        if (!AppDataRepo.pre.getBoolean("firstinfo")) {
+        if (!appSettings.firstInfoSeen) {
             FirstInfoDialog().show(this.supportFragmentManager, "infoDialog")
         }
         binding.textviewHelp.setOnClickListener {

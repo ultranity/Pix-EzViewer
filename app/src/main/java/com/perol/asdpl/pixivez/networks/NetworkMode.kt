@@ -25,9 +25,8 @@
 
 package com.perol.asdpl.pixivez.networks
 
+import com.perol.asdpl.pixivez.data.appSettings
 import android.util.Log
-import androidx.core.content.edit
-import com.perol.asdpl.pixivez.services.PxEZApp
 import okhttp3.Dns
 import okhttp3.ConnectionSpec
 import okhttp3.OkHttpClient
@@ -64,11 +63,10 @@ enum class DnsMode(val code: String) {
     SYSTEM("system");
 
     companion object {
-        const val PREF_KEY = "apiDnsMode"
         val default = SYSTEM
         val displayOrder = listOf(DIRECT, DOH, SYSTEM)
         fun fromCode(code: String?) = entries.firstOrNull { it.code == code } ?: default
-        fun current() = fromCode(PxEZApp.instance.pre.getString(PREF_KEY, default.code))
+        fun current() = appSettings.dnsMode
     }
 }
 
@@ -91,12 +89,10 @@ enum class SniMode(val code: String) {
     PLAIN("plain");
 
     companion object {
-        const val PREF_KEY = "apiSniMode"
-
         val default = ECH
         val displayOrder = listOf(ECH, REPLACE, EMPTY, PLAIN)
         fun fromCode(code: String?) = entries.firstOrNull { it.code == code } ?: default
-        fun current() = fromCode(PxEZApp.instance.pre.getString(PREF_KEY, default.code))
+        fun current() = appSettings.sniMode
     }
 }
 
@@ -106,8 +102,7 @@ enum class SniMode(val code: String) {
  * 仅当某网络/入口返回不匹配证书导致连不上时才关闭。关闭 = 跳过主机名校验(有 MITM 风险)。
  */
 object VerifyConfig {
-    const val PREF_KEY = "apiVerifyCert"
-    fun enabled(): Boolean = PxEZApp.instance.pre.getBoolean(PREF_KEY, true)
+    fun enabled(): Boolean = appSettings.verifyCertificates
 }
 
 /*
@@ -120,8 +115,6 @@ object VerifyConfig {
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 object SniReplaceConfig {
-    const val PREF_KEY = "apiSniReplaceHost"
-    const val DEFAULT = "pixiv.me"
 
     // 读 SAN 失败时的兜底候选(均在源站证书 SAN 内)。非 *.pixiv.net 域名优先 ——
     // 更可能逃过 GFW 对 pixiv.net 的 SNI 过滤。
@@ -130,8 +123,7 @@ object SniReplaceConfig {
         "public-api.secure.pixiv.net", "oauth.secure.pixiv.net", "pixiv.net",
     )
 
-    fun host(): String =
-        PxEZApp.instance.pre.getString(PREF_KEY, DEFAULT)?.trim()?.ifBlank { DEFAULT } ?: DEFAULT
+    fun host(): String = appSettings.replacementSniHost
 
     // 探测客户端复用同一 dispatcher + 连接池(newBuilder),仅替换 SSLSocketFactory,
     // 避免每次探测各起线程/连接池而泄漏。
@@ -194,7 +186,7 @@ object SniReplaceConfig {
     fun autoSelect(): String? {
         for (h in candidates()) {
             if (probe(h)) {
-                PxEZApp.instance.pre.edit { putString(PREF_KEY, h) }
+                appSettings.replacementSniHost = h
                 Log.i("SniReplace", "auto-selected SNI=$h")
                 return h
             }
@@ -209,14 +201,11 @@ object SniReplaceConfig {
  * 客户端无需经(可能被污染的)系统 DNS 去解析 DoH 主机本身。
  */
 object DohConfig {
-    const val PREF_KEY = "apiDohProvider"
-    const val DEFAULT = "https://1dot1dot1dot1.cloudflare-dns.com"
 
     // 默认 DoH 主机(1dot1dot1dot1.cloudflare-dns.com)的入口 IP。
     val DEFAULT_BOOTSTRAP = DohTransport.BOOTSTRAP_IPS
 
-    fun provider(): String =
-        PxEZApp.instance.pre.getString(PREF_KEY, DEFAULT)?.ifBlank { DEFAULT } ?: DEFAULT
+    fun provider(): String = appSettings.dohProvider
 
     fun url(): String {
         val p = provider().trim().removeSuffix("/")
@@ -251,7 +240,6 @@ object PixivApiHosts {
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 object PixivDirectDns : Dns {
-    const val PREF_KEY = "apiDirectIPs"
     val DEFAULT_IPS = listOf(
         "210.140.139.155", "210.140.139.156", "210.140.139.157", "210.140.139.158",
     )
@@ -262,7 +250,7 @@ object PixivDirectDns : Dns {
     // 仅采纳格式合法的 IPv4 字面量;非法项(typo / 主机名)会被丢弃以免触发系统 DNS
     // (墙内可能被污染/挂起),全部非法则回退默认。
     private fun configured(): List<String> {
-        val raw = PxEZApp.instance.pre.getString(PREF_KEY, null)?.trim().orEmpty()
+        val raw = appSettings.directApiIps?.trim().orEmpty()
         if (raw.isEmpty()) return DEFAULT_IPS
         val ips = raw.split(",").map { it.trim() }.filter { it.matches(IPV4) }
         return ips.ifEmpty { DEFAULT_IPS }

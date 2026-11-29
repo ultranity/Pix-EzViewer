@@ -40,13 +40,13 @@ import com.perol.asdpl.pixivez.base.BaseDialogFragment
 import com.perol.asdpl.pixivez.base.KotlinUtil.launchCatching
 import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.data.RetrofitRepository
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.DialogCommentBinding
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.objects.ToastQ
 import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.objects.argument
 import com.perol.asdpl.pixivez.objects.argumentNullable
-import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.ui.user.UserMActivity
 import retrofit2.HttpException
 
@@ -142,7 +142,7 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
         commentAdapter.addChildClickViewIds(R.id.commentuserimage, R.id.reply_to_hit)
         commentAdapter.setOnItemChildClickListener { adapter, view, position ->
             if (view.id == R.id.commentuserimage) {
-                val options = if (PxEZApp.animationEnable) {
+                val options = if (appSettings.animation) {
                     ActivityOptions.makeSceneTransitionAnimation(
                         requireActivity(),
                         Pair(view, "shared_element_container")//"userimage")

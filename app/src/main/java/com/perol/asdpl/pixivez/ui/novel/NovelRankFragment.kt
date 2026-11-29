@@ -10,8 +10,8 @@ import com.google.android.material.tabs.TabLayoutMediator
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.AccountState
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.FragmentNovelRankBinding
-import com.perol.asdpl.pixivez.services.PxEZApp
 
 // 小说排行:每个 rank mode 一个子 tab(照 RankingMAdapter 的 tab-per-mode),
 // 日期取最新(mode 端点 date 可空)。r18 mode 依用户分级门控。
@@ -23,7 +23,7 @@ class NovelRankFragment : Fragment() {
     private val restrictLevel by lazy {
         val restrict = (AppDataRepo.accountState.value as? AccountState.Ready)?.user
             ?.x_restrict ?: 0
-        if (!PxEZApp.instance.pre.getBoolean("r18on", false) ||
+        if (!appSettings.adultContent ||
             restrict == 0
         ) 5
         else if (restrict == 1) 1 else 0

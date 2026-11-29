@@ -27,7 +27,6 @@ package com.perol.asdpl.pixivez.services
 
 import android.app.Activity
 import android.app.Application
-import android.content.SharedPreferences
 import android.os.Bundle
 import android.util.Log
 import androidx.appcompat.app.AppCompatDelegate
@@ -39,20 +38,18 @@ import com.perol.asdpl.pixivez.BuildConfig
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.data.AppDataRepo
+import com.perol.asdpl.pixivez.data.AppSettings
 import com.perol.asdpl.pixivez.networks.RefreshToken
 import com.perol.asdpl.pixivez.networks.RestClient
 import com.perol.asdpl.pixivez.networks.NetworkRecovery
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
 import com.perol.asdpl.pixivez.networks.bypass.BypassRuleStore
 import com.perol.asdpl.pixivez.objects.CrashHandler
-import com.perol.asdpl.pixivez.objects.FastKVLogger
-import com.perol.asdpl.pixivez.objects.LanguageUtil
 import com.perol.asdpl.pixivez.objects.Storage
 import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.ui.account.LoginActivity
 import com.perol.asdpl.pixivez.ui.account.NewUserActivity
 import com.perol.asdpl.pixivez.ui.account.openLogin
-import io.fastkv.FastKVConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -61,15 +58,14 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.Locale
 
 class PxEZApp : Application() {
-    lateinit var pre: SharedPreferences
+    internal lateinit var settings: AppSettings
+        private set
     private val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
         Log.e("PxEZApp", "Exception in DownloadManager Scope: ${throwable.message}")
     }
@@ -84,18 +80,14 @@ class PxEZApp : Application() {
         super.onCreate()
         instance = this
         // LeakCanary.install(this);
-        pre = PreferenceManager.getDefaultSharedPreferences(this)
+        settings = AppSettings(PreferenceManager.getDefaultSharedPreferences(this))
         NetworkRecovery.register(this, applicationScope)
-        FastKVConfig.setLogger(FastKVLogger())
-        FastKVConfig.setExecutor(Dispatchers.IO.asExecutor())
-        AppCompatDelegate.setDefaultNightMode(pre.getString("dark_mode", "-1")!!.toInt())
-        reloadPreferenceMirrors()
+        AppCompatDelegate.setDefaultNightMode(settings.nightMode)
         loadLocalUser()
-        if (pre.getBoolean("crashreport", true)) {
+        if (settings.crashReport) {
             CrashHandler.instance.init()
         }
 
-        //val workManager = WorkManager.getInstance(this) //todo: config download concurrency
         ketch = Ketch.builder().setOkHttpClient(RestClient.downloadHttpClient)
             .enableLogs(BuildConfig.DEBUG)
             .setDownloadConfig(DownloadConfig(renameWhenConflict = false)).build(this)
@@ -169,19 +161,6 @@ class PxEZApp : Application() {
         }
     }
 
-    internal fun reloadPreferenceMirrors() {
-        animationEnable = pre.getBoolean("animation", false)
-        ShowDownloadToast = pre.getBoolean("ShowDownloadToast", true)
-        CollectMode = pre.getString("CollectMode", "0")?.toInt() ?: 0
-        R18Private = pre.getBoolean("R18Private", true)
-        RestrictFolder = pre.getBoolean("R18Folder", false)
-        RestrictFolderPath = pre.getString("R18FolderPath", "xRestrict/")!!
-        restrictSanity = pre.getInt("restrictSanity", 8)
-        TagSeparator = pre.getString("TagSeparator", "#")!!
-        saveformat = pre.getString("filesaveformat", "{illustid}({userid})_{title}_{part}{type}")!!
-        locale = LanguageUtil.langToLocale(pre.getString("language", "-1")!!.toInt())
-    }
-
     internal fun loadLocalUser() {
         applicationScope.launch { AppDataRepo.loadLocalUser() }
     }
@@ -196,7 +175,7 @@ class PxEZApp : Application() {
         } catch (e: Exception) {
             Log.e("PxEZApp", "Cannot initialize the download folder", e)
         }
-        val resumePaused = pre.getBoolean("resume_unfinished_task", true)
+        val resumePaused = settings.resumeUnfinishedTask
         for (download in ketch.getAllDownloads()) {
             try {
                 when {
@@ -242,8 +221,8 @@ class PxEZApp : Application() {
         }
         val metadata = gson.decodeFromString<IllustD>(metadataJson)
         val relativeDirectory = if (
-            metadata.restricted && RestrictFolder
-        ) RestrictFolderPath else ""
+            metadata.restricted && settings.restrictFolder
+        ) settings.restrictFolderPath else ""
         val segments = downloadStagingSegments(
             Storage.stagingRoot,
             sourcePath,
@@ -336,7 +315,7 @@ class PxEZApp : Application() {
         for (download in ketch.getDownloadModelByStatus(Status.SUCCESS).filter(::isStaged)) {
                 try {
                     val committed = Works.commitDownload(download)
-                    if (committed != null && ShowDownloadToast) {
+                    if (committed != null && settings.showDownloadToast) {
                         val illust = gson.decodeFromString<IllustD>(download.metaData)
                         withContext(Dispatchers.Main) {
                             Toasty.success(
@@ -442,36 +421,6 @@ class PxEZApp : Application() {
     }
 
     companion object {
-        @JvmStatic
-        var RestrictFolder: Boolean = false
-
-        @JvmStatic
-        var RestrictFolderPath = "xrestrict"
-
-        @JvmStatic
-        var restrictSanity: Int = 8
-
-        @JvmStatic
-        var saveformat = ""
-
-        @JvmStatic
-        var locale: Locale = Locale.SIMPLIFIED_CHINESE
-
-        @JvmStatic
-        var animationEnable: Boolean = false
-
-        @JvmStatic
-        var R18Private: Boolean = true
-
-        @JvmStatic
-        var ShowDownloadToast: Boolean = true
-
-        @JvmStatic
-        var CollectMode: Int = 0
-
-        @JvmStatic
-        var TagSeparator: String = "#"
-
         lateinit var instance: PxEZApp
     }
 }

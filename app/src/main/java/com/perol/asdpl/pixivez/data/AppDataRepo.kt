@@ -49,15 +49,13 @@ sealed interface AccountState {
 
 internal object AppDataRepo : AccountRepository(
     AppDatabase.getInstance(PxEZApp.instance).userDao(),
-    selectedIndex = { UserInfoSharedPreferences.getInstance().getInt("usernum") },
-    saveSelectedIndex = { UserInfoSharedPreferences.getInstance().setInt("usernum", it) },
+    selectedIndex = { appSettings.selectedAccountIndex },
+    saveSelectedIndex = { appSettings.selectedAccountIndex = it },
     onAccountChanged = { id ->
         UserCacheRepo.clear()
         IllustCacheRepo.activateAccount(id)
     },
-) {
-    val pre = UserInfoSharedPreferences.getInstance()
-}
+)
 
 internal open class AccountRepository(
     private val dao: UserDao,
@@ -133,16 +131,20 @@ internal open class AccountRepository(
         }
     }
 
-    suspend fun restoreAccounts(restore: suspend () -> Unit) = write {
-        val preferredId = activeUser?.Id
+    suspend fun restoreAccounts(
+        preferCurrentAccount: Boolean = true,
+        importedPixivUserId: Int? = null,
+        restore: suspend () -> Unit,
+    ) = write {
+        val preferredUserId = importedPixivUserId ?: activeUser?.userid.takeIf { preferCurrentAccount }
         restore()
-        readSelection(preferredId, preferUsableAccount = true)
+        readSelection(preferredUserId, preferUsableAccount = true)
         val result = state.value
         if (result is AccountState.Failed) throw result.error
     }
 
     private suspend fun readSelection(
-        preferredId: Int? = null,
+        preferredUserId: Int? = null,
         preferUsableAccount: Boolean = false,
     ) {
         val users = try {
@@ -153,7 +155,7 @@ internal open class AccountRepository(
             publish(AccountState.Failed(error))
             return
         }
-        val index = users.indexOfFirst { it.Id == preferredId }.takeIf { it >= 0 } ?: selectedIndex()
+        val index = users.indexOfFirst { it.userid == preferredUserId }.takeIf { it >= 0 } ?: selectedIndex()
         if (preferUsableAccount && users.getOrNull(index)?.hasCredentials != true) {
             select(users, users.indexOfFirst { it.hasCredentials })
         } else {

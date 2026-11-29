@@ -37,8 +37,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.core.paging.PagerSessionRegistry
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.ActivityPictureBinding
-import com.perol.asdpl.pixivez.services.PxEZApp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -87,7 +87,7 @@ class PictureActivity : RinkActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityPictureBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        if (PxEZApp.instance.pre.getBoolean("needactionbar", false)) {
+        if (appSettings.showPictureActionBar) {
             setSupportActionBar(binding.toolbar)
             supportActionBar!!.setDisplayHomeAsUpEnabled(true)
             supportActionBar!!.setDisplayShowTitleEnabled(false)
@@ -134,7 +134,7 @@ class PictureActivity : RinkActivity() {
     }
 
     override fun applyContentInsets(content: View) {
-        val needStatusBar = PxEZApp.instance.pre.getBoolean("needstatusbar", false)
+        val needStatusBar = appSettings.showPictureStatusBar
         val rootPaddingLeft = content.paddingLeft
         val rootPaddingTop = content.paddingTop
         val rootPaddingRight = content.paddingRight

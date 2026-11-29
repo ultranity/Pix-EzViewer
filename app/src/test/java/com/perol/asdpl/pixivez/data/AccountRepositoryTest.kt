@@ -126,6 +126,18 @@ class AccountRepositoryTest {
         assertEquals(listOf(1), accountChanges)
     }
 
+    @Test fun restoreSelectsImportedPixivAccountEvenIfLocalOrderDiffers() = runTest {
+        repo.insertUser(account(42))
+
+        repo.restoreAccounts(preferCurrentAccount = false, importedPixivUserId = 7) {
+            dao.insert(account(7))
+            selectedIndex = 0
+        }
+
+        assertEquals(7, activeUser().userid)
+        assertEquals(1, selectedIndex)
+    }
+
     private fun activeUser() = (repo.accountState.value as AccountState.Ready).user
 
     private fun account(id: Int, token: String = "token-$id") =

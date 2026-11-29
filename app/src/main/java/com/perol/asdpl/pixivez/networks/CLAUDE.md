@@ -1,6 +1,6 @@
 # networks/ 网络层
 
-API / OAuth 使用 OkHttp 4 + Retrofit 3。2.3.0 默认使用 ECH；没有 Cronet。
+API / OAuth 使用 OkHttp 4 + Retrofit 3。默认使用 ECH。
 
 ## API ECH
 
@@ -16,8 +16,6 @@ API / OAuth 使用 OkHttp 4 + Retrofit 3。2.3.0 默认使用 ECH；没有 Crone
 
 `NetworkMode.kt` 保留 `DnsMode`（direct/doh/system）及 `SniMode`（ech/replace/empty/plain）。ECH 为默认；旧模式需按当前网络实际验证。
 
-历史单一网络环境的手机排查记录（不是本次 2.3.0 验收）：源站 + pixiv.me 返回 421；源站 + 空 SNI 返回 403 HTML；真实明文 SNI 被重置。证书 SAN 同时覆盖多个主机不代表服务器允许 SNI/Host 不一致，403 也不代表内容加载成功。
-
 `ApiNetworkMigration.kt` 在 Application 初始化网络客户端前，仅一次迁移旧的内置 DIRECT + REPLACE/EMPTY 配置；显式自定义源站/SNI、SYSTEM/PLAIN 等配置保留。迁移标记写入后，用户仍可切回旧模式。设置保存后重启进程重建单例。
 
 `ReplaceSniSocketFactory` / `RubySSLSocketFactory` 在 OkHttp 已连接的 socket 上建立 TLS，不另开 TCP。旧模式禁用 TLS extensions，兼容会恢复 SNI 的旧 Android 适配器（Android 29+ 的 OkHttp 适配器不会覆盖 SNI，但此旧路径仍统一使用 HTTP/1.1）。ECH 保持 ALPN。
@@ -29,7 +27,7 @@ API / OAuth 使用 OkHttp 4 + Retrofit 3。2.3.0 默认使用 ECH；没有 Crone
 - `ImageDnsHosts.kt`：限定 pximg 域名，force-IP URL 失败时从原 Host 找回缓存键。其他主机交系统 DNS。
 - `Works.cachedForUrl` 路径仅读快照并启动后台刷新，不在 UI 线程等待 DNS。
 - `RestClient.kt`：API / OAuth 经 `applyApiNetwork()`；图片下载经 `imageProxySocket()`，不使用 ECH。`dnsProxy` 只影响图片。
-- `ServiceFactory.CFDNS` 与 API / WebView 共享严格验证 DoH。`bypass/` 是独立 WebView GET 拦截层，本次未重构网页登录。
+- `ServiceFactory.CFDNS` 与 API / WebView 共享严格验证 DoH。`bypass/` 是独立 WebView GET 拦截层，OAuth 登录使用独立 WebView。
 
 ## 验证
 

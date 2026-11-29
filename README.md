@@ -8,7 +8,7 @@
 [![Downloads](https://img.shields.io/github/downloads/ultranity/Pix-EzViewer/total?color=FFAA11)](https://github.com/ultranity/Pix-EzViewer/releases)
 
 基于Kotlin+jetpack
-维护的 [Pix-EzViewer](https://github.com/ultranity/Pix-EzViewer)，[点此查看更新记录及TODO](https://github.com/ultranity/Pix-EzViewer/blob/master/ReleaseNote.md)
+维护的 [Pix-EzViewer](https://github.com/ultranity/Pix-EzViewer)，[查看更新记录](ReleaseNote.md)
 ,目前建议优先通过本repo提交issue进行反馈
 
 ## 1.功能特性
@@ -19,8 +19,7 @@
 * 历史记录，下载记录
 * 一键收集模式（下载、收藏、关注三连）
 * 多用户切换
-* aria下载加速
-* 通过`SSLSocket` 实现绕过 SNI 审查（旁路阻断）直连 Pixiv
+* 支持 Pixiv API 直连，默认使用 ECH
 * 多种自定义文件命名方式（保存tags等信息）
 * 本地图片pid检测&批量重命名
 * 增强搜索, 图片搜索（sauceNAO）
@@ -33,6 +32,17 @@
 
 如果你觉得这个应用还不错，[点此](https://github.com/Ultranity/Pix-EzViewer#支持) 支持一下吧！
 
+## 从源码构建
+
+准备 JDK 21、Android SDK Platform 35 和 Build-Tools 35.0.0。将 `JAVA_HOME` 指向 JDK 21，并设置 `ANDROID_HOME` 或在 Android Studio 中配置 SDK。然后在仓库根目录运行：
+
+```sh
+git submodule update --init --recursive
+sh gradlew --console=plain :app:testGitDebugUnitTest :app:assembleGitDebug
+```
+
+生成的 APK 使用默认 debug 签名，位于 `app/build/outputs/apk/git/debug/`。下载功能由 Ketch 子模块提供。更多工程约定见 [AGENTS.md](AGENTS.md)。
+
 # 下载
 
 |                                     来源                                      |                            说明                            |
@@ -40,9 +50,7 @@
 |    [GitHub Release](https://github.com/ultranity/Pix-EzViewer/releases)     | 点这个，在 GitHub Release 页面下载完整 APK<br />适用于没有 Play / 分享给他人时 |
 | [F-droid](https://f-droid.org/packages/com.perol.asdpl.play.pixivez.libre/) |             F-droid 分发，注意与Github release包名不同             |
 
-Java 端通过修改 `OkHttp` 的 `SSLSocket` 实现绕过 SNI 审查（即旁路阻断）直连 Pixiv 的功能
-
-- 具体实现 [点此](https://github.com/Notsfsssf/Pix-EzViewer/tree/master/app/src/main/java/com/perol/asdpl/pixivez/networks) 浏览
+Pixiv API 直连基于 OkHttp 和 Conscrypt，具体配置和实现见[网络层说明](app/src/main/java/com/perol/asdpl/pixivez/networks/CLAUDE.md)。
 
 如果直连代码对你有所启发，在项目或者程序中注明 [Notsfsssf](https://github.com/Notsfsssf) 的 ID
 的话，[Notsfsssf](https://github.com/Notsfsssf) 会很高兴的ヽ✿゜▽゜)ノ

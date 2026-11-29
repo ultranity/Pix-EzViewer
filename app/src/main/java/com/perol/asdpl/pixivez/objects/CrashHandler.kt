@@ -27,7 +27,6 @@ package com.perol.asdpl.pixivez.objects
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Resources
-import android.os.Build
 import android.os.Looper
 import android.os.Process
 import android.util.Log
@@ -182,8 +181,6 @@ class CrashHandler : Thread.UncaughtExceptionHandler {
             }
             Looper.loop()
         }.start()
-        //收集设备信息
-        //collectCrashDeviceInfo(PxEZApp.instance)
         //保存错误报告文件
         saveCrashInfoToFile(ex)
         //发送错误报告到服务器
@@ -268,28 +265,5 @@ class CrashHandler : Thread.UncaughtExceptionHandler {
         } catch (e: Exception) {
             Log.e(TAG, "an error occured while writing report file...", e)
         }
-    }
-
-    /**
-     * 收集程序崩溃的设备信息
-     *
-     * @param ctx Context
-     */
-    fun collectCrashDeviceInfo(ctx: Context?): String {
-        return EasyFormatter.DEFAULT.format(Build())
-//        try {
-//            PackageManager pm = ctx.getPackageManager();
-//            PackageInfo pi = pm.getPackageInfo(ctx.getPackageName(),
-//                    PackageManager.GET_ACTIVITIES);
-//            if (pi != null) {
-//                mDeviceCrashInfo.put(VERSION_NAME,
-//                        pi.versionName == null ? "not set" : pi.versionName);
-//                mDeviceCrashInfo.put(VERSION_CODE, ""+pi.versionCode);
-//            }
-//        } catch (PackageManager.NameNotFoundException e) {
-//            Log.e(TAG, "Error while collect package info", e);
-//        }
-        //使用反射来收集设备信息.在Build类中包含各种设备信息,
-        //例如: 系统版本号,设备生产商 等帮助调试程序的有用信息
     }
 }

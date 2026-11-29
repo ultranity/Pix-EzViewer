@@ -56,6 +56,6 @@ webview JSON 的图源映射解析:`[uploadedimage:id]` → `images[id].urls`
 | UserBookmark | `/v1/user/bookmarks/novel`(restrict) |
 | Search | `/v1/search/novel`(word,sort,search_target,date) |
 
-## 2.3.0 正文兼容
+## 正文解析与状态
 
-`NovelWebResponse` 的 `images` / `illusts` 只将空数组转换为空映射；非空数组仍报错，`illusts` 的失效引用允许为 null。正文仅走 `/webview/v2/novel`，解析失败不再回退到会掩盖原始错误的 `/v1/novel/text`。`NovelViewModel.bodyLoading/bodyFailed` 驱动阅读页进度和重试状态，标题/简介加载成功不代表正文已加载。真实 reader 验收需检查 RecyclerView 有正文行。
+`NovelWebResponse` 的 `images` / `illusts` 只将空数组转换为空映射；非空数组仍报错，`illusts` 的失效引用允许为 null。`NovelViewModel.bodyLoading/bodyFailed` 驱动阅读页进度和重试状态。验收阅读页时检查 RecyclerView 是否渲染了正文行。

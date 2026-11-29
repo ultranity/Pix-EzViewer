@@ -38,24 +38,6 @@ jobs:
           packages: "platform-tools emulator platforms;android-35 build-tools;35.0.0 system-images;android-35;google_apis;x86_64"
           log-accepted-android-sdk-licenses: false
 
-      # app/build.gradle.kts requires keystore.properties even for debug
-      # configuration.  Runtime CI deliberately uses an ephemeral key and
-      # never receives the production release-signing secrets.
-      - name: Generate temporary test keystore
-        run: |
-          set -euo pipefail
-          keytool -genkeypair -v \
-            -keystore "$GITHUB_WORKSPACE/ci-runtime.keystore" \
-            -alias ci-runtime -keyalg RSA -keysize 2048 -validity 1 \
-            -storepass cicicici -keypass cicicici \
-            -dname "CN=PixEz Runtime CI, OU=CI, O=PixEz, L=NA, ST=NA, C=US"
-          {
-            echo "storeFile=$GITHUB_WORKSPACE/ci-runtime.keystore"
-            echo "storePassword=cicicici"
-            echo "keyAlias=ci-runtime"
-            echo "keyPassword=cicicici"
-          } > "$GITHUB_WORKSPACE/keystore.properties"
-
       - name: Grant execute permission for Gradle wrapper
         run: chmod +x ./gradlew
 

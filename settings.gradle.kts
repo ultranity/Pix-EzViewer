@@ -6,13 +6,20 @@ pluginManagement {
         maven("https://jitpack.io")
     }
 }
-/*dependencyResolutionManagement {
-    versionCatalogs {
-        create("libs") {
-            version("kotlin", "1.9.0")
-        }
+plugins {
+    id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
+}
+
+dependencyResolutionManagement {
+    repositoriesMode = RepositoriesMode.PREFER_SETTINGS
+    repositories {
+        google()
+        mavenCentral()
+        maven("https://jitpack.io")
+        maven("https://repo.repsy.io/mvn/chrynan/public")
     }
-}*/
+}
+
 rootProject.name = "Pix-EzViewer"
 include(":app")
 include(":ketch")

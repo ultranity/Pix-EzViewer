@@ -82,7 +82,7 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
 
-      # git flavor 的 release 由 flavor 级 "config" 签名(即上面注入的真实 keystore)。
+      # git flavor 的 release 由 flavor 级 "release" 配置签名(即上面注入的真实 keystore)。
       - name: Run regression tests
         run: ./gradlew :app:testGitDebugUnitTest --stacktrace
 

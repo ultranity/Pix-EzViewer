@@ -48,10 +48,17 @@ import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.core.UserListFragment
 import com.perol.asdpl.pixivez.data.model.UserDetail
 import com.perol.asdpl.pixivez.databinding.FragmentUserInfoBinding
-import com.perol.asdpl.pixivez.objects.EasyFormatter
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.objects.argument
 import com.perol.asdpl.pixivez.view.loadBGImage
+import kotlinx.serialization.json.Json
+
+private val userDetailJson = Json {
+    prettyPrint = true
+    encodeDefaults = true
+}
+
+internal fun formatUserDetail(userDetail: UserDetail): String = userDetailJson.encodeToString(userDetail)
 
 /**
  * A simple [Fragment] subclass.
@@ -124,7 +131,7 @@ class UserInfoFragment : LazyFragment() { // Required empty public constructor
                 }
             binding.cardViewUsercomment.setOnLongClickListener {
                 contentDescription = text
-                text = EasyFormatter.DEFAULT.format(userDetail)
+                text = formatUserDetail(userDetail)
                 it.postDelayed(5000) {
                     text = contentDescription
                 }

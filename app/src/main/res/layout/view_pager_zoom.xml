@@ -16,7 +16,7 @@
 
     <com.google.android.material.progressindicator.LinearProgressIndicator
         android:id="@+id/progressbar_origin"
-        style="@style/Widget.Material3Expressive.LinearProgressIndicator.Wavy"
+        style="@style/Widget.PixEz.ProgressIndicator.Linear.Wavy"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
@@ -27,19 +27,16 @@
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/button_origin"
-        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+        style="?attr/materialButtonTonalStyle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
         android:text="@string/origin"
         android:visibility="gone"
-        app:cornerRadius="8dp"
         app:layout_constraintBottom_toBottomOf="@+id/photoview_zoom"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintHorizontal_bias="0.9"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="1.0"
-        app:strokeColor="@color/white"
-        app:strokeWidth="1dp" />
+        app:layout_constraintVertical_bias="1.0" />
 </androidx.constraintlayout.widget.ConstraintLayout>

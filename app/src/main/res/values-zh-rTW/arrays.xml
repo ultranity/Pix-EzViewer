@@ -28,17 +28,17 @@
         <item>每日</item>
         <item>男性</item>
         <item>女性</item>
+        <item>AI 生成</item>
         <item>原創</item>
-        <item>AI</item>
         <item>新人</item>
-        <item>每周</item>
+        <item>每週</item>
         <item>每月</item>
-        <item>每日漫画</item>
-        <item>XVIII</item>
-        <item>XVIII_Male</item>
-        <item>XVIII_FeMale</item>
-        <item>XVIII_Week</item>
-        <item>XVIII_WeekG</item>
+        <item>每日漫畫</item>
+        <item>R-18 每日</item>
+        <item>R-18 男性</item>
+        <item>R-18 女性</item>
+        <item>R-18 每週</item>
+        <item>R-18G 每週</item>
     </string-array>
     <string-array name="dark_mode">
         <item>跟隨系統</item>

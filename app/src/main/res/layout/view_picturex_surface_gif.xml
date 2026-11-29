@@ -22,21 +22,21 @@
 
     <com.google.android.material.progressindicator.CircularProgressIndicator
         android:id="@+id/progressbar_gif"
-        style="@style/Widget.Material3Expressive.CircularProgressIndicator.Wavy"
+        style="@style/Widget.PixEz.ProgressIndicator.Circular.Wavy"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
         android:indeterminate="false"
         android:visibility="gone" />
 
-    <ImageView
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/imageview_play"
-        android:layout_width="40dp"
-        android:layout_height="40dp"
+        style="?attr/materialIconButtonFilledTonalStyle"
+        android:layout_width="?attr/minTouchTargetSize"
+        android:layout_height="?attr/minTouchTargetSize"
         android:layout_gravity="center"
-        android:layout_marginStart="2dp"
-        android:alpha="0.9"
-        android:src="@drawable/ic_action_play"
-        app:tint="@color/white" />
+        android:contentDescription="@string/play_ugoira"
+        app:icon="@drawable/ic_action_play"
+        app:iconGravity="textStart" />
 
 </FrameLayout>

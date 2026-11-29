@@ -76,7 +76,7 @@
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/fab_start"
-            style="@style/Widget.Material3Expressive.FloatingActionButton"
+            style="?attr/floatingActionButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="140dp"
@@ -87,7 +87,7 @@
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/fab_settings"
-            style="@style/Widget.Material3Expressive.FloatingActionButton"
+            style="?attr/floatingActionButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="80dp"
@@ -98,7 +98,7 @@
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/fab_folder"
-            style="@style/Widget.Material3Expressive.FloatingActionButton"
+            style="?attr/floatingActionButtonStyle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="20dp"

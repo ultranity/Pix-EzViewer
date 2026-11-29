@@ -35,7 +35,6 @@ import android.view.ViewGroup
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.AnimationUtils
 import android.view.animation.LayoutAnimationController
-import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.setPadding
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -121,12 +120,6 @@ class RecomFragment : PicListFragment() {
         headerBinding.imgBtnR.apply {
             setText(if (current.showNew) R.string.recommend else R.string.newwork)
             setIconResource(R.drawable.ic_menu_gallery)
-            setTextColor(
-                AppCompatResources.getColorStateList(
-                    requireContext(),
-                    com.google.android.material.R.color.mtrl_tabs_icon_color_selector_colored,
-                ),
-            )
         }
         headerBinding.imgBtnR.setOnClickListener {
             val source = viewModel.source as ListSource.Recommend

@@ -49,17 +49,17 @@
         <item>每日</item>
         <item>男性</item>
         <item>女性</item>
-        <item>AI生成</item>
+        <item>AI 生成</item>
         <item>原创</item>
         <item>新人</item>
         <item>每周</item>
         <item>每月</item>
         <item>每日漫画</item>
-        <item>XVIII</item>
-        <item>XVIII_Male</item>
-        <item>XVIII_FeMale</item>
-        <item>XVIII_Week</item>
-        <item>XVIII_WeekG</item>
+        <item>R-18 每日</item>
+        <item>R-18 男性</item>
+        <item>R-18 女性</item>
+        <item>R-18 每周</item>
+        <item>R-18G 每周</item>
     </string-array>
     <string-array name="language">
         <item>@string/language_system</item>

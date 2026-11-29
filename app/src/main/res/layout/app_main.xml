@@ -23,20 +23,23 @@
                 android:layout_height="wrap_content"
                 android:background="?attr/colorSurface"
                 android:fitsSystemWindows="true"
-                app:elevation="0dp"
-                    app:materialThemeOverlay="@*style/ThemeOverlay.Material3Expressive.AppBarWithSearch">
+                app:elevation="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:orientation="horizontal">
+                    android:baselineAligned="false"
+                    android:gravity="center_vertical"
+                    android:minHeight="?attr/actionBarSize"
+                    android:orientation="horizontal"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp">
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/open_drawer"
-                        style="@*style/Widget.Material3Expressive.Button.IconButton.Standard"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        style="?attr/materialIconButtonStyle"
+                        android:layout_width="?attr/minTouchTargetSize"
+                        android:layout_height="?attr/minTouchTargetSize"
                         android:contentDescription="@string/menu"
                         app:icon="@drawable/ic_drawer_menu"
                         app:iconGravity="textStart" />
@@ -57,8 +60,8 @@
 
                     <ImageButton
                         android:id="@+id/account_avatar"
-                        android:layout_width="@*dimen/mtrl_min_touch_target_size"
-                        android:layout_height="@*dimen/mtrl_min_touch_target_size"
+                        android:layout_width="?attr/minTouchTargetSize"
+                        android:layout_height="?attr/minTouchTargetSize"
                         android:background="?attr/selectableItemBackgroundBorderless"
                         android:contentDescription="@string/main_profile"
                         android:padding="8dp"
@@ -76,7 +79,6 @@
 
                 <com.google.android.material.navigationrail.NavigationRailView
                     android:id="@+id/nav_rail"
-                    style="@*style/Widget.Material3Expressive.NavigationRailView"
                     android:layout_width="wrap_content"
                     android:layout_height="match_parent"
                     android:saveEnabled="false"
@@ -107,7 +109,6 @@
 
         <com.google.android.material.bottomnavigation.BottomNavigationView
             android:id="@+id/bottom_navigation"
-            style="@*style/Widget.Material3Expressive.BottomNavigationView"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"

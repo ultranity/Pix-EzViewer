@@ -360,4 +360,5 @@
     <string name="work_action_dialog">操作選單</string>
     <string name="work_quick_action_description">快捷動作：%1$s</string>
     <string name="work_detail">詳情</string>
+    <string name="play_ugoira">播放動圖</string>
 </resources>

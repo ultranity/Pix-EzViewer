@@ -362,4 +362,5 @@
     <string name="work_action_dialog">Action dialog</string>
     <string name="work_quick_action_description">Quick action: %1$s</string>
     <string name="work_detail">Details</string>
+    <string name="play_ugoira">Play animation</string>
 </resources>

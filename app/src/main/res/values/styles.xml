@@ -35,6 +35,20 @@
         <item name="android:textColorSecondary">?attr/colorOnPrimaryContainer</item>
     </style>
 
+    <!-- Apply the wave geometry on top of the theme's Expressive indicator defaults. -->
+    <style name="Widget.PixEz.ProgressIndicator.Linear.Wavy" parent="">
+        <item name="waveAmplitude">3dp</item>
+        <item name="wavelength">40dp</item>
+        <item name="wavelengthIndeterminate">20dp</item>
+    </style>
+
+    <style name="Widget.PixEz.ProgressIndicator.Circular.Wavy" parent="">
+        <item name="indicatorSize">48dp</item>
+        <item name="indicatorInset">0dp</item>
+        <item name="waveAmplitude">1.6dp</item>
+        <item name="wavelength">15dp</item>
+    </style>
+
     <style name="ShapeAppearanceOverlay.PixEz.Circle" parent="ShapeAppearance.Material3.Corner.Full" />
 
     <style name="ThemeOverlay.PixEz.Preferences" parent="PreferenceThemeOverlay">

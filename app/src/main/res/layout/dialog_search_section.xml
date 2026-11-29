@@ -22,6 +22,7 @@
             android:textAppearance="?attr/textAppearanceBodyLarge" />
 
         <com.google.android.material.tabs.TabLayout
+            style="@style/Widget.Material3.TabLayout.Secondary"
             android:id="@+id/tablayout_search_target"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -59,6 +60,7 @@
             android:textAppearance="?attr/textAppearanceBodyLarge" />
 
         <com.google.android.material.tabs.TabLayout
+            style="@style/Widget.Material3.TabLayout.Secondary"
             android:id="@+id/tablayout_sort"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

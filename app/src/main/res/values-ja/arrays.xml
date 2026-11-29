@@ -25,20 +25,20 @@
         <item>原画質 (もっと低速)</item>
     </string-array>
     <string-array name="mode_list">
-        <item>一日以内</item>
-        <item>男性向け</item>
-        <item>女性向け</item>
-        <item>AI</item>
+        <item>デイリー</item>
+        <item>男子に人気</item>
+        <item>女子に人気</item>
+        <item>AI生成</item>
         <item>オリジナル</item>
-        <item>新人</item>
-        <item>一週間以内</item>
-        <item>一か月以内</item>
-        <item>day_manga</item>
-        <item>XVIII</item>
-        <item>XVIII_Male</item>
-        <item>XVIII_FeMale</item>
-        <item>XVIII_Week</item>
-        <item>XVIII_WeekG</item>
+        <item>ルーキー</item>
+        <item>ウィークリー</item>
+        <item>マンスリー</item>
+        <item>デイリー漫画</item>
+        <item>R-18 デイリー</item>
+        <item>R-18 男子に人気</item>
+        <item>R-18 女子に人気</item>
+        <item>R-18 ウィークリー</item>
+        <item>R-18G ウィークリー</item>
     </string-array>
     <string-array name="dark_mode">
         <item>システムに従う</item>

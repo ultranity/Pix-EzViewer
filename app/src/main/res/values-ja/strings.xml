@@ -360,4 +360,5 @@
     <string name="work_action_dialog">操作ダイアログ</string>
     <string name="work_quick_action_description">クイック操作：%1$s</string>
     <string name="work_detail">詳細</string>
+    <string name="play_ugoira">うごイラを再生</string>
 </resources>

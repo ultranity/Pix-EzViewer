@@ -52,7 +52,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/selection_close"
-                    style="@style/Widget.Material3.FloatingToolbar.IconButton"
+                    style="?attr/materialIconButtonStyle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:contentDescription="@string/exit_work_selection"
@@ -74,7 +74,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/selection_download"
-                        style="@style/Widget.Material3.FloatingToolbar.IconButton"
+                        style="?attr/materialIconButtonStyle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:contentDescription="@string/download"
@@ -83,7 +83,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/selection_bookmark"
-                        style="@style/Widget.Material3.FloatingToolbar.IconButton"
+                        style="?attr/materialIconButtonStyle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:contentDescription="@string/bookmark"
@@ -92,7 +92,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/selection_all"
-                        style="@style/Widget.Material3.FloatingToolbar.IconButton"
+                        style="?attr/materialIconButtonStyle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:contentDescription="@string/select_all_works"
@@ -101,7 +101,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/selection_invert"
-                        style="@style/Widget.Material3.FloatingToolbar.IconButton"
+                        style="?attr/materialIconButtonStyle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:contentDescription="@string/select_reverse"

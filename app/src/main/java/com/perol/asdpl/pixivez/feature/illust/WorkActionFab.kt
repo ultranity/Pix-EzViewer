@@ -248,12 +248,7 @@ internal class WorkActionFabMenu(
     }
 }
 
-internal fun Context.springForce(motionToken: Int): SpringForce =
-    MotionUtils.resolveThemeSpringForce(
-        this,
-        motionToken,
-        MaterialR.style.Motion_Material3_Spring_Expressive_Fast_Spatial,
-    )
+internal fun Context.springForce(motionToken: Int): SpringForce = MotionUtils.resolveThemeSpringForce(this, motionToken, 0)
 
 internal fun Context.workActionAnimationsEnabled(): Boolean =
     appSettings.animation &&

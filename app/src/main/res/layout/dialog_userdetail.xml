@@ -41,7 +41,7 @@
         android:layout_width="80dp"
         android:layout_height="wrap_content"
         tools:text="363"
-        android:textSize="20sp"
+        android:textAppearance="?attr/textAppearanceTitleLarge"
         android:textColor="?attr/colorPrimary"/>
     <TextView
         android:layout_width="wrap_content"
@@ -53,7 +53,7 @@
         android:layout_width="80dp"
         android:layout_height="wrap_content"
         tools:text="363"
-        android:textSize="20sp"
+        android:textAppearance="?attr/textAppearanceTitleLarge"
         android:textColor="?attr/colorPrimary"/>
 </LinearLayout>
 
@@ -72,7 +72,7 @@
         android:layout_height="wrap_content"
         android:text="363"
         android:textColor="?attr/colorPrimary"
-        android:textSize="20sp" />
+        android:textAppearance="?attr/textAppearanceTitleLarge" />
 </LinearLayout>
     </LinearLayout>
 

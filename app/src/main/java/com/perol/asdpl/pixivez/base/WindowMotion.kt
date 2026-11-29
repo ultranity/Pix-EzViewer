@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.app.Activity
 import android.os.Build
 import android.provider.Settings
+import android.util.TypedValue
 import android.view.View
 import android.view.animation.Interpolator
 import com.google.android.material.motion.MotionUtils
@@ -38,19 +39,12 @@ internal fun Activity.configureWindowMotion() {
         return
     }
 
-    val effects =
-        MotionUtils.resolveThemeSpringForce(
-            this,
-            MaterialR.attr.motionSpringDefaultEffects,
-            MaterialR.style.Motion_Material3_Spring_Expressive_Default_Effects,
-        )
-    val duration =
-        MotionUtils
-            .resolveThemeDuration(
-                this,
-                MaterialR.attr.motionDurationMedium1,
-                resources.getInteger(MaterialR.integer.m3_sys_motion_duration_medium1),
-            ).toLong()
+    val effects = MotionUtils.resolveThemeSpringForce(this, MaterialR.attr.motionSpringDefaultEffects, 0)
+    val durationToken = TypedValue()
+    check(theme.resolveAttribute(MaterialR.attr.motionDurationMedium1, durationToken, true)) {
+        "App theme must define motionDurationMedium1"
+    }
+    val duration = durationToken.data.toLong()
     val progress = springProgress(sqrt(effects.stiffness.toDouble()) * duration / 1000)
     val interpolator = Interpolator { progress(it) }
 

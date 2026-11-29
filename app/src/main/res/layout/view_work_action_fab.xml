@@ -7,7 +7,7 @@
     android:contentDescription="@string/bookmark"
     android:layout_gravity="bottom|end"
     android:layout_margin="@dimen/fab_margin"
-    style="@style/Widget.Material3Expressive.FloatingActionButton"
+    style="?attr/floatingActionButtonStyle"
     android:visibility="gone"
     app:fabSize="normal"
     app:tint="@null" />

@@ -25,20 +25,20 @@
         <item>original (large)</item>
     </string-array>
     <string-array name="mode_list">
-        <item>day</item>
-        <item>day_male</item>
-        <item>day_female</item>
-        <item>AI_generated</item>
-        <item>week_original</item>
-        <item>week_rookie</item>
-        <item>week</item>
-        <item>month</item>
-        <item>day_manga</item>
-        <item>XVIII</item>
-        <item>XVIII_Male</item>
-        <item>XVIII_FeMale</item>
-        <item>XVIII_Week</item>
-        <item>XVIII_WeekG</item>
+        <item>Daily</item>
+        <item>Male</item>
+        <item>Female</item>
+        <item>AI-generated</item>
+        <item>Original</item>
+        <item>Rookie</item>
+        <item>Weekly</item>
+        <item>Monthly</item>
+        <item>Daily manga</item>
+        <item>R-18 Daily</item>
+        <item>R-18 Male</item>
+        <item>R-18 Female</item>
+        <item>R-18 Weekly</item>
+        <item>R-18G Weekly</item>
     </string-array>
     <string-array name="dark_mode">
         <item>System setting</item>

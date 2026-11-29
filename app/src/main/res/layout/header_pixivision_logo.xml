@@ -7,7 +7,7 @@
     android:layout_margin="0dp"
     android:layout_gravity="center"
     android:padding="0dp"
-    app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+    app:cardBackgroundColor="@color/pixivision_logo_surface"
     app:shapeAppearance="?attr/shapeAppearanceCornerMedium">
 
     <ImageView
@@ -30,6 +30,6 @@
         android:layout_marginBottom="15dp"
         android:text="@string/pixivision_desc2"
         android:textAlignment="center"
-        android:textColor="?attr/colorOnSurface"
+        android:textColor="@color/pixivision_logo_text"
         android:textAppearance="?attr/textAppearanceTitleMedium" />
 </com.google.android.material.card.MaterialCardView>

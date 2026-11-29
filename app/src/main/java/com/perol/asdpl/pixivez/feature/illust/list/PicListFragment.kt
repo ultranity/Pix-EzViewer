@@ -33,11 +33,9 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
-import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.addCallback
-import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
@@ -231,13 +229,7 @@ open class PicListFragment : Fragment() {
                 slideIn = animateGridEntries,
                 singleAuthor = viewModel.source is ListSource.UserWorks,
             )
-        val header =
-            SingleViewAdapter(
-                LinearLayout(requireContext()).apply {
-                    orientation = LinearLayout.VERTICAL
-                    addView(headerBinding.root)
-                },
-            )
+        val header = SingleViewAdapter(headerBinding.root)
         val footer = PagerFooterAdapter { viewModel.loadMore(manual = true) }
         grid.adapter = ConcatAdapter(header, gridAdapter, footer)
         selection =
@@ -421,12 +413,6 @@ open class PicListFragment : Fragment() {
         headerBinding.imgBtnR.apply {
             setText(R.string.choose_date)
             setIconResource(R.drawable.ic_calendar)
-            setTextColor(
-                AppCompatResources.getColorStateList(
-                    requireContext(),
-                    com.google.android.material.R.color.mtrl_tabs_icon_color_selector_colored,
-                ),
-            )
             setOnClickListener {
                 val dateNow = calendar.getDateStr()
                 val ymd = calendar.ymd
@@ -471,7 +457,7 @@ open class PicListFragment : Fragment() {
     }
 
     protected fun prependWorkHeader(view: View) {
-        (headerBinding.root.parent as LinearLayout).addView(view, 0)
+        headerBinding.root.addView(view, 0)
     }
 
     private fun transitionOptions(view: View?) =

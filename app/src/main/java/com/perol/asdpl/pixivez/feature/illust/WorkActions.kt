@@ -50,7 +50,7 @@ internal object WorkActions {
         host: View,
         work: Illust,
         anchor: View? = null,
-        enqueue: suspend () -> SkippedDownload? = { Works.imageDownloadAll(work) },
+        enqueue: suspend () -> SkippedDownload? = { Works.downloadWork(work) },
     ) {
         val bookmark = appSettings.downloadAlsoBookmarks
         val follow = appSettings.bookmarkAlsoFollows

@@ -35,7 +35,6 @@ vectordrawable = "1.2.0"
 viewpager2 = "1.1.0"
 webkit = "1.14.0"
 workRuntimeKtx = "2.10.2"
-zip4j = "2.11.5"
 junit-junit = "4.13.2"
 robolectric = "4.18"
 androidx-test-ext-junit = "1.2.1"
@@ -92,7 +91,6 @@ room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 subsampling-scale-image-view-androidx = { group = "com.davemorrissey.labs", name = "subsampling-scale-image-view-androidx", version.ref = "subsamplingScaleImageViewAndroidx" }
-zip4j = { group = "net.lingala.zip4j", name = "zip4j", version.ref = "zip4j" }
 junit = { group = "junit", name = "junit", version.ref = "junit-junit" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidx-test-ext-junit" }

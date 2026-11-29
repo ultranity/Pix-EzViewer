@@ -81,7 +81,7 @@ internal class WorkActionUndo(
         }
     }
 
-    fun download(works: List<Illust>) = enqueue(works.map { work -> work to suspend { Works.imageDownloadAll(work, false) } })
+    fun download(works: List<Illust>) = enqueue(works.map { work -> work to suspend { Works.downloadWork(work, false) } })
 
     /** "Download anyway" for works history left out; it runs like any list download, bookmarking and undo included. */
     private fun downloadAnyway(skipped: List<SkippedDownload>) =
@@ -202,14 +202,14 @@ internal class WorkActionUndo(
         ): Boolean {
             var queued = false
             reportFailure {
-                val ketch = PxEZApp.instance.ketch
+                val app = PxEZApp.instance
                 val tag = work.id.toString()
-                val before = ketch.getDownloadModelByTag(tag).associateBy { it.id }
+                val before = app.downloadsByTag(tag).associateBy { it.id }
                 try {
                     request()?.let(skipped::add)
                 } finally {
                     val added =
-                        ketch.getDownloadModelByTag(tag).filter { task ->
+                        app.downloadsByTag(tag).filter { task ->
                             val previous = before[task.id]
                             wasQueuedByAction(previous?.status, previous?.lastModified, task.status, task.lastModified)
                         }
@@ -254,10 +254,10 @@ internal class WorkActionUndo(
 
         suspend fun undo() {
             if (!hasActiveAccount()) return
-            val ketch = PxEZApp.instance.ketch
+            val app = PxEZApp.instance
             for (task in downloads.flatten()) {
                 reportFailure {
-                    val current = ketch.getDownloadModelById(task.id)
+                    val current = app.downloadById(task.id)
                     if (current?.timeQueued == task.timeQueued && current.status.canCancelForUndo()) {
                         PxEZApp.instance.clearDownload(current)
                     }

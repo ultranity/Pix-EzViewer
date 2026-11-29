@@ -1,7 +1,6 @@
 package com.perol.asdpl.pixivez.feature.download
 
 import com.ketch.DownloadModel
-import com.ketch.Ketch
 import com.ketch.Status
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.storage.Storage
@@ -131,11 +130,11 @@ internal object WorkDownloadStates {
     }
 
     fun observe(
-        ketch: Ketch,
+        queue: Flow<List<DownloadModel>>,
         scope: CoroutineScope,
     ) {
         scope.launch {
-            combine(ketch.observeDownloads(), saves) { downloads, saveState ->
+            combine(queue, saves) { downloads, saveState ->
                 val tasks =
                     downloads.mapNotNull { download ->
                         val hasStagedFile =

@@ -28,251 +28,220 @@ package com.perol.asdpl.pixivez.ui.common.view
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.PixelFormat
+import android.graphics.PorterDuff
 import android.graphics.RectF
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import com.perol.asdpl.pixivez.data.model.FramesBean
+import timber.log.Timber
 import java.io.File
-import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
-import kotlin.math.max
+import java.io.IOException
+import java.util.zip.ZipFile
 
 // Pixiv动图的帧动画解决方案，如果需要拿去用把Copyright带上或者提一下我的id吧，研究了挺久的
-open class AnimationView :
-    SurfaceView,
-    SurfaceHolder.Callback,
-    Runnable {
-    private val drawPool: MutableList<String> = ArrayList()
-    private val handlerThread = HandlerThread("UgoiraView")
-    private var needToDraw = false
-    private var isSurfaceCreated = false
 
-    private var painterHandler: Handler? = null
-    var delayTime: Long = 50
-    private var loadingZIP = false
+/**
+ * Plays ugoira frames from a ZIP on a surface, each for its own delay, scaled to fit. Frames stay compressed in memory
+ * and are decoded one at a time, downsampled to the view size. A new ZIP of the same frames can continue at the frame
+ * shown now, so a better version replaces a smaller one without a jump.
+ */
+class AnimationView
+    @JvmOverloads
+    constructor(
+        context: Context,
+        attrs: AttributeSet? = null,
+    ) : SurfaceView(context, attrs),
+        SurfaceHolder.Callback {
+        private class Frame(
+            val bytes: ByteArray,
+            val delay: Long,
+        )
 
-    constructor(context: Context?) : super(context) {
-        init()
-    }
+        private class Source(
+            val zip: File,
+            val frames: List<FramesBean>,
+        )
 
-    constructor(context: Context?, attrs: AttributeSet?) : super(context, attrs) {
-        init()
-    }
+        /** One run of the frame loop on its own thread; a new run replaces it rather than sharing its bitmap. */
+        private inner class Loop(
+            private val source: Source,
+            private var index: Int,
+        ) : Runnable {
+            private val thread = HandlerThread("UgoiraView").apply { start() }
+            private val handler = Handler(thread.looper)
+            private var frames: List<Frame>? = null
+            private var bitmap: Bitmap? = null
+            private var sampleSize = 0
 
-    protected fun init() {
-        holder?.addCallback(this)
-        holder?.setFormat(PixelFormat.TRANSLUCENT)
-        handlerThread.start()
-    }
+            @Volatile
+            private var running = true
 
-    fun pausePlay() {
-        needToDraw = false
-        painterHandler?.removeCallbacks(this)
-        painterHandler = null
-    }
+            /** The frame shown last, for a later loop to continue from. */
+            @Volatile
+            var position = index
+                private set
 
-    fun startPlay() {
-        if (drawPool.isEmpty()) return
-        needToDraw = true
-        painterHandler = Handler(handlerThread.looper)
-        painterHandler?.post(this)
-    }
-
-    fun startAnimation(pathListRGB: List<String>) {
-        drawPool.clear()
-        loadingZIP = false
-        drawPool.addAll(pathListRGB)
-        painterHandler = Handler(handlerThread.looper)
-        painterHandler?.post(this)
-    }
-
-    fun startAnimation(pathZipRGB: String) {
-        drawPool.clear()
-        loadingZIP = true
-        drawPool.add(pathZipRGB)
-        painterHandler = Handler(handlerThread.looper)
-        painterHandler?.post(this)
-    }
-
-    lateinit var onStart: () -> Unit
-    lateinit var onEnd: () -> Unit
-
-    fun onStartListener(listener: () -> Unit) {
-        this.onStart = listener
-    }
-
-    fun onEndListener(listener: () -> Unit) {
-        this.onEnd = listener
-    }
-
-    override fun surfaceCreated(holder: SurfaceHolder) {
-        isSurfaceCreated = true
-        needToDraw = true
-    }
-
-    override fun surfaceChanged(
-        holder: SurfaceHolder,
-        format: Int,
-        width: Int,
-        height: Int,
-    ) {
-    }
-
-    override fun surfaceDestroyed(holder: SurfaceHolder) {
-        needToDraw = false
-    }
-
-    fun setPreviewImage(bitmap: Bitmap) {
-        val canvas = holder.lockCanvas()
-        if (canvas != null) {
-            bitmap.let {
-                // canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-                val react =
-                    RectF(
-                        this@AnimationView.left.toFloat(),
-                        this@AnimationView.top.toFloat(),
-                        this@AnimationView.width.toFloat(),
-                        this@AnimationView.height.toFloat(),
-                    )
-                canvas.drawBitmap(it, null, react, null)
+            fun start() {
+                handler.post(this)
             }
-            holder.unlockCanvasAndPost(canvas)
-        }
-    }
 
-    override fun run() {
-        post { onStart() }
+            fun stop() {
+                running = false
+                handler.removeCallbacksAndMessages(null)
+                thread.quitSafely()
+            }
 
-        val iter = loadBitSequence().iterator()
-        while (true) {
-            if (needToDraw) {
+            override fun run() {
+                if (!running) return
+                val frames = frames ?: load()?.also { frames = it } ?: return stop()
+                val started = SystemClock.uptimeMillis()
+                index %= frames.size
+                draw(frames[index])
+                position = index
+                val delay = frames[index].delay.coerceAtLeast(MIN_DELAY)
+                index++
+                handler.postAtTime(this, started + delay)
+            }
+
+            private fun load(): List<Frame>? =
                 try {
-                    val preTime = System.currentTimeMillis()
-                    draw(iter)
-                    val duration = System.currentTimeMillis() - preTime
-                    Thread.sleep(
-                        max(
-                            0,
-                            delayTime - duration,
-                        ),
-                    )
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                    break
+                    ZipFile(source.zip)
+                        .use { zip ->
+                            source.frames.map { frame ->
+                                val entry = zip.getEntry(frame.file) ?: throw IOException("Missing ugoira frame ${frame.file}")
+                                Frame(zip.getInputStream(entry).use { it.readBytes() }, frame.delay.toLong())
+                            }
+                        }.takeIf { it.isNotEmpty() }
+                } catch (e: IOException) {
+                    Timber.tag("Ugoira").w(e, "Cannot read %s", source.zip.name)
+                    null
                 }
-            } else {
-                break
-            }
-        }
 
-        post {
-            onEnd()
-        }
-    }
-
-    var targetBitmap: Bitmap? = null
-
-    fun loadZipAsSeq(
-        zipFile: File,
-        cyclic: Boolean = false,
-    ): Sequence<Bitmap> {
-        val zipInputStream = ZipInputStream(zipFile.inputStream())
-        val entries = mutableListOf<ByteArray>()
-        var entry: ZipEntry?
-        var bitmap: Bitmap? = null
-        return sequence {
-            while (zipInputStream.nextEntry.also { entry = it } != null) {
-                if (!entry!!.isDirectory) {
-                    entries.add(zipInputStream.readBytes())
-                }
-                zipInputStream.closeEntry()
-            }
-            zipInputStream.close()
-            while (true) {
-                entries.forEach {
-                    bitmap =
-                        BitmapFactory.decodeByteArray(
-                            it,
-                            0,
-                            it.size,
-                            BitmapFactory.Options().apply {
-                                inMutable = true
-                                inBitmap = bitmap
-                            },
-                        )
-                    yield(bitmap!!)
-                }
-                if (!cyclic) break
-            }
-        }
-    }
-
-    private fun loadBitSequence(): Sequence<Bitmap?> {
-        if (loadingZIP) {
-            return loadZipAsSeq(File(drawPool[0]), true)
-        }
-        return sequence {
-            while (true) {
-                for (path in drawPool) {
-                    yield(
-                        BitmapFactory.decodeFile(
-                            path,
-                            BitmapFactory.Options().apply {
-                                inMutable = true
-                                inBitmap = targetBitmap
-                            },
-                        ),
-                    )
-                }
-            }
-        }
-    }
-
-    private fun draw(bitmapIter: Iterator<Bitmap?>) {
-        val canvas = holder.lockCanvas()
-        if (canvas != null) {
-            targetBitmap = bitmapIter.next()
-            targetBitmap?.let {
-                // canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-                val react =
-                    RectF(
-                        this@AnimationView.left.toFloat(),
-                        this@AnimationView.top.toFloat(),
-                        this@AnimationView.width.toFloat(),
-                        this@AnimationView.height.toFloat(),
-                    )
-                canvas.drawBitmap(it, null, react, null)
-            }
-            holder.unlockCanvasAndPost(canvas)
-        }
-    }
-
-    private fun draw(path: String) {
-        val canvas = holder.lockCanvas()
-        if (canvas != null) {
-            targetBitmap =
-                BitmapFactory.decodeFile(
-                    path,
+            private fun draw(frame: Frame) {
+                if (!surfaceReady) return
+                if (sampleSize == 0) sampleSize = sampleSize(frame.bytes)
+                val options =
                     BitmapFactory.Options().apply {
                         inMutable = true
-                        inBitmap = targetBitmap
-                    },
-                )
-            targetBitmap?.let {
-                // canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-                val react =
-                    RectF(
-                        this@AnimationView.left.toFloat(),
-                        this@AnimationView.top.toFloat(),
-                        this@AnimationView.width.toFloat(),
-                        this@AnimationView.height.toFloat(),
+                        inSampleSize = sampleSize
+                        inBitmap = bitmap
+                    }
+                val decoded =
+                    try {
+                        BitmapFactory.decodeByteArray(frame.bytes, 0, frame.bytes.size, options)
+                    } catch (_: IllegalArgumentException) {
+                        // The previous bitmap cannot hold this frame.
+                        options.inBitmap = null
+                        BitmapFactory.decodeByteArray(frame.bytes, 0, frame.bytes.size, options)
+                    } ?: return
+                bitmap = decoded
+                val canvas = holder.lockCanvas() ?: return
+                try {
+                    canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+                    val fit = Matrix()
+                    fit.setRectToRect(
+                        RectF(0f, 0f, decoded.width.toFloat(), decoded.height.toFloat()),
+                        RectF(0f, 0f, canvas.width.toFloat(), canvas.height.toFloat()),
+                        Matrix.ScaleToFit.CENTER,
                     )
-                canvas.drawBitmap(it, null, react, null)
+                    canvas.drawBitmap(decoded, fit, null)
+                } finally {
+                    holder.unlockCanvasAndPost(canvas)
+                }
             }
-            holder.unlockCanvasAndPost(canvas)
+
+            /** The largest power of two that keeps the frame at least as large as the view. */
+            private fun sampleSize(bytes: ByteArray): Int {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                var size = 1
+                if (width <= 0 || height <= 0) return size
+                while (bounds.outWidth / (size * 2) >= width && bounds.outHeight / (size * 2) >= height) size *= 2
+                return size
+            }
+        }
+
+        private var source: Source? = null
+        private var loop: Loop? = null
+        private var position = 0
+        private var playing = false
+
+        @Volatile
+        private var surfaceReady = false
+
+        init {
+            holder.addCallback(this)
+            holder.setFormat(PixelFormat.TRANSLUCENT)
+        }
+
+        /** Plays [frames] of [zip]; with [continueFrame], from the frame shown now instead of the first. */
+        fun play(
+            zip: File,
+            frames: List<FramesBean>,
+            continueFrame: Boolean = false,
+        ) {
+            stopLoop()
+            if (!continueFrame) position = 0
+            source = Source(zip, frames)
+            playing = true
+            startLoop()
+        }
+
+        fun startPlay() {
+            if (source == null) return
+            playing = true
+            if (loop == null) startLoop()
+        }
+
+        fun pausePlay() {
+            playing = false
+            stopLoop()
+        }
+
+        private fun startLoop() {
+            val current = source ?: return
+            if (!playing || !surfaceReady) return
+            loop = Loop(current, position).also { it.start() }
+        }
+
+        private fun stopLoop() {
+            val current = loop ?: return
+            position = current.position
+            current.stop()
+            loop = null
+        }
+
+        override fun surfaceCreated(holder: SurfaceHolder) {
+            surfaceReady = true
+            if (loop == null) startLoop()
+        }
+
+        override fun surfaceChanged(
+            holder: SurfaceHolder,
+            format: Int,
+            width: Int,
+            height: Int,
+        ) = Unit
+
+        override fun surfaceDestroyed(holder: SurfaceHolder) {
+            surfaceReady = false
+            stopLoop()
+        }
+
+        override fun onDetachedFromWindow() {
+            stopLoop()
+            super.onDetachedFromWindow()
+        }
+
+        private companion object {
+            /** A zero delay would redraw without a pause. */
+            const val MIN_DELAY = 10L
         }
     }
-}

@@ -41,14 +41,18 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade
+import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.perol.asdpl.pixivez.R
+import com.perol.asdpl.pixivez.base.systemAnimationsEnabled
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.ViewPicturexItemBinding
 import com.perol.asdpl.pixivez.databinding.ViewPicturexSurfaceGifBinding
+import com.perol.asdpl.pixivez.feature.download.UgoiraFetch
 import com.perol.asdpl.pixivez.feature.download.Works
+import com.perol.asdpl.pixivez.feature.download.ugoiraDownloadResolution
+import com.perol.asdpl.pixivez.feature.download.ugoiraPlaybackResolution
 import com.perol.asdpl.pixivez.feature.illust.list.workThumbnail
-import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
 import com.perol.asdpl.pixivez.ui.common.screenHeightPx
 
@@ -74,7 +78,8 @@ internal class PicturePageAdapter(
         class Animation(
             val binding: ViewPicturexSurfaceGifBinding,
         ) : Holder(binding.root) {
-            var ready = false
+            /** The ZIP the view plays. */
+            var playing: UgoiraFetch.Ready? = null
         }
     }
 
@@ -91,7 +96,7 @@ internal class PicturePageAdapter(
     }
 
     private val quality = appSettings.imageQuality
-    private val isAnimation = data.type == "ugoira"
+    private val isAnimation = data.isUgoira
     private val imageThumbnail =
         data.meta.first().let {
             if (mContext.intent.getBooleanExtra(PictureActivity.ARG_THUMB_HINT, false) ||
@@ -104,6 +109,7 @@ internal class PicturePageAdapter(
         }
     private val thumbWidth = mContext.intent.getIntExtra(PictureActivity.ARG_THUMB_WIDTH, 0)
     private var animationHolder: Holder.Animation? = null
+    private var animationState: UgoiraView = UgoiraView.Idle
     private var firstPageSize: DetailFirstScreen? = null
 
     fun sizeFirstPage(
@@ -149,9 +155,8 @@ internal class PicturePageAdapter(
     override fun onViewAttachedToWindow(holder: Holder) {
         if (holder is Holder.Animation) {
             animationHolder = holder
-            val wasReady = holder.ready
-            renderAnimationState(pictureXViewModel.ugoiraLoadState.value)
-            if (wasReady) holder.binding.imageviewGif.startPlay()
+            renderAnimationState(animationState)
+            holder.binding.imageviewGif.startPlay()
         }
     }
 
@@ -172,50 +177,54 @@ internal class PicturePageAdapter(
     }
 
     fun resumeAnimation() {
-        animationHolder
-            ?.takeIf { it.ready }
-            ?.binding
-            ?.imageviewGif
-            ?.startPlay()
+        animationHolder?.binding?.imageviewGif?.startPlay()
     }
 
     fun pauseAnimation() {
         animationHolder?.binding?.imageviewGif?.pausePlay()
     }
 
-    fun setProgress(progress: Int) {
-        animationHolder?.binding?.progressbarGif?.setProgressCompat(progress, true)
-    }
-
-    fun renderAnimationState(state: UgoiraLoadState) {
+    fun renderAnimationState(state: UgoiraView) {
+        animationState = state
         val holder = animationHolder ?: return
         with(holder.binding) {
-            progressbarGif.isVisible = state == UgoiraLoadState.Loading
-            imageviewPlay.isVisible = state == UgoiraLoadState.Idle || state == UgoiraLoadState.Failed
-            preview.isVisible = state != UgoiraLoadState.Ready
-            if (state == UgoiraLoadState.Ready && !holder.ready) {
-                holder.ready = true
-                imageviewGif.onStartListener { }
-                imageviewGif.onEndListener { }
-                imageviewGif.delayTime = pictureXViewModel.duration.toLong()
-                imageviewGif.startAnimation(pictureXViewModel.fileCachedZIP.path)
+            progressbarGif.render((state as? UgoiraView.Loading)?.progress, visible = state is UgoiraView.Loading)
+            val upgrade = (state as? UgoiraView.Playing)?.upgrade
+            progressbarUpgrade.render(upgrade?.progress, visible = upgrade != null)
+            imageviewPlay.isVisible = state == UgoiraView.Idle || state == UgoiraView.Failed
+            preview.isVisible = state !is UgoiraView.Playing
+            if (state is UgoiraView.Playing && holder.playing != state.ready) {
+                val previous = holder.playing
+                holder.playing = state.ready
+                // Sources of one work share the frame list, so a better version continues at the same frame.
+                imageviewGif.play(state.ready.zip, state.ready.frames, continueFrame = previous?.frames?.size == state.ready.frames.size)
             }
         }
     }
 
-    private fun startAnimationDownload() {
-        when (pictureXViewModel.ugoiraLoadState.value) {
-            UgoiraLoadState.Idle, UgoiraLoadState.Failed -> {
-                Toasty.show("Ugoira loading...")
-                pictureXViewModel.loadUgoiraZip()
-            }
-            UgoiraLoadState.Loading, UgoiraLoadState.Ready -> Unit
+    /** Shows determinate [progress], or an indeterminate indicator while it is null. */
+    private fun CircularProgressIndicator.render(
+        progress: Int?,
+        visible: Boolean,
+    ) {
+        val indeterminate = visible && progress == null
+        if (isIndeterminate != indeterminate) {
+            isVisible = false
+            isIndeterminate = indeterminate
         }
+        isVisible = visible
+        if (visible && progress != null) setProgressCompat(progress, context.systemAnimationsEnabled())
     }
 
-    fun downloadAnimation() {
-        startAnimationDownload()
-        showGIFDialog(data)
+    /** The ugoira sheet: source choice, play and saves; [download] preselects the download quality. */
+    fun showAnimationSheet(download: Boolean) {
+        val selected =
+            if (download) {
+                ugoiraDownloadResolution(appSettings.downloadQuality, data.width, data.height)
+            } else {
+                (animationState as? UgoiraView.Playing)?.ready?.key?.resolution ?: ugoiraPlaybackResolution(quality)
+            }
+        UgoiraSheet.show(mContext, data, pictureXViewModel, downloadAnchor, selected)
     }
 
     private fun setPicViewHolder(
@@ -345,50 +354,10 @@ internal class PicturePageAdapter(
             .transition(withCrossFade())
             .into(binding.preview)
         binding.imageviewGif.setOnLongClickListener {
-            if (pictureXViewModel.ugoiraLoadState.value != UgoiraLoadState.Loading) {
-                showGIFDialog(data)
-            }
+            showAnimationSheet(download = false)
             true
         }
-        binding.imageviewPlay.setOnClickListener { startAnimationDownload() }
-        binding.progressbarGif.setProgressCompat(pictureXViewModel.progress.value, false)
+        binding.imageviewPlay.setOnClickListener { pictureXViewModel.playUgoira() }
         mContext.supportStartPostponedEnterTransition()
-    }
-
-    private fun showGIFDialog(illust: Illust) {
-        MaterialDialogs(mContext).show {
-            setTitle(R.string.choice)
-            setItems(
-                arrayOf(
-                    mContext.getString(R.string.savefirst),
-                    mContext.getString(R.string.ugoira),
-                    mContext.getString(R.string.encode_gif),
-                    mContext.getString(R.string.save_zip),
-                    mContext.getString(R.string.all),
-                ),
-            ) { _, index ->
-                val model = pictureXViewModel
-                WorkActions.download(downloadAnchor, illust, downloadAnchor) {
-                    when (index) {
-                        0 -> Works.imgD(illust, 0)
-                        1 -> model.downloadUgoira()
-                        2 -> {
-                            model.saveGIF()
-                            null
-                        }
-                        3 -> {
-                            model.saveZIP()
-                            null
-                        }
-                        else -> {
-                            val skipped = Works.imgD(illust, 0)
-                            model.saveZIP()
-                            model.saveGIF()
-                            skipped
-                        }
-                    }
-                }
-            }
-        }
     }
 }

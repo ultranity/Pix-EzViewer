@@ -28,7 +28,6 @@ package com.perol.asdpl.pixivez.feature.illust
 import android.widget.Toast
 import androidx.lifecycle.viewModelScope
 import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.base.BaseViewModel
 import com.perol.asdpl.pixivez.data.InteractionUtil
 import com.perol.asdpl.pixivez.data.appSettings
@@ -36,39 +35,31 @@ import com.perol.asdpl.pixivez.data.cache.IllustCacheRepo
 import com.perol.asdpl.pixivez.data.cache.UserCacheRepo
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.Restrict
-import com.perol.asdpl.pixivez.data.model.UgoiraMetadataBean
-import com.perol.asdpl.pixivez.data.storage.Storage
-import com.perol.asdpl.pixivez.feature.download.SkippedDownload
-import com.perol.asdpl.pixivez.feature.download.Works
+import com.perol.asdpl.pixivez.feature.download.UgoiraKey
+import com.perol.asdpl.pixivez.feature.download.UgoiraPlaybackPlan
+import com.perol.asdpl.pixivez.feature.download.UgoiraResolution
+import com.perol.asdpl.pixivez.feature.download.UgoiraStore
+import com.perol.asdpl.pixivez.feature.download.planUgoiraPlayback
+import com.perol.asdpl.pixivez.feature.download.ugoiraPlaybackResolution
 import com.perol.asdpl.pixivez.feature.illust.list.toPage
-import com.perol.asdpl.pixivez.ui.common.FeedbackKind
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.paging.NextUrlPager
 import com.perol.asdpl.pixivez.util.KotlinUtil.launchCatching
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import net.lingala.zip4j.ZipFile
-import timber.log.Timber
-import java.io.File
-import java.io.IOException
-import java.util.concurrent.atomic.AtomicBoolean
-
-internal enum class UgoiraLoadState { Idle, Loading, Ready, Failed }
 
 class PictureXViewModel : BaseViewModel() {
     private val _illustDetail = MutableStateFlow<Illust?>(null)
     val illustDetail = _illustDetail.asStateFlow()
     private val _detailFailed = MutableStateFlow(false)
     val detailFailed = _detailFailed.asStateFlow()
-    private val _ugoiraDetail = MutableStateFlow<UgoiraMetadataBean?>(null)
-    val ugoiraDetail = _ugoiraDetail.asStateFlow()
     private val relatedPager =
         NextUrlPager(
             firstPage = { retrofit.api.getIllustRelated(illust.id).toPage() },
@@ -82,12 +73,6 @@ class PictureXViewModel : BaseViewModel() {
     private val _privateFollow = MutableStateFlow(false)
     val privateFollow = _privateFollow.asStateFlow()
     private var followPrivacyRequest: Job? = null
-    private val _progress = MutableStateFlow(0)
-    val progress = _progress.asStateFlow()
-    private val _ugoiraLoadState = MutableStateFlow(UgoiraLoadState.Idle)
-    internal val ugoiraLoadState = _ugoiraLoadState.asStateFlow()
-    private val encoding = AtomicBoolean()
-    private val zipMutex = Mutex()
 
     init {
         viewModelScope.launch {
@@ -107,145 +92,62 @@ class PictureXViewModel : BaseViewModel() {
 
     private val illust: Illust
         get() = illustDetail.value!!
-    val duration: Int
-        get() = ugoiraDetail.value!!.frames[0].delay
 
-    internal suspend fun downloadUgoira(): SkippedDownload? {
-        val metadata = ugoiraDetail.value ?: loadUgoiraMetadata(illust.id)
-        return Works.ugoiraDownloadAll(illust.extendUgoira(metadata.frames.size))
-    }
+    private val _ugoiraPlan = MutableStateFlow<UgoiraPlaybackPlan?>(null)
 
-    private val saveStem by lazy { Works.parseSaveFormat(illust).substringBeforeLast(".") }
-    private val zipTarget by lazy { Works.downloadTarget(illust, "$saveStem.zip") }
-    private val gifTarget by lazy { Works.downloadTarget(illust, "$saveStem.gif") }
-    val fileCachedZIP by lazy {
-        File(PxEZApp.instance.cacheDir.toString() + File.separatorChar + illust.id + ".zip")
-    }
-    private val fileCachedZIPTemp by lazy {
-        File(PxEZApp.instance.cacheDir.toString() + File.separatorChar + illust.id + ".zip.tmp")
-    }
-    private val fileCachedGIF by lazy {
-        File(PxEZApp.instance.cacheDir.toString() + File.separatorChar + illust.id + ".gif")
+    /** The source playing now and the one loading; null until playback starts. */
+    internal val ugoiraPlan = _ugoiraPlan.asStateFlow()
+
+    internal fun ugoiraView(plan: UgoiraPlaybackPlan?): Flow<UgoiraView> {
+        plan ?: return flowOf(UgoiraView.Idle)
+        val id = illust.id
+        val shown = plan.playNow?.let { UgoiraStore.state(UgoiraKey(id, it)) } ?: flowOf(null)
+        val fetched = plan.fetch?.let { UgoiraStore.state(UgoiraKey(id, it)) } ?: flowOf(null)
+        return combine(shown, fetched, ::ugoiraView)
     }
 
-    /** Fills [fileCachedZIP] from a previously saved zip; playback and encoding read the cache. */
-    private suspend fun restoreCachedZip(): Boolean {
-        if (fileCachedZIP.exists()) return true
-        val saved = Storage.find(zipTarget) ?: return false
-        Storage.openInput(saved.uri).use { input ->
-            fileCachedZIPTemp.outputStream().use { input.copyTo(it) }
-        }
-        return fileCachedZIPTemp.renameTo(fileCachedZIP)
-    }
-
-    private fun alreadySaved(target: List<String>): Boolean {
-        val saved = Storage.find(target) ?: return false
-        FeedbackKind.DownloadSaved.show {
-            Toasty.show("${PxEZApp.instance.getString(R.string.alreadysaved)}:${saved.name}")
-        }
-        return true
-    }
-
-    suspend fun saveZIP() {
-        if (alreadySaved(zipTarget)) return
-        prepareUgoiraZip()
-        Works.save(illust, zipTarget, fileCachedZIP)
-        FeedbackKind.DownloadSaved.toast(R.string.save_zip_success)
-    }
-
-    suspend fun saveGIF() {
-        if (!encoding.compareAndSet(false, true)) {
-            Toasty.show(R.string.already_encoding)
-            return
-        }
-        try {
-            if (alreadySaved(gifTarget)) return
-            prepareUgoiraZip()
-            withContext(Dispatchers.Default) {
-                encodeUgoiraGif(fileCachedZIP, fileCachedGIF, ugoiraDetail.value!!.frames)
-            }
-            Works.save(illust, gifTarget, fileCachedGIF)
-            FeedbackKind.DownloadSaved.toast(R.string.savegifsuccess)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Toasty.show(R.string.savegifsuccesserr)
-            val message = "save GIF failed"
-            Timber.tag("Ugoira").e(e, message)
-            Toasty.show(message + (e.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
-        } finally {
-            fileCachedGIF.delete()
-            encoding.set(false)
+    /**
+     * Plays [resolution]: right away when it, or a better source, is cached; otherwise the best cached source plays
+     * while [resolution] loads, and replaces it when ready.
+     */
+    internal fun playUgoira(resolution: UgoiraResolution = ugoiraPlaybackResolution(appSettings.imageQuality)) {
+        val work = illust
+        viewModelScope.launch {
+            val cached = withContext(Dispatchers.IO) { UgoiraStore.cached(work.id) }
+            showUgoira(work, planUgoiraPlayback(resolution, cached))
         }
     }
 
-    suspend fun loadUgoiraMetadata(id: Int) =
-        withContext(Dispatchers.Main) {
-            val resp = retrofit.api.getUgoiraMetadata(id)
-            _ugoiraDetail.value = resp.ugoira_metadata
-            resp.ugoira_metadata
-        }
-
-    fun loadUgoiraZip() {
-        _progress.value = 0
-        _ugoiraLoadState.value = UgoiraLoadState.Loading
-        viewModelScope.launch(Dispatchers.IO) {
-            val success =
-                try {
-                    prepareUgoiraZip()
-                    true
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    val message = "load ugoira zip failed"
-                    Timber.tag("Ugoira").e(e, message)
-                    Toasty.show(message + (e.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
-                    false
+    /** On opening a work: shows the best cached source and follows a fetch still running from an earlier visit. */
+    private fun resumeUgoira(work: Illust) {
+        viewModelScope.launch {
+            val cached = withContext(Dispatchers.IO) { UgoiraStore.cached(work.id) }
+            val running = UgoiraStore.fetching(work.id).maxOrNull()
+            val best = cached.maxOrNull()
+            val plan =
+                when {
+                    running != null -> planUgoiraPlayback(running, cached)
+                    best != null -> UgoiraPlaybackPlan(best, null)
+                    else -> return@launch
                 }
-            _ugoiraLoadState.value = if (success) UgoiraLoadState.Ready else UgoiraLoadState.Failed
+            showUgoira(work, plan)
         }
     }
 
-    private suspend fun prepareUgoiraZip() =
-        zipMutex.withLock {
-            val metadata = ugoiraDetail.value ?: loadUgoiraMetadata(illust.id)
-            if (restoreCachedZip() && ZipFile(fileCachedZIP).isValidZipFile) return@withLock
-            val medium = metadata.zip_urls.medium
-            val quality = appSettings.imageQuality
-            val mediaUrl =
-                if (maxOf(quality, appSettings.downloadQuality) == 0) {
-                    medium
-                } else {
-                    medium.replace("600x600", "1920x1080")
-                }
-            downloadUgoiraZip(mediaUrl)
-        }
-
-    private suspend fun downloadUgoiraZip(mediaURL: String) {
-        val response = retrofit.gif.getGIFFile(mediaURL)
-        val totalLen = response.contentLength()
-        var bytesCopied: Long = 0
-        fileCachedZIPTemp.delete()
-        response.byteStream().use { input ->
-            fileCachedZIPTemp.outputStream().use { output ->
-                val buffer = ByteArray(8 * 1024)
-                var bytes = input.read(buffer)
-                while (bytes >= 0) {
-                    output.write(buffer, 0, bytes)
-                    bytesCopied += bytes
-                    bytes = input.read(buffer)
-                    if (totalLen > 0) _progress.value = (100 * bytesCopied / totalLen).toInt()
-                }
-            }
-        }
-        if (!fileCachedZIPTemp.renameTo(fileCachedZIP)) {
-            throw IOException("Cannot move ugoira ZIP into cache")
-        }
+    private fun showUgoira(
+        work: Illust,
+        plan: UgoiraPlaybackPlan,
+    ) {
+        _ugoiraPlan.value = plan
+        val firstFrame = work.meta[0].original
+        plan.playNow?.let { UgoiraStore.load(UgoiraKey(work.id, it), firstFrame) }
+        plan.fetch?.let { UgoiraStore.load(UgoiraKey(work.id, it), firstFrame) }
     }
 
     private fun showIllust(illust: Illust) {
         val canonical = IllustCacheRepo.update(illust.id, illust)
         _illustDetail.value = canonical
+        if (canonical.isUgoira) resumeUgoira(canonical)
         _likeIllust.value = canonical.is_bookmarked
         _followUser.value = canonical.user.is_followed
         updateFollowPrivacy(canonical.user.id, canonical.user.is_followed)
@@ -328,5 +230,3 @@ class PictureXViewModel : BaseViewModel() {
             }
     }
 }
-
-// data class ProgressInfo(var now: Long, var all: Long)

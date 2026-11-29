@@ -66,6 +66,7 @@ import com.perol.asdpl.pixivez.util.Event
 import com.perol.asdpl.pixivez.util.FlowEventBus
 import com.perol.asdpl.pixivez.util.UtilFunc.firstCommonTags
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -87,6 +88,7 @@ class PictureXFragment : BaseFragment() {
     private var pageAdapter: PicturePageAdapter? = null
     private var savedSheetState = DetailSheetState.Collapsed
     private var showedWork = false
+    private var ugoiraView: UgoiraView = UgoiraView.Idle
 
     override fun loadData() {
         model.firstGet(illustId)
@@ -183,8 +185,14 @@ class PictureXFragment : BaseFragment() {
                         .collect { (followed, private) -> infoSheet?.renderFollow(followed, private) }
                 }
                 launch { model.related.collect { infoSheet?.renderRelated(it) } }
-                launch { model.progress.collect { pageAdapter?.setProgress(it) } }
-                launch { model.ugoiraLoadState.collect { pageAdapter?.renderAnimationState(it) } }
+                launch {
+                    model.ugoiraPlan.collectLatest { plan ->
+                        model.ugoiraView(plan).collect {
+                            ugoiraView = it
+                            pageAdapter?.renderAnimationState(it)
+                        }
+                    }
+                }
             }
         }
         FlowEventBus.observe<Event.BlockTagsChanged>(viewLifecycleOwner) {
@@ -230,6 +238,7 @@ class PictureXFragment : BaseFragment() {
         if (pageAdapter == null) {
             val list = binding.recyclerview
             val pages = PicturePageAdapter(work, model, pictureActivity, binding.detailFabContainer)
+            pages.renderAnimationState(ugoiraView)
             pageAdapter = pages
             infoSheet =
                 PictureInfoSheet(
@@ -307,8 +316,8 @@ class PictureXFragment : BaseFragment() {
             val work = model.illustDetail.value ?: return@setOnClickListener
             if (action == WorkAction.Bookmark) {
                 WorkActions.toggleBookmark(work)
-            } else if (work.type == "ugoira") {
-                pageAdapter?.downloadAnimation()
+            } else if (work.isUgoira) {
+                pageAdapter?.showAnimationSheet(download = true)
             } else {
                 WorkActions.download(binding.root, work, binding.detailFabContainer)
             }

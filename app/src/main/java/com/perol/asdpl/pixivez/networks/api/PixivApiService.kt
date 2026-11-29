@@ -50,9 +50,12 @@ import com.perol.asdpl.pixivez.data.model.UserFollowDetail
 import com.perol.asdpl.pixivez.data.model.UserIllustNext
 import okhttp3.MultipartBody
 import okhttp3.ResponseBody
+import retrofit2.Response
 import retrofit2.http.Field
 import retrofit2.http.FormUrlEncoded
 import retrofit2.http.GET
+import retrofit2.http.HEAD
+import retrofit2.http.Header
 import retrofit2.http.Multipart
 import retrofit2.http.POST
 import retrofit2.http.Part
@@ -459,10 +462,18 @@ interface PixivApiService { // TODO: check filter=for_android
     ): ResponseBody
 }
 
+/** Image files on pixiv's image host, through the image client (mirror, Referer). */
 interface PixivFileService {
+    /** [range] continues a partial file, such as `bytes=1024-`; null fetches all of it. */
     @Streaming
     @GET
-    suspend fun getGIFFile(
+    suspend fun getFile(
         @Url fileUrl: String,
-    ): ResponseBody
+        @Header("Range") range: String?,
+    ): Response<ResponseBody>
+
+    @HEAD
+    suspend fun head(
+        @Url fileUrl: String,
+    ): Response<Void>
 }

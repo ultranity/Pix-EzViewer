@@ -30,6 +30,18 @@
         android:indeterminate="false"
         android:visibility="gone" />
 
+    <com.google.android.material.progressindicator.CircularProgressIndicator
+        android:id="@+id/progressbar_upgrade"
+        style="@style/Widget.PixEz.ProgressIndicator.Circular.Wavy"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_margin="@dimen/container_margin"
+        android:indeterminate="false"
+        android:visibility="gone"
+        app:indicatorSize="20dp"
+        app:trackThickness="3dp" />
+
     <com.google.android.material.button.MaterialButton
         android:id="@+id/imageview_play"
         style="?attr/materialIconButtonFilledTonalStyle"

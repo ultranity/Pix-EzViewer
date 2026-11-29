@@ -1,4 +1,4 @@
-package com.perol.asdpl.pixivez.feature.illust
+package com.perol.asdpl.pixivez.feature.download
 
 import android.graphics.Bitmap
 import android.graphics.Color

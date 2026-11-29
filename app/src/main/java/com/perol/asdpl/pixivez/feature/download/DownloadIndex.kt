@@ -44,6 +44,15 @@ internal class DownloadIndex {
             state.pictures[pictureKey(pid, part)]?.lastOrNull()?.let { state.targets[it]?.document }
         }
 
+    /** An ugoira ZIP or GIF saved for [pid], by [extension] (`zip` or `gif`); it is the whole work, like a page. */
+    fun archive(
+        pid: Int,
+        extension: String,
+    ): String? =
+        synchronized(lock) {
+            state.archives[pid]?.lastOrNull { it.endsWith(".$extension", ignoreCase = true) }?.let { state.targets[it]?.document }
+        }
+
     /** Files directly in the root, for organizing them into folders. */
     fun rootFiles(): List<IndexRecord> = synchronized(lock) { state.targets.values.filter { '/' !in it.path } }
 
@@ -122,21 +131,31 @@ internal class DownloadIndex {
         /** Paths of still images by work ID and page. */
         val pictures = HashMap<Long, MutableList<String>>()
 
+        /** Paths of ugoira ZIPs and GIFs by work ID. */
+        val archives = HashMap<Int, MutableList<String>>()
+
         fun applyChange(
             oldPath: String?,
             record: IndexRecord,
         ) {
             if (oldPath != null) targets.remove(oldPath)?.let(::removePicture)
             targets.put(record.path, record)?.let(::removePicture)
-            val key = record.pictureKey() ?: return
-            pictures.getOrPut(key, ::ArrayList) += record.path
+            record.pictureKey()?.let { pictures.getOrPut(it, ::ArrayList) += record.path }
+            record.archiveKey()?.let { archives.getOrPut(it, ::ArrayList) += record.path }
         }
 
         private fun removePicture(record: IndexRecord) {
-            val key = record.pictureKey() ?: return
-            val paths = pictures[key] ?: return
-            paths.remove(record.path)
-            if (paths.isEmpty()) pictures.remove(key)
+            record.pictureKey()?.let { key -> pictures.removePath(key, record.path) }
+            record.archiveKey()?.let { key -> archives.removePath(key, record.path) }
+        }
+
+        private fun <K> HashMap<K, MutableList<String>>.removePath(
+            key: K,
+            path: String,
+        ) {
+            val paths = get(key) ?: return
+            paths.remove(path)
+            if (paths.isEmpty()) remove(key)
         }
     }
 
@@ -151,6 +170,13 @@ internal class DownloadIndex {
             if (!isStillImage(path) || isUgoiraFrame(path)) return null
             return pictureKey(picture.pid, picture.part)
         }
+
+        fun IndexRecord.archiveKey(): Int? {
+            val picture = picture?.takeUnless { it.guessed } ?: return null
+            return picture.pid.takeIf { isUgoiraArchive(path) }
+        }
+
+        fun isUgoiraArchive(path: String): Boolean = path.endsWith(".zip", ignoreCase = true) || path.endsWith(".gif", ignoreCase = true)
 
         // Plain string checks: scans run these for every file, and regex matchers are costly on Android.
         fun isStillImage(path: String): Boolean {

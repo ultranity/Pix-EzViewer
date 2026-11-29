@@ -121,8 +121,6 @@
     <string name="action_sign_in_short">登录</string>
     <string name="add">添加</string>
     <string name="logoutallaccount">登出所有账户？</string>
-    <string name="savegifsuccess">成功保存动图</string>
-    <string name="savegifsuccesserr">保存动图失败</string>
     <string name="crash_report">报告</string>
     <string name="feed_back">反馈</string>
     <string name="title_activity_search_r" translatable="false">SearchActivity</string>
@@ -184,7 +182,6 @@
     <string name="resume_unfinished_task_on">启动app时自动恢复未完成任务</string>
     <string name="resume_unfinished_task_off">启动app时仅保留下载未完成任务</string>
     <string name="already_encoding">已在进行</string>
-    <string name="save_zip_success">保存zip成功</string>
     <string name="download_folder_not_set">未选择目录</string>
     <string name="cache_clear_message">这将清理全部的缓存</string>
     <string name="ok">确定</string>
@@ -367,6 +364,12 @@
     <string name="work_action_dialog">操作菜单</string>
     <string name="work_quick_action_description">快捷动作：%1$s</string>
     <string name="work_detail">详情</string>
+    <string name="ugoira_original">原图</string>
+    <string name="ugoira_cached">已缓存</string>
+    <string name="ugoira_load_failed">动图加载失败</string>
+    <string name="ugoira_medium" translatable="false">600×600</string>
+    <string name="ugoira_large" translatable="false">1920×1080</string>
+    <string name="ugoira_source_size" translatable="false">%1$s\n%2$s</string>
     <string name="play_ugoira">播放动图</string>
     <string name="settings_browsing">浏览</string>
     <string name="settings_browsing_summary">点按与长按、起始页、画质</string>

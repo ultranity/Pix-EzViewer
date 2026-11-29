@@ -12,13 +12,14 @@ import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.ketch.DownloadModel
-import com.ketch.Ketch
 import com.ketch.Status
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.appSettings
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 internal class DownloadProgressNotification(
@@ -28,19 +29,16 @@ internal class DownloadProgressNotification(
     private val notificationManager = NotificationManagerCompat.from(appContext)
 
     fun observe(
-        ketch: Ketch,
+        queue: Flow<List<DownloadModel>>,
         scope: CoroutineScope,
     ) {
         createChannel()
+        val active = setOf(Status.QUEUED, Status.STARTED, Status.PROGRESS)
         scope.launch {
-            combine(
-                appSettings.downloadProgressNotificationChanges,
-                ketch.observeDownloadsByStatuses(
-                    listOf(Status.QUEUED, Status.STARTED, Status.PROGRESS),
-                ),
-            ) { enabled, activeDownloads ->
-                if (enabled) activeDownloads else emptyList()
-            }.collect(::showActiveDownloads)
+            combine(appSettings.downloadProgressNotificationChanges, queue) { enabled, downloads ->
+                if (enabled) downloads.filter { it.status in active } else emptyList()
+            }.distinctUntilChanged()
+                .collect(::showActiveDownloads)
         }
     }
 

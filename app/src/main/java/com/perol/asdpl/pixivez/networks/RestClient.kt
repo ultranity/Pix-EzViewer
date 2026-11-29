@@ -95,7 +95,7 @@ object RestClient {
     val retrofitAppApi: Retrofit by lazy {
         build("https://app-api.pixiv.net", okHttpClient("app-api.pixiv.net", needAuth = true))
     }
-    val gifAppApi = build("https://oauth.secure.pixiv.net", imageHttpClient)
+    val fileApi = build("https://oauth.secure.pixiv.net", imageHttpClient)
 
     val retrofitOauthSecure by lazy {
         build("https://oauth.secure.pixiv.net", okHttpClient("oauth.secure.pixiv.net"))

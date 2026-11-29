@@ -35,9 +35,11 @@ import com.perol.asdpl.pixivez.data.RetrofitRepository
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.ImageUrlsX
+import com.perol.asdpl.pixivez.data.storage.Entry
 import com.perol.asdpl.pixivez.data.storage.Storage
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
 import com.perol.asdpl.pixivez.ui.common.FeedbackKind
+import com.perol.asdpl.pixivez.ui.common.Toasty
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -293,10 +295,16 @@ object Works {
         return saved
     }
 
-    internal suspend fun imageDownloadAll(
+    /** Downloads the whole work: every page, or for an ugoira its ZIP at the download quality. */
+    internal suspend fun downloadWork(
         illust: Illust,
         showQueueReminder: Boolean = true,
-    ) = imageDownloadParts(illust, illust.meta.indices, showQueueReminder)
+    ): SkippedDownload? =
+        if (illust.isUgoira) {
+            ugoiraDownload(illust, showQueueReminder = showQueueReminder)
+        } else {
+            imageDownloadParts(illust, illust.meta.indices, showQueueReminder)
+        }
 
     /**
      * Queues pages that are neither saved under the download folder nor, with [checkHistory], in download history.
@@ -323,34 +331,79 @@ object Works {
         return SkippedDownload(illust) { reminder -> imageDownloadParts(illust, skipped, reminder, checkHistory = false) }
     }
 
-    /** Queues every frame of [ugoira], which `extendUgoira` has expanded to one page per frame. */
-    internal suspend fun ugoiraDownloadAll(
-        ugoira: Illust,
+    /**
+     * Queues one save of [illust], an ugoira, as a ZIP (or a GIF with [gif]) of [resolution]; the store's cached or
+     * partial ZIP is reused. Like pages, a file already saved is skipped, and a ZIP download in history is left out
+     * with [checkHistory] and returned for the user to download anyway. A GIF is a conversion the user asked for, so
+     * history does not hold it back.
+     */
+    internal suspend fun ugoiraDownload(
+        illust: Illust,
+        resolution: UgoiraResolution = ugoiraDownloadResolution(appSettings.downloadQuality, illust.width, illust.height),
+        gif: Boolean = false,
         showQueueReminder: Boolean = true,
-        checkHistory: Boolean = true,
-    ): SkippedDownload? {
-        if (checkHistory) {
-            DownloadHistory.awaitLoaded()
-            if (DownloadHistory.has(ugoira.id, 0)) {
-                return SkippedDownload(ugoira) { reminder -> ugoiraDownloadAll(ugoira, reminder, checkHistory = false) }
+        checkHistory: Boolean = !gif,
+    ): SkippedDownload? =
+        withContext(Dispatchers.IO) {
+            if (checkHistory) DownloadHistory.awaitLoaded()
+            val extension = if (gif) "gif" else "zip"
+            val target = ugoiraTarget(illust, extension)
+            savedUgoira(illust.id, extension, target)?.let { saved ->
+                FeedbackKind.DownloadSaved.show {
+                    Toasty.show("${PxEZApp.instance.getString(R.string.alreadysaved)}:${saved.name}")
+                }
+                return@withContext null
             }
+            if (checkHistory && DownloadHistory.has(illust.id, 0)) {
+                return@withContext SkippedDownload(illust) { reminder ->
+                    ugoiraDownload(illust, resolution, gif, reminder, checkHistory = false)
+                }
+            }
+            val request =
+                UgoiraSaveRequest(
+                    id = illust.id,
+                    resolution = resolution,
+                    gif = gif,
+                    target = target,
+                    title = illust.title,
+                    thumbnailUrl = illust.meta[0].square_medium,
+                    restricted = illust.restricted || illust.isR18,
+                    firstFrameUrl = illust.meta[0].original,
+                    timeQueued = System.currentTimeMillis(),
+                )
+            if (!UgoiraDownloads.enqueue(request)) {
+                Toasty.show(R.string.already_encoding)
+            } else if (showQueueReminder) {
+                FeedbackKind.DownloadQueued.toast(R.string.join_download_queue)
+            }
+            null
         }
-        val path =
-            stagingDir(
-                downloadTarget(ugoira, parseSaveFormat(ugoira).substringBeforeLast(".")),
-            ).path
-        ugoira.meta.forEachIndexed { index, urls ->
-            val url = mirrorLink(qualityUrl(urls, appSettings.downloadQuality))
-            ketch.downloadSync(
-                url,
-                path,
-                url.substringAfterLast('/'),
-                tag = ugoira.id.toString(),
-                metaData = gson.encodeToString(ugoira.toIllustD(index, pages = 1)),
-            )
-        }
-        if (ugoira.meta.isNotEmpty() && showQueueReminder) FeedbackKind.DownloadQueued.toast(R.string.join_download_queue)
-        return null
+
+    /** Where [illust]'s ugoira ZIP or GIF is saved: the save format without its picture extension. */
+    private fun ugoiraTarget(
+        illust: Illust,
+        extension: String,
+    ) = downloadTarget(illust, parseSaveFormat(illust).substringBeforeLast(".") + ".$extension")
+
+    /** A saved ugoira file: found by work ID once the folder scan has finished, else at the exact [target]. */
+    private fun savedUgoira(
+        id: Int,
+        extension: String,
+        target: List<String>,
+    ): Entry? {
+        if (!FileUtil.isIndexReady) return Storage.find(target)
+        val indexed = FileUtil.downloadedArchive(id, extension) ?: FileUtil.downloadedUri(target) ?: return null
+        return Storage.stat(indexed)
+    }
+
+    /** Saves a finished ugoira [request] from [src] and records the work in history once, as its only page. */
+    internal suspend fun saveUgoira(
+        request: UgoiraSaveRequest,
+        src: File,
+    ): Uri {
+        val saved = save(request.target, src, request.restricted, PictureName(request.id, null))
+        DownloadHistory.recordAndFlush(request.id, 0, 1)
+        return saved
     }
 
     /** Path segments, relative to the storage root, of [filename] (which may contain `/`). */
@@ -414,7 +467,10 @@ object Works {
                 .replace("{type}", type)
     }
 
-    /** Re-queues a page from an imported download log; the log is an explicit request, so history is not checked. */
+    /**
+     * Re-queues a page, or an ugoira's ZIP, from an imported download log; the log is an explicit request, so history
+     * is not checked.
+     */
     suspend fun imgD(
         pid: Int,
         part: Int,
@@ -425,7 +481,11 @@ object Works {
                 .api
                 .getIllust(pid)
                 .illust
-        enqueueImage(illust, part.coerceAtLeast(0), checkHistory = false)
+        if (illust.isUgoira) {
+            ugoiraDownload(illust, checkHistory = false)
+        } else {
+            enqueueImage(illust, part.coerceAtLeast(0), checkHistory = false)
+        }
     }
 
     internal suspend fun imgD(

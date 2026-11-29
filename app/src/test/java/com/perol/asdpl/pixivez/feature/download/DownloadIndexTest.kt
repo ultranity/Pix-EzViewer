@@ -56,13 +56,14 @@ class DownloadIndexTest {
     }
 
     @Test
-    fun findsStillImagesButNotUgoiraArchivesOrFrames() {
+    fun findsUgoiraArchivesApartFromStillImagesAndIgnoresFrames() {
         val index = DownloadIndex()
         index.publish(
             index.reset("tree"),
             listOf(
                 IndexRecord("single.PNG", "doc:single", PictureName(7654321, null)),
                 IndexRecord("ugoira.zip", "doc:zip", PictureName(1234567, null)),
+                IndexRecord("ugoira.GIF", "doc:gif", PictureName(1234567, null)),
                 IndexRecord("stem/1234567_ugoira0.jpg", "doc:frame", PictureName(1234567, null, guessed = true)),
             ),
         )
@@ -70,7 +71,13 @@ class DownloadIndexTest {
         assertEquals("doc:single", index.document(7654321, null))
         assertNull(index.document(7654321, 0))
         assertNull(index.document(1234567, null))
+        assertEquals("doc:zip", index.archive(1234567, "zip"))
+        assertEquals("doc:gif", index.archive(1234567, "gif"))
+        assertNull(index.archive(7654321, "zip"))
         assertEquals("doc:frame", index.document("stem/1234567_ugoira0.jpg"))
+
+        index.rename("doc:zip", "renamed.zip", "doc:renamed")
+        assertEquals("doc:renamed", index.archive(1234567, "zip"))
     }
 
     @Test

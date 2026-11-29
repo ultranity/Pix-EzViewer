@@ -163,7 +163,6 @@ dependencies {
 
     implementation(libs.markwon.core)
     implementation(libs.jsoup)
-    implementation(libs.zip4j)
 
     implementation(libs.subsampling.scale.image.view.androidx)
     implementation(libs.colorPicker)

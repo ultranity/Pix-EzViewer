@@ -40,8 +40,8 @@ import com.perol.asdpl.pixivez.networks.api.PixivFileService
 class RetrofitRepository {
     var api: PixivApiService =
         RestClient.retrofitAppApi.create(PixivApiService::class.java)
-    var gif: PixivFileService =
-        RestClient.gifAppApi.create(PixivFileService::class.java)
+    var files: PixivFileService =
+        RestClient.fileApi.create(PixivFileService::class.java)
 
     private suspend inline fun <reified T> getNext(url: String): T =
         api.getUrl(url).let {

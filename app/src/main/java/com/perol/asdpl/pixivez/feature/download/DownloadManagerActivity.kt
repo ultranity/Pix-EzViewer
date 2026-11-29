@@ -58,7 +58,6 @@ class DownloadManagerActivity : RinkActivity() {
     private lateinit var filesTab: TabLayout.Tab
     private val removals: DownloadRemovals by viewModels()
     private val app get() = PxEZApp.instance
-    private val ketch get() = app.ketch
     private var tab = Tab.QUEUE
     private var filter = DownloadQueueFilter.ALL
     private var downloads: List<DownloadModel> = emptyList()
@@ -115,7 +114,7 @@ class DownloadManagerActivity : RinkActivity() {
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(ketch.observeDownloads().flowOn(Dispatchers.IO), removals.hiddenIds) { records, hidden ->
+                combine(app.allDownloads().flowOn(Dispatchers.IO), removals.hiddenIds) { records, hidden ->
                     records.asReversed().filterNot { it.id in hidden }
                 }.collect {
                     downloads = it
@@ -283,7 +282,7 @@ class DownloadManagerActivity : RinkActivity() {
     private fun toggleAll() {
         val running = downloads.filter { it.status.canPause() }
         if (running.isNotEmpty()) {
-            app.applicationScope.launch { running.forEach { ketch.pauseX(it.id) } }
+            app.applicationScope.launch { running.forEach { app.pauseDownload(it) } }
         } else {
             val paused = downloads.filter { it.status == Status.PAUSED }
             withDownloadRoot { paused.forEach { app.resumeDownload(it) } }
@@ -293,13 +292,10 @@ class DownloadManagerActivity : RinkActivity() {
     private fun toggleTask(task: DownloadModel) {
         val latest = downloads.firstOrNull { it.id == task.id } ?: return
         when (latest.status) {
-            Status.QUEUED, Status.STARTED, Status.PROGRESS -> ketch.pause(latest.id)
+            Status.QUEUED, Status.STARTED, Status.PROGRESS -> app.applicationScope.launch { app.pauseDownload(latest) }
             Status.PAUSED -> withDownloadRoot { app.resumeDownload(latest) }
             Status.FAILED, Status.CANCELLED, Status.DEFAULT -> withDownloadRoot { app.retryDownload(latest) }
-            Status.SUCCESS ->
-                withDownloadRoot {
-                    if (latest.hasStagedFile()) app.resumeDownload(latest) else app.enqueueRecorded(latest)
-                }
+            Status.SUCCESS -> withDownloadRoot { app.downloadAgain(latest) }
         }
     }
 
@@ -450,5 +446,3 @@ class DownloadManagerActivity : RinkActivity() {
 private fun Status.canPause(): Boolean = this == Status.QUEUED || this == Status.STARTED || this == Status.PROGRESS
 
 private fun DownloadModel.isStagedDownload(): Boolean = isInDownloadStaging(Storage.stagingRoot, path, fileName)
-
-private fun DownloadModel.hasStagedFile(): Boolean = isStagedDownload() && File(path, fileName).isFile

@@ -141,15 +141,8 @@ data class IllustX(
         get() = x_restrict > 0
     var is_bookmarked: Boolean = false
 
-    fun extendUgoira(size: Int): IllustX {
-        // copy but replace meta with extended one
-        return copy(
-            meta =
-                meta.toMutableList().apply {
-                    for (i in 1 until size) add(meta[0].clone(i, prefix = "ugoira"))
-                },
-        )
-    }
+    val isUgoira: Boolean
+        get() = type == "ugoira"
 
     override fun copyFrom(src: IllustX) {
         total_view = src.total_view
@@ -238,18 +231,7 @@ class ImageUrlsX(
     val medium: String,
     val original: String,
     val square_medium: String,
-) {
-    fun clone(
-        i: Int,
-        src: Int = 0,
-        prefix: String = "p",
-    ) = ImageUrlsX(
-        large.replace("$prefix$src", "$prefix$i"),
-        medium.replace("$prefix$src", "$prefix$i"),
-        original.replace("$prefix$src", "$prefix$i"),
-        square_medium.replace("$prefix$src", "$prefix$i"),
-    )
-}
+)
 
 /**
  * square_medium : https://i.pximg.net/c/360x360_70/img-master/img/2017/12/03/05/15/02/66137839_p0_square1200.jpg

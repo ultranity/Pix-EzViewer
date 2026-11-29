@@ -108,8 +108,6 @@
     <string name="action_sign_in_short">Sign in</string>
     <string name="add">Add account</string>
     <string name="logoutallaccount">Log out of all accounts?</string>
-    <string name="savegifsuccess">Saved ugoira</string>
-    <string name="savegifsuccesserr">Ugoira save error</string>
     <string name="crash_report">Crash reports</string>
     <string name="feed_back">Feedback</string>
     <string name="refreshTab">Automatic tab refresh</string>
@@ -166,8 +164,7 @@
     <string name="unfinished_task">Resume unfinished tasks</string>
     <string name="resume_unfinished_task_on">Resume on startup</string>
     <string name="resume_unfinished_task_off">Keep, but do not resume</string>
-    <string name="already_encoding">Already encoding</string>
-    <string name="save_zip_success">Zip saved</string>
+    <string name="already_encoding">Already in progress</string>
     <string name="download_folder_not_set">No folder selected</string>
     <string name="cache_clear_message">This will clear the cache.</string>
     <string name="ok">OK</string>
@@ -333,6 +330,9 @@
     <string name="work_action_dialog">Action dialog</string>
     <string name="work_quick_action_description">Quick action: %1$s</string>
     <string name="work_detail">Details</string>
+    <string name="ugoira_original">Original</string>
+    <string name="ugoira_cached">Cached</string>
+    <string name="ugoira_load_failed">Couldn\'t load the ugoira</string>
     <string name="play_ugoira">Play animation</string>
     <string name="settings_browsing">Browsing</string>
     <string name="settings_browsing_summary">Tap and long-press actions, start page, quality</string>

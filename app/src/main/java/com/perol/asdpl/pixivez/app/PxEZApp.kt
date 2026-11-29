@@ -49,6 +49,7 @@ import com.perol.asdpl.pixivez.feature.account.openLogin
 import com.perol.asdpl.pixivez.feature.download.DownloadHistory
 import com.perol.asdpl.pixivez.feature.download.DownloadProgressNotification
 import com.perol.asdpl.pixivez.feature.download.IllustD
+import com.perol.asdpl.pixivez.feature.download.UgoiraDownloads
 import com.perol.asdpl.pixivez.feature.download.WorkDownloadStates
 import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.feature.download.downloadStagingSegments
@@ -66,7 +67,9 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -106,13 +109,13 @@ class PxEZApp : Application() {
                 .enableLogs(BuildConfig.DEBUG)
                 .setDownloadConfig(DownloadConfig(renameWhenConflict = false))
                 .build(this)
-        DownloadProgressNotification(this).observe(ketch, applicationScope)
+        DownloadProgressNotification(this).observe(allDownloads(), applicationScope)
         DownloadHistory.start(applicationScope)
 
         applicationScope.launch {
             try {
                 initializeDownloads()
-                WorkDownloadStates.observe(ketch, applicationScope)
+                WorkDownloadStates.observe(allDownloads(), applicationScope)
                 downloadInitialization.complete(Unit)
             } catch (e: Exception) {
                 downloadInitialization.completeExceptionally(e)
@@ -220,6 +223,32 @@ class PxEZApp : Application() {
         }
         cleanupStaging(ketch.getAllDownloads())
         if (Storage.root.value != null) commitFinishedDownloads(clearCommittedRecords = true)
+        UgoiraDownloads.restore(resumePaused)
+    }
+
+    /** The download queue: Ketch's tasks and the ugoira saves, in the order they were queued. */
+    fun allDownloads(): Flow<List<com.ketch.DownloadModel>> =
+        combine(ketch.observeDownloads(), UgoiraDownloads.downloads) { tasks, ugoira ->
+            if (ugoira.isEmpty()) tasks else (tasks + ugoira).sortedBy { it.timeQueued }
+        }
+
+    suspend fun downloadsByTag(tag: String): List<com.ketch.DownloadModel> =
+        ketch.getDownloadModelByTag(tag) + UgoiraDownloads.all().filter { it.tag == tag }
+
+    suspend fun downloadById(id: Int): com.ketch.DownloadModel? =
+        UgoiraDownloads.all().firstOrNull { it.id == id } ?: ketch.getDownloadModelById(id)
+
+    suspend fun pauseDownload(download: com.ketch.DownloadModel) {
+        if (UgoiraDownloads.owns(download.id)) UgoiraDownloads.pause(download.id) else ketch.pauseX(download.id)
+    }
+
+    /** Downloads a finished task again: commits a staged file, or fetches it once more. */
+    suspend fun downloadAgain(download: com.ketch.DownloadModel) {
+        when {
+            UgoiraDownloads.owns(download.id) -> UgoiraDownloads.resume(download.id)
+            isStaged(download) && File(download.path, download.fileName).isFile -> resumeDownload(download)
+            else -> enqueueRecorded(download)
+        }
     }
 
     suspend fun enqueueRecorded(download: com.ketch.DownloadModel): Int =
@@ -272,7 +301,9 @@ class PxEZApp : Application() {
 
     suspend fun resumeDownload(download: com.ketch.DownloadModel) {
         awaitDownloadInitialization()
-        if (download.status == Status.SUCCESS) {
+        if (UgoiraDownloads.owns(download.id)) {
+            UgoiraDownloads.resume(download.id)
+        } else if (download.status == Status.SUCCESS) {
             commitFinishedDownloads()
         } else if (isStaged(download)) {
             ketch.resumeX(download.id)
@@ -284,6 +315,7 @@ class PxEZApp : Application() {
     suspend fun retryDownload(download: com.ketch.DownloadModel) {
         awaitDownloadInitialization()
         when {
+            UgoiraDownloads.owns(download.id) -> UgoiraDownloads.resume(download.id)
             download.status == Status.SUCCESS -> commitFinishedDownloads()
             isStaged(download) -> ketch.retryX(download.id)
             else -> migrateLegacyDownload(download, resumePaused = true)
@@ -292,19 +324,24 @@ class PxEZApp : Application() {
 
     suspend fun clearDownload(download: com.ketch.DownloadModel) {
         awaitDownloadInitialization()
-        ketch.clearDbX(download.id, isStaged(download))
+        if (UgoiraDownloads.owns(download.id)) {
+            UgoiraDownloads.remove(download.id)
+        } else {
+            ketch.clearDbX(download.id, isStaged(download))
+        }
     }
 
     suspend fun clearAllDownloads() {
         awaitDownloadInitialization()
-        for (download in ketch.getAllDownloads()) clearDownload(download)
+        for (download in ketch.getAllDownloads() + UgoiraDownloads.all()) clearDownload(download)
     }
 
     internal suspend fun committedDownloadRecords(): List<com.ketch.DownloadModel> {
         awaitDownloadInitialization()
         return ketch
             .getDownloadModelByStatus(Status.SUCCESS)
-            .filter { isStaged(it) && !File(it.path, it.fileName).isFile }
+            .filter { isStaged(it) && !File(it.path, it.fileName).isFile } +
+            UgoiraDownloads.all().filter { it.status == Status.SUCCESS }
     }
 
     private suspend fun migrateLegacyDownload(

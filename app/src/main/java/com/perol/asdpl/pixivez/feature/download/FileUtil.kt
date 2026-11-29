@@ -117,6 +117,12 @@ object FileUtil {
         part: Int?,
     ): Uri? = index.document(pid, part)?.let(::documentUri)
 
+    /** A saved ugoira ZIP or GIF of [pid], by [extension]; found by work ID, whatever the file is named now. */
+    fun downloadedArchive(
+        pid: Int,
+        extension: String,
+    ): Uri? = index.archive(pid, extension)?.let(::documentUri)
+
     private fun documentUri(document: String): Uri? = Storage.root.value?.let { Storage.documentUri(it, document) }
 
     /** Files directly in the download folder, as the last scan and later saves found them. */

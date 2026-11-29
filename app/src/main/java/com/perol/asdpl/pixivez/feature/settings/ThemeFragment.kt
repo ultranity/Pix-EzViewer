@@ -1,6 +1,9 @@
 package com.perol.asdpl.pixivez.feature.settings
 
 import android.os.Bundle
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
+import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import com.google.android.material.color.DynamicColors
@@ -20,6 +23,14 @@ class ThemeFragment : PreferenceFragmentCompat() {
     ) {
         appSettings.initializeThemePreferences()
         addPreferencesFromResource(R.xml.pre_theme)
+        findPreference<ListPreference>("language")!!.apply {
+            value = AppCompatDelegate.getApplicationLocales()[0]?.toLanguageTag().orEmpty()
+            setOnPreferenceChangeListener { _, selected ->
+                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(selected as String))
+                true
+            }
+        }
+        LauncherIconSettings(this).bind()
         listValue(AppSettings.NIGHT_MODE, appSettings.nightMode).setOnPreferenceChangeListener { _, value ->
             appSettings.nightMode = (value as String).toInt()
             ThemeUtil.applyNightMode()
@@ -61,15 +72,6 @@ class ThemeFragment : PreferenceFragmentCompat() {
         }
         updateColorControls()
 
-        listOf(
-            switchValue(AppSettings.REFRESH_TAB, appSettings.refreshTab),
-            switchValue(AppSettings.BANNER_AUTO_LOOP, appSettings.bannerAutoLoop),
-        ).forEach {
-            it.setOnPreferenceChangeListener { _, _ ->
-                promptActivityRecreation(R.string.title_change_theme)
-                true
-            }
-        }
         switchValue(AppSettings.PICTURE_ACTION_BAR, appSettings.showPictureActionBar)
         switchValue(AppSettings.PICTURE_STATUS_BAR, appSettings.showPictureStatusBar)
     }

@@ -15,7 +15,9 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.app.AppLogs
 import com.perol.asdpl.pixivez.app.AppUpdater
 import com.perol.asdpl.pixivez.app.CrashHandler
+import com.perol.asdpl.pixivez.data.AppSettings
 import com.perol.asdpl.pixivez.data.InteractionUtil
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.DialogMeBinding
 import com.perol.asdpl.pixivez.databinding.SimpleTextItemBinding
 import com.perol.asdpl.pixivez.feature.illust.PictureActivity
@@ -24,18 +26,13 @@ import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
 import com.perol.asdpl.pixivez.ui.common.linear
 import com.perol.asdpl.pixivez.util.ClipBoardUtil
-import timber.log.Timber
 
 internal class SettingsInfo(
     private val fragment: PreferenceFragmentCompat,
 ) {
     fun bind() {
         fragment.findPreference<Preference>("version")!!.apply {
-            try {
-                summary = context.packageManager.getPackageInfo(context.packageName, 0).versionName
-            } catch (error: Exception) {
-                Timber.tag("VersionInfo").e(error, "Could not read app version")
-            }
+            summary = context.getString(R.string.about_version, BuildConfig.VERSION_NAME)
             setOnPreferenceClickListener {
                 open("https://github.com/ultranity/Pix-EzViewer")
                 true
@@ -53,6 +50,7 @@ internal class SettingsInfo(
             AppUpdater.checkUpgrade(fragment.requireActivity(), true)
             true
         }
+        fragment.switchValue(AppSettings.CRASH_REPORT, appSettings.crashReport)
         fragment.findPreference<Preference>("view_report")!!.setOnPreferenceClickListener {
             showCrashReports()
             true
@@ -98,7 +96,7 @@ internal class SettingsInfo(
 
     private fun showLogs() {
         MaterialDialogs(fragment.requireContext()).show {
-            setTitle("Logs")
+            setTitle(R.string.about_logs)
             setLogItems(AppLogs.snapshot()) { item ->
                 ClipBoardUtil.putTextIntoClipboard(fragment.requireContext(), item.toString())
             }

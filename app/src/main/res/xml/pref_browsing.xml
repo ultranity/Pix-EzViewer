@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <ListPreference
+        android:entries="@array/firstpage"
+        android:entryValues="@array/firstpage_value"
+        app:key="firstpage"
+        app:title="@string/startpage"
+        app:useSimpleSummaryProvider="true" />
+    <ListPreference
+        android:entryValues="@array/quality_value"
+        app:entries="@array/quality"
+        app:key="quality"
+        app:title="@string/pic_quality"
+        app:useSimpleSummaryProvider="true" />
+    <SwitchPreferenceCompat
+        android:summaryOn="@string/h_is_ok"
+        app:key="r18on"
+        app:summaryOff="@string/h_not_ok"
+        app:title="@string/_18" />
+    <SeekBarPreference
+        app:key="restrictSanity"
+        app:persistent="false"
+        app:min="1"
+        android:max="7"
+        app:showSeekBarValue="true"
+        app:title="@string/max_sanity"
+        app:summary="@string/restrict_sanity" />
+    <SwitchPreferenceCompat
+        app:key="AutoLoadRelatedIllust"
+        app:title="@string/auto_load_related_illust" />
+    <SwitchPreferenceCompat
+        app:key="check_clipboard"
+        app:summary="@string/check_clipboard_policy"
+        app:title="@string/check_clipboard" />
+    <SwitchPreferenceCompat
+        app:key="refreshTab"
+        app:title="@string/refreshTab"
+        app:summary="@string/refreshTab_summary" />
+    <SwitchPreferenceCompat
+        android:summary="@string/banner_summary"
+        app:key="banner_auto_loop"
+        app:title="@string/banner_auto_loop" />
+
+    <PreferenceCategory app:title="@string/work_interactions">
+        <ListPreference
+            app:key="list_tap_action"
+            app:title="@string/work_tap_action"
+            app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            app:key="list_long_press_action"
+            app:title="@string/work_long_press_action"
+            app:useSimpleSummaryProvider="true" />
+        <SwitchPreferenceCompat
+            app:key="show_quick_action"
+            app:title="@string/show_quick_action" />
+        <SwitchPreferenceCompat
+            app:key="download_also_bookmarks"
+            app:title="@string/download_also_bookmarks" />
+        <SwitchPreferenceCompat
+            app:key="bookmark_also_follows"
+            app:title="@string/bookmark_also_follows" />
+        <SwitchPreferenceCompat
+            app:key="R18Private"
+            app:title="@string/R18_private" />
+    </PreferenceCategory>
+</PreferenceScreen>

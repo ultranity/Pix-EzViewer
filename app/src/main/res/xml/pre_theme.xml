@@ -25,6 +25,19 @@
         android:key="harmonizeColor"
         android:title="@string/harmonize_color" />
 
+    <ListPreference
+        android:entries="@array/language"
+        android:entryValues="@array/language_values"
+        app:key="language"
+        app:persistent="false"
+        app:title="@string/settings_language"
+        app:useSimpleSummaryProvider="true" />
+    <Preference
+        app:key="icons"
+        app:icon="@drawable/nizhuren"
+        app:title="@string/changeicons"
+        app:summary="@string/icon_draw_by" />
+
     <PreferenceCategory app:title="@string/layout_config">
         <Preference
             app:key="card_style_screen"
@@ -37,13 +50,5 @@
             android:summary="@string/needactionbar_subtext"
             app:key="needactionbar"
             app:title="@string/needactionbar" />
-        <SwitchPreferenceCompat
-            app:key="refreshTab"
-            app:title="@string/refreshTab"
-            app:summary="@string/refreshTab_summary"/>
-        <SwitchPreferenceCompat
-            android:summary="@string/banner_summary"
-            app:key="banner_auto_loop"
-            app:title="@string/banner_auto_loop" />
     </PreferenceCategory>
 </androidx.preference.PreferenceScreen>

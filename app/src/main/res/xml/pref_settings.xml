@@ -1,155 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
-
-    <PreferenceCategory app:title="APP Info">
-        <Preference
-            app:key="version"
-            app:icon="@drawable/icon"
-            app:title="Version"
-            />
-        <Preference
-            app:key="me0"
-            app:icon="@drawable/ultranity"
-            app:title="Ultranity"
-            android:summary="@string/ultranity_subtext"
-            />
-        <Preference
-            app:key="me"
-            app:icon="@drawable/xinobu"
-            app:title="Perol_Notsf"
-            android:summary="@string/notsf_subtext2"
-            />
-        <Preference
-            app:key="me1"
-            app:title="Right Now"
-            app:icon="@drawable/rightnow"
-            android:summary="@string/rightnow_subtext"
-            />
-        <Preference
-            app:key="icons"
-            app:icon="@drawable/nizhuren"
-            app:title="@string/changeicons"
-            app:summary="@string/icon_draw_by"
-            />
-        <Preference
-            app:key="check"
-            app:icon="@drawable/ic_sync"
-            app:title="@string/checkupdate" />
-    </PreferenceCategory>
-    <PreferenceCategory app:title="Switch">
-        <Preference
-            app:key="APIConfig"
-            app:title="@string/api_config"
-            app:summary="@string/set_mirror"/>
-        <SwitchPreferenceCompat
-            android:summaryOn="@string/h_is_ok"
-            app:key="r18on"
-            app:summaryOff="@string/h_not_ok"
-            app:title="@string/_18" />
-        <SwitchPreferenceCompat
-            app:key="resume_unfinished_task"
-            app:summaryOff="@string/resume_unfinished_task_off"
-            app:summaryOn="@string/resume_unfinished_task_on"
-            app:title="@string/unfinished_task" />
-        <SwitchPreferenceCompat
-            app:key="check_clipboard"
-            app:summary="@string/check_clipboard_policy"
-            app:title="@string/check_clipboard" />
-        <SwitchPreferenceCompat
-            app:key="ShowDownloadToast"
-            app:title="@string/show_download_toast" />
-        <SwitchPreferenceCompat
-            app:key="download_progress_notification"
-            app:title="@string/download_progress_notification" />
-        <SwitchPreferenceCompat
-            app:key="AutoLoadRelatedIllust"
-            app:title="@string/auto_load_related_illust" />
-    </PreferenceCategory>
-    <PreferenceCategory app:title="@string/work_interactions">
-        <ListPreference
-            app:key="list_tap_action"
-            app:title="@string/work_tap_action"
-            app:useSimpleSummaryProvider="true" />
-        <ListPreference
-            app:key="list_long_press_action"
-            app:title="@string/work_long_press_action"
-            app:useSimpleSummaryProvider="true" />
-        <SwitchPreferenceCompat
-            app:key="download_also_bookmarks"
-            app:title="@string/download_also_bookmarks" />
-        <SwitchPreferenceCompat
-            app:key="bookmark_also_follows"
-            app:title="@string/bookmark_also_follows" />
-        <SwitchPreferenceCompat
-            app:key="show_quick_action"
-            app:title="@string/show_quick_action" />
-    </PreferenceCategory>
-    <PreferenceCategory app:title="Selection">
-        <Preference
-            app:key="storage_root"
-            app:title="@string/savepath" />
-        <SwitchPreferenceCompat
-            app:key="needcreatefold"
-            app:title="@string/create_separate_folder"
-           app:summary="@string/create_painter_folder"/>
-        <SwitchPreferenceCompat
-            app:key="R18Folder"
-            app:title="@string/create_R18_folder"/>
-        <SeekBarPreference
-            app:key="restrictSanity"
-            app:persistent="false"
-            app:min="1"
-            android:max="7"
-            app:showSeekBarValue="true"
-            app:title="@string/max_sanity"
-            app:summary="@string/restrict_sanity" />
-        <SwitchPreferenceCompat
-            app:key="R18Private"
-            app:title="@string/R18_private"/>
-        <Preference
-            app:key="filesaveformat"
-            app:title="@string/filesaveformat"/>
-        <ListPreference
-            android:entries="@array/firstpage"
-            android:entryValues="@array/firstpage_value"
-            app:key="firstpage"
-            app:title="@string/startpage"
-            app:useSimpleSummaryProvider="true" />
-        <ListPreference
-            android:entryValues="@array/quality_value"
-            app:entries="@array/quality"
-            app:key="quality"
-            app:title="@string/pic_quality"
-            app:useSimpleSummaryProvider="true" />
-        <ListPreference
-            android:entryValues="@array/quality_download_value"
-            app:entries="@array/quality_download"
-            app:key="qualityDownload"
-            app:title="@string/pic_quality_download"
-            app:useSimpleSummaryProvider="true" />
-        <ListPreference
-            android:entries="@array/language"
-            android:entryValues="@array/language_values"
-            app:key="language"
-            app:persistent="false"
-            app:title="Language"
-            app:useSimpleSummaryProvider="true" />
-    </PreferenceCategory>
-
-    <PreferenceCategory app:title="DEV">
-        <SwitchPreferenceCompat
-            android:key="crashreport"
-            app:title="@string/crash_report" />
-        <Preference
-            app:key="view_report"
-            android:title="@string/view_report" />
-        <Preference
-            app:key="view_logs"
-            android:title="Logs" />
-        <Preference
-            app:key="backup"
-            android:title="Backup" />
-    </PreferenceCategory>
-
-</androidx.preference.PreferenceScreen>
+    <Preference
+        app:key="browsing"
+        app:fragment="com.perol.asdpl.pixivez.feature.settings.BrowsingSettingsFragment"
+        app:icon="@drawable/ic_gallery"
+        app:persistent="false"
+        app:summary="@string/settings_browsing_summary"
+        app:title="@string/settings_browsing" />
+    <Preference
+        app:key="downloads"
+        app:fragment="com.perol.asdpl.pixivez.feature.settings.DownloadSettingsFragment"
+        app:icon="@drawable/ic_settings_download"
+        app:persistent="false"
+        app:summary="@string/settings_downloads_summary"
+        app:title="@string/settings_downloads" />
+    <Preference
+        app:key="appearance"
+        app:fragment="com.perol.asdpl.pixivez.feature.settings.ThemeFragment"
+        app:icon="@drawable/ic_color_palette"
+        app:persistent="false"
+        app:summary="@string/settings_appearance_summary"
+        app:title="@string/settings_appearance" />
+    <Preference
+        app:key="network_account"
+        app:fragment="com.perol.asdpl.pixivez.feature.settings.NetworkAccountSettingsFragment"
+        app:icon="@drawable/ic_settings_network"
+        app:persistent="false"
+        app:summary="@string/settings_network_account_summary"
+        app:title="@string/settings_network_account" />
+    <Preference
+        app:key="about"
+        app:fragment="com.perol.asdpl.pixivez.feature.settings.AboutXFragment"
+        app:icon="@drawable/ic_settings_about"
+        app:persistent="false"
+        app:summary="@string/settings_about_summary"
+        app:title="@string/abouts" />
+</PreferenceScreen>

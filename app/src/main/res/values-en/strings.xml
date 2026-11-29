@@ -151,7 +151,6 @@
     <string name="choose_date">Date</string>
     <string name="hide_bookmarked">Hide bookmarked pic</string>
     <string name="summary">When I first came into contact with Java, I learned from the official docs while developing, and groped to complete this client. Because of my skills there were many embarrassing bugs and optimization problems. In the process of improving this application, I got a lot developer experience and relatively profound lessons have also been helped and supported by many people.</string>
-    <string name="title_change_theme">Change accent</string>
     <string name="title_save_path">Save path</string>
     <string name="title_change_icon">Change icons</string>
     <string name="title_theme_color">Accent color</string>
@@ -368,4 +367,27 @@
     <string name="work_quick_action_description">Quick action: %1$s</string>
     <string name="work_detail">Details</string>
     <string name="play_ugoira">Play animation</string>
+    <string name="settings_browsing">Browsing</string>
+    <string name="settings_browsing_summary">Start page, image quality, adult content</string>
+    <string name="settings_downloads">Downloads &amp; storage</string>
+    <string name="settings_downloads_summary">Save location, file naming, download quality</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_appearance_summary">Colors, card style, language</string>
+    <string name="settings_network_account">Network &amp; account</string>
+    <string name="settings_network_account_summary">Connection settings, backup, restore</string>
+    <string name="settings_about_summary">Updates, contributors, diagnostics</string>
+    <string name="settings_backup_restore">Backup &amp; restore</string>
+    <string name="settings_language">Language</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_developers">Developers</string>
+    <string name="about_support">Support</string>
+    <string name="about_contributors">Contributors</string>
+    <string name="about_links">Links</string>
+    <string name="about_diagnostics">Diagnostics</string>
+    <string name="about_email">Email</string>
+    <string name="about_qq_group">QQ group</string>
+    <string name="about_email_chooser">Choose an email app</string>
+    <string name="about_license">License</string>
+    <string name="about_logs">View logs</string>
+    <string name="original_developer">Original developer</string>
 </resources>

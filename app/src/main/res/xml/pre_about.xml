@@ -1,36 +1,144 @@
 <?xml version="1.0" encoding="utf-8"?>
-<PreferenceScreen
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    app:key="about_screen">
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <Preference
+        app:key="version"
+        app:icon="@drawable/icon"
+        app:title="@string/app_name" />
+    <Preference
+        app:key="check"
+        app:icon="@drawable/ic_sync"
+        app:title="@string/checkupdate" />
+
+    <PreferenceCategory app:title="@string/about_developers">
+        <Preference
+            app:key="me0"
+            app:icon="@drawable/ultranity"
+            app:title="Ultranity"
+            android:summary="@string/ultranity_subtext" />
+        <Preference
+            app:key="me"
+            app:icon="@drawable/xinobu"
+            app:title="Perol_Notsf"
+            android:summary="@string/notsf_subtext2" />
+        <Preference
+            app:key="me1"
+            app:icon="@drawable/rightnow"
+            app:title="Right Now"
+            app:selectable="false"
+            android:summary="@string/rightnow_subtext" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/about_support">
+        <Preference
+            app:key="support"
+            app:title="@string/supporttitle"
+            app:summary="@string/supportsummary" />
+        <Preference
+            app:key="pr"
+            app:title="@string/PR"
+            app:selectable="false"
+            app:summary="@string/welcomePR" />
+        <Preference
+            app:key="thanks"
+            app:title="@string/thanks_to"
+            app:summary="@string/thanks" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/about_contributors">
+        <Preference
+            app:key="xuemo"
+            app:icon="@drawable/xuemo"
+            app:title="LuckXuemo"
+            android:summary="💻" />
+        <Preference
+            app:key="ultranity"
+            app:icon="@drawable/ultranity"
+            app:title="ultranity"
+            android:summary="💻" />
+        <Preference
+            app:key="hunterx9"
+            app:icon="@drawable/hunterx9"
+            app:title="hunterx9"
+            android:summary="💻" />
+        <Preference
+            app:key="Skimige"
+            app:icon="@drawable/skimige"
+            app:title="Skimige"
+            android:summary="📖" />
+        <Preference
+            app:key="TragicLife"
+            app:icon="@drawable/tragiclife"
+            app:title="Tragic Life"
+            android:summary="🌍" />
+        <Preference
+            app:key="Misoni"
+            app:icon="@drawable/misoni"
+            app:title="Misoni"
+            android:summary="🌍" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:key="huonaicai"
+        app:title="@string/donate"
+        app:isPreferenceVisible="false">
+        <Preference
+            app:key="Ultranity"
+            app:icon="@drawable/ultranity"
+            app:title="@string/current_developer"
+            app:summary="@string/click"
+            app:selectable="true"
+            app:enableCopying="true" />
+        <Preference
+            app:key="Notsfsssf"
+            app:icon="@drawable/xinobu"
+            app:title="@string/original_developer"
+            app:summary="@string/support_Notsfsssf"
+            app:selectable="true"
+            app:enableCopying="true" />
+    </PreferenceCategory>
 
     <PreferenceCategory
         app:key="feedback"
         app:title="@string/feed_back">
         <Preference
             app:key="about_feedback_email"
-            app:title="Email"
+            app:title="@string/about_email"
             app:enableCopying="true"
-            app:summary="Pix-Ez@outlook.com"/>
+            app:summary="Pix-Ez@outlook.com" />
         <Preference
             app:key="about_feedback_telegram"
             app:title="Telegram"
-            app:summary="https://t.me/PixEzViewer"/>
+            app:summary="https://t.me/PixEzViewer" />
         <Preference
             app:key="about_feedback_qq"
-            app:title="QQ group"
+            app:title="@string/about_qq_group"
             app:enableCopying="true"
-            app:summary="815791942"/>
+            app:summary="815791942" />
     </PreferenceCategory>
+
     <PreferenceCategory
         app:key="rate"
-        app:title="Page">
+        app:title="@string/about_links">
         <Preference
             app:key="about_rate_github"
-            app:summary="https://github.com/ultranity/Pix-EzViewer"
-            app:title="Github" />
+            app:title="GitHub"
+            app:summary="https://github.com/ultranity/Pix-EzViewer" />
         <Preference
             app:key="about_rate_license"
-            app:summary="License"
-            app:title="License" />
+            app:title="@string/about_license" />
     </PreferenceCategory>
-</PreferenceScreen>
+
+    <PreferenceCategory app:title="@string/about_diagnostics">
+        <SwitchPreferenceCompat
+            android:key="crashreport"
+            app:title="@string/crash_report" />
+        <Preference
+            app:key="view_report"
+            android:title="@string/view_report" />
+        <Preference
+            app:key="view_logs"
+            android:title="@string/about_logs" />
+    </PreferenceCategory>
+</androidx.preference.PreferenceScreen>

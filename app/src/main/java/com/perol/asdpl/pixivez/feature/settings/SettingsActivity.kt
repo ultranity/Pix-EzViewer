@@ -26,77 +26,42 @@
 package com.perol.asdpl.pixivez.feature.settings
 
 import android.os.Bundle
+import android.view.Menu
 import android.view.MenuItem
 import androidx.activity.addCallback
-import androidx.fragment.app.Fragment
-import androidx.recyclerview.widget.RecyclerView
-import androidx.viewpager2.adapter.FragmentStateAdapter
-import com.google.android.material.tabs.TabLayoutMediator
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.databinding.ActivitySettingBinding
 
 class SettingsActivity : RinkActivity() {
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            android.R.id.home -> {
-                this.finish()
-                return true
-            }
-        }
-        return super.onOptionsItemSelected(item)
-    }
-
-    private lateinit var binding: ActivitySettingBinding
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         onBackPressedDispatcher.addCallback {
-            if (SupportDialog.checkTime(supportFragmentManager)) {
-                finish()
-            }
+            if (SupportDialog.checkTime(supportFragmentManager)) finish()
         }
-        binding = ActivitySettingBinding.inflate(layoutInflater)
+        title = getString(R.string.setting)
+        val binding = ActivitySettingBinding.inflate(layoutInflater)
         setContentView(binding.root)
         setSupportActionBar(binding.toolbar)
-        supportActionBar!!.apply {
-            setDisplayHomeAsUpEnabled(true)
-            setDisplayShowTitleEnabled(false)
-        }
-        binding.viewpager.offscreenPageLimit = 3
-        if (resources.configuration.screenWidthDp > 840) {
-            // double pannel from:https://blog.csdn.net/GuoXuan_CHN/article/details/124060216
-            val recyclerview = binding.viewpager.getChildAt(0) as RecyclerView
-            recyclerview.addOnLayoutChangeListener { view, left, _, right, _, _, _, _, _ ->
-                val padding = (right - left) / 2
-                if (view.paddingRight != padding) view.setPadding(0, 0, padding, 0)
-            }
-            recyclerview.clipToPadding = false
-        }
-        binding.help.setOnClickListener {
-            FirstInfoDialog().show(supportFragmentManager, "Info")
-        }
-        binding.viewpager.adapter =
-            object : FragmentStateAdapter(this) {
-                override fun getItemCount() = 4
+        supportActionBar!!.setDisplayHomeAsUpEnabled(true)
+    }
 
-                override fun createFragment(position: Int): Fragment =
-                    when (position) {
-                        0 -> SettingsFragment()
-                        1 -> ThemeFragment()
-                        2 -> ThanksFragment()
-                        else -> AboutXFragment()
-                    }
-            }
-        TabLayoutMediator(binding.tablayout, binding.viewpager) { tab, position ->
-            tab.text =
-                when (position) {
-                    0 -> getString(R.string.setting)
-                    1 -> getString(R.string.theme)
-                    2 -> getString(R.string.supporttitle)
-                    else -> getString(R.string.abouts)
-                }
-        }.attach()
-        binding.viewpager.currentItem = intent.getIntExtra("page", 0)
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.menu_settings, menu)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        when (item.itemId) {
+            android.R.id.home -> onBackPressedDispatcher.onBackPressed()
+            R.id.action_settings_help -> FirstInfoDialog().show(supportFragmentManager, "Info")
+            else -> return super.onOptionsItemSelected(item)
+        }
+        return true
+    }
+
+    companion object {
+        internal const val EXTRA_GROUP = "com.perol.asdpl.pixivez.settings.GROUP"
+        internal const val GROUP_ABOUT = "about"
     }
 }

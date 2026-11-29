@@ -167,7 +167,6 @@
     <string name="choose_date">选择时间</string>
     <string name="hide_bookmarked">隐藏已收藏图片</string>
     <string name="summary">在刚接触JAVA的时候边学官方文档边做,摸索着完成了这个客户端,因为个人能力的问题,出过不少丢人的BUG,优化问题,在完善这个应用的过程中，我获得了很多的开发经验与比较深刻的教训，也得到了很多人的帮助和支持</string>
-    <string name="title_change_theme">更换主题</string>
     <string name="title_save_path">保存路径</string>
     <string name="title_change_icon">更换图标</string>
     <string name="title_theme_color">主题颜色</string>
@@ -404,4 +403,27 @@
     <string name="work_quick_action_description">快捷动作：%1$s</string>
     <string name="work_detail">详情</string>
     <string name="play_ugoira">播放动图</string>
+    <string name="settings_browsing">浏览</string>
+    <string name="settings_browsing_summary">起始页、画质、成人内容</string>
+    <string name="settings_downloads">下载与存储</string>
+    <string name="settings_downloads_summary">保存位置、文件命名、下载画质</string>
+    <string name="settings_appearance">外观</string>
+    <string name="settings_appearance_summary">配色、卡片样式、语言</string>
+    <string name="settings_network_account">网络与账号</string>
+    <string name="settings_network_account_summary">连接配置、备份与恢复</string>
+    <string name="settings_about_summary">应用更新、贡献者、诊断</string>
+    <string name="settings_backup_restore">备份与恢复</string>
+    <string name="settings_language">语言</string>
+    <string name="about_version">版本 %1$s</string>
+    <string name="about_developers">开发者</string>
+    <string name="about_support">支持项目</string>
+    <string name="about_contributors">贡献者</string>
+    <string name="about_links">项目链接</string>
+    <string name="about_diagnostics">诊断</string>
+    <string name="about_email">电子邮件</string>
+    <string name="about_qq_group">QQ群</string>
+    <string name="about_email_chooser">选择邮件应用</string>
+    <string name="about_license">许可证</string>
+    <string name="about_logs">查看日志</string>
+    <string name="original_developer">原作者</string>
 </resources>

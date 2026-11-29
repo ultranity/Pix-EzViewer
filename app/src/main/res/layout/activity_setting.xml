@@ -15,39 +15,14 @@
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:layout_height="?attr/actionBarSize">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="?attr/colorSurface"
-                android:orientation="horizontal">
-
-                <com.google.android.material.tabs.TabLayout
-                    android:id="@+id/tablayout"
-                    android:layout_width="0dp"
-                    android:layout_weight="1"
-                    android:layout_height="@dimen/compact_tab_height"
-                    app:tabMode="auto"
-                    app:tabGravity="center" />
-
-                <ImageView
-                    android:id="@+id/help"
-                    android:padding="4dp"
-                    android:layout_width="?attr/minTouchTargetSize"
-                    android:layout_height="match_parent"
-                    android:src="@drawable/ic_action_question"
-                    android:background="?attr/selectableItemBackground"
-                    android:contentDescription="@string/app_help"
-                    app:tint="?attr/colorOnSurfaceVariant" />
-            </LinearLayout>
-        </com.google.android.material.appbar.MaterialToolbar>
+            android:layout_height="?attr/actionBarSize" />
     </com.google.android.material.appbar.AppBarLayout>
 
-    <androidx.viewpager2.widget.ViewPager2
-        app:layout_behavior="@string/appbar_scrolling_view_behavior"
-        android:id="@+id/viewpager"
+    <androidx.fragment.app.FragmentContainerView
+        android:id="@+id/settings_list_detail"
+        android:name="com.perol.asdpl.pixivez.feature.settings.SettingsListDetailFragment"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"/>
+        android:layout_height="match_parent"
+        app:layout_behavior="@string/appbar_scrolling_view_behavior" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

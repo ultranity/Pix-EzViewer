@@ -150,7 +150,6 @@
     <string name="choose_date">日付を選択</string>
     <string name="hide_bookmarked">ブクマ済を隠す</string>
     <string name="summary">JAVAを学び始めたばかりの頃、公式ドキュメントを片手に、手探り状態でこのクライアントアプリを開発しました。当時は自身の力不足から、お恥ずかしいバグを出してしまったり、最適化の問題を抱えてしまったりしたことも少なくありません。しかし、このアプリをより良くしていく過程で、多くの開発経験を積み、また、非常に貴重な教訓も得ることができました。そして、多くの方々から多大なるご支援とご協力をいただけたことに、心より感謝申し上げます。</string>
-    <string name="title_change_theme">テーマの変更</string>
     <string name="title_save_path">保存パス</string>
     <string name="title_change_icon">アイコンの変更</string>
     <string name="title_theme_color">テーマの色</string>
@@ -366,4 +365,27 @@
     <string name="work_quick_action_description">クイック操作：%1$s</string>
     <string name="work_detail">詳細</string>
     <string name="play_ugoira">うごイラを再生</string>
+    <string name="settings_browsing">閲覧</string>
+    <string name="settings_browsing_summary">開始ページ、画質、成人向け作品</string>
+    <string name="settings_downloads">ダウンロードと保存</string>
+    <string name="settings_downloads_summary">保存先、ファイル名、ダウンロード画質</string>
+    <string name="settings_appearance">外観</string>
+    <string name="settings_appearance_summary">配色、カードのスタイル、言語</string>
+    <string name="settings_network_account">ネットワークとアカウント</string>
+    <string name="settings_network_account_summary">接続設定、バックアップと復元</string>
+    <string name="settings_about_summary">アプリの更新、貢献者、診断</string>
+    <string name="settings_backup_restore">バックアップと復元</string>
+    <string name="settings_language">言語</string>
+    <string name="about_version">バージョン %1$s</string>
+    <string name="about_developers">開発者</string>
+    <string name="about_support">支援</string>
+    <string name="about_contributors">貢献者</string>
+    <string name="about_links">リンク</string>
+    <string name="about_diagnostics">診断</string>
+    <string name="about_email">メール</string>
+    <string name="about_qq_group">QQ グループ</string>
+    <string name="about_email_chooser">メールアプリを選択</string>
+    <string name="about_license">ライセンス</string>
+    <string name="about_logs">ログを表示</string>
+    <string name="original_developer">元の開発者</string>
 </resources>

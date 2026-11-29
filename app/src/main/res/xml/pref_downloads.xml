@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <Preference
+        app:key="storage_root"
+        app:title="@string/savepath" />
+    <SwitchPreferenceCompat
+        app:key="needcreatefold"
+        app:title="@string/create_separate_folder"
+        app:summary="@string/create_painter_folder" />
+    <SwitchPreferenceCompat
+        app:key="R18Folder"
+        app:title="@string/create_R18_folder" />
+    <Preference
+        app:key="filesaveformat"
+        app:title="@string/filesaveformat" />
+    <ListPreference
+        android:entryValues="@array/quality_download_value"
+        app:entries="@array/quality_download"
+        app:key="qualityDownload"
+        app:title="@string/pic_quality_download"
+        app:useSimpleSummaryProvider="true" />
+    <SwitchPreferenceCompat
+        app:key="resume_unfinished_task"
+        app:summaryOff="@string/resume_unfinished_task_off"
+        app:summaryOn="@string/resume_unfinished_task_on"
+        app:title="@string/unfinished_task" />
+    <SwitchPreferenceCompat
+        app:key="ShowDownloadToast"
+        app:title="@string/show_download_toast" />
+    <SwitchPreferenceCompat
+        app:key="download_progress_notification"
+        app:title="@string/download_progress_notification" />
+</PreferenceScreen>

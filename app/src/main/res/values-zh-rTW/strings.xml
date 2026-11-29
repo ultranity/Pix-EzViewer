@@ -150,7 +150,6 @@
     <string name="choose_date">選擇時間</string>
     <string name="hide_bookmarked">隐藏已收藏圖像</string>
     <string name="summary">在剛接觸JAVA的時候邊學官方文檔邊做,摸索著完成了這個客戶端,因為個人能力的問題,出過不少丟人的BUG,優化問題,在完善這個應用的過程中，我獲得了很多</string>
-    <string name="title_change_theme">更換主題</string>
     <string name="title_save_path">保存路徑</string>
     <string name="title_change_icon">更換圖標</string>
     <string name="title_theme_color">主題顏色</string>
@@ -366,4 +365,27 @@
     <string name="work_quick_action_description">快捷動作：%1$s</string>
     <string name="work_detail">詳情</string>
     <string name="play_ugoira">播放動圖</string>
+    <string name="settings_browsing">瀏覽</string>
+    <string name="settings_browsing_summary">起始頁、畫質、成人內容</string>
+    <string name="settings_downloads">下載與儲存</string>
+    <string name="settings_downloads_summary">儲存位置、檔案命名、下載畫質</string>
+    <string name="settings_appearance">外觀</string>
+    <string name="settings_appearance_summary">配色、卡片樣式、語言</string>
+    <string name="settings_network_account">網路與帳號</string>
+    <string name="settings_network_account_summary">連線設定、備份與還原</string>
+    <string name="settings_about_summary">應用程式更新、貢獻者、診斷</string>
+    <string name="settings_backup_restore">備份與還原</string>
+    <string name="settings_language">語言</string>
+    <string name="about_version">版本 %1$s</string>
+    <string name="about_developers">開發者</string>
+    <string name="about_support">支援專案</string>
+    <string name="about_contributors">貢獻者</string>
+    <string name="about_links">專案連結</string>
+    <string name="about_diagnostics">診斷</string>
+    <string name="about_email">電子郵件</string>
+    <string name="about_qq_group">QQ群</string>
+    <string name="about_email_chooser">選擇郵件應用程式</string>
+    <string name="about_license">授權條款</string>
+    <string name="about_logs">檢視記錄</string>
+    <string name="original_developer">原作者</string>
 </resources>

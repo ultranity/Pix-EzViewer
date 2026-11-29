@@ -128,9 +128,7 @@ class SupportDialog : BaseDialogFragment<DialogEmptyListBinding>() {
                             Intent(
                                 requireActivity(),
                                 SettingsActivity::class.java,
-                            ).setAction("your.custom.action").apply {
-                                putExtra("page", 1)
-                            },
+                            ).putExtra(SettingsActivity.EXTRA_GROUP, SettingsActivity.GROUP_ABOUT),
                         )
                     }
                 }

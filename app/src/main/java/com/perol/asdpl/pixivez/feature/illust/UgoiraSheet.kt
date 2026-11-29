@@ -80,14 +80,14 @@ internal object UgoiraSheet {
             addAction(R.string.play_ugoira, R.drawable.ic_action_play) { model.playUgoira(picked()) }
             addAction(R.string.save_zip, R.drawable.ic_action_download) {
                 val resolution = picked()
-                WorkActions.download(anchor, work, anchor) { Works.ugoiraDownload(work, resolution) }
+                WorkActions.download(anchor, work, ActionSource.Detail, anchor) { Works.ugoiraDownload(work, resolution) }
             }
             addAction(R.string.encode_gif, R.drawable.ic_gallery) {
                 val resolution = picked()
-                WorkActions.download(anchor, work, anchor) { Works.ugoiraDownload(work, resolution, gif = true) }
+                WorkActions.download(anchor, work, ActionSource.Detail, anchor) { Works.ugoiraDownload(work, resolution, gif = true) }
             }
             addAction(R.string.savefirst, R.drawable.ic_menu_gallery) {
-                WorkActions.download(anchor, work, anchor) { Works.imgD(work, 0) }
+                WorkActions.download(anchor, work, ActionSource.Detail, anchor) { Works.imgD(work, 0) }
             }
             sheet.setContentView(binding.root)
             sheet.show()

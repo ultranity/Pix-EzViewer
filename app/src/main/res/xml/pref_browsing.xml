@@ -73,6 +73,9 @@
             app:defaultValue="true"
             app:key="auto_load_related_works"
             app:title="@string/detail_auto_load_related" />
+        <SwitchPreferenceCompat
+            app:key="detail_ignores_linked_actions"
+            app:title="@string/detail_ignores_linked_actions" />
     </PreferenceCategory>
 
     <PreferenceCategory app:title="@string/reminders">

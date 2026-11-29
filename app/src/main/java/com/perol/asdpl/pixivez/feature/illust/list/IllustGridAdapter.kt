@@ -56,6 +56,7 @@ import com.perol.asdpl.pixivez.feature.download.WorkDownloadStates
 import com.perol.asdpl.pixivez.feature.download.WorkDownloads
 import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.feature.illust.ActionFeedback
+import com.perol.asdpl.pixivez.feature.illust.ActionSource
 import com.perol.asdpl.pixivez.feature.illust.WorkActions
 import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
 import com.perol.asdpl.pixivez.ui.common.dp
@@ -118,6 +119,7 @@ internal class IllustGridAdapter(
     private val onSelectWork: (Illust) -> Unit,
     private val onBookmarkTap: (Illust) -> Unit,
     private val onDownloadTap: (Illust) -> Unit,
+    private val onBookmarkDownloadFollowTap: (Illust) -> Unit,
     private val slideIn: Boolean,
     private val singleAuthor: Boolean,
 ) : ListAdapter<WorkRow, IllustGridAdapter.Holder>(IllustGridDiff) {
@@ -245,15 +247,16 @@ internal class IllustGridAdapter(
     ) {
         when (action) {
             WorkAction.Open -> onOpenWork(view, work)
-            WorkAction.Bookmark -> WorkActions.toggleBookmark(work)
+            WorkAction.Bookmark -> WorkActions.toggleBookmark(work, ActionSource.List)
             WorkAction.Download -> onDownloadTap(work)
+            WorkAction.BookmarkDownloadFollow -> onBookmarkDownloadFollowTap(work)
             WorkAction.Select -> onSelectWork(work)
             WorkAction.Details ->
                 MaterialAlertDialogBuilder(view.context)
                     .setTitle(R.string.work_detail)
                     .setMessage(work.toDetailString())
                     .setPositiveButton(R.string.save) { _, _ -> onDownloadTap(work) }
-                    .setNeutralButton(R.string.bookmark) { _, _ -> WorkActions.bookmark(work) }
+                    .setNeutralButton(R.string.bookmark) { _, _ -> WorkActions.bookmark(work, ActionSource.List) }
                     .setNegativeButton(R.string.follow) { _, _ -> InteractionUtil.follow(work) }
                     .show()
         }
@@ -295,7 +298,7 @@ internal class IllustGridAdapter(
                 }
             }
             views.bookmark.setOnClickListener {
-                withWork(WorkActions::toggleBookmark)
+                withWork { WorkActions.toggleBookmark(it, ActionSource.List) }
             }
             views.bookmark.setOnLongClickListener {
                 withWork { (bindingAdapter as IllustGridAdapter).onDownloadTap(it) }

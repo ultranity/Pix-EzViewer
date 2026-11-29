@@ -8,24 +8,37 @@ import android.view.inputmethod.EditorInfo
 import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import com.google.android.material.chip.ChipGroup
 import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.data.InteractionUtil
-import com.perol.asdpl.pixivez.data.RetrofitRepository
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.cache.IllustCacheRepo
 import com.perol.asdpl.pixivez.data.model.Illust
+import com.perol.asdpl.pixivez.data.model.TagsBean
+import com.perol.asdpl.pixivez.data.resolveBookmarkPrivacy
 import com.perol.asdpl.pixivez.databinding.DialogBookmarkSheetBinding
 import com.perol.asdpl.pixivez.databinding.ViewBookmarkTagBinding
 import com.perol.asdpl.pixivez.ui.common.argument
 import com.perol.asdpl.pixivez.util.KotlinUtil.launchCatching
 
+/**
+ * Bookmarks one work with tags. The work's own tags show at once. Only pixiv's bookmark detail knows which tags an
+ * existing bookmark has, its restrict and the user's other bookmark tags, so it is requested when the work is
+ * bookmarked, or when the user opens their own tags.
+ */
 class BookmarkSheet : BottomSheetDialogFragment() {
     private var workId: Int by argument()
     private var _binding: DialogBookmarkSheetBinding? = null
     private val binding get() = requireNotNull(_binding)
-    private val selectedTags = linkedSetOf<String>()
-    private var availableTags = emptyList<String>()
-    private var work: Illust? = null
+    private lateinit var work: Illust
+    private lateinit var tags: BookmarkSheetTags
+    private var privateBookmark = false
+
+    /** Whether saving keeps the bookmark's tags: false only while an existing bookmark's detail is unknown. */
+    private var ready = false
+    private var loadingDetails = false
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -38,21 +51,26 @@ class BookmarkSheet : BottomSheetDialogFragment() {
         savedInstanceState: Bundle?,
     ) {
         super.onViewCreated(view, savedInstanceState)
-        val cachedWork = IllustCacheRepo.get(workId)
-        if (cachedWork == null) {
+        work = IllustCacheRepo.get(workId) ?: run {
             dismiss()
             return
         }
-        work = cachedWork
-        binding.save.isEnabled = false
-        binding.remove.isEnabled = false
-        binding.publicButton.isEnabled = false
-        binding.privateButton.isEnabled = false
-        binding.tagInput.isEnabled = false
-        binding.addTag.isEnabled = false
-        binding.publicButton.setOnClickListener { binding.publicButton.isChecked = true }
-        binding.privateButton.setOnClickListener { binding.privateButton.isChecked = true }
-        binding.addTag.setOnClickListener { addTagFromInput() }
+        (dialog as? BottomSheetDialog)?.behavior?.apply {
+            skipCollapsed = true
+            state = BottomSheetBehavior.STATE_EXPANDED
+        }
+        val draftTags = savedInstanceState?.getStringArrayList(DRAFT_TAGS)
+        if (draftTags != null) {
+            val selected = savedInstanceState.getStringArrayList(DRAFT_SELECTED_TAGS).orEmpty().toSet()
+            tags = BookmarkSheetTags(draftTags, selected, null)
+            privateBookmark = savedInstanceState.getBoolean(DRAFT_PRIVATE)
+            ready = true
+        } else {
+            tags = BookmarkSheetTags(work.tags.map { it.name }.distinct(), emptySet(), null)
+            privateBookmark = resolveBookmarkPrivacy(work.isR18, appSettings.privateAdultBookmarks, null)
+            ready = !work.is_bookmarked
+        }
+        binding.tagInputLayout.setEndIconOnClickListener { addTagFromInput() }
         binding.tagInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) {
                 addTagFromInput()
@@ -61,55 +79,60 @@ class BookmarkSheet : BottomSheetDialogFragment() {
                 false
             }
         }
-        binding.save.setOnClickListener { saveBookmark() }
+        binding.selectAll.setOnClickListener {
+            tags = tags.toggleAll()
+            renderTags()
+        }
+        binding.ownTagsToggle.setOnClickListener {
+            if (tags.ownTags == null) {
+                loadDetails()
+            } else {
+                binding.ownTags.isVisible = !binding.ownTags.isVisible
+            }
+        }
+        listOf(binding.publicFilled, binding.publicTonal).forEach { button ->
+            button.setOnClickListener { saveBookmark(private = false) }
+        }
+        listOf(binding.privateFilled, binding.privateTonal).forEach { button ->
+            button.setOnClickListener { saveBookmark(private = true) }
+        }
+        binding.remove.isVisible = work.is_bookmarked
         binding.remove.setOnClickListener {
-            InteractionUtil.unlike(cachedWork)
+            WorkActions.bookmark(work, ActionSource.Detail, target = false)
             dismiss()
         }
-        binding.retry.setOnClickListener { loadDetails(savedInstanceState) }
-        loadDetails(savedInstanceState)
+        binding.retry.setOnClickListener { loadDetails() }
+        renderTags()
+        renderActions()
+        if (!ready) loadDetails()
     }
 
-    private fun loadDetails(savedInstanceState: Bundle?) {
-        binding.progress.isVisible = true
-        binding.retry.isVisible = false
-        binding.error.isVisible = false
+    private fun loadDetails() {
+        if (loadingDetails) return
+        loadingDetails = true
+        binding.errorRow.isVisible = false
+        binding.ownTagsToggle.isEnabled = false
         viewLifecycleOwner.lifecycleScope.launchCatching(
-            {
-                RetrofitRepository
-                    .getInstance()
-                    .api
-                    .getIllustBookmarkDetail(workId)
-                    .bookmark_detail
-            },
+            { WorkActions.bookmarkDetails(workId) },
             { detail ->
-                val privateBookmark =
-                    savedInstanceState?.getBoolean(DRAFT_PRIVATE, detail.restrict == "private")
-                        ?: (detail.restrict == "private")
-                binding.publicButton.isChecked = !privateBookmark
-                binding.privateButton.isChecked = privateBookmark
-                availableTags =
-                    (savedInstanceState?.getStringArrayList(DRAFT_TAGS).orEmpty() + detail.tags.map { it.name }).distinct()
-                selectedTags.clear()
-                selectedTags.addAll(
-                    savedInstanceState?.getStringArrayList(DRAFT_SELECTED_TAGS)
-                        ?: detail.tags.filter { it.is_registered }.map { it.name },
-                )
+                loadingDetails = false
+                val applyRegistered = !ready
+                if (applyRegistered) {
+                    privateBookmark = detail.restrict == "private"
+                    binding.remove.isVisible = detail.is_bookmarked
+                    ready = true
+                } else {
+                    // The user opened "My tags"; a bookmarked work's own load keeps them folded away.
+                    binding.ownTags.isVisible = true
+                }
+                tags = tags.withDetail(detail.tags, applyRegistered)
                 renderTags()
-                binding.save.setText(if (detail.is_bookmarked) R.string.bookmark_sheet_save else R.string.bookmark_sheet_add)
-                binding.remove.isVisible = detail.is_bookmarked
-                binding.save.isEnabled = true
-                binding.remove.isEnabled = true
-                binding.publicButton.isEnabled = true
-                binding.privateButton.isEnabled = true
-                binding.tagInput.isEnabled = true
-                binding.addTag.isEnabled = true
-                binding.progress.isVisible = false
+                renderActions()
             },
             {
-                binding.progress.isVisible = false
-                binding.retry.isVisible = true
-                binding.error.isVisible = true
+                loadingDetails = false
+                binding.errorRow.isVisible = true
+                renderTags()
             },
             retryCount = 2,
         )
@@ -122,40 +145,62 @@ class BookmarkSheet : BottomSheetDialogFragment() {
                 ?.trim()
                 .orEmpty()
         if (name.isEmpty()) return
-        selectedTags.add(name)
-        if (name !in availableTags) availableTags = listOf(name) + availableTags
+        tags = tags.add(name)
         binding.tagInput.text?.clear()
         renderTags()
     }
 
     private fun renderTags() {
-        binding.tags.removeAllViews()
-        availableTags.forEach { tag ->
-            val chip = ViewBookmarkTagBinding.inflate(layoutInflater, binding.tags, false).root
+        renderChips(binding.tags, tags.tags)
+        val ownTags = tags.ownTags
+        renderChips(binding.ownTags, ownTags.orEmpty())
+        binding.ownTagsToggle.isVisible = ownTags == null || ownTags.isNotEmpty()
+        binding.ownTagsToggle.isEnabled = !loadingDetails
+        binding.selectAll.isVisible = tags.tags.isNotEmpty()
+        renderSelectAll()
+    }
+
+    private fun renderSelectAll() {
+        binding.selectAll.setText(if (tags.allSelected) R.string.bookmark_sheet_clear else R.string.bookmark_sheet_select_all)
+    }
+
+    private fun renderChips(
+        group: ChipGroup,
+        names: List<String>,
+    ) {
+        group.removeAllViews()
+        names.forEach { tag ->
+            val chip = ViewBookmarkTagBinding.inflate(layoutInflater, group, false).root
             chip.text = tag
-            chip.isChecked = tag in selectedTags
+            chip.isChecked = tag in tags.selected
             chip.setOnCheckedChangeListener { _, checked ->
-                if (checked) selectedTags.add(tag) else selectedTags.remove(tag)
+                tags = tags.select(tag, checked)
+                renderSelectAll()
             }
-            binding.tags.addView(chip)
+            group.addView(chip)
         }
     }
 
-    private fun saveBookmark() {
-        val currentWork = work ?: return
-        WorkActions.bookmark(
-            currentWork,
-            tags = selectedTags.toList(),
-            `private` = binding.privateButton.isChecked,
-        )
+    private fun renderActions() {
+        binding.publicFilled.isVisible = !privateBookmark
+        binding.publicTonal.isVisible = privateBookmark
+        binding.privateFilled.isVisible = privateBookmark
+        binding.privateTonal.isVisible = !privateBookmark
+        listOf(binding.publicFilled, binding.publicTonal, binding.privateFilled, binding.privateTonal).forEach {
+            it.isEnabled = ready
+        }
+    }
+
+    private fun saveBookmark(private: Boolean) {
+        WorkActions.bookmark(work, ActionSource.Detail, tags = tags.selected.toList(), `private` = private)
         dismiss()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        if (_binding?.save?.isEnabled == true) {
-            outState.putBoolean(DRAFT_PRIVATE, binding.privateButton.isChecked)
-            outState.putStringArrayList(DRAFT_TAGS, ArrayList(availableTags))
-            outState.putStringArrayList(DRAFT_SELECTED_TAGS, ArrayList(selectedTags))
+        if (_binding != null && ready) {
+            outState.putBoolean(DRAFT_PRIVATE, privateBookmark)
+            outState.putStringArrayList(DRAFT_TAGS, ArrayList(tags.draftTags))
+            outState.putStringArrayList(DRAFT_SELECTED_TAGS, ArrayList(tags.selected))
         }
         super.onSaveInstanceState(outState)
     }
@@ -179,5 +224,49 @@ class BookmarkSheet : BottomSheetDialogFragment() {
                 BookmarkSheet().apply { this.workId = workId }.show(fragmentManager, TAG)
             }
         }
+    }
+}
+
+/** The bookmark sheet's tags and which of them the bookmark gets. */
+internal data class BookmarkSheetTags(
+    /** The work's tags, then tags of the bookmark the work lacks and tags the user typed. */
+    val tags: List<String>,
+    val selected: Set<String>,
+    /** The user's other bookmark tags, or null until the bookmark detail is loaded. */
+    val ownTags: List<String>?,
+) {
+    val allSelected get() = tags.isNotEmpty() && selected.containsAll(tags)
+
+    /** The upper list of a restored sheet: picked tags among the user's own tags move up with the others. */
+    val draftTags get() = tags + ownTags.orEmpty().filter { it in selected }
+
+    /** "Select all" picks every tag of the upper list; once all are picked it clears them. */
+    fun toggleAll() = copy(selected = if (allSelected) selected - tags.toSet() else selected + tags)
+
+    fun select(
+        tag: String,
+        checked: Boolean,
+    ) = copy(selected = if (checked) selected + tag else selected - tag)
+
+    /** A typed tag goes first in the upper list, picked. */
+    fun add(tag: String) =
+        BookmarkSheetTags(
+            tags = if (tag in tags) tags else listOf(tag) + tags,
+            selected = selected + tag,
+            ownTags = ownTags?.minus(tag),
+        )
+
+    /**
+     * Merges pixiv's bookmark detail, which lists the work's tags and then the user's other bookmark tags, each marked
+     * when the bookmark has it. With [applyRegistered] (the work is bookmarked and the sheet did not know its tags yet)
+     * the bookmark's tags are picked, and those the work lacks join the upper list.
+     */
+    fun withDetail(
+        detail: List<TagsBean>,
+        applyRegistered: Boolean,
+    ): BookmarkSheetTags {
+        val registered = if (applyRegistered) detail.filter { it.is_registered }.map { it.name } else emptyList()
+        val shown = (tags + registered).distinct()
+        return BookmarkSheetTags(shown, selected + registered, detail.map { it.name }.distinct().filter { it !in shown })
     }
 }

@@ -47,6 +47,7 @@ internal val WorkAction.actionLabel: Int
             WorkAction.Open -> R.string.work_open_details
             WorkAction.Bookmark -> R.string.work_bookmark
             WorkAction.Download -> R.string.download
+            WorkAction.BookmarkDownloadFollow -> R.string.work_bookmark_download_follow
             WorkAction.Select -> R.string.multi_select
             WorkAction.Details -> R.string.work_action_dialog
         }
@@ -56,6 +57,7 @@ internal fun WorkAction.icon(bookmarked: Boolean = false): Int =
         WorkAction.Open -> R.drawable.ic_gallery
         WorkAction.Bookmark -> if (bookmarked) R.drawable.ic_love else R.drawable.ic_love_outline
         WorkAction.Download -> R.drawable.ic_action_download
+        WorkAction.BookmarkDownloadFollow -> R.drawable.ic_bookmark_download_follow
         WorkAction.Select -> R.drawable.ic_done_black
         WorkAction.Details -> R.drawable.ic_action_tag
     }

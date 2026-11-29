@@ -8,6 +8,7 @@
     <string name="detail_page_counter" translatable="false">%1$d / %2$d</string>
     <string name="detail_comment_stamp">评论贴图</string>
     <string name="detail_auto_load_related">自动加载相关作品</string>
+    <string name="detail_ignores_linked_actions">忽略“下载时收藏”和“收藏时关注作者”</string>
     <string name="detail_related_action">相关</string>
     <string name="detail_follow_public">公开关注</string>
     <string name="detail_follow_private">私密关注</string>

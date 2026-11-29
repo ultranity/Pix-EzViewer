@@ -276,7 +276,12 @@ internal class PicturePageAdapter(
                 setMessage(data.toDetailString())
                 confirmButton { _, _ ->
                     val illust = data
-                    WorkActions.download(downloadAnchor, illust, downloadAnchor) { Works.imageDownloadParts(illust, listOf(position)) }
+                    WorkActions.download(
+                        downloadAnchor,
+                        illust,
+                        ActionSource.Detail,
+                        downloadAnchor,
+                    ) { Works.imageDownloadParts(illust, listOf(position)) }
                 }
                 cancelButton()
                 if (data.meta.size > 1) {
@@ -303,7 +308,7 @@ internal class PicturePageAdapter(
                                 confirmButton { _, _ ->
                                     val illust = data
                                     if (mSelectedItems.isNotEmpty()) {
-                                        WorkActions.download(downloadAnchor, illust, downloadAnchor) {
+                                        WorkActions.download(downloadAnchor, illust, ActionSource.Detail, downloadAnchor) {
                                             Works.imageDownloadParts(illust, mSelectedItems)
                                         }
                                     }

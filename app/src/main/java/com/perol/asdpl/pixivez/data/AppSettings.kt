@@ -34,6 +34,7 @@ internal class AppSettings(
     var listLongPressAction by workAction(LIST_LONG_PRESS_ACTION, WorkAction.Details)
     var downloadAlsoBookmarks by boolean(DOWNLOAD_ALSO_BOOKMARKS, false)
     var bookmarkAlsoFollows by boolean(BOOKMARK_ALSO_FOLLOWS, false)
+    var detailIgnoresLinkedActions by boolean(DETAIL_IGNORES_LINKED_ACTIONS, false)
     var showQuickAction by boolean(SHOW_QUICK_ACTION, false)
     var showDownloadProgressNotification by boolean(DOWNLOAD_PROGRESS_NOTIFICATION, true)
 
@@ -365,6 +366,7 @@ internal class AppSettings(
         const val LIST_LONG_PRESS_ACTION = "list_long_press_action"
         const val DOWNLOAD_ALSO_BOOKMARKS = "download_also_bookmarks"
         const val BOOKMARK_ALSO_FOLLOWS = "bookmark_also_follows"
+        const val DETAIL_IGNORES_LINKED_ACTIONS = "detail_ignores_linked_actions"
         const val SHOW_QUICK_ACTION = "show_quick_action"
         const val R18_PRIVATE = "R18Private"
         const val ADULT_CONTENT = "r18on"

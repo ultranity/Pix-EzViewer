@@ -106,7 +106,7 @@ class ZoomPagerAdapter(
                         MaterialDialogs(context).show {
                             setTitle(R.string.saveselectpic1)
                             confirmButton { _, _ ->
-                                WorkActions.download(binding.root, illust) {
+                                WorkActions.download(binding.root, illust, ActionSource.Detail) {
                                     Works.imageDownloadWithFile(illust, file, position)
                                     null
                                 }

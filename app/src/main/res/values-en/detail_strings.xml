@@ -7,6 +7,7 @@
     <string name="detail_show_artwork">Show artwork</string>
     <string name="detail_comment_stamp">Comment stamp</string>
     <string name="detail_auto_load_related">Auto-load related works</string>
+    <string name="detail_ignores_linked_actions">Ignore “Bookmark on download” and “Follow the artist on bookmark”</string>
     <string name="detail_related_action">Related</string>
     <string name="detail_follow_public">Follow publicly</string>
     <string name="detail_follow_private">Follow privately</string>

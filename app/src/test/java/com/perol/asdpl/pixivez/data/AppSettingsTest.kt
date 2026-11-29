@@ -29,6 +29,7 @@ class AppSettingsTest {
         assertEquals(WorkAction.Details, settings.listLongPressAction)
         assertFalse(settings.downloadAlsoBookmarks)
         assertFalse(settings.bookmarkAlsoFollows)
+        assertFalse(settings.detailIgnoresLinkedActions)
         assertFalse(settings.showQuickAction)
         assertTrue(settings.privateAdultBookmarks)
         assertFalse(settings.restrictFolder)

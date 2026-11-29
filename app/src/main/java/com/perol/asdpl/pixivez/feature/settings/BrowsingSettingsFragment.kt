@@ -54,6 +54,7 @@ class BrowsingSettingsFragment : PreferenceFragmentCompat() {
         bindWorkAction(AppSettings.LIST_LONG_PRESS_ACTION, WorkAction.longPressActions, appSettings.listLongPressAction)
         switchValue(AppSettings.DOWNLOAD_ALSO_BOOKMARKS, appSettings.downloadAlsoBookmarks)
         switchValue(AppSettings.BOOKMARK_ALSO_FOLLOWS, appSettings.bookmarkAlsoFollows)
+        switchValue(AppSettings.DETAIL_IGNORES_LINKED_ACTIONS, appSettings.detailIgnoresLinkedActions)
         switchValue(AppSettings.SHOW_QUICK_ACTION, appSettings.showQuickAction)
         switchValue(AppSettings.ADULT_CONTENT, appSettings.adultContent).setOnPreferenceChangeListener { _, _ ->
             promptActivityRecreation()

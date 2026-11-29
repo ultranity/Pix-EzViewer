@@ -7,6 +7,7 @@
     <string name="detail_show_artwork">顯示作品</string>
     <string name="detail_comment_stamp">留言貼圖</string>
     <string name="detail_auto_load_related">自動載入相關作品</string>
+    <string name="detail_ignores_linked_actions">忽略「下載時收藏」和「收藏時追蹤作者」</string>
     <string name="detail_related_action">相關</string>
     <string name="detail_follow_public">公開追蹤</string>
     <string name="detail_follow_private">私人追蹤</string>

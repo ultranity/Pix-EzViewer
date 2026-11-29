@@ -256,6 +256,7 @@ open class PicListFragment : Fragment() {
                 },
                 onBookmarkTap = { workActionUndo.bookmark(listOf(it), target = null) },
                 onDownloadTap = { workActionUndo.download(listOf(it)) },
+                onBookmarkDownloadFollowTap = { workActionUndo.bookmarkDownloadFollow(listOf(it)) },
                 slideIn = animateGridEntries,
                 singleAuthor = viewModel.source is ListSource.UserWorks,
             )

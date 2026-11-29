@@ -328,6 +328,7 @@
     <string name="work_long_press_action">Long-press a work</string>
     <string name="download_also_bookmarks">Bookmark on download</string>
     <string name="bookmark_also_follows">Follow the artist on bookmark</string>
+    <string name="work_bookmark_download_follow">Bookmark, download &amp; follow</string>
     <string name="show_quick_action">Show quick action button</string>
     <string name="work_open_details">Open details</string>
     <string name="work_action_dialog">Action dialog</string>
@@ -360,13 +361,16 @@
     <string name="about_logs">View logs</string>
     <string name="original_developer">Original developer</string>
     <string name="bookmark_sheet_title">Bookmark</string>
-    <string name="bookmark_sheet_add">Bookmark</string>
     <string name="bookmark_sheet_public">Public</string>
     <string name="bookmark_sheet_private">Private</string>
     <string name="bookmark_tag_hint">Tag</string>
-    <string name="bookmark_sheet_save">Save</string>
     <string name="bookmark_sheet_remove">Remove bookmark</string>
     <string name="bookmark_sheet_load_failed">Could not load bookmark details</string>
+    <string name="bookmark_sheet_select_all">Select all</string>
+    <string name="bookmark_sheet_clear">Clear</string>
+    <string name="bookmark_sheet_work_tags">Work tags</string>
+    <string name="bookmark_sheet_own_tags">My tags</string>
+    <string name="bookmark_tag_add">Add tag</string>
     <string name="search_input_hint">Tags, work ID, artist ID or link</string>
     <string name="search_back">Back</string>
     <string name="search_clear_input">Clear input</string>

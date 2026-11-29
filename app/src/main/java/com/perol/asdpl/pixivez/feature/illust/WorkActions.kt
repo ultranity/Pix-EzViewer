@@ -1,6 +1,7 @@
 package com.perol.asdpl.pixivez.feature.illust
 
 import android.view.View
+import com.perol.asdpl.pixivez.data.AppSettings
 import com.perol.asdpl.pixivez.data.InteractionUtil
 import com.perol.asdpl.pixivez.data.RetrofitRepository
 import com.perol.asdpl.pixivez.data.appSettings
@@ -18,10 +19,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 internal object WorkActions {
-    fun toggleBookmark(work: Illust) = bookmark(work, target = !work.is_bookmarked)
+    fun toggleBookmark(
+        work: Illust,
+        source: ActionSource,
+    ) = bookmark(work, source, target = !work.is_bookmarked)
 
     fun bookmark(
         work: Illust,
+        source: ActionSource,
         target: Boolean = true,
         tags: List<String>? = null,
         `private`: Boolean? = null,
@@ -33,8 +38,7 @@ internal object WorkActions {
                 action,
                 work.is_bookmarked,
                 work.user.is_followed,
-                downloadAlsoBookmarks = false,
-                bookmarkAlsoFollows = appSettings.bookmarkAlsoFollows,
+                appSettings.linkedActions(source),
                 updateBookmark = `private` != null || tags != null,
             ),
             tags,
@@ -49,32 +53,27 @@ internal object WorkActions {
     fun download(
         host: View,
         work: Illust,
+        source: ActionSource,
         anchor: View? = null,
         enqueue: suspend () -> SkippedDownload? = { Works.downloadWork(work) },
     ) {
-        val bookmark = appSettings.downloadAlsoBookmarks
-        val follow = appSettings.bookmarkAlsoFollows
+        val linked = appSettings.linkedActions(source)
         host.context.withDownloadRoot {
             val skipped = enqueue()
             applyBookmark(
                 work,
-                resolveBookmark(
-                    BookmarkRequest.Download,
-                    work.is_bookmarked,
-                    work.user.is_followed,
-                    bookmark,
-                    follow,
-                ),
+                resolveBookmark(BookmarkRequest.Download, work.is_bookmarked, work.user.is_followed, linked),
             )
             if (skipped != null) withContext(Dispatchers.Main) { host.promptDownloadedBefore(listOf(skipped), anchor) }
         }
     }
 
-    suspend fun bookmarkDetails(work: Illust): BookmarkDetailBean =
+    /** The current bookmark of [workId]: its restrict, and the work's and the user's tags with which ones it has. */
+    suspend fun bookmarkDetails(workId: Int): BookmarkDetailBean =
         RetrofitRepository
             .getInstance()
             .api
-            .getIllustBookmarkDetail(work.id)
+            .getIllustBookmarkDetail(workId)
             .bookmark_detail
 
     // List undo needs the server result before recording a change and never adds a follow on restore.
@@ -133,6 +132,35 @@ internal object WorkActions {
     }
 }
 
+/** Where a bookmark or download starts: a work card or list, or the detail page of one work. */
+internal enum class ActionSource { List, Detail }
+
+/** The follow-up actions a download or bookmark runs: "bookmark on download" and "follow the artist on bookmark". */
+internal data class LinkedActions(
+    val bookmarkOnDownload: Boolean,
+    val followOnBookmark: Boolean,
+) {
+    companion object {
+        /** The one-tap "bookmark, download and follow" action. */
+        val All = LinkedActions(bookmarkOnDownload = true, followOnBookmark = true)
+    }
+}
+
+internal fun linkedActions(
+    source: ActionSource,
+    downloadAlsoBookmarks: Boolean,
+    bookmarkAlsoFollows: Boolean,
+    detailIgnoresLinkedActions: Boolean,
+): LinkedActions =
+    if (source == ActionSource.Detail && detailIgnoresLinkedActions) {
+        LinkedActions(bookmarkOnDownload = false, followOnBookmark = false)
+    } else {
+        LinkedActions(downloadAlsoBookmarks, bookmarkAlsoFollows)
+    }
+
+internal fun AppSettings.linkedActions(source: ActionSource): LinkedActions =
+    linkedActions(source, downloadAlsoBookmarks, bookmarkAlsoFollows, detailIgnoresLinkedActions)
+
 internal enum class BookmarkRequest { Add, Remove, Download }
 
 internal data class BookmarkOperations(
@@ -145,16 +173,15 @@ internal fun resolveBookmark(
     request: BookmarkRequest,
     bookmarked: Boolean,
     followed: Boolean,
-    downloadAlsoBookmarks: Boolean,
-    bookmarkAlsoFollows: Boolean,
+    linked: LinkedActions,
     updateBookmark: Boolean = false,
 ): BookmarkOperations =
     when {
         request == BookmarkRequest.Remove -> BookmarkOperations(remove = bookmarked)
-        request == BookmarkRequest.Download && !downloadAlsoBookmarks -> BookmarkOperations()
+        request == BookmarkRequest.Download && !linked.bookmarkOnDownload -> BookmarkOperations()
         else ->
             BookmarkOperations(
                 add = !bookmarked || updateBookmark,
-                follow = bookmarkAlsoFollows && !followed,
+                follow = linked.followOnBookmark && !followed,
             )
     }

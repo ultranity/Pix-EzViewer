@@ -312,11 +312,11 @@ class PictureXFragment : BaseFragment() {
         button.setOnClickListener {
             val work = model.illustDetail.value ?: return@setOnClickListener
             if (action == WorkAction.Bookmark) {
-                WorkActions.toggleBookmark(work)
+                WorkActions.toggleBookmark(work, ActionSource.Detail)
             } else if (work.isUgoira) {
                 pageAdapter?.showAnimationSheet(download = true)
             } else {
-                WorkActions.download(binding.root, work, binding.detailFabContainer)
+                WorkActions.download(binding.root, work, ActionSource.Detail, binding.detailFabContainer)
             }
         }
         if (action == WorkAction.Bookmark) {

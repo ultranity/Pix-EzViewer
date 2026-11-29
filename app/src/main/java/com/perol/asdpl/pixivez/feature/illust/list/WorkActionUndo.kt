@@ -24,7 +24,10 @@ import com.perol.asdpl.pixivez.feature.download.downloadedBeforeMessage
 import com.perol.asdpl.pixivez.feature.download.downloadedBeforeSnackbar
 import com.perol.asdpl.pixivez.feature.download.isActive
 import com.perol.asdpl.pixivez.feature.download.withDownloadRoot
+import com.perol.asdpl.pixivez.feature.illust.ActionSource
+import com.perol.asdpl.pixivez.feature.illust.LinkedActions
 import com.perol.asdpl.pixivez.feature.illust.WorkActions
+import com.perol.asdpl.pixivez.feature.illust.linkedActions
 import com.perol.asdpl.pixivez.ui.common.FeedbackKind
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import kotlinx.coroutines.Dispatchers
@@ -70,7 +73,7 @@ internal class WorkActionUndo(
         target: Boolean?,
     ) {
         val action = Action()
-        val autoFollow = appSettings.bookmarkAlsoFollows
+        val autoFollow = appSettings.linkedActions(ActionSource.List).followOnBookmark
         PxEZApp.instance.applicationScope.launch(Dispatchers.Main.immediate) {
             mutations.withLock {
                 for (work in works) {
@@ -83,7 +86,16 @@ internal class WorkActionUndo(
         }
     }
 
-    fun download(works: List<Illust>) = enqueue(works.map { work -> work to suspend { Works.downloadWork(work, false) } })
+    fun download(works: List<Illust>) = enqueue(works.map(::downloadRequest))
+
+    /**
+     * The one-tap action: downloads like [download] with both linked actions on, and bookmarks and follows even when
+     * history leaves every page out, since the user asked for all three.
+     */
+    fun bookmarkDownloadFollow(works: List<Illust>) = enqueue(works.map(::downloadRequest), LinkedActions.All, alwaysBookmark = true)
+
+    private fun downloadRequest(work: Illust): Pair<Illust, suspend () -> SkippedDownload?> =
+        work to suspend { Works.downloadWork(work, false) }
 
     /** "Download anyway" for works history left out; it runs like any list download, bookmarking and undo included. */
     private fun downloadAnyway(skipped: List<SkippedDownload>) =
@@ -97,17 +109,20 @@ internal class WorkActionUndo(
             },
         )
 
-    private fun enqueue(requests: List<Pair<Illust, suspend () -> SkippedDownload?>>) {
+    private fun enqueue(
+        requests: List<Pair<Illust, suspend () -> SkippedDownload?>>,
+        linked: LinkedActions = appSettings.linkedActions(ActionSource.List),
+        alwaysBookmark: Boolean = false,
+    ) {
         val action = Action()
-        val autoBookmark = appSettings.downloadAlsoBookmarks
-        val autoFollow = appSettings.bookmarkAlsoFollows
         viewport.context.withDownloadRoot {
             mutations.withLock {
                 for ((work, request) in requests) {
                     if (!action.hasActiveAccount()) break
-                    // Only works that were really queued get the automatic bookmark.
-                    if (action.enqueue(work, request) && autoBookmark && action.hasActiveAccount()) {
-                        action.changeBookmark(work, target = true, autoFollow = autoFollow, followIfBookmarked = true)
+                    // Only works that were really queued get the linked bookmark; the one-tap action always bookmarks.
+                    val queued = action.enqueue(work, request)
+                    if ((queued || alwaysBookmark) && linked.bookmarkOnDownload && action.hasActiveAccount()) {
+                        action.changeBookmark(work, target = true, autoFollow = linked.followOnBookmark, followIfBookmarked = true)
                     }
                 }
             }
@@ -124,22 +139,21 @@ internal class WorkActionUndo(
             skippedMessage?.let { Toasty.show(it) }
             return
         }
-        if (skipped.isNotEmpty() && !action.queuedAny) {
+        if (skipped.isNotEmpty() && !action.changedAny) {
             present(viewport.downloadedBeforeSnackbar(skipped) { downloadAnyway(skipped) })
             return
         }
-        val (kind, message) = action.message(viewport) ?: return
-        val text =
-            if (skipped.isEmpty()) {
-                message
-            } else {
-                val count = skipped.distinctBy { it.work.id }.size
-                "$message · ${viewport.resources.getQuantityString(R.plurals.download_history_skipped_count, count, count)}"
-            }
-        if (!kind.isEnabled(appSettings)) {
+        // Each kind of change keeps its own reminder switch; the Snackbar only needs one of them on.
+        val parts = action.summary(viewport).filter { (kind, _) -> kind.isEnabled(appSettings) }.mapTo(mutableListOf()) { it.second }
+        if (parts.isEmpty()) {
             skippedMessage?.let { Toasty.show(it) }
             return
         }
+        val skippedWorks = skipped.distinctBy { it.work.id }.size
+        if (skippedWorks > 0) {
+            parts += viewport.resources.getQuantityString(R.plurals.download_history_skipped_count, skippedWorks, skippedWorks)
+        }
+        val text = parts.joinToString(" · ")
         present(
             Snackbar
                 .make(viewport, text, Snackbar.LENGTH_LONG)
@@ -165,7 +179,7 @@ internal class WorkActionUndo(
         private val follows = linkedMapOf<Int, User>()
         private val downloads = mutableListOf<List<DownloadModel>>()
         val skipped = mutableListOf<SkippedDownload>()
-        val queuedAny get() = downloads.isNotEmpty()
+        val changedAny get() = downloads.isNotEmpty() || bookmarks.isNotEmpty() || follows.isNotEmpty()
         private var failed = false
 
         fun hasActiveAccount() = account != null && account == activeAccount()
@@ -178,7 +192,7 @@ internal class WorkActionUndo(
         ) {
             reportFailure {
                 if (work.bookmarked != target) {
-                    val previous = if (target) null else WorkActions.bookmarkDetails(work)
+                    val previous = if (target) null else WorkActions.bookmarkDetails(work.id)
                     if (!hasActiveAccount() || previous?.is_bookmarked == false) return@reportFailure
                     if (!WorkActions.setListBookmark(work, target)) return@reportFailure
                     bookmarks += BookmarkChange(work, previous)
@@ -223,34 +237,26 @@ internal class WorkActionUndo(
             return queued
         }
 
-        fun message(view: View): Pair<FeedbackKind, String>? {
-            val kind: FeedbackKind
-            val count: Int
-            val label: Int
-            when {
-                downloads.isNotEmpty() -> {
-                    kind = FeedbackKind.DownloadQueued
-                    count = downloads.size
-                    label = R.plurals.work_action_downloaded
+        /** One line per kind of change, in the order download, bookmark, follow, for one summary with one undo. */
+        fun summary(view: View): List<Pair<FeedbackKind, String>> {
+            val resources = view.resources
+            val bookmarkLabel =
+                when {
+                    bookmarks.all { it.previous == null } -> R.plurals.work_action_bookmarked
+                    bookmarks.all { it.previous != null } -> R.plurals.work_action_unbookmarked
+                    else -> R.plurals.work_action_bookmarks_changed
                 }
-                bookmarks.isEmpty() -> {
-                    if (follows.isEmpty()) return null
-                    kind = FeedbackKind.Follow
-                    count = follows.size
-                    label = R.plurals.work_action_followed
-                }
-                else -> {
-                    kind = FeedbackKind.Bookmark
-                    count = bookmarks.size
-                    label =
-                        when {
-                            bookmarks.all { it.previous == null } -> R.plurals.work_action_bookmarked
-                            bookmarks.all { it.previous != null } -> R.plurals.work_action_unbookmarked
-                            else -> R.plurals.work_action_bookmarks_changed
-                        }
-                }
-            }
-            return kind to view.resources.getQuantityString(label, count, count)
+            return listOfNotNull(
+                downloads.size.takeIf { it > 0 }?.let {
+                    FeedbackKind.DownloadQueued to resources.getQuantityString(R.plurals.work_action_downloaded, it, it)
+                },
+                bookmarks.size.takeIf { it > 0 }?.let {
+                    FeedbackKind.Bookmark to resources.getQuantityString(bookmarkLabel, it, it)
+                },
+                follows.size.takeIf { it > 0 }?.let {
+                    FeedbackKind.Follow to resources.getQuantityString(R.plurals.work_action_followed, it, it)
+                },
+            )
         }
 
         suspend fun undo() {

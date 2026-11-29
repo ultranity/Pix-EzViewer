@@ -124,16 +124,16 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
-        android:layout_marginEnd="@dimen/detail_fab_shadow_margin"
-        android:padding="@dimen/detail_fab_shadow_margin"
-        android:clipChildren="false"
-        android:clipToPadding="false">
+        android:layout_marginEnd="@dimen/detail_control_margin">
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/work_action_fab"
             style="@style/Widget.Material3Expressive.FloatingActionButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            app:elevation="0dp"
+            app:hoveredFocusedTranslationZ="0dp"
+            app:pressedTranslationZ="0dp"
             app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.PixEz.Circle" />
 
         <com.google.android.material.progressindicator.CircularProgressIndicator

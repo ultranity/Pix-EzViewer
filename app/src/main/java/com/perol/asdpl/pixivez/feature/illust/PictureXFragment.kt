@@ -33,6 +33,7 @@ import android.view.ViewGroup
 import androidx.core.os.BundleCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
+import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -141,7 +142,9 @@ class PictureXFragment : BaseFragment() {
                     dy: Int,
                 ) {
                     updateCounter(layoutManager)
-                    sheetLayout?.onArtworkScroll(dy, !list.canScrollVertically(1))
+                    // Pages whose image has not loaded have no height yet; the end only counts once they show.
+                    val atEnd = !list.canScrollVertically(1) && list.children.all { it.height > 0 }
+                    sheetLayout?.onArtworkScroll(dy, atEnd)
                 }
             },
         )

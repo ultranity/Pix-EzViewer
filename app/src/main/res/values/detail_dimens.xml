@@ -1,6 +1,4 @@
 <resources>
     <dimen name="detail_control_margin">16dp</dimen>
     <dimen name="detail_panel_width">400dp</dimen>
-    <!-- Room for the primary action's shadow inside its host; also trims the host's end margin. -->
-    <dimen name="detail_fab_shadow_margin">8dp</dimen>
 </resources>

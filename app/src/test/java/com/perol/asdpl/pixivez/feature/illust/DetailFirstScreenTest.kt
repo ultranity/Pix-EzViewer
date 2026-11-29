@@ -38,20 +38,34 @@ class DetailFirstScreenTest {
     @Test
     fun peekIsCappedAndModestTallArtworkFitsAvailableHeight() {
         assertEquals(
-            DetailFirstScreen(ARTWORK_WIDTH, 208, 494, 43),
+            DetailFirstScreen(ARTWORK_WIDTH, 208, 494, 43, imageFirst = false),
             detailFirstScreen(WINDOW_HEIGHT, ARTWORK_WIDTH, 36, MINIMUM_PEEK, 1600, 900, singlePage = true),
         )
         assertEquals(
-            DetailFirstScreen(ARTWORK_WIDTH, 493, 295, 0),
+            DetailFirstScreen(ARTWORK_WIDTH, 493, 295, 0, imageFirst = false),
             detailFirstScreen(WINDOW_HEIGHT, ARTWORK_WIDTH, 36, MINIMUM_PEEK, 1200, 1600, singlePage = true),
         )
         assertEquals(
-            DetailFirstScreen(362, 644, MINIMUM_PEEK, 0),
+            DetailFirstScreen(362, 644, MINIMUM_PEEK, 0, imageFirst = false),
             detailFirstScreen(WINDOW_HEIGHT, ARTWORK_WIDTH, 36, MINIMUM_PEEK, 900, 1600, singlePage = true),
         )
         assertEquals(
-            DetailFirstScreen(ARTWORK_WIDTH, 1110, MINIMUM_PEEK, 0),
+            DetailFirstScreen(ARTWORK_WIDTH, 1110, MINIMUM_PEEK, 0, imageFirst = true),
             detailFirstScreen(WINDOW_HEIGHT, ARTWORK_WIDTH, 36, MINIMUM_PEEK, 1000, 3000, singlePage = true),
+        )
+    }
+
+    @Test
+    fun longAndMultiPageArtworkKeepTheSheetToItsHeader() {
+        // Just past the scale-to-height limit (644 * 1.35 = 869.4) the image stays full width and scrolls.
+        assertEquals(
+            DetailFirstScreen(ARTWORK_WIDTH, 870, MINIMUM_PEEK, 0, imageFirst = true),
+            detailFirstScreen(WINDOW_HEIGHT, ARTWORK_WIDTH, 36, MINIMUM_PEEK, 370, 870, singlePage = true),
+        )
+        // Several pages never take the smart peek, even when the first page alone would fit.
+        assertEquals(
+            DetailFirstScreen(ARTWORK_WIDTH, 208, MINIMUM_PEEK, 0, imageFirst = true),
+            detailFirstScreen(WINDOW_HEIGHT, ARTWORK_WIDTH, 36, MINIMUM_PEEK, 1600, 900, singlePage = false),
         )
     }
 
@@ -59,28 +73,33 @@ class DetailFirstScreenTest {
         when (artwork.name) {
             "16:9" ->
                 listOf(
-                    36 to DetailFirstScreen(ARTWORK_WIDTH, 208, 494, 43),
-                    0 to DetailFirstScreen(ARTWORK_WIDTH, 208, 494, 61),
+                    36 to DetailFirstScreen(ARTWORK_WIDTH, 208, 494, 43, imageFirst = false),
+                    0 to DetailFirstScreen(ARTWORK_WIDTH, 208, 494, 61, imageFirst = false),
                 )
             "1:1" ->
                 listOf(
-                    36 to DetailFirstScreen(ARTWORK_WIDTH, 370, 418, 0),
-                    0 to DetailFirstScreen(ARTWORK_WIDTH, 370, 454, 0),
+                    36 to DetailFirstScreen(ARTWORK_WIDTH, 370, 418, 0, imageFirst = false),
+                    0 to DetailFirstScreen(ARTWORK_WIDTH, 370, 454, 0, imageFirst = false),
                 )
-            "3:4", "multi-page 3:4" ->
+            "3:4" ->
                 listOf(
-                    36 to DetailFirstScreen(ARTWORK_WIDTH, 493, 295, 0),
-                    0 to DetailFirstScreen(ARTWORK_WIDTH, 493, 331, 0),
+                    36 to DetailFirstScreen(ARTWORK_WIDTH, 493, 295, 0, imageFirst = false),
+                    0 to DetailFirstScreen(ARTWORK_WIDTH, 493, 331, 0, imageFirst = false),
+                )
+            "multi-page 3:4" ->
+                listOf(
+                    36 to DetailFirstScreen(ARTWORK_WIDTH, 493, MINIMUM_PEEK, 0, imageFirst = true),
+                    0 to DetailFirstScreen(ARTWORK_WIDTH, 493, MINIMUM_PEEK, 0, imageFirst = true),
                 )
             "9:16" ->
                 listOf(
-                    36 to DetailFirstScreen(362, 644, MINIMUM_PEEK, 0),
-                    0 to DetailFirstScreen(ARTWORK_WIDTH, 658, 166, 0),
+                    36 to DetailFirstScreen(362, 644, MINIMUM_PEEK, 0, imageFirst = false),
+                    0 to DetailFirstScreen(ARTWORK_WIDTH, 658, 166, 0, imageFirst = false),
                 )
             "1:3" ->
                 listOf(
-                    36 to DetailFirstScreen(ARTWORK_WIDTH, 1110, MINIMUM_PEEK, 0),
-                    0 to DetailFirstScreen(ARTWORK_WIDTH, 1110, MINIMUM_PEEK, 0),
+                    36 to DetailFirstScreen(ARTWORK_WIDTH, 1110, MINIMUM_PEEK, 0, imageFirst = true),
+                    0 to DetailFirstScreen(ARTWORK_WIDTH, 1110, MINIMUM_PEEK, 0, imageFirst = true),
                 )
             else -> error("Unexpected artwork case " + artwork.name)
         }

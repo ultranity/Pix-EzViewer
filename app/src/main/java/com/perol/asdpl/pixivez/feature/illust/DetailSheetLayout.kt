@@ -5,6 +5,7 @@ import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.coordinatorlayout.widget.CoordinatorLayout
@@ -28,7 +29,10 @@ import com.perol.asdpl.pixivez.ui.common.dp
 import kotlin.math.roundToInt
 import com.google.android.material.R as MaterialR
 
-/** Positions the same action above either the sheet's action row or the end of the artwork. */
+/**
+ * Lays out the artwork, the info sheet and the primary action. The sheet shows its smart peek when the artwork fits
+ * above it; otherwise it keeps to its header until the user opens it or reaches the end ([DetailSheetScrollRule]).
+ */
 internal class DetailSheetLayout(
     private val binding: FragmentPictureXBinding,
     private val initialState: DetailSheetState,
@@ -36,7 +40,6 @@ internal class DetailSheetLayout(
 ) {
     private val context = binding.root.context
     private val info = binding.infoSheet
-    private val fab = binding.workActionFab
     private val margin = context.resources.getDimensionPixelSize(R.dimen.detail_control_margin)
     private val wide = context.resources.configuration.screenWidthDp >= 840
     private val showToolbar = appSettings.showPictureActionBar
@@ -48,6 +51,8 @@ internal class DetailSheetLayout(
     private var requestedState: DetailSheetState? = null
     private var work: Illust? = null
     private var pages: PicturePageAdapter? = null
+    private var imageFirst = true
+    private val scrollRule = DetailSheetScrollRule(ViewConfiguration.get(context).scaledTouchSlop * 6)
     private var immersive = false
     private val fade =
         SpringAnimation(binding.topControls, DynamicAnimation.ALPHA).apply {
@@ -62,7 +67,7 @@ internal class DetailSheetLayout(
         } else {
             BottomSheetBehavior.from(info.root).apply {
                 isFitToContents = false
-                isHideable = initialState == DetailSheetState.Hidden
+                isHideable = false
                 isGestureInsetBottomIgnored = true
                 state = initialState.behaviorState
             }
@@ -109,10 +114,20 @@ internal class DetailSheetLayout(
                         bottomSheet: View,
                         newState: Int,
                     ) {
-                        if (newState == BottomSheetBehavior.STATE_DRAGGING) requestedState = null
+                        if (newState == BottomSheetBehavior.STATE_DRAGGING) {
+                            requestedState = null
+                            scrollRule.reset()
+                        }
+                        // The user moves the sheet (drag, fling or handle tap): artwork momentum must not undo it.
+                        if (newState == BottomSheetBehavior.STATE_DRAGGING ||
+                            (newState == BottomSheetBehavior.STATE_SETTLING && requestedState == null)
+                        ) {
+                            binding.recyclerview.stopScroll()
+                        }
                         val settled = newState.toDetailSheetState() ?: return
                         this@DetailSheetLayout.state = settled
                         requestedState = null
+                        scrollRule.onSettled(settled)
                         if (settled != DetailSheetState.Hidden) isHideable = false
                         if (available) onExpanded(settled == DetailSheetState.Expanded)
                         updateFab()
@@ -126,6 +141,13 @@ internal class DetailSheetLayout(
                     }
                 },
             )
+            // A tap on the collapsed sheet outside its buttons opens it, like its drag handle.
+            info.root.setOnClickListener {
+                if ((requestedState ?: this@DetailSheetLayout.state) == DetailSheetState.Collapsed) {
+                    binding.recyclerview.stopScroll()
+                    settle(this, DetailSheetState.HalfExpanded)
+                }
+            }
         }
         // Size changes requested inside a layout pass are dropped (the shared-element enter lays the page out at the
         // card's bounds first), so recompute once the pass has finished.
@@ -171,11 +193,29 @@ internal class DetailSheetLayout(
     fun expand() {
         val sheet = behavior ?: return
         if (sheet.state == BottomSheetBehavior.STATE_EXPANDED) return
+        binding.recyclerview.stopScroll()
+        settle(sheet, DetailSheetState.Expanded)
+    }
+
+    private fun settle(
+        sheet: BottomSheetBehavior<*>,
+        target: DetailSheetState,
+    ) {
+        requestedState = target
+        if (target == DetailSheetState.Hidden) sheet.isHideable = true else info.root.isInvisible = false
         if (!context.systemAnimationsEnabled()) {
-            ViewCompat.offsetTopAndBottom(info.root, sheet.expandedOffset - info.root.top)
+            // Already at the target, the behavior settles without sliding.
+            val height = binding.root.height
+            val targetTop =
+                when (target) {
+                    DetailSheetState.Hidden -> height
+                    DetailSheetState.Collapsed -> height - sheet.peekHeight
+                    DetailSheetState.HalfExpanded -> (height * (1 - sheet.halfExpandedRatio)).toInt()
+                    DetailSheetState.Expanded -> sheet.expandedOffset
+                }
+            ViewCompat.offsetTopAndBottom(info.root, targetTop - info.root.top)
         }
-        requestedState = DetailSheetState.Expanded
-        sheet.state = BottomSheetBehavior.STATE_EXPANDED
+        sheet.state = target.behaviorState
     }
 
     fun setAvailable(show: Boolean) {
@@ -198,22 +238,14 @@ internal class DetailSheetLayout(
         if (!available) return
         if (dy != 0 || atEnd) setImmersive(dy > 0 && !atEnd)
         val sheet = behavior ?: return
-        if (sheet.state == BottomSheetBehavior.STATE_DRAGGING) return
-        val current = requestedState ?: state
-        val next = detailSheetAfterArtworkScroll(current, dy, atEnd)
-        if (next != current) {
-            requestedState = next
-            if (next == DetailSheetState.Hidden) {
-                sheet.isHideable = true
-            } else {
-                info.root.isInvisible = false
-            }
-            if (!context.systemAnimationsEnabled()) {
-                val targetTop = binding.root.height - if (next == DetailSheetState.Hidden) 0 else sheet.peekHeight
-                ViewCompat.offsetTopAndBottom(info.root, targetTop - info.root.top)
-            }
-            sheet.state = next.behaviorState
+        if (sheet.state == BottomSheetBehavior.STATE_DRAGGING ||
+            (sheet.state == BottomSheetBehavior.STATE_SETTLING && requestedState == null)
+        ) {
+            return
         }
+        val current = requestedState ?: state
+        val next = scrollRule.next(current, imageFirst, dy, atEnd)
+        if (next != current) settle(sheet, next)
     }
 
     private fun setImmersive(hide: Boolean) {
@@ -252,7 +284,13 @@ internal class DetailSheetLayout(
             if (!dimensionsKnown) {
                 null
             } else if (wide) {
-                DetailFirstScreen(artworkWidth, (artworkWidth.toDouble() * work.height / work.width).roundToInt(), bottomInset, 0)
+                DetailFirstScreen(
+                    artworkWidth,
+                    (artworkWidth.toDouble() * work.height / work.width).roundToInt(),
+                    bottomInset,
+                    verticalOffset = 0,
+                    imageFirst = false,
+                )
             } else {
                 detailFirstScreen(
                     windowHeight,
@@ -264,6 +302,7 @@ internal class DetailSheetLayout(
                     singlePage = work.meta.size == 1,
                 )
             }
+        imageFirst = firstScreen?.imageFirst ?: true
         if (firstScreen != null) pages?.sizeFirstPage(firstScreen, artwork.findViewHolderForAdapterPosition(0))
         val peek = firstScreen?.peek ?: minimumPeek
         behavior?.let { sheet ->
@@ -289,6 +328,11 @@ internal class DetailSheetLayout(
         if (artwork.paddingTop != paddedArtworkTop || artwork.paddingBottom != artworkBottom) {
             artwork.updatePadding(top = paddedArtworkTop, bottom = artworkBottom)
         }
+        scrollRule.rearmDistance = (artwork.height - paddedArtworkTop - artworkBottom).coerceAtLeast(1)
+        // Artwork that now fits (a resized window) cannot scroll the hidden sheet back.
+        behavior?.let { sheet ->
+            if (!imageFirst && (requestedState ?: state) == DetailSheetState.Hidden) settle(sheet, DetailSheetState.Collapsed)
+        }
         updateFab()
     }
 
@@ -313,7 +357,12 @@ internal class DetailSheetLayout(
         if (!wide) info.root.isInvisible = state == DetailSheetState.Hidden && behavior?.state == BottomSheetBehavior.STATE_HIDDEN
     }
 
-    fun saveState(): DetailSheetState = if (wide) initialState else requestedState ?: state
+    /** Hiding follows the artwork's scroll position, so a restored page starts from the collapsed header instead. */
+    fun saveState(): DetailSheetState =
+        when {
+            wide -> initialState
+            else -> (requestedState ?: state).takeUnless { it == DetailSheetState.Hidden } ?: DetailSheetState.Collapsed
+        }
 
     companion object {
         private val DetailSheetState.behaviorState: Int

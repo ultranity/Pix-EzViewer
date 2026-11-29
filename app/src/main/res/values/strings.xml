@@ -291,8 +291,7 @@
     <string name="token_warning">⚠警告！访问Token属于危险操作，不要泄露外传以免影响账户</string>
     <string name="dynamic_color">动态色彩</string>
     <string name="ai_type">AI类别</string>
-    <string name="artificial">人工</string>
-    <string name="assisted">疑似AI</string>
+    <string name="not_ai">非AI</string>
     <string name="ai_generated">AI生成</string>
     <string name="select_reverse">反选</string>
     <string name="flip">反转状态</string>

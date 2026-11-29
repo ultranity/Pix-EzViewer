@@ -111,9 +111,8 @@ class FilterViewModel : ViewModel() {
             showUgoira = showUgoira,
             showFollowed = showFollowed,
             showNotFollowed = showNotFollowed,
-            showAINone = showAINone,
-            showAIHalf = showAIHalf,
-            showAIFull = showAIFull,
+            showAI = showAI,
+            showNotAI = showNotAI,
         )
 }
 
@@ -165,9 +164,8 @@ fun showFilterDialog(
         pairBtnFilter(showManga, filter::showManga)
         pairBtnFilter(showUgoira, filter::showUgoira)
 
-        pairBtnFilter(showAINone, filter::showAINone)
-        pairBtnFilter(showAIHalf, filter::showAIHalf)
-        pairBtnFilter(showAIFull, filter::showAIFull)
+        pairBtnFilter(showNotAI, filter::showNotAI)
+        pairBtnFilter(showAI, filter::showAI)
 
         pairBtnFilter(showPrivate, filter::showPrivate)
         pairBtnFilter(showPublic, filter::showPublic)

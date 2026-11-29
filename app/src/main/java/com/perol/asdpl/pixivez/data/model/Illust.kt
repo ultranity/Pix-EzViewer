@@ -133,6 +133,9 @@ data class IllustX(
     // santiy_level + x_restrict
     val sanity
         get() = sanity_level + x_restrict
+
+    val isAIGenerated
+        get() = illust_ai_type == AIType.AI_GENERATED.ordinal
     val restricted: Boolean
         get() {
             return sanity > appSettings.restrictSanity
@@ -159,7 +162,7 @@ data class IllustX(
             "width:$width height:${height}\n" +
             "tags:${tags}\n" +
             "total_bookmarks:${total_bookmarks} total_view:${total_view}\n" +
-            "AI: ${AIType.entries[illust_ai_type]} book_style:${illust_book_style} tools:${tools}\n" +
+            "AI: ${AIType.entries.getOrNull(illust_ai_type) ?: illust_ai_type} book_style:${illust_book_style} tools:${tools}\n" +
             "type:$type page_count:${page_count}\n" +
             "visible:$visible is_muted:${is_muted} CAC:${comment_access_control}\n" +
             "sanity_level:${sanity_level} restrict:$restrict x_restrict:${x_restrict}"

@@ -462,9 +462,8 @@ internal data class ListFilterSettings(
     var showUgoira: Boolean = true,
     var showFollowed: Boolean = true,
     var showNotFollowed: Boolean = true,
-    var showAINone: Boolean = true,
-    var showAIHalf: Boolean = true,
-    var showAIFull: Boolean = true,
+    var showAI: Boolean = true,
+    var showNotAI: Boolean = true,
     var showPrivate: Boolean = true,
     var showPublic: Boolean = true,
 )

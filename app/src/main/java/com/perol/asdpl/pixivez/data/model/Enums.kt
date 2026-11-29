@@ -15,9 +15,10 @@ enum class Restrict(
     ALL("all"),
 }
 
-// ref: https://github.com/ArkoClub/async-pixiv/blob/0fcce0c5a096b5473424310ce5d9b6db35c7fd23/src/async_pixiv/model/other.py#L40
+// pixiv's illust_ai_type, in ordinal order. Since October 2022 artists answer one yes/no question ("AI-generated work")
+// when posting; works posted before that, or left unanswered, report 0. pixiv has no "AI-assisted" value.
 enum class AIType {
-    NONE, // 0没有使用AI
-    HALF, // 1使用了AI进行辅助
-    FULL, // 2使用AI生成
+    UNSET,
+    NOT_AI,
+    AI_GENERATED,
 }

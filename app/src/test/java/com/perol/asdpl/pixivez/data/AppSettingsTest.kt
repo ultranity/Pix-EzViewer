@@ -371,7 +371,7 @@ class AppSettingsTest {
         assertTrue(filter.showDownloaded && filter.showNotDownloaded)
         assertTrue(filter.showIllust && filter.showManga && filter.showUgoira)
         assertTrue(filter.showFollowed && filter.showNotFollowed)
-        assertTrue(filter.showAINone && filter.showAIHalf && filter.showAIFull)
+        assertTrue(filter.showAI && filter.showNotAI)
         assertTrue(filter.showPrivate && filter.showPublic)
 
         filter.showManga = false

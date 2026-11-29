@@ -143,23 +143,15 @@
         app:layout_constraintStart_toStartOf="parent">
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/show_AI_none"
+            android:id="@+id/show_not_AI"
             style="?attr/materialButtonOutlinedStyle"
             android:layout_width="0dp"
             android:layout_weight="1"
             android:layout_height="wrap_content"
-            android:text="@string/artificial" />
+            android:text="@string/not_ai" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/show_AI_half"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:layout_height="wrap_content"
-            android:text="@string/assisted" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/show_AI_full"
+            android:id="@+id/show_AI"
             style="?attr/materialButtonOutlinedStyle"
             android:layout_width="0dp"
             android:layout_weight="1"

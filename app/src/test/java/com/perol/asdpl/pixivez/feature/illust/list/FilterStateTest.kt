@@ -34,6 +34,22 @@ class FilterStateTest {
     }
 
     @Test
+    fun aiFilterCountsUnmarkedWorksAsNotAI() {
+        val unmarked = illust(aiType = 0)
+        val notAI = illust(aiType = 1)
+        val aiGenerated = illust(aiType = 2)
+        val onlyAI = FilterState(showNotAI = false)
+        val noAI = FilterState(showAI = false)
+
+        assertNull(onlyAI.evaluate(unmarked, isDownloaded = false))
+        assertNull(onlyAI.evaluate(notAI, isDownloaded = false))
+        assertEquals(WorkVisibility.Normal, onlyAI.evaluate(aiGenerated, isDownloaded = false))
+        assertEquals(WorkVisibility.Normal, noAI.evaluate(unmarked, isDownloaded = false))
+        assertEquals(WorkVisibility.Normal, noAI.evaluate(notAI, isDownloaded = false))
+        assertNull(noAI.evaluate(aiGenerated, isDownloaded = false))
+    }
+
+    @Test
     fun workRowsUseWorkIdsAsSelectionKeysAndExcludeBlockedWorks() {
         val item = illust(id = 123)
 
@@ -52,6 +68,7 @@ class FilterStateTest {
     private fun illust(
         id: Int = 1,
         tags: List<Tag> = emptyList(),
+        aiType: Int = 0,
     ) = IllustX(
         id = id,
         title = "work $id",
@@ -73,7 +90,7 @@ class FilterStateTest {
         total_bookmarks = 0,
         visible = true,
         is_muted = false,
-        illust_ai_type = 0,
+        illust_ai_type = aiType,
         illust_book_style = 0,
     )
 }

@@ -259,8 +259,7 @@
     <string name="token_warning">⚠ 警告！訪問OAuth令牌極度危險，請勿與他人共享</string>
     <string name="dynamic_color">動態顏色</string>
     <string name="ai_type">AI類别</string>
-    <string name="artificial">人工</string>
-    <string name="assisted">疑似AI</string>
+    <string name="not_ai">非AI</string>
     <string name="ai_generated">AI生成</string>
     <string name="select_reverse">反選</string>
     <string name="flip">狀態反轉</string>

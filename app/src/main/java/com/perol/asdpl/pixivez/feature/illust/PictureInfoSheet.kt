@@ -185,7 +185,7 @@ internal class PictureInfoSheet(
 
     private fun bindMetadata() {
         with(binding) {
-            aiGenerated.isVisible = work.illust_ai_type == AI_GENERATED
+            aiGenerated.isVisible = work.isAIGenerated
             aiGenerated.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_detail_ai, 0, 0, 0)
             // The app's sanity scale (sanity level + R-18 level) is the one its SAN protection setting filters by.
             sanity.text = context.getString(R.string.detail_sanity, work.sanity)
@@ -349,6 +349,3 @@ internal class PictureInfoSheet(
 
 internal val Illust.detailLink: String
     get() = "https://www.pixiv.net/artworks/$id"
-
-// pixiv's illust_ai_type: 0 not stated, 1 not AI-generated, 2 AI-generated.
-private const val AI_GENERATED = 2

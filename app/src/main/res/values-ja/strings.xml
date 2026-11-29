@@ -260,9 +260,8 @@
     <string name="token_warning">⚠OAuthトークンにアクセスすることは非常に危険です、他の人と共有しないでください</string>
     <string name="dynamic_color">ダイナミックカラー</string>
     <string name="ai_type">AIタイプ</string>
-    <string name="artificial">AIなし</string>
-    <string name="assisted">一部AI</string>
-    <string name="ai_generated">完全AI</string>
+    <string name="not_ai">AI以外</string>
+    <string name="ai_generated">AI生成</string>
     <string name="select_reverse">選択を反転</string>
     <string name="flip">状態を反転</string>
     <string name="dislike">ブックマークから削除</string>

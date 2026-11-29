@@ -25,9 +25,8 @@ data class FilterState(
     val showUgoira: Boolean = true,
     val showFollowed: Boolean = true,
     val showNotFollowed: Boolean = true,
-    val showAINone: Boolean = true,
-    val showAIHalf: Boolean = true,
-    val showAIFull: Boolean = true,
+    val showAI: Boolean = true,
+    val showNotAI: Boolean = true,
 ) {
     val filterDownloads: Boolean
         get() = !showDownloaded || !showNotDownloaded
@@ -46,9 +45,8 @@ fun FilterState.evaluate(
         xorCondition(showBookmarked, showNotBookmarked, item.is_bookmarked) ||
         xorCondition(showFollowed, showNotFollowed, item.user.is_followed) ||
         xorCondition(showDownloaded, showNotDownloaded, isDownloaded) ||
-        (!showAINone && item.illust_ai_type == 0) ||
-        (!showAIHalf && item.illust_ai_type == 1) ||
-        (!showAIFull && item.illust_ai_type == 2) ||
+        // Works the artist left unmarked count as not AI; most were posted before pixiv asked.
+        xorCondition(showAI, showNotAI, item.isAIGenerated) ||
         (!showIllust && item.type == "illust") ||
         (!showManga && item.type == "manga") ||
         (!showUgoira && item.type == "ugoira")

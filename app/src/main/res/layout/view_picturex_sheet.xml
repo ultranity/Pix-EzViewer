@@ -22,6 +22,7 @@
             android:paddingEnd="@dimen/detail_control_margin">
 
             <LinearLayout
+                android:id="@+id/author_row"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:minHeight="52dp"
@@ -36,6 +37,7 @@
                     app:strokeWidth="2dp" />
 
                 <LinearLayout
+                    android:id="@+id/author_text"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginHorizontal="8dp"
@@ -46,19 +48,44 @@
                         android:id="@+id/title"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
                         android:ellipsize="end"
                         android:maxLines="1"
                         android:textAppearance="?attr/textAppearanceTitleMedium" />
 
-                    <TextView
-                        android:id="@+id/author_name"
+                    <!-- The work ID follows the author name; a long name shortens first. -->
+                    <androidx.constraintlayout.widget.ConstraintLayout
+                        android:id="@+id/author_line"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:background="?attr/selectableItemBackground"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:textAppearance="?attr/textAppearanceBodySmall"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
+                        android:layout_height="wrap_content">
+
+                        <TextView
+                            android:id="@+id/author_name"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="12dp"
+                            android:background="?attr/selectableItemBackground"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:textAppearance="?attr/textAppearanceBodySmall"
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            app:layout_constrainedWidth="true"
+                            app:layout_constraintBottom_toBottomOf="parent"
+                            app:layout_constraintEnd_toStartOf="@id/work_id"
+                            app:layout_constraintHorizontal_bias="0"
+                            app:layout_constraintHorizontal_chainStyle="packed"
+                            app:layout_constraintStart_toStartOf="parent"
+                            app:layout_constraintTop_toTopOf="parent" />
+
+                        <TextView
+                            android:id="@+id/work_id"
+                            style="@style/Widget.PixEz.DetailMeta"
+                            android:layout_marginEnd="0dp"
+                            app:layout_constraintBottom_toBottomOf="parent"
+                            app:layout_constraintEnd_toEndOf="parent"
+                            app:layout_constraintStart_toEndOf="@id/author_name"
+                            app:layout_constraintTop_toTopOf="parent" />
+                    </androidx.constraintlayout.widget.ConstraintLayout>
                 </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
@@ -76,6 +103,7 @@
                 android:gravity="center_vertical">
 
                 <com.google.android.flexbox.FlexboxLayout
+                    android:id="@+id/metadata"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
@@ -85,7 +113,6 @@
                     <TextView
                         android:id="@+id/bookmarks"
                         style="@style/Widget.PixEz.DetailMeta"
-                        android:background="?attr/selectableItemBackground"
                         android:textColor="?attr/colorPrimary"
                         app:drawableTint="?attr/colorPrimary" />
 
@@ -103,11 +130,6 @@
                     <TextView
                         android:id="@+id/sanity"
                         style="@style/Widget.PixEz.DetailMeta" />
-
-                    <TextView
-                        android:id="@+id/work_id"
-                        style="@style/Widget.PixEz.DetailMeta"
-                        android:background="?attr/selectableItemBackground" />
 
                     <TextView
                         android:id="@+id/date"

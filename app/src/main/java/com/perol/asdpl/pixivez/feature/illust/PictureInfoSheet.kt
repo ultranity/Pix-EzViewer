@@ -8,6 +8,7 @@ import android.text.method.LinkMovementMethod
 import android.text.util.Linkify
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import androidx.core.text.HtmlCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
@@ -34,6 +35,7 @@ import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
 import com.perol.asdpl.pixivez.feature.user.UserMActivity
 import com.perol.asdpl.pixivez.feature.user.UsersFragment
 import com.perol.asdpl.pixivez.ui.common.FeedbackKind
+import com.perol.asdpl.pixivez.ui.common.Snackbars
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
 import com.perol.asdpl.pixivez.ui.common.paging.LoadState
 import com.perol.asdpl.pixivez.ui.common.paging.PagerState
@@ -104,7 +106,15 @@ internal class PictureInfoSheet(
             bookmarks.contentDescription = context.getString(R.string.detail_bookmarks, bookmarks.text)
             bookmarks.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_detail_bookmark_count, 0, 0, 0)
             bookmarks.setOnClickListener { UsersFragment.start(context, work.id) }
-            (bookmarks.parent as View).addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> expandMetadataTargets() }
+            metadata.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                extendTouchAreas(actionRow, metadata, listOf(bookmarks, views, aiGenerated, sanity, date, resolution))
+            }
+            authorRow.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                extendTouchAreas(authorRow, authorText, listOf(title, authorName, workId))
+            }
+            for (entry in listOf(title, views, aiGenerated, sanity, date, resolution)) {
+                entry.setOnClickListener { showWorkDetails() }
+            }
             views.text = numberFormat.format(work.total_view)
             views.contentDescription = context.getString(R.string.detail_views, views.text)
             views.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_detail_visibility, 0, 0, 0)
@@ -137,15 +147,15 @@ internal class PictureInfoSheet(
                     if (!binding.root.isAttachedToWindow) return@likeUser
                     FeedbackKind.Follow.show {
                         val message = if (wasFollowing) R.string.detail_unfollowed else R.string.detail_followed
-                        Snackbar
-                            .make(binding.root, context.getString(message, work.user.name), Snackbar.LENGTH_LONG)
-                            .setAction(R.string.undo) {
+                        Snackbars
+                            .make(context.getString(message, work.user.name), Snackbar.LENGTH_LONG)
+                            ?.setAction(R.string.undo) {
                                 if (wasFollowing) {
                                     model.setFollowPrivacy(wasPrivate, showReminder = false)
                                 } else {
                                     model.unfollowUser(showReminder = false)
                                 }
-                            }.show()
+                            }?.show()
                     }
                 }
                 true
@@ -190,13 +200,7 @@ internal class PictureInfoSheet(
             workId.text = id
             workId.contentDescription = context.getString(R.string.detail_work_id, id)
             workId.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_detail_id, 0, 0, 0)
-            workId.setOnClickListener {
-                MaterialDialogs(context).show {
-                    setTitle(R.string.work_detail)
-                    setMessage(work.toDetailString())
-                    confirmButton()
-                }
-            }
+            workId.setOnClickListener { showWorkDetails() }
             workId.setOnLongClickListener {
                 ClipBoardUtil.putTextIntoClipboard(context, id)
                 true
@@ -209,19 +213,36 @@ internal class PictureInfoSheet(
         }
     }
 
+    private fun showWorkDetails() {
+        MaterialDialogs(context).show {
+            setTitle(R.string.work_detail)
+            setMessage(work.toDetailString())
+            confirmButton()
+        }
+    }
+
     /**
-     * Gives the tappable metadata entries full touch targets through the action row without making the metadata row
-     * taller. The targets stay inside the metadata area, so they never reach the action buttons, and never overlap.
+     * Gives the shown [targets] full touch targets through [host] without making the header taller. The targets stay
+     * inside [area] horizontally and inside [host] vertically, so they never reach the buttons beside them, and never
+     * overlap.
      */
-    private fun expandMetadataTargets() {
-        val row = binding.actionRow
-        val meta = binding.bookmarks.parent as View
-        val targets = listOf(binding.bookmarks, binding.workId)
+    private fun extendTouchAreas(
+        host: ViewGroup,
+        area: View,
+        targets: List<View>,
+    ) {
+        val shown = targets.filter { it.isVisible && it.width > 0 }
         val size = context.resources.getDimensionPixelSize(MaterialR.dimen.mtrl_min_touch_target_size)
-        val boxes = targets.map { TouchBox(meta.left + it.left, meta.top + it.top, meta.left + it.right, meta.top + it.bottom) }
-        val grown = expandTouchTargets(boxes, size, TouchBox(meta.left, 0, meta.right, row.height))
-        row.touchDelegate =
-            MultiTouchDelegate(row, grown.zip(targets) { box, view -> Rect(box.left, box.top, box.right, box.bottom) to view })
+        val bounds = Rect(0, 0, area.width, area.height).also { host.offsetDescendantRectToMyCoords(area, it) }
+        val boxes =
+            shown.map { view ->
+                Rect(0, 0, view.width, view.height)
+                    .also { host.offsetDescendantRectToMyCoords(view, it) }
+                    .let { TouchBox(it.left, it.top, it.right, it.bottom) }
+            }
+        val grown = expandTouchTargets(boxes, size, TouchBox(bounds.left, 0, bounds.right, host.height))
+        host.touchDelegate =
+            MultiTouchDelegate(host, grown.zip(shown) { box, view -> Rect(box.left, box.top, box.right, box.bottom) to view })
     }
 
     private fun bindCaption() {

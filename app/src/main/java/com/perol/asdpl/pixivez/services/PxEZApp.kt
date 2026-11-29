@@ -28,8 +28,9 @@ package com.perol.asdpl.pixivez.services
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
-import android.util.Log
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.content.ContextCompat
 import androidx.preference.PreferenceManager
 import com.ketch.DownloadConfig
 import com.ketch.Ketch
@@ -44,6 +45,7 @@ import com.perol.asdpl.pixivez.networks.RestClient
 import com.perol.asdpl.pixivez.networks.NetworkRecovery
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
 import com.perol.asdpl.pixivez.networks.bypass.BypassRuleStore
+import com.perol.asdpl.pixivez.objects.AppLogs
 import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.Storage
 import com.perol.asdpl.pixivez.objects.Toasty
@@ -61,13 +63,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import java.io.File
 
 class PxEZApp : Application() {
     internal lateinit var settings: AppSettings
         private set
     private val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
-        Log.e("PxEZApp", "Exception in DownloadManager Scope: ${throwable.message}")
+        Timber.e(throwable, "Exception in download manager scope")
     }
 
     val applicationScope = CoroutineScope(Dispatchers.IO + SupervisorJob() + exceptionHandler)
@@ -79,14 +82,12 @@ class PxEZApp : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
-        // LeakCanary.install(this);
         settings = AppSettings(PreferenceManager.getDefaultSharedPreferences(this))
+        AppLogs.plant(filesDir)
+        if (settings.crashReport) CrashHandler.install(filesDir)
         NetworkRecovery.register(this, applicationScope)
         AppCompatDelegate.setDefaultNightMode(settings.nightMode)
         loadLocalUser()
-        if (settings.crashReport) {
-            CrashHandler.instance.init()
-        }
 
         ketch = Ketch.builder().setOkHttpClient(RestClient.downloadHttpClient)
             .enableLogs(BuildConfig.DEBUG)
@@ -155,7 +156,7 @@ class PxEZApp : Application() {
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
-                    Log.e("PxEZApp", "Could not mark the account for login", error)
+                    Timber.e(error, "Could not mark the account for login")
                 }
             }
         }
@@ -173,7 +174,7 @@ class PxEZApp : Application() {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e("PxEZApp", "Cannot initialize the download folder", e)
+            Timber.e(e, "Cannot initialize the download folder")
         }
         val resumePaused = settings.resumeUnfinishedTask
         for (download in ketch.getAllDownloads()) {
@@ -190,7 +191,7 @@ class PxEZApp : Application() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e("PxEZApp", "Cannot restore download ${download.id}", e)
+                Timber.e(e, "Cannot restore download %s", download.id)
             }
         }
         cleanupStaging(ketch.getAllDownloads())
@@ -312,17 +313,13 @@ class PxEZApp : Application() {
         var lastFailure: Exception? = null
         successMutex.withLock {
             if (Storage.root.value == null) return
-        for (download in ketch.getDownloadModelByStatus(Status.SUCCESS).filter(::isStaged)) {
+            for (download in ketch.getDownloadModelByStatus(Status.SUCCESS).filter(::isStaged)) {
                 try {
                     val committed = Works.commitDownload(download)
                     if (committed != null && settings.showDownloadToast) {
                         val illust = gson.decodeFromString<IllustD>(download.metaData)
-                        withContext(Dispatchers.Main) {
-                            Toasty.success(
-                                this@PxEZApp,
-                                "${illust.title} ${illust.pString()}${getString(R.string.savesuccess)}"
-                            )
-                        }
+                        val saved = ContextCompat.getString(this, R.string.savesuccess)
+                        Toasty.show("${illust.title} ${illust.pString()}$saved")
                     }
                     if (clearCommittedRecords) ketch.clearDbX(download.id, false)
                 } catch (e: CancellationException) {
@@ -330,19 +327,15 @@ class PxEZApp : Application() {
                 } catch (e: Exception) {
                     rootNeedsValidation = true
                     lastFailure = e
-                    Log.e("PxEZApp", "commit ${download.id}", e)
+                    Timber.e(e, "Could not commit download %s", download.id)
                 }
             }
         }
         if (rootNeedsValidation) {
             val validRoot = withContext(Dispatchers.IO) { Storage.revalidate() }
             if (validRoot != null) {
-                CrashHandler.instance.e(
-                    "PxEZApp",
-                    "Could not save a completed download",
-                    lastFailure,
-                    toast = true
-                )
+                val message = "Could not save a completed download"
+                Toasty.show(message + (lastFailure?.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
             }
         }
     }
@@ -394,7 +387,7 @@ class PxEZApp : Application() {
             (activity.intent?.data?.scheme == "pixiv" && activity.intent?.data?.host == "account")
         ) return
         pendingLogin = false
-        Toasty.warning(activity, R.string.login_expired)
+        Toasty.show(R.string.login_expired, Toast.LENGTH_LONG, context = activity)
         if (activity !is LoginActivity) activity.openLogin()
     }
 

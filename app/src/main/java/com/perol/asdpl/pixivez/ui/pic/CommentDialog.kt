@@ -29,6 +29,7 @@ import android.app.ActivityOptions
 import android.util.Pair
 import android.view.Gravity
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.core.graphics.drawable.toDrawable
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DividerItemDecoration
@@ -43,7 +44,6 @@ import com.perol.asdpl.pixivez.data.RetrofitRepository
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.DialogCommentBinding
 import com.perol.asdpl.pixivez.objects.ThemeUtil
-import com.perol.asdpl.pixivez.objects.ToastQ
 import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.objects.argument
 import com.perol.asdpl.pixivez.objects.argumentNullable
@@ -64,7 +64,7 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
         lifecycleScope.launchCatching({
             retrofit.api.getIllustComments(pid, 0, true)
         }, {
-            ToastQ.post("${it.comments.size}/${it.total_comments} comments in total")
+            Toasty.show("${it.comments.size}/${it.total_comments} comments in total")
             commentAdapter.setNewInstance(it.comments)
             nextUrl = it.next_url
             binding.button.isEnabled = true
@@ -84,14 +84,14 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
         }, {
             lifecycleScope.launchCatching({ retrofit.api.getIllustComments(pid) }, {
                 commentAdapter.setNewInstance(it.comments)
-                Toasty.success(requireContext(), R.string.comment_successful)
+                Toasty.show(R.string.comment_successful, context = requireContext())
                 binding.edittextComment.setText("")
                 parent_comment_id = 1
                 binding.edittextComment.hint = ""
             }, { e ->
                 when ((e as HttpException).response()!!.code()) {
                     403 -> {
-                        Toasty.warning(requireContext(), R.string.rate_limited)
+                        Toasty.show(R.string.rate_limited, Toast.LENGTH_LONG, context = requireContext())
                     }
 
                     404 -> {

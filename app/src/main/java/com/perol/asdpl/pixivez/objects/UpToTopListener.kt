@@ -6,7 +6,6 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.tabs.TabLayout
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.LazyFragment
-import com.perol.asdpl.pixivez.services.PxEZApp
 
 class UpToTopListener(
     private val fragmentGetter: (position: Int) -> Fragment?,
@@ -37,7 +36,7 @@ class UpToTopListener(
     private var exitTime: Long = 0
     override fun onTabReselected(tab: TabLayout.Tab) {
         if ((System.currentTimeMillis() - exitTime) > 3000) {
-            Toasty.normal(PxEZApp.instance, R.string.back_to_the_top)
+            Toasty.show(R.string.back_to_the_top)
             exitTime = System.currentTimeMillis()
         } else {
             fragmentGetter(tab.position)?.view

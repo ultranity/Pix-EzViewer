@@ -1,7 +1,6 @@
 //copied from package com.jakewharton.retrofit2.converter.kotlinx.serialization for debug
 package com.perol.asdpl.pixivez.networks
 
-import com.perol.asdpl.pixivez.objects.CrashHandler
 import kotlinx.serialization.BinaryFormat
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.KSerializer
@@ -18,6 +17,7 @@ import okhttp3.ResponseBody
 import retrofit2.Converter
 import retrofit2.Retrofit
 import java.lang.reflect.Type
+import timber.log.Timber
 
 internal class ResponseBodyFactory(
     private val contentType: MediaType,
@@ -108,7 +108,7 @@ internal sealed class ResponseBodySerializer {
                     format.decodeFromString(loader, string)
                 }
             } catch (e: Exception) {
-                CrashHandler.instance.d("Serializer", string, e)
+                Timber.tag("Serializer").d(e, string)
                 throw e
             }
         }

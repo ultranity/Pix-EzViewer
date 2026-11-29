@@ -263,7 +263,6 @@
     <string name="icon_draw_by">Drawing by:你主人(探姬);HK流星(MD) </string>
     <string name="set_mirror">Click to set the mirror website</string>
     <string name="login_expired">Login expired, please login again</string>
-    <string name="token_expired">Token expired, please wait for refreshing</string>
     <string name="login_help_new">Due to Pixiv verification restriction, login from China\'s mainland is required to prepare VPN in advance by yourself</string>
     <string name="open_in_external_browser">Click here to open in browser (may fix error)</string>
     <string name="needactionbar">Show ActionBar</string>

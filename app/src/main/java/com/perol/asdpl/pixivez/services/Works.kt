@@ -36,7 +36,7 @@ import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.ImageUrlsX
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
 import com.perol.asdpl.pixivez.objects.Storage
-import com.perol.asdpl.pixivez.objects.ToastQ
+import com.perol.asdpl.pixivez.objects.Toasty
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -171,7 +171,7 @@ object Works {
     /** Saves an already fetched image, such as a Glide cache file. */
     suspend fun imageDownloadWithFile(illust: Illust, file: File, part: Int?) {
         save(illust, downloadTarget(illust, parseSaveFormat(illust, part)), file)
-        if (appSettings.showDownloadToast) ToastQ.post(R.string.savesuccess)
+        if (appSettings.showDownloadToast) Toasty.show(R.string.savesuccess)
     }
 
     suspend fun saveProfileImage(url: String, name: String) {
@@ -179,7 +179,7 @@ object Works {
         val request = requestManager.downloadOnly().load(url).submit()
         try {
             Storage.copyIn(request.get(), listOf(name))
-            ToastQ.post(R.string.saved)
+            Toasty.show(R.string.saved)
         } finally {
             requestManager.clear(request)
         }
@@ -213,7 +213,7 @@ object Works {
     suspend fun imageDownloadAll(illust: Illust) = imageDownloadParts(illust, illust.meta.indices)
 
     suspend fun imageDownloadParts(illust: Illust, parts: Iterable<Int>) {
-        if (appSettings.showDownloadToast) ToastQ.post(R.string.join_download_queue)
+        if (appSettings.showDownloadToast) Toasty.show(R.string.join_download_queue)
         for (part in parts) imgD(illust, part)
     }
 
@@ -278,7 +278,7 @@ object Works {
         val url = mirrorLink(getQualityUrl(illust, page ?: 0))
         val target = downloadTarget(illust, parseSaveFormat(illust, page))
         if (Storage.find(target) != null) {
-            ToastQ.post(R.string.alreadysaved)
+            Toasty.show(R.string.alreadysaved)
             return@withContext
         }
         ketch.downloadSync(

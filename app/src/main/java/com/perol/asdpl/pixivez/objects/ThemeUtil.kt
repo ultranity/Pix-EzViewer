@@ -96,6 +96,11 @@ object ThemeUtil {
         colorMap.clear()
     }
 
+    fun applyColors() {
+        resetColor()
+        PxEZApp.ActivityCollector.recreate()
+    }
+
     fun applyNightMode() {
         val mode = appSettings.nightMode
         if (AppCompatDelegate.getDefaultNightMode() != mode) {
@@ -246,8 +251,7 @@ object ThemeUtil {
                     .setColorListener { color, colorHex ->
                         preference.summary = colorHex
                         appSettings.setThemeColor(colorHex, color)
-                        resetColor()
-                        PxEZApp.ActivityCollector.recreate()
+                        applyColors()
                     }
                     .show()
 
@@ -255,8 +259,7 @@ object ThemeUtil {
                     val item = items[selected]
                     preference.summary = item.label
                     appSettings.setThemeColor(item.label, item.color)
-                    resetColor()
-                    PxEZApp.ActivityCollector.recreate()
+                    applyColors()
                 }
             }
         }) {

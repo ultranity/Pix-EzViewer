@@ -51,6 +51,7 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.imageview.ShapeableImageView
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.withDownloadRoot
 import com.perol.asdpl.pixivez.data.appSettings
@@ -65,7 +66,6 @@ import com.perol.asdpl.pixivez.objects.InteractionUtil
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.objects.dp
 import com.perol.asdpl.pixivez.services.Works
-import com.perol.asdpl.pixivez.view.NiceImageView
 import com.perol.asdpl.pixivez.view.PixelationTransformation
 import com.perol.asdpl.pixivez.view.ResizeTransformation
 
@@ -383,12 +383,12 @@ internal class IllustGridAdapter(
             displayedBookmark = item.is_bookmarked
             displayedFollow = item.user.is_followed
             views.like?.setTextColor(if (displayedBookmark) highlight else primary)
-            views.author?.setBorderColor(if (displayedFollow) highlight else primary)
+            views.author?.strokeColor = ColorStateList.valueOf(if (displayedFollow) highlight else primary)
             val downloaded = FileUtil.isDownloaded(item)
             views.save?.setTextColor(if (downloaded) highlight else primary)
             views.heart?.apply {
                 setImageResource(if (displayedBookmark) R.drawable.ic_love else R.drawable.ic_love_outline)
-                setBorderColor(if (downloaded) highlight else ThemeUtil.HALF_TRANS)
+                strokeColor = ColorStateList.valueOf(if (downloaded) highlight else ThemeUtil.HALF_TRANS)
             }
         }
 
@@ -448,10 +448,10 @@ internal class IllustGridAdapter(
         val image: ImageView,
         val count: TextView,
         val title: TextView? = null,
-        val author: NiceImageView? = null,
+        val author: ShapeableImageView? = null,
         val like: MaterialButton? = null,
         val save: MaterialButton? = null,
-        val heart: NiceImageView? = null,
+        val heart: ShapeableImageView? = null,
     ) {
         companion object {
             fun inflate(parent: ViewGroup, layout: Int): Cells {

@@ -30,10 +30,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.perol.asdpl.pixivez.data.RetrofitRepository
 import com.perol.asdpl.pixivez.data.model.INext
-import com.perol.asdpl.pixivez.objects.CrashHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import timber.log.Timber
 
 open class BaseViewModel : ViewModel(), LifecycleObserver {
     val retrofit = RetrofitRepository.getInstance()
@@ -82,7 +82,7 @@ open class BaseViewModel : ViewModel(), LifecycleObserver {
                 nextUrl?.value = it.next_url
             } catch (e: Exception) { //Error
                 target.value = null
-                CrashHandler.instance.e("subscribeNext", e.message.toString(), e)
+                Timber.tag("subscribeNext").e(e, e.message.toString())
                 onError?.invoke(e)
             } finally {
                 //Completed

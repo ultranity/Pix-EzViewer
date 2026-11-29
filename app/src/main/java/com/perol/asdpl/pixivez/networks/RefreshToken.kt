@@ -1,5 +1,7 @@
 package com.perol.asdpl.pixivez.networks
 
+import com.perol.asdpl.pixivez.R
+import androidx.core.content.ContextCompat
 import android.util.Log
 import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.data.AppDataRepo
@@ -7,6 +9,7 @@ import com.perol.asdpl.pixivez.data.entity.UserEntity
 import com.perol.asdpl.pixivez.data.model.PixivOAuthResponse
 import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.services.OAuthSecureService
+import com.perol.asdpl.pixivez.services.PxEZApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
@@ -87,13 +90,14 @@ class RefreshToken private constructor() {
                 val currentUser = (AppDataRepo.accountState.value as? AccountState.Ready)?.user
                     ?: throw IOException("No active Pixiv account")
                 refreshToken(currentUser.Refresh_token)
-                Toasty.tokenRefreshed()
+                Toasty.show(R.string.refresh_token)
             } catch (error: CancellationException) {
                 throw error
             } catch (_: RefreshTokenExpiredException) {
                 // The application handles the login-required event.
             } catch (error: Exception) {
-                Toasty.tokenRefreshed(error)
+                val message = ContextCompat.getString(PxEZApp.instance, R.string.refresh_token_fail)
+                Toasty.show("$message:${error.message}")
                 Log.e("RefreshToken", "manual refresh failed", error)
             }
         }

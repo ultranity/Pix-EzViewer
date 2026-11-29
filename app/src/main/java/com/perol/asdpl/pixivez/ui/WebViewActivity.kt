@@ -48,16 +48,16 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.OnBackPressedCallback
 import androidx.core.net.toUri
+import androidx.core.os.ConfigurationCompat
 import com.perol.asdpl.pixivez.IntentActivity
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.base.RinkActivity
-import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.ActivityWebViewBinding
 import com.perol.asdpl.pixivez.networks.RestClient
 import com.perol.asdpl.pixivez.networks.bypass.WebViewBypassInterceptor
-import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.ui.user.UserMActivity
+import timber.log.Timber
 
 class WebViewActivity : RinkActivity() {
     private lateinit var binding: ActivityWebViewBinding
@@ -72,7 +72,8 @@ class WebViewActivity : RinkActivity() {
         setupChrome()
         setupWebView()
 
-        val lang = appSettings.locale.language
+        val lang = ConfigurationCompat.getLocales(resources.configuration)[0]?.language
+            ?: java.util.Locale.getDefault().language
         val url = intent.getStringExtra("url")!!.replace("/ja/", "/$lang/")
         binding.webview.loadUrl(url)
     }
@@ -176,7 +177,7 @@ class WebViewActivity : RinkActivity() {
             ): Boolean {
                 try {
                     val uri = request.url
-                    CrashHandler.instance.d(className, "loading $uri")
+                    Timber.tag(className).d("loading $uri")
                     if (uri != null) {
                         val scheme = uri.scheme
                         val host = uri.host
@@ -212,7 +213,7 @@ class WebViewActivity : RinkActivity() {
                         }
                     }
                 } catch (e: Exception) {
-                    CrashHandler.instance.e("OverrideUrlLoading", e.printStackTrace().toString())
+                    Timber.tag("OverrideUrlLoading").e(e)
                 }
                 return false
             }
@@ -324,7 +325,7 @@ class WebViewActivity : RinkActivity() {
                 )
             webview.evaluateJavascript("javascript:(function() {$js})()", null)
         } catch (e: Exception) {
-            CrashHandler.instance.e("injectCSS", e.printStackTrace().toString())
+            Timber.tag("injectCSS").e(e)
         }
     }
 

@@ -12,12 +12,11 @@ import com.perol.asdpl.pixivez.data.backup.Backup
 import com.perol.asdpl.pixivez.data.backup.BackupRestoreResult
 import com.perol.asdpl.pixivez.data.backup.BackupSection
 import com.perol.asdpl.pixivez.data.backup.UnrecognizedBackupException
-import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.ThemeUtil
-import com.perol.asdpl.pixivez.objects.ToastQ
-import com.perol.asdpl.pixivez.services.PxEZApp
+import com.perol.asdpl.pixivez.objects.Toasty
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import timber.log.Timber
 
 internal class BackupSettings(
     private val fragment: PreferenceFragmentCompat,
@@ -78,12 +77,12 @@ internal class BackupSettings(
         fragment.viewLifecycleOwner.lifecycleScope.launch {
             try {
                 Backup.export(uri, sections)
-                ToastQ.post(R.string.backup_exported)
+                Toasty.show(R.string.backup_exported)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                CrashHandler.instance.e("Backup", "Export failed", error)
-                ToastQ.post(R.string.backup_export_failed)
+                Timber.tag("Backup").e(error, "Export failed")
+                Toasty.show(R.string.backup_export_failed)
             }
         }
     }
@@ -98,21 +97,20 @@ internal class BackupSettings(
                         restart()
                     }
                     BackupRestoreResult.SETTINGS_APPLIED -> {
-                        ToastQ.post(R.string.backup_imported)
-                        ThemeUtil.resetColor()
+                        Toasty.show(R.string.backup_imported)
                         ThemeUtil.applyNightMode()
-                        PxEZApp.ActivityCollector.recreate()
+                        ThemeUtil.applyColors()
                     }
-                    BackupRestoreResult.RESTORED -> ToastQ.post(R.string.backup_imported)
-                    BackupRestoreResult.NO_MATCH -> ToastQ.post(R.string.backup_no_match)
+                    BackupRestoreResult.RESTORED -> Toasty.show(R.string.backup_imported)
+                    BackupRestoreResult.NO_MATCH -> Toasty.show(R.string.backup_no_match)
                 }
             } catch (error: CancellationException) {
                 throw error
             } catch (_: UnrecognizedBackupException) {
-                ToastQ.post(R.string.backup_unrecognized)
+                Toasty.show(R.string.backup_unrecognized)
             } catch (error: Exception) {
-                CrashHandler.instance.e("Backup", "Import failed", error)
-                ToastQ.post(R.string.backup_import_failed)
+                Timber.tag("Backup").e(error, "Import failed")
+                Toasty.show(R.string.backup_import_failed)
             }
         }
     }

@@ -2,6 +2,7 @@ package com.perol.asdpl.pixivez.ui.settings
 
 import android.content.ComponentName
 import android.content.pm.PackageManager
+import android.widget.Toast
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.recyclerview.widget.RecyclerView
@@ -10,9 +11,9 @@ import com.perol.asdpl.pixivez.base.DialogGridAdapter
 import com.perol.asdpl.pixivez.base.DialogGridItem
 import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.base.setGrid
-import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.services.PxEZApp
+import timber.log.Timber
 
 internal class LauncherIconSettings(private val fragment: PreferenceFragmentCompat) {
     private val components by lazy {
@@ -48,10 +49,10 @@ internal class LauncherIconSettings(private val fragment: PreferenceFragmentComp
     }
 
     private fun changeComponent(position: Int) {
-        Toasty.warning(PxEZApp.instance, R.string.changeing_icon_tip)
+        Toasty.show(R.string.changeing_icon_tip, Toast.LENGTH_LONG)
         val packageManager = fragment.requireActivity().packageManager
         val selected = components[position]
-        CrashHandler.instance.d("compon", selected.packageName)
+        Timber.tag("compon").d(selected.packageName)
         enable(packageManager, selected)
         components.filter { it != selected }.forEach { disable(packageManager, it) }
     }

@@ -117,7 +117,6 @@ class ZoomPagerAdapter(
         }
 
         fun loadFromResource(resource: File, origin: Boolean = false) {
-            //CrashHandler.instance.d("origin","from cache")
             // buttonOrigin.visibility =View.GONE
             binding.photoviewZoom.setImage(ImageSource.uri(Uri.fromFile(resource)))
             resourceFile = resource
@@ -185,7 +184,6 @@ class ZoomPagerAdapter(
                     binding.photoviewZoom.setImage(ImageSource.uri(Uri.fromFile(resource)))
                     resourceFile = resource
                     binding.progressbarOrigin.visibility = View.GONE
-                    //CrashHandler.instance.d("origin","load from net")
                     ProgressInterceptor.removeListener(origin!![position])
                 }
             })

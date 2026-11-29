@@ -64,7 +64,7 @@ import com.perol.asdpl.pixivez.databinding.FragmentListFabBinding
 import com.perol.asdpl.pixivez.databinding.HeaderFilterBinding
 import com.perol.asdpl.pixivez.networks.NetworkRecovery
 import com.perol.asdpl.pixivez.objects.InteractionUtil
-import com.perol.asdpl.pixivez.objects.ToastQ
+import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.objects.argument
 import com.perol.asdpl.pixivez.services.Event
 import com.perol.asdpl.pixivez.services.FlowEventBus
@@ -209,7 +209,7 @@ open class PicListFragment : Fragment() {
         }
         headerBinding.imgBtnConfig.setOnLongClickListener {
             viewModel.toggleAutoLoad()
-            ToastQ.post(if (viewModel.canAutoLoad) R.string.loading else R.string.all_stop)
+            Toasty.show(if (viewModel.canAutoLoad) R.string.loading else R.string.all_stop)
             true
         }
         headerBinding.imgBtnConfig.setOnClickListener {

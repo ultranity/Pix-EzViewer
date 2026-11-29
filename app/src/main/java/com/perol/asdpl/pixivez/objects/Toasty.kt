@@ -25,126 +25,22 @@
 package com.perol.asdpl.pixivez.objects
 
 import android.content.Context
-import android.view.Gravity
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
-import com.perol.asdpl.pixivez.R
+import androidx.annotation.StringRes
+import androidx.core.content.ContextCompat
 import com.perol.asdpl.pixivez.services.PxEZApp
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.launch
-
-fun Toast.showInMain() {
-    CoroutineScope(Dispatchers.Main).launch {
-        this@showInMain.show()
-    }
-}
-
-
-object ToastQ {
-    data class ToastInfo(val content: String, val duration: Int, val context: String)
-
-    private val queue = MutableSharedFlow<ToastInfo>(
-        extraBufferCapacity = Int.MAX_VALUE //避免挂起导致数据发送失败
-    )
-
-    private val lToast: Toast by lazy {
-        Toast.makeText(PxEZApp.instance, "", Toast.LENGTH_SHORT)
-    }
-
-    init {
-        CoroutineScope(Dispatchers.Main).launch {
-            queue.collect {
-                //TODO: it.duration
-                lToast.setText(it.content)
-                lToast.show()
-            }
-        }
-    }
-
-    fun post(
-        stringId: Int, duration: Int = Toast.LENGTH_SHORT, context: String = "", delay: Long = 0,
-    ) {
-        CoroutineScope(Dispatchers.Main).launch {
-            delay(delay)
-            queue.emit(ToastInfo(PxEZApp.instance.getString(stringId), duration, context))
-        }
-    }
-
-    fun post(
-        content: String, duration: Int = Toast.LENGTH_SHORT, context: String = "", delay: Long = 0,
-    ) {
-        CoroutineScope(Dispatchers.Main).launch {
-            delay(delay)
-            queue.emit(ToastInfo(content, duration, context))
-        }
-    }
-}
 
 object Toasty {
-    // First access is confined to the Main coroutines below. Token refresh may
-    // initialize this object on an OkHttp worker with no Looper.
-    private val refreshToast by lazy {
-        Toast.makeText(PxEZApp.instance, R.string.token_expired, Toast.LENGTH_SHORT)
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    fun show(@StringRes text: Int, duration: Int = Toast.LENGTH_SHORT, context: Context = PxEZApp.instance) {
+        show(ContextCompat.getString(context, text), duration, context)
     }
 
-    fun tokenRefreshing() {
-        CoroutineScope(Dispatchers.Main).launch { refreshToast.show() }
-    }
-
-    fun tokenRefreshed(e: Exception? = null) {
-        CoroutineScope(Dispatchers.Main).launch {
-            refreshToast.cancel()
-            if (e == null)
-                info(PxEZApp.instance, R.string.refresh_token)
-            else
-                info(
-                    PxEZApp.instance,
-                    PxEZApp.instance.getString(R.string.refresh_token_fail) + ":" + e.message,
-                )
-
-        }
-    }
-
-    fun success(context: Context, stringId: Int, length: Int = Toast.LENGTH_SHORT) {
-        return Toast.makeText(context, context.getText(stringId), length).show()
-    }
-
-    fun error(context: Context, stringId: Int, length: Int = Toast.LENGTH_LONG) {
-        return Toast.makeText(context, context.getText(stringId), length).show()
-    }
-
-    fun info(context: Context, stringId: Int, length: Int = Toast.LENGTH_SHORT) {
-        return Toast.makeText(context, context.getText(stringId), length).show()
-    }
-
-    fun warning(context: Context, stringId: Int, length: Int = Toast.LENGTH_LONG) {
-        return Toast.makeText(context, context.getText(stringId), length).show()
-    }
-
-    fun normal(context: Context, stringId: Int, length: Int = Toast.LENGTH_SHORT) {
-        return Toast.makeText(context, context.getText(stringId), length).show()
-    }
-
-    fun success(context: Context, string: String, length: Int = Toast.LENGTH_SHORT) {
-        return Toast.makeText(context, string, length).show()
-    }
-
-    fun error(context: Context, string: String, length: Int = Toast.LENGTH_LONG) {
-        return Toast.makeText(context, string, length).apply { setGravity(Gravity.CENTER, 0, 0) }
-            .show()
-    }
-
-    fun info(context: Context, string: String, length: Int = Toast.LENGTH_SHORT) {
-        return Toast.makeText(context, string, length).show()
-    }
-
-    fun warning(context: Context, string: String, length: Int = Toast.LENGTH_LONG) {
-        return Toast.makeText(context, string, length).show()
-    }
-
-    fun normal(context: Context, string: String, length: Int = Toast.LENGTH_SHORT) {
-        return Toast.makeText(context, string, length).show()
+    fun show(text: CharSequence, duration: Int = Toast.LENGTH_SHORT, context: Context = PxEZApp.instance) {
+        val appContext = context.applicationContext
+        mainHandler.post { Toast.makeText(appContext, text, duration).show() }
     }
 }

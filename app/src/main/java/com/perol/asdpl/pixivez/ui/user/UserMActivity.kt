@@ -40,8 +40,6 @@ import androidx.activity.viewModels
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
-import com.chrynan.parcelable.core.getParcelableExtra
-import com.chrynan.parcelable.core.putExtra
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
@@ -60,6 +58,7 @@ import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.objects.UpToTopListener
 import com.perol.asdpl.pixivez.objects.UserCacheRepo
+import com.perol.asdpl.pixivez.networks.ServiceFactory
 import com.perol.asdpl.pixivez.ui.account.observeAccount
 import com.perol.asdpl.pixivez.ui.account.showAccountLoading
 import com.perol.asdpl.pixivez.ui.settings.BlockViewModel
@@ -69,6 +68,8 @@ import com.perol.asdpl.pixivez.view.loadBGImage
 import com.perol.asdpl.pixivez.view.loadUserImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 
 class UserMActivity : RinkActivity() {
     companion object {
@@ -99,7 +100,7 @@ class UserMActivity : RinkActivity() {
         fun UserEntity.toUser() = User(userid, username, "", ProfileImageUrls(userimage), "", false)
         fun start(context: Context, user: UserEntity, options: Bundle? = null) {
             val intent = Intent(context, UserMActivity::class.java).setAction("user.entity.start")
-            intent.putExtra("user", user.toUser())
+            intent.putExtra("user", ServiceFactory.gson.encodeToString(user.toUser()))
             context.startActivity(intent, options)
         }
     }
@@ -108,7 +109,7 @@ class UserMActivity : RinkActivity() {
     private val pickProfileImage =
         registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             uri ?: return@registerForActivityResult
-            Toasty.info(this, R.string.uploading)
+            Toasty.show(R.string.uploading, context = this)
             viewModel.tryToChangeProfile(uri)
         }
 
@@ -157,7 +158,7 @@ class UserMActivity : RinkActivity() {
             id = intent.extras!!.getInt("userid")
             UserCacheRepo.get(id)?.let { setUser(it) }
         } else if (intent.extras!!.containsKey("user")) {
-            setUser(intent.getParcelableExtra("user", User.serializer())!!)
+            setUser(ServiceFactory.gson.decodeFromString<User>(intent.getStringExtra("user")!!))
         } else if (intent.extras!!.containsKey("uid")) {
             id = intent.getIntExtra("uid", 0)
         }
@@ -207,7 +208,7 @@ class UserMActivity : RinkActivity() {
             viewModel.onFabClick()
         }
         binding.fab.setOnLongClickListener {
-            Toasty.info(applicationContext, "Private...")
+            Toasty.show("Private...", context = applicationContext)
             viewModel.onFabLongClick()
             true
         }
@@ -226,7 +227,7 @@ class UserMActivity : RinkActivity() {
                                 getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
                             val clip: ClipData = ClipData.newPlainText("share Link", shareLink)
                             clipboard.setPrimaryClip(clip)
-                            Toasty.info(this@UserMActivity, R.string.copied)
+                            Toasty.show(R.string.copied, context = this@UserMActivity)
                         }
 
                         1 -> {

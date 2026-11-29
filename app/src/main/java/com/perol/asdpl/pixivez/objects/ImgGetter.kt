@@ -18,6 +18,7 @@ import com.bumptech.glide.request.transition.Transition
 import java.io.IOException
 import java.io.InputStream
 import java.lang.ref.WeakReference
+import timber.log.Timber
 
 /**
  * Assets Image Getter using AssetManager
@@ -40,7 +41,7 @@ class HtmlAssetsImageGetter(context: Context, private val folder: String = "") :
             d
         } catch (e: IOException) {
             // prevent a crash if the resource still can't be found
-            CrashHandler.instance.e("HtmlTextView", "source could not be found: $source")
+            Timber.tag("HtmlTextView").e("source could not be found: $source")
             null
         }
     }

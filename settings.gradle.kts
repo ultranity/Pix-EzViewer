@@ -16,7 +16,6 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         maven("https://jitpack.io")
-        maven("https://repo.repsy.io/mvn/chrynan/public")
     }
 }
 

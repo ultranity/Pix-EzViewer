@@ -20,9 +20,9 @@ kotlinxSerializationJson = "1.9.0"
 lifecycleRuntimeKtx = "2.9.1"
 markwon = "4.6.2"
 material = "1.12.0"
+timber = "5.0.1"
 navigation = "2.8.9"
 okhttp3 = "4.12.0"
-parcelableCore = "0.9.0"
 preferenceKtx = "1.2.1"
 recyclerview = "1.4.0"
 recyclerviewSelection = "1.2.0"
@@ -79,12 +79,12 @@ kotlin-stdlib = { group = "org.jetbrains.kotlin", name = "kotlin-stdlib", versio
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerializationJson" }
 markwon-core = { group = "io.noties.markwon", name = "core", version.ref = "markwon" }
+timber = { module = "com.jakewharton.timber:timber", version.ref = "timber" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp3" }
 okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver", version.ref = "okhttp3" }
 okhttp-logging-interceptor = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp3" }
 okhttp-dnsoverhttps = { module = "com.squareup.okhttp3:okhttp-dnsoverhttps", version.ref = "okhttp3" }
-kotlinx-serialization-parcelable = { module = "com.chrynan.parcelable:parcelable-core", version.ref = "parcelableCore" }
 retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
 roaringBitmap = { group = "org.roaringbitmap", name = "RoaringBitmap", version.ref = "roaringBitmap" }
 room-testing = { group = "androidx.room", name = "room-testing", version.ref = "room" }

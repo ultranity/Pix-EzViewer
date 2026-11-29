@@ -38,6 +38,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.core.net.toUri
 import com.perol.asdpl.pixivez.IntentActivity
 import com.perol.asdpl.pixivez.R
@@ -58,7 +59,7 @@ class NewUserActivity : RinkActivity() {
             if (url.startsWith("pixiv://account/login")) {
                 val code = url.toUri().getQueryParameter("code").toString()
                 if (code.isBlank()) {
-                    Toasty.error(applicationContext, R.string.error_unknown)
+                    Toasty.show(R.string.error_unknown, Toast.LENGTH_LONG, context = applicationContext)
                     finish()
                     return
                 }

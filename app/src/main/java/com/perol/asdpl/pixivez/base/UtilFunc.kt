@@ -183,6 +183,8 @@ object KotlinUtil {
                     onSuccess(it)
                 }
                 return
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (e: Exception) {
                 if (i == retryCount) {
                     withContext(contextOnError) {

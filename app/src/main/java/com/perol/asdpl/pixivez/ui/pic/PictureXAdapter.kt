@@ -70,12 +70,10 @@ import com.perol.asdpl.pixivez.core.paging.PagerState
 import com.perol.asdpl.pixivez.data.model.Tag
 import com.perol.asdpl.pixivez.databinding.ViewPicturexDetailBinding
 import com.perol.asdpl.pixivez.databinding.ViewPicturexSurfaceGifBinding
-import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.FileUtil
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.objects.screenHeightPx
-import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.services.Works
 import com.perol.asdpl.pixivez.ui.search.SearchActivity
 import com.perol.asdpl.pixivez.ui.settings.BlockViewModel
@@ -87,6 +85,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.properties.Delegates
+import timber.log.Timber
 
 // support double panel in wide screen device
 // if? save zip ugoira by default
@@ -185,9 +184,9 @@ class PictureXAdapter(
             val colorPrimary = ThemeUtil.getColorPrimary(mContext)
             val badgeTextColor = ThemeUtil.getColorHighlight(mContext)
             if (illust.user.is_followed) {
-                binding.imageviewUserPicX.setBorderColor(badgeTextColor)
+                binding.imageviewUserPicX.setStrokeColor(ColorStateList.valueOf(badgeTextColor))
             } else {
-                binding.imageviewUserPicX.setBorderColor(colorPrimary)
+                binding.imageviewUserPicX.setStrokeColor(ColorStateList.valueOf(colorPrimary))
             }
             binding.imageviewUserPicX.setOnLongClickListener {
                 mUserPicLongClick.invoke()
@@ -204,7 +203,7 @@ class PictureXAdapter(
             }
             binding.textviewCaption.text = Html.fromHtml(illust.caption.ifBlank { "~" })
             Linkify.addLinks(binding.textviewCaption, Linkify.WEB_URLS)
-            CrashHandler.instance.d("url", binding.textviewCaption.urls.toString())
+            Timber.tag("url").d(binding.textviewCaption.urls.toString())
             binding.textviewCaption.movementMethod = LinkMovementMethod.getInstance()
 
             binding.btnViewRelated.setOnClickListener {
@@ -602,7 +601,7 @@ class PictureXAdapter(
         gifPlay.setOnClickListener {
             if (gifPlay.visibility != View.GONE) {
                 gifPlay.visibility = View.GONE
-                Toasty.info(PxEZApp.instance, "Ugoira loading...")
+                Toasty.show("Ugoira loading...")
                 pictureXViewModel.loadUgoiraZip()
             }
         }

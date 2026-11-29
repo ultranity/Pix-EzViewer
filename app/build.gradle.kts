@@ -130,7 +130,7 @@ dependencies {
     implementation(project(":BRVAH"))
     implementation(libs.kotlin.stdlib)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.kotlinx.serialization.parcelable)
+    implementation(libs.timber)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.preference.ktx)

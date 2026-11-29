@@ -106,10 +106,10 @@ class UserMViewModel : BaseViewModel() {
                 builder.addFormDataPart("profile_image", name, body)
                 retrofit.api.postUserProfileEdit(builder.build().part(0))
                     .let {
-                        Toasty.info(PxEZApp.instance, R.string.upload_success)
+                        Toasty.show(R.string.upload_success)
                     }
             } catch (e: Exception) {
-                Toasty.info(PxEZApp.instance, R.string.update_failed)
+                Toasty.show(R.string.update_failed)
             }
         }
     }

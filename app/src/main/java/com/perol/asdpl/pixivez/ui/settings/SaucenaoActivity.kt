@@ -32,6 +32,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
+import android.widget.Toast
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -44,7 +45,6 @@ import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.databinding.ActivitySaucenaoBinding
 import com.perol.asdpl.pixivez.networks.NetworkHttpClient
 import com.perol.asdpl.pixivez.networks.RestClient
-import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.Storage
 import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.services.SaucenaoService
@@ -64,6 +64,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.InetAddress
 import java.util.Date
+import timber.log.Timber
 
 class SaucenaoActivity : RinkActivity() {
 
@@ -80,10 +81,7 @@ class SaucenaoActivity : RinkActivity() {
             pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
         val httpLoggingInterceptor = HttpLoggingInterceptor { message ->
-            CrashHandler.instance.d(
-                "aaa",
-                "a:$message"
-            )
+            Timber.tag("aaa").d("a:$message")
         }
         httpLoggingInterceptor.level = HttpLoggingInterceptor.Level.BODY
         setSupportActionBar(binding.toolbar)
@@ -142,17 +140,17 @@ class SaucenaoActivity : RinkActivity() {
                 image.compress(Bitmap.CompressFormat.JPEG, 100, out)
             }.toByteArray()
             withContext(Dispatchers.Main) {
-                Toasty.success(this@SaucenaoActivity, R.string.saucenao_compress_success)
+                Toasty.show(R.string.saucenao_compress_success, context = this@SaucenaoActivity)
             }
             val body = MultipartBody.Builder().setType(MultipartBody.FORM)
                 .addFormDataPart("file", "${Date().time}.jpg", jpeg.toRequestBody("image/jpeg".toMediaTypeOrNull()))
                 .build()
             api.search(body.part(0))
         }, {
-            Toasty.success(this, R.string.saucenao_upload_success)
+            Toasty.show(R.string.saucenao_upload_success, context = this)
             tryToParseHtml(it.string())
         }, {
-            Toasty.error(this, getString(R.string.saucenao_upload_error) + it.message)
+            Toasty.show(getString(R.string.saucenao_upload_error) + it.message, Toast.LENGTH_LONG, context = this)
         })
     }
 
@@ -163,7 +161,7 @@ class SaucenaoActivity : RinkActivity() {
             val el = doc.select("a[href]")
             for (i in el.indices) {
                 val url = el[i].attr("href")
-                CrashHandler.instance.d("w", url)
+                Timber.tag("w").d(url)
                 if (url.startsWith("https://www.pixiv.net/member_illust.php")) {
                     url.toUri().getQueryParameter("illust_id")
                         ?.toIntOrNull()?.let { arrayList.add(it) }
@@ -177,7 +175,7 @@ class SaucenaoActivity : RinkActivity() {
 
         if (arrayList.isNotEmpty()) {
             val it = arrayList.toIntArray()
-            Toasty.success(this, "id: " + it[0].toString())
+            Toasty.show("id: " + it[0].toString(), context = this)
             PictureActivity.start(this, it, 0)
         } else {
             Glide.with(this).load(

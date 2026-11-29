@@ -11,15 +11,15 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content">
 
-        <com.perol.asdpl.pixivez.view.NiceImageView
+        <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/imageview_user_picX"
             android:layout_width="64dp"
             android:layout_height="64dp"
             android:layout_marginHorizontal="4dp"
-            app:border_color='?attr/colorPrimary'
-            app:border_width="4dp"
+            app:strokeColor='?attr/colorPrimary'
+            app:strokeWidth="4dp"
             android:hapticFeedbackEnabled="true"
-            app:is_circle="true" />
+            app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.PixEz.Circle" />
 
         <TextView
             android:id="@+id/textView_title"

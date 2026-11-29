@@ -3,6 +3,7 @@ package com.perol.asdpl.pixivez.ui.settings
 import android.content.Intent
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.core.net.toUri
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
@@ -16,13 +17,14 @@ import com.perol.asdpl.pixivez.base.linear
 import com.perol.asdpl.pixivez.databinding.DialogMeBinding
 import com.perol.asdpl.pixivez.databinding.SimpleTextItemBinding
 import com.perol.asdpl.pixivez.objects.ClipBoardUtil
+import com.perol.asdpl.pixivez.objects.AppLogs
 import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.InteractionUtil
 import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.services.AppUpdater
 import com.perol.asdpl.pixivez.ui.pic.PictureActivity
 import com.perol.asdpl.pixivez.ui.user.UserMActivity
-import java.io.File
+import timber.log.Timber
 
 internal class SettingsInfo(private val fragment: PreferenceFragmentCompat) {
     fun bind() {
@@ -30,7 +32,7 @@ internal class SettingsInfo(private val fragment: PreferenceFragmentCompat) {
             try {
                 summary = context.packageManager.getPackageInfo(context.packageName, 0).versionName
             } catch (error: Exception) {
-                CrashHandler.instance.e("VersionInfo", "Exception", error)
+                Timber.tag("VersionInfo").e(error, "Could not read app version")
             }
             setOnPreferenceClickListener {
                 open("https://github.com/ultranity/Pix-EzViewer")
@@ -77,14 +79,8 @@ internal class SettingsInfo(private val fragment: PreferenceFragmentCompat) {
     }
 
     private fun showCrashReports() {
-        val files = fragment.requireActivity().filesDir.list { _, name -> name.endsWith(".cr") }
-            ?: emptyArray()
-        val reports = files.map { name ->
-            File(fragment.requireActivity().filesDir, name).readText()
-                .replace("\\n", "\n")
-                .replace("\\t", "\t")
-                .replace("\\:", ":")
-        }
+        val files = CrashHandler.reportFiles(fragment.requireContext().filesDir)
+        val reports = files.map { it.readText() }
         MaterialDialogs(fragment.requireContext()).show {
             setTitle(R.string.crash_title)
             setLogItems(reports) { item ->
@@ -92,7 +88,7 @@ internal class SettingsInfo(private val fragment: PreferenceFragmentCompat) {
             }
             confirmButton()
             setNeutralButton(R.string.clearhistory) { _, _ ->
-                files.forEach { File(fragment.requireActivity().filesDir, it).delete() }
+                files.forEach { it.delete() }
             }
         }
     }
@@ -100,7 +96,7 @@ internal class SettingsInfo(private val fragment: PreferenceFragmentCompat) {
     private fun showLogs() {
         MaterialDialogs(fragment.requireContext()).show {
             setTitle("Logs")
-            setLogItems(CrashHandler.instance.logs.toList()) { item ->
+            setLogItems(AppLogs.snapshot()) { item ->
                 ClipBoardUtil.putTextIntoClipboard(fragment.requireContext(), item.toString())
             }
             setNegativeButton("Actions") { _, _ ->
@@ -113,7 +109,7 @@ internal class SettingsInfo(private val fragment: PreferenceFragmentCompat) {
                                 when (action) {
                                     "like", "unlike" -> PictureActivity.start(fragment.requireContext(), id)
                                     "follow", "unfollow" -> UserMActivity.start(fragment.requireContext(), id)
-                                    else -> Toasty.error(fragment.requireContext(), "Unknown action")
+                                    else -> Toasty.show("Unknown action", Toast.LENGTH_LONG, context = fragment.requireContext())
                                 }
                             },
                         )
@@ -125,7 +121,7 @@ internal class SettingsInfo(private val fragment: PreferenceFragmentCompat) {
                 }
             }
             confirmButton()
-            setNeutralButton(R.string.clearhistory) { _, _ -> CrashHandler.instance.logs.clear() }
+            setNeutralButton(R.string.clearhistory) { _, _ -> AppLogs.clear() }
         }
     }
 

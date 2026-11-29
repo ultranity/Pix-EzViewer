@@ -1,5 +1,6 @@
 package com.perol.asdpl.pixivez.services
 
+import com.perol.asdpl.pixivez.objects.Toasty
 import android.app.Activity
 import android.app.DownloadManager
 import android.content.Context
@@ -14,7 +15,6 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
-import com.perol.asdpl.pixivez.objects.ToastQ
 import io.noties.markwon.Markwon
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -73,11 +73,11 @@ object AppUpdater {
 
                 activity.runOnUiThread {
                     if (newUpdateAvailable == null) {
-                        ToastQ.post(R.string.update_failed)
+                        Toasty.show(R.string.update_failed)
                         return@runOnUiThread
                     }
                     if (!newUpdateAvailable && !force) {
-                        ToastQ.post(R.string.no_update)
+                        Toasty.show(R.string.no_update)
                         return@runOnUiThread
                     }
                     // obtain an instance of Markwon

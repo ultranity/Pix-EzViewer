@@ -18,16 +18,16 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content">
 
-        <com.perol.asdpl.pixivez.view.NiceImageView
+        <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/imageview_usershow"
             android:layout_width="70dp"
             android:layout_height="70dp"
             android:layout_marginStart="8dp"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            app:border_color='?attr/colorPrimary'
-            app:border_width="3.3dp"
-            app:is_circle="true"
+            app:strokeColor='?attr/colorPrimary'
+            app:strokeWidth="3.3dp"
+            app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.PixEz.Circle"
             android:hapticFeedbackEnabled="true"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintStart_toStartOf="parent"

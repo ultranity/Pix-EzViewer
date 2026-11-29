@@ -164,7 +164,6 @@ internal object Backup {
 
 // These settings are consumed during process or client initialization.
 internal data class StartupSettings(
-    val language: Int,
     val novelMode: Boolean,
     val crashReport: Boolean,
     val resumeUnfinishedTask: Boolean,
@@ -176,6 +175,6 @@ internal data class StartupSettings(
 )
 
 internal fun AppSettings.startupSnapshot() = StartupSettings(
-    language, novelMode, crashReport, resumeUnfinishedTask,
+    novelMode, crashReport, resumeUnfinishedTask,
     dnsMode, sniMode, verifyCertificates, replacementSniHost, dohProvider,
 )

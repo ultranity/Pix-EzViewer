@@ -251,4 +251,7 @@
         <item name="colorAccent">@color/md_black_1000</item>
     </style>
 
+    <style name="ShapeAppearanceOverlay.PixEz.Circle" parent="">
+        <item name="cornerSize">50%</item>
+    </style>
 </resources>

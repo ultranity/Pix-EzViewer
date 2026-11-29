@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.Menu
 import android.view.MenuItem
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -21,7 +22,7 @@ import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.base.withDownloadRoot
 import com.perol.asdpl.pixivez.databinding.ActivityDownloadManagerBinding
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
-import com.perol.asdpl.pixivez.objects.CrashHandler
+import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.objects.parsePictureName
 import com.perol.asdpl.pixivez.services.IllustD
 import com.perol.asdpl.pixivez.services.PxEZApp
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
+import timber.log.Timber
 
 class DownloadManagerActivity : RinkActivity() {
 
@@ -134,7 +136,7 @@ class DownloadManagerActivity : RinkActivity() {
             }
 
             R.id.action_restart -> {
-                PxEZApp.ActivityCollector.recreate()
+                recreate()
             }
 
             R.id.action_export -> {
@@ -184,7 +186,9 @@ class DownloadManagerActivity : RinkActivity() {
                     contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readLines() }
                 }
             } catch (e: Exception) {
-                CrashHandler.instance.e("DownloadManager", "read import failed", e, toast = true)
+                val message = "read import failed"
+                Timber.tag("DownloadManager").e(e, message)
+                Toasty.show(message + (e.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
                 return@launch
             }
             MaterialDialogs(this@DownloadManagerActivity).show {

@@ -10,7 +10,6 @@ import com.perol.asdpl.pixivez.data.AppSettings
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.objects.ThemeUtil.showColorThemeDialog
-import com.perol.asdpl.pixivez.services.PxEZApp
 
 class ThemeFragment : PreferenceFragmentCompat() {
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
@@ -85,7 +84,6 @@ class ThemeFragment : PreferenceFragmentCompat() {
 
     private fun applyColors() {
         updateColorControls()
-        ThemeUtil.resetColor()
-        PxEZApp.ActivityCollector.recreate()
+        ThemeUtil.applyColors()
     }
 }

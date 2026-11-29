@@ -29,6 +29,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import androidx.core.net.toUri
+import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -36,7 +37,6 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.KotlinUtil.launchCatching
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.data.RetrofitRepository
-import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.ActivitySpotlightBinding
 import com.perol.asdpl.pixivez.networks.NetworkHttpClient
 import com.perol.asdpl.pixivez.objects.Spotlight
@@ -78,12 +78,13 @@ class SpotlightActivity : RinkActivity() {
             intent.data = contentUrl
             startActivity(intent)
         }
+        val locales = ConfigurationCompat.getLocales(resources.configuration)
         lifecycleScope.launchCatching({
             val builder = NetworkHttpClient.root.newBuilder()
             val okHttpClient = builder.build()
             val request = Request.Builder()
                 .url(pageUrl)
-                .addHeader("Accept-Language", "${appSettings.locale.toLanguageTag()}")
+                .addHeader("Accept-Language", locales[0]!!.toLanguageTag())
                 .build()
             val response = okHttpClient.newCall(request).execute()
             val result = response.body!!.string()

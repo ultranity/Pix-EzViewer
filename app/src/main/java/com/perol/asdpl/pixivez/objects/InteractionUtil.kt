@@ -1,11 +1,13 @@
 package com.perol.asdpl.pixivez.objects
 
+import android.widget.Toast
 import com.perol.asdpl.pixivez.base.KotlinUtil.launchCatching
 import com.perol.asdpl.pixivez.data.RetrofitRepository
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.User
 import kotlinx.coroutines.MainScope
+import timber.log.Timber
 
 object InteractionUtil {
     private val retrofit: RetrofitRepository = RetrofitRepository.getInstance()
@@ -30,12 +32,9 @@ object InteractionUtil {
                 if (IllustCacheRepo.confirmBookmark(item, true, mutation)) callback()
             }, {
                 failedActions.add(Pair(item.id, "like"))
-                CrashHandler.instance.e(
-                    "interaction",
-                    "failed to bookmark ${item.id} ${item.title}",
-                    it,
-                    true
-                )
+                val message = "failed to bookmark ${item.id} ${item.title}"
+                Timber.tag("interaction").e(it, message)
+                Toasty.show(message + (it.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
             }, retryCount = 3
         )
     }
@@ -48,12 +47,9 @@ object InteractionUtil {
             if (IllustCacheRepo.confirmBookmark(item, false, mutation)) callback()
         }, {
             failedActions.add(Pair(item.id, "unlike"))
-            CrashHandler.instance.e(
-                "interaction",
-                "failed to del bookmark ${item.id} ${item.title}",
-                it,
-                true
-            )
+            val message = "failed to del bookmark ${item.id} ${item.title}"
+            Timber.tag("interaction").e(it, message)
+            Toasty.show(message + (it.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
         }, retryCount = 1)
     }
 
@@ -72,12 +68,9 @@ object InteractionUtil {
             callback()
         }, {
             failedActions.add(Pair(user.id, "follow"))
-            CrashHandler.instance.e(
-                "interaction",
-                "failed to follow ${user.id} ${user.name}",
-                it,
-                true
-            )
+            val message = "failed to follow ${user.id} ${user.name}"
+            Timber.tag("interaction").e(it, message)
+            Toasty.show(message + (it.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
         }, retryCount = 3)
 
     fun unfollow(user: User, callback: () -> Unit = {}) = MainScope().launchCatching({
@@ -87,11 +80,8 @@ object InteractionUtil {
         callback()
     }, {
         failedActions.add(Pair(user.id, "unfollow"))
-        CrashHandler.instance.e(
-            "interaction",
-            "failed to unfollow ${user.id} ${user.name}",
-            it,
-            true
-        )
+        val message = "failed to unfollow ${user.id} ${user.name}"
+        Timber.tag("interaction").e(it, message)
+        Toasty.show(message + (it.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
     }, retryCount = 1)
 }

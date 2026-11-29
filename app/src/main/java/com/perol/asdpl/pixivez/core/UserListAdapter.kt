@@ -24,6 +24,7 @@
 
 package com.perol.asdpl.pixivez.core
 
+import android.content.res.ColorStateList
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -88,7 +89,7 @@ class UserListAdapter(
                 }
             }
             follow.observe(lifecycleOwner) { followed ->
-                binding.imageviewUsershow.setBorderColor(
+                binding.imageviewUsershow.strokeColor = ColorStateList.valueOf(
                     if (followed) ThemeUtil.getColorHighlight(binding.root.context)
                     else ThemeUtil.getColorPrimary(binding.root.context)
                 )

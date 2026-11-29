@@ -33,7 +33,7 @@
         android:maxLines="1"
         android:textColor="@color/white"
         android:textSize="16sp"/>
-    <com.perol.asdpl.pixivez.view.NiceImageView
+    <com.google.android.material.imageview.ShapeableImageView
         android:id="@+id/imageview_user"
         android:layout_width="34dp"
         android:layout_height="34dp"
@@ -43,11 +43,11 @@
         tools:src="@mipmap/ic_noimage"
         android:translationX="-8dp"
         android:hapticFeedbackEnabled="true"
-        app:border_color="@color/transparent"
-        app:border_width="2dp"
-        app:is_circle="true" />
+        app:strokeColor="@color/transparent"
+        app:strokeWidth="2dp"
+        app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.PixEz.Circle" />
 
-    <com.perol.asdpl.pixivez.view.NiceImageView
+    <com.google.android.material.imageview.ShapeableImageView
         android:id="@+id/imageview_like"
         android:layout_width="40dp"
         android:layout_height="40dp"
@@ -57,8 +57,8 @@
         android:src="@drawable/ic_love_outline"
         android:background="@drawable/round_ripple"
         android:hapticFeedbackEnabled="true"
-        app:border_width="2dp"
-        app:is_circle="true"
+        app:strokeWidth="2dp"
+        app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.PixEz.Circle"
         android:layout_gravity="bottom|end"/>
 </com.google.android.material.card.MaterialCardView>
 

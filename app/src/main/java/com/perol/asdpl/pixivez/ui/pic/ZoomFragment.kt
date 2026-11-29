@@ -7,14 +7,15 @@ import androidx.core.view.WindowCompat
 import androidx.viewpager.widget.ViewPager
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.chrynan.parcelable.core.getParcelable
-import com.chrynan.parcelable.core.putParcelable
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseVBFragment
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.FragmentZoomBinding
 import com.perol.asdpl.pixivez.objects.IllustCacheRepo
+import com.perol.asdpl.pixivez.networks.ServiceFactory
 import com.perol.asdpl.pixivez.ui.FragmentActivity
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 
 // zoom pic for viewing when clicked
 class ZoomFragment : BaseVBFragment<FragmentZoomBinding>() {
@@ -32,7 +33,9 @@ class ZoomFragment : BaseVBFragment<FragmentZoomBinding>() {
                 hide(WindowInsetsCompat.Type.systemBars())
             }
         }
-        var illust = requireArguments().getParcelable<Illust>("illust")!!
+        var illust = ServiceFactory.gson.decodeFromString<Illust>(
+            requireArguments().getString(ARG_ILLUST)!!
+        )
         illust = IllustCacheRepo.update(illust.id, illust)
         val num = requireArguments().getInt("num", 0)
         val zoomPagerAdapter = ZoomPagerAdapter(requireContext(), illust)
@@ -71,7 +74,7 @@ class ZoomFragment : BaseVBFragment<FragmentZoomBinding>() {
         fun start(mContext: Context, position: Int, illust: Illust) {
             FragmentActivity.start(mContext, "Zoom", "", Bundle().apply {
                 putInt("num", position)
-                putParcelable(ARG_ILLUST, illust)
+                putString(ARG_ILLUST, ServiceFactory.gson.encodeToString(illust))
             })
         }
     }

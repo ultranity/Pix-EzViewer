@@ -32,6 +32,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -48,16 +49,16 @@ import com.google.android.material.transition.platform.MaterialArcMotion
 import com.google.android.material.transition.platform.MaterialContainerTransform
 import com.google.android.material.transition.platform.MaterialContainerTransformSharedElementCallback
 import com.perol.asdpl.pixivez.data.appSettings
-import com.perol.asdpl.pixivez.objects.CrashHandler
-import com.perol.asdpl.pixivez.objects.LanguageUtil
 import com.perol.asdpl.pixivez.objects.Storage
 import com.perol.asdpl.pixivez.objects.ThemeUtil
+import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.services.PxEZApp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 // base activity with i18n +Theme support
 abstract class RinkActivity : AppCompatActivity() {
@@ -121,7 +122,9 @@ abstract class RinkActivity : AppCompatActivity() {
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            CrashHandler.instance.e("Download", "save failed", e, toast = true)
+                            val message = "save failed"
+                            Timber.tag("Download").e(e, message)
+                            Toasty.show(message + (e.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
                         }
                     }
                 }
@@ -130,7 +133,9 @@ abstract class RinkActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 downloadRequests.picking = false
                 downloadRequests.actions.clear()
-                CrashHandler.instance.e("Download", "storage folder unavailable", e, toast = true)
+                val message = "storage folder unavailable"
+                Timber.tag("Download").e(e, message)
+                Toasty.show(message + (e.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
             }
         }
     }
@@ -227,7 +232,6 @@ abstract class RinkActivity : AppCompatActivity() {
             duration = 250L
         }
         super.onCreate(savedInstanceState)
-        LanguageUtil.setLocale(this, appSettings.locale)
         ThemeUtil.themeInit(this)
         enableEdgeToEdge()
     }

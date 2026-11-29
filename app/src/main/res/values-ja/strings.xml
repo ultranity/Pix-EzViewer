@@ -257,7 +257,6 @@
     <string name="icon_draw_by">イラスト: 你主人(探姬);HK流星(MD)</string>
     <string name="set_mirror">クリックしてミラーサイトを設定</string>
     <string name="login_expired">ログインの有効期限が切れました。再度ログインしてください</string>
-    <string name="token_expired">トークンの有効期限が切れました。更新をお待ちください</string>
     <string name="login_help_new">pixivの認証制限により、中国本土からログインするには事前にプロキシを有効にする必要があります。ご自身でご用意ください。</string>
     <string name="open_in_external_browser">エラーが発生した場合は、ここをクリックしてブラウザでログインを選択してください</string>
     <string name="needactionbar">詳細ページにツールバーを表示</string>

@@ -26,21 +26,20 @@
 package com.perol.asdpl.pixivez.ui.home
 
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.FragmentManager
-import androidx.fragment.app.FragmentPagerAdapter
+import androidx.fragment.app.FragmentActivity
+import androidx.viewpager2.adapter.FragmentStateAdapter
 import com.perol.asdpl.pixivez.ui.home.my.HelloMThFragment
 import com.perol.asdpl.pixivez.ui.home.recom.HelloMRecomFragment
 import com.perol.asdpl.pixivez.ui.home.trend.HelloTrendingFragment
 
-class HelloMainViewPager(fragmentManager: FragmentManager) :
-    FragmentPagerAdapter(fragmentManager, BEHAVIOR_RESUME_ONLY_CURRENT_FRAGMENT) {
-    override fun getCount(): Int = 3
+class HelloMainViewPager(activity: FragmentActivity) : FragmentStateAdapter(activity) {
+    override fun getItemCount(): Int = 3
 
-    override fun getItem(position: Int): Fragment {
+    override fun createFragment(position: Int): Fragment {
         return when (position) {
             0 -> HelloMRecomFragment.newInstance("r")
             1 -> HelloTrendingFragment.newInstance("t")
             else -> HelloMThFragment.newInstance("d")
         }
-        }
+    }
 }

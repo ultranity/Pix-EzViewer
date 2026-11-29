@@ -32,7 +32,6 @@ class AppSettingsTest {
         assertEquals(8, settings.restrictSanity)
         assertEquals("#", settings.tagSeparator)
         assertEquals("{illustid}({userid})_{title}_{part}{type}", settings.saveFormat)
-        assertEquals(-1, settings.language)
         assertEquals(-1, settings.nightMode)
         assertTrue(settings.crashReport)
         assertTrue(settings.resumeUnfinishedTask)

@@ -5,10 +5,10 @@ import com.perol.asdpl.pixivez.base.BaseViewModel
 import com.perol.asdpl.pixivez.data.model.Novel
 import com.perol.asdpl.pixivez.data.model.NovelWebResponse
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
-import com.perol.asdpl.pixivez.objects.CrashHandler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 // 阅读页数据:详情(标题/作者/标签/收藏态)+ 正文(webview HTML 抽 JSON)
 class NovelViewModel : BaseViewModel() {
@@ -30,7 +30,7 @@ class NovelViewModel : BaseViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                CrashHandler.instance.e("novel", "detail $id failed", e)
+                Timber.tag("novel").e(e, "detail $id failed")
                 novel.value = null
             }
         }
@@ -66,7 +66,7 @@ class NovelViewModel : BaseViewModel() {
             } catch (e: Exception) {
                 // Do not hide a webview/JSON error behind a second /v1/novel/text
                 // request (which may return 404). Keep the original failure retryable.
-                CrashHandler.instance.e("novel", "body $id failed", e)
+                Timber.tag("novel").e(e, "body $id failed")
                 web.value = null
                 chunks.value = emptyList()
                 bodyFailed.value = true
@@ -84,7 +84,7 @@ class NovelViewModel : BaseViewModel() {
                 else retrofit.api.postLikeNovel(id, "public", null)
                 bookmarked.value = !cur
             } catch (e: Exception) {
-                CrashHandler.instance.e("novel", "bookmark $id failed", e)
+                Timber.tag("novel").e(e, "bookmark $id failed")
             }
         }
     }

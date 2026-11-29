@@ -5,7 +5,6 @@ import androidx.core.content.edit
 import com.perol.asdpl.pixivez.networks.DnsMode
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
 import com.perol.asdpl.pixivez.networks.SniMode
-import com.perol.asdpl.pixivez.objects.LanguageUtil
 import com.perol.asdpl.pixivez.services.PxEZApp
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -29,8 +28,6 @@ internal class AppSettings(internal val preferences: SharedPreferences) {
     var restrictSanity by integer(RESTRICT_SANITY, 8)
     var tagSeparator by text(TAG_SEPARATOR, "#")
     var saveFormat by text(SAVE_FORMAT, "{illustid}({userid})_{title}_{part}{type}")
-    var language by listInt(LANGUAGE, -1)
-    val locale get() = LanguageUtil.langToLocale(language)
     var nightMode by listInt(NIGHT_MODE, -1)
     var crashReport by boolean(CRASH_REPORT, true)
     var resumeUnfinishedTask by boolean(RESUME_TASKS, true)
@@ -240,7 +237,6 @@ internal class AppSettings(internal val preferences: SharedPreferences) {
         const val COLLECT_MODE = "CollectMode"
         const val R18_PRIVATE = "R18Private"
         const val ADULT_CONTENT = "r18on"
-        const val LANGUAGE = "language"
         const val NIGHT_MODE = "dark_mode"
         const val RESUME_TASKS = "resume_unfinished_task"
         const val CHECK_CLIPBOARD = "check_clipboard"

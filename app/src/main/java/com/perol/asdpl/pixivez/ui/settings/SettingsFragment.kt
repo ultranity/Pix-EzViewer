@@ -28,6 +28,8 @@ package com.perol.asdpl.pixivez.ui.settings
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -90,9 +92,12 @@ class SettingsFragment : PreferenceFragmentCompat() {
         listValue(AppSettings.FIRST_PAGE, appSettings.firstPage)
         listValue(AppSettings.IMAGE_QUALITY, appSettings.imageQuality)
         listValue(AppSettings.DOWNLOAD_QUALITY, appSettings.downloadQuality)
-        listValue(AppSettings.LANGUAGE, appSettings.language).setOnPreferenceChangeListener { _, _ ->
-            promptProcessRestart()
-            true
+        findPreference<ListPreference>("language")!!.apply {
+            value = AppCompatDelegate.getApplicationLocales()[0]?.toLanguageTag().orEmpty()
+            setOnPreferenceChangeListener { _, selected ->
+                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(selected as String))
+                true
+            }
         }
         listValue(AppSettings.COLLECT_MODE, appSettings.collectMode).setOnPreferenceChangeListener { _, _ ->
             promptActivityRecreation()
@@ -103,7 +108,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
             true
         }
         switchValue(AppSettings.RESUME_TASKS, appSettings.resumeUnfinishedTask).setOnPreferenceChangeListener { _, _ ->
-            Toasty.normal(requireContext(), R.string.needtorestart)
+            Toasty.show(R.string.needtorestart, context = requireContext())
             true
         }
         switchValue(AppSettings.CHECK_CLIPBOARD, appSettings.checkClipboard)

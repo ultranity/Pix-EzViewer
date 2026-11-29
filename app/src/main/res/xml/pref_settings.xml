@@ -116,7 +116,9 @@
             android:entries="@array/language"
             android:entryValues="@array/language_values"
             app:key="language"
-            app:title="Language" />
+            app:persistent="false"
+            app:title="Language"
+            app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
 
     <PreferenceCategory app:title="DEV">

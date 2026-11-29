@@ -28,27 +28,29 @@ package com.perol.asdpl.pixivez.ui
 import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
-import android.os.Environment
+import android.os.SystemClock
 import android.text.InputType
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.widget.ImageView
+import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.appcompat.app.ActionBarDrawerToggle
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.updatePadding
-import androidx.core.content.ContextCompat
 import androidx.core.view.GravityCompat
 import androidx.core.view.get
 import androidx.core.view.isVisible
 import androidx.core.view.postDelayed
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.recyclerview.widget.RecyclerView
+import androidx.viewpager2.widget.ViewPager2
 import com.bumptech.glide.Glide
 import com.google.android.material.navigation.NavigationView
 import com.google.android.material.tabs.TabLayout
+import com.google.android.material.tabs.TabLayoutMediator
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.base.RinkActivity
@@ -63,10 +65,12 @@ import com.perol.asdpl.pixivez.databinding.AppMainBinding
 import com.perol.asdpl.pixivez.databinding.NavHeaderMainBinding
 import com.perol.asdpl.pixivez.objects.LARGE_SCREEN_WIDTH_SIZE
 import com.perol.asdpl.pixivez.objects.MEDIUM_SCREEN_WIDTH_SIZE
+import com.perol.asdpl.pixivez.objects.CacheCleaner
 import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.objects.UpToTopFragment
 import com.perol.asdpl.pixivez.objects.dp
 import com.perol.asdpl.pixivez.services.AppUpdater
+import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.ui.account.observeAccount
 import com.perol.asdpl.pixivez.ui.account.showAccountLoading
 import com.perol.asdpl.pixivez.ui.home.HelloMainViewPager
@@ -79,10 +83,8 @@ import com.perol.asdpl.pixivez.ui.search.SearchRouter
 import com.perol.asdpl.pixivez.ui.settings.SaucenaoActivity
 import com.perol.asdpl.pixivez.ui.settings.SettingsActivity
 import com.perol.asdpl.pixivez.ui.user.UserMActivity
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.io.File
 
 
 class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedListener {
@@ -178,7 +180,7 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
             R.id.nav_novel_mode -> {
                 appSettings.novelMode = !appSettings.novelMode
                 // 模式切换必须全新实例:recreate() 的 savedInstanceState 会让
-                // FragmentPagerAdapter 按 tag 复用旧模式 fragment(两模式 tag 相同)
+                // FragmentStateAdapter 按 tag 复用旧模式 fragment(两模式 tag 相同)
                 finish()
                 startActivity(Intent(this, MainActivity::class.java))
                 overridePendingTransition(0, 0)
@@ -275,7 +277,7 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
             if (binding.drawerLayout.isDrawerVisible(GravityCompat.START)) {
                 binding.drawerLayout.closeDrawer(GravityCompat.START)
             } else if (System.currentTimeMillis() - exitTime > 2000) {
-                Toasty.warning(applicationContext, R.string.again_to_exit)
+                Toasty.show(R.string.again_to_exit, Toast.LENGTH_LONG, context = applicationContext)
                 exitTime = System.currentTimeMillis()
             } else {
                 finish()
@@ -285,34 +287,41 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
         ViewCompat.requestApplyInsets(binding.drawerLayout)
         supportActionBar?.setDisplayShowTitleEnabled(false)
         binding.navView.setNavigationItemSelectedListener(this)
-        //initView()
-        binding.tablayout.setupWithViewPager(binding.contentView)
-        // 首页模式:插画 / 小说,由抽屉切换、经 recreate() 重新装配
         val novelMode = appSettings.novelMode
         binding.navView.menu.findItem(R.id.nav_novel_mode)?.setTitle(
             if (novelMode) R.string.switch_to_illust else R.string.switch_to_novel
         )
-        binding.contentView.adapter =
-            if (novelMode) NovelMainViewPager(supportFragmentManager)
-            else HelloMainViewPager(supportFragmentManager)
-
+        val pagerAdapter = if (novelMode) NovelMainViewPager(this) else HelloMainViewPager(this)
+        binding.contentView.adapter = pagerAdapter
         binding.contentView.offscreenPageLimit =
-            if (appSettings.refreshTab) 0 else 3
+            if (appSettings.refreshTab) ViewPager2.OFFSCREEN_PAGE_LIMIT_DEFAULT else 3
 
-        val position = appSettings.firstPage
-        binding.tablayout.selectTab(binding.tablayout.getTabAt(position)!!)
+        TabLayoutMediator(binding.tablayout, binding.contentView) { tab, position ->
+            tab.setIcon(
+                when (position) {
+                    0 -> R.drawable.ic_action_home
+                    1 -> R.drawable.ic_action_rank
+                    else -> R.drawable.ic_action_user
+                }
+            )
+        }.attach()
+        binding.contentView.setCurrentItem(appSettings.firstPage, false)
+        if (binding.navRail.isVisible) {
+            binding.navRail.menu[binding.contentView.currentItem].isChecked = true
+        }
         binding.tablayout.addOnTabSelectedListener(object :
             TabLayout.OnTabSelectedListener {
             override fun onTabReselected(tab: TabLayout.Tab?) {
-                // fetch the fragment and scroll to top
                 if (tab == null) return
-                if ((System.currentTimeMillis() - tabTime) > 3000) {
-                    Toasty.normal(this@MainActivity, R.string.back_to_the_top)
-                    tabTime = System.currentTimeMillis()
+                val now = SystemClock.elapsedRealtime()
+                if (tabTime == 0L || now - tabTime > 3000) {
+                    Toasty.show(R.string.back_to_the_top, context = this@MainActivity)
+                    tabTime = now
                 } else {
-                    // 小说模式的 tab fragment 不在 UpToTopFragment 体系内,
-                    // 安全分派:非 UpToTop 的直接找列表回顶(同 UpToTopListener 做法)
-                    when (val f = supportFragmentManager.fragments.getOrNull(tab.position)) {
+                    tabTime = 0L
+                    val itemId = pagerAdapter.getItemId(tab.position)
+                    // FragmentStateAdapter adds page fragments with an f-prefixed stable item ID.
+                    when (val f = supportFragmentManager.findFragmentByTag("f$itemId")) {
                         is UpToTopFragment -> f.upToTop()
                         else -> f?.view?.findViewById<RecyclerView>(R.id.recyclerview)
                             ?.scrollToPosition(0)
@@ -323,20 +332,12 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
             override fun onTabUnselected(tab: TabLayout.Tab?) {}
 
             override fun onTabSelected(tab: TabLayout.Tab) {
+                tabTime = 0L
                 if (binding.navRail.isVisible) {
-                    binding.navRail.selectedItemId = binding.navRail.menu[tab.position].itemId
+                    binding.navRail.menu[tab.position].isChecked = true
                 }
             }
         })
-        // reset icon after setupWithViewPager 清空所有tab
-        for (i in 0..2) {
-            val tabItem = binding.tablayout.getTabAt(i)!!
-            tabItem.icon = when (i) {
-                0 -> ContextCompat.getDrawable(this, R.drawable.ic_action_home)
-                1 -> ContextCompat.getDrawable(this, R.drawable.ic_action_rank)
-                else -> ContextCompat.getDrawable(this, R.drawable.ic_action_user)
-            }
-        }
     }
 
     override fun applyContentInsets(content: View) {
@@ -466,8 +467,7 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
             R.id.action_search -> {
                 if (binding.navRail.isVisible) //action_search selection in navRail should be reset
                     binding.navRail.postDelayed(500) { //after onOptionsItemSelected
-                        binding.navRail.selectedItemId =
-                            binding.navRail.menu[binding.tablayout.selectedTabPosition].itemId
+                        binding.navRail.menu[binding.tablayout.selectedTabPosition].isChecked = true
                     }
                 SearchActivity.start(this)
                 true
@@ -480,28 +480,12 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
     private fun clean() {
         MaterialDialogs(this).show {
             setMessage(getString(R.string.cache_clear_message))
+            val context = applicationContext
             confirmButton { _, _ ->
-                CoroutineScope(Dispatchers.IO).launch {
-                    Glide.get(applicationContext).clearDiskCache()
-                    deleteDir(applicationContext.cacheDir)
-                    if (Environment.getExternalStorageState() == Environment.MEDIA_MOUNTED) {
-                        deleteDir(applicationContext.externalCacheDir)
-                    }
+                PxEZApp.instance.applicationScope.launch(Dispatchers.IO) {
+                    CacheCleaner.clear(context)
                 }
             }
         }
-    }
-
-    private fun deleteDir(dir: File?): Boolean {
-        if (dir != null && dir.isDirectory) {
-            val children = dir.list()
-            for (i in children!!.indices) {
-                val success = deleteDir(File(dir, children[i]))
-                if (!success) {
-                    return false
-                }
-            }
-        }
-        return dir!!.delete()
     }
 }

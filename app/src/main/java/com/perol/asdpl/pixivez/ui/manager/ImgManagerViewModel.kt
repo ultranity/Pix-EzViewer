@@ -18,15 +18,16 @@ package com.perol.asdpl.pixivez.ui.manager
 import android.net.Uri
 import android.util.Log
 import android.util.LruCache
+import android.widget.Toast
 import androidx.lifecycle.viewModelScope
 import com.perol.asdpl.pixivez.base.BaseViewModel
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
-import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.Entry
 import com.perol.asdpl.pixivez.objects.FileInfo
 import com.perol.asdpl.pixivez.objects.FileUtil
 import com.perol.asdpl.pixivez.objects.Storage
+import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.services.Works
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 data class ImgManagerRow(
     val uri: Uri,
@@ -124,7 +126,9 @@ class ImgManagerViewModel : BaseViewModel() {
                 throw e
             } catch (e: Exception) {
                 if (generation == operationGeneration) {
-                    CrashHandler.instance.e("ImgManager", "list $target failed", e, toast = true)
+                    val message = "list $target failed"
+                    Timber.tag("ImgManager").e(e, message)
+                    Toasty.show(message + (e.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
                 }
             } finally {
                 if (generation == operationGeneration) _loading.value = false
@@ -173,7 +177,9 @@ class ImgManagerViewModel : BaseViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                CrashHandler.instance.e("ImgManager", "prepare rename failed", e, toast = true)
+                val message = "prepare rename failed"
+                Timber.tag("ImgManager").e(e, message)
+                Toasty.show(message + (e.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
             } finally {
                 if (generation == operationGeneration) {
                     emitFiles()
@@ -197,7 +203,9 @@ class ImgManagerViewModel : BaseViewModel() {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            CrashHandler.instance.e("ImgManager", "rename ${file.name} failed", e, toast = true)
+            val message = "rename ${file.name} failed"
+            Timber.tag("ImgManager").e(e, message)
+            Toasty.show(message + (e.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
         }
     }
 

@@ -12,6 +12,7 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.util.Base64
 import android.view.View
+import android.widget.Toast
 import androidx.core.graphics.toColorInt
 import androidx.fragment.app.FragmentManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -40,7 +41,7 @@ class SupportDialog : BaseDialogFragment<DialogEmptyListBinding>() {
         try {
             startActivity(intent)
         } catch (e: ActivityNotFoundException) {
-            Toasty.error(requireContext(), "你好像没有安装微信")
+            Toasty.show("你好像没有安装微信", Toast.LENGTH_LONG, context = requireContext())
         }
     }
 
@@ -56,7 +57,7 @@ class SupportDialog : BaseDialogFragment<DialogEmptyListBinding>() {
         try {
             startActivity(intent)
         } catch (e: ActivityNotFoundException) {
-            Toasty.error(requireContext(), "你好像没有安装支付宝")
+            Toasty.show("你好像没有安装支付宝", Toast.LENGTH_LONG, context = requireContext())
         }
     }
 

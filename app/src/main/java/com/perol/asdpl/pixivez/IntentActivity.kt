@@ -29,6 +29,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import com.perol.asdpl.pixivez.base.RinkActivity
@@ -37,10 +38,8 @@ import com.perol.asdpl.pixivez.data.model.ErrorResponse
 import com.perol.asdpl.pixivez.networks.Pkce
 import com.perol.asdpl.pixivez.networks.RestClient
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
-import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.services.OAuthSecureService
-import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.ui.MainActivity
 import com.perol.asdpl.pixivez.ui.WebViewActivity
 import com.perol.asdpl.pixivez.ui.pic.PictureActivity
@@ -51,6 +50,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
+import timber.log.Timber
 
 class IntentActivity : RinkActivity() {
     companion object {
@@ -77,7 +77,7 @@ class IntentActivity : RinkActivity() {
         if (uri.scheme == "pixiv" && uri.host == "account" && uri.path == "/login") {
             val code = uri.getQueryParameter("code")
             if (code.isNullOrBlank()) {
-                Toasty.error(this, R.string.error_unknown)
+                Toasty.show(R.string.error_unknown, Toast.LENGTH_LONG, context = this)
                 finish()
                 return
             }
@@ -144,17 +144,17 @@ class IntentActivity : RinkActivity() {
 
     private inline fun openId(value: String?, open: (Int) -> Unit) {
         val id = value?.toIntOrNull()
-        if (id == null) Toasty.error(this, R.string.wrong_id) else open(id)
+        if (id == null) Toasty.show(R.string.wrong_id, Toast.LENGTH_LONG, context = this) else open(id)
     }
 
     private suspend fun tryLogin(code: String) {
         val oAuthSecureService =
             RestClient.retrofitOauthSecure.create(OAuthSecureService::class.java)
-        Toasty.warning(PxEZApp.instance, R.string.try_to_login)
+        Toasty.show(R.string.try_to_login, Toast.LENGTH_LONG)
         try {
             val result = oAuthSecureService.postAuthTokenX(code, Pkce.getPkce().verify)
             AppDataRepo.insertUser(result.user.toUserEntity(result.refresh_token, result.access_token))
-            Toasty.success(PxEZApp.instance, R.string.login_success)
+            Toasty.show(R.string.login_success)
             val intent = Intent(this@IntentActivity, MainActivity::class.java)
                 .setAction("login.success").apply {
                     // 避免循环添加账号导致相同页面嵌套。或者在添加账号（登录）成功时回到账号列表页面而不是导航至新的主页
@@ -171,7 +171,7 @@ class IntentActivity : RinkActivity() {
                     val errorBody = e.response()?.errorBody()?.string().orEmpty()
                     val errorResponse = gson.decodeFromString<ErrorResponse>(errorBody)
                     var errMsg = "${e.message}\n${errorResponse.errors.system.message}"
-                    CrashHandler.instance.e(className, errMsg)
+                    Timber.tag(className).e(errMsg)
                     errMsg =
                         if (errorResponse.has_error && errorResponse.errors.system.message.contains(
                                 Regex(""".*103:.*""")
@@ -181,12 +181,12 @@ class IntentActivity : RinkActivity() {
                         } else {
                             getString(R.string.error_unknown) + "\n" + errMsg
                         }
-                    Toasty.error(PxEZApp.instance, errMsg)
+                    Toasty.show(errMsg, Toast.LENGTH_LONG)
                 } catch (e1: IOException) {
-                    Toasty.error(PxEZApp.instance, e.message.toString())
+                    Toasty.show(e.message.toString(), Toast.LENGTH_LONG)
                 }
             } else {
-                Toasty.error(applicationContext, "${e.message}")
+                Toasty.show("${e.message}", Toast.LENGTH_LONG, context = applicationContext)
             }
         }
     }

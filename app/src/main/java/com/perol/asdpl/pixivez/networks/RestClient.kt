@@ -25,10 +25,12 @@
 
 package com.perol.asdpl.pixivez.networks
 
+import androidx.core.app.LocaleManagerCompat
 import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.networks.ServiceFactory.build
+import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.services.Works
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -48,6 +50,10 @@ object RestClient {
         "Pixiv${APP_OS}App/$APP_VER (${APP_OS} ${App_OS_Version}; ${android.os.Build.MODEL})"
     private const val HASH_SALT =
         "28c1fdd170a5204386cb1313c7077b34f83e4aaf4aa829ce78c231e05b0bae2c"
+    private val acceptLanguage: String
+        get() = (LocaleManagerCompat.getApplicationLocales(PxEZApp.instance)[0]
+            ?: Locale.getDefault()).toLanguageTag()
+
     val downloadHttpClient: OkHttpClient by lazy {
         NetworkHttpClient.root.newBuilder()
             .addInterceptor { chain ->
@@ -68,7 +74,7 @@ object RestClient {
                 val request = original.newBuilder()
                     .apply { if (appSettings.imageMirrorEnabled) url(Works.mirrorLink(original.url.toString())) }
                     .header("User-Agent", UA)
-                    .header("Accept-Language", appSettings.locale.toLanguageTag())
+                    .header("Accept-Language", acceptLanguage)
                     .header("Referer", "https://app-api.pixiv.net/")
                     .build()
                 chain.proceed(request)
@@ -96,7 +102,7 @@ object RestClient {
             .header("App-OS", APP_OS)
             .header("App-OS-Version", App_OS_Version)
             .header("App-Version", APP_VER)
-            .header("Accept-Language", "${appSettings.locale.toLanguageTag()}")
+            .header("Accept-Language", acceptLanguage)
             .header("X-Client-Time", isoDate)
             .header("X-Client-Hash", encode("$isoDate$HASH_SALT"))
     }

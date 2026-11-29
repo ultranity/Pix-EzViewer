@@ -25,6 +25,7 @@
 
 package com.perol.asdpl.pixivez.ui.pic
 
+import android.widget.Toast
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import com.perol.asdpl.pixivez.R
@@ -37,11 +38,9 @@ import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.BookmarkDetailBean
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.UgoiraMetadataBean
-import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.InteractionUtil
 import com.perol.asdpl.pixivez.objects.IllustCacheRepo
 import com.perol.asdpl.pixivez.objects.Storage
-import com.perol.asdpl.pixivez.objects.ToastQ
 import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.services.Works
@@ -55,6 +54,7 @@ import net.lingala.zip4j.ZipFile
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
+import timber.log.Timber
 
 class PictureXViewModel : BaseViewModel() {
     val illustDetail = MutableLiveData<Illust?>()
@@ -106,7 +106,7 @@ class PictureXViewModel : BaseViewModel() {
 
     private fun alreadySaved(target: List<String>): Boolean {
         val saved = Storage.find(target) ?: return false
-        ToastQ.post(
+        Toasty.show(
             "${PxEZApp.instance.getString(R.string.alreadysaved)}:${saved.name}"
         )
         return true
@@ -116,12 +116,12 @@ class PictureXViewModel : BaseViewModel() {
         if (alreadySaved(zipTarget)) return
         prepareUgoiraZip()
         Works.save(illust, zipTarget, fileCachedZIP)
-        ToastQ.post(R.string.save_zip_success)
+        Toasty.show(R.string.save_zip_success)
     }
 
     suspend fun saveGIF() {
         if (!encoding.compareAndSet(false, true)) {
-            ToastQ.post(R.string.already_encoding)
+            Toasty.show(R.string.already_encoding)
             return
         }
         try {
@@ -131,12 +131,14 @@ class PictureXViewModel : BaseViewModel() {
                 encodeUgoiraGif(fileCachedZIP, fileCachedGIF, ugoiraDetail.value!!.frames)
             }
             Works.save(illust, gifTarget, fileCachedGIF)
-            ToastQ.post(R.string.savegifsuccess)
+            Toasty.show(R.string.savegifsuccess)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            ToastQ.post(R.string.savegifsuccesserr)
-            CrashHandler.instance.e("Ugoira", "save GIF failed", e, toast = true)
+            Toasty.show(R.string.savegifsuccesserr)
+            val message = "save GIF failed"
+            Timber.tag("Ugoira").e(e, message)
+            Toasty.show(message + (e.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
         } finally {
             fileCachedGIF.delete()
             encoding.set(false)
@@ -158,7 +160,9 @@ class PictureXViewModel : BaseViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                CrashHandler.instance.e("Ugoira", "load ugoira zip failed", e, toast = true)
+                val message = "load ugoira zip failed"
+                Timber.tag("Ugoira").e(e, message)
+                Toasty.show(message + (e.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
                 false
             }
             downloadUgoiraZipSuccess.postValue(success)
@@ -176,7 +180,7 @@ class PictureXViewModel : BaseViewModel() {
     }
 
     private suspend fun downloadUgoiraZip(mediaURL: String) {
-        CrashHandler.instance.d("GIF", mediaURL)
+        Timber.tag("GIF").d(mediaURL)
         val response = retrofit.gif.getGIFFile(mediaURL)
         val totalLen = response.contentLength()
         var bytesCopied: Long = 0
@@ -214,7 +218,7 @@ class PictureXViewModel : BaseViewModel() {
         }, {
             showIllust(it.illust)
         }, {
-            Toasty.warning(PxEZApp.instance, "Failed pid:$pid ${it.message}")
+            Toasty.show("Failed pid:$pid ${it.message}", Toast.LENGTH_LONG)
             illustDetail.value = null
         })
     }

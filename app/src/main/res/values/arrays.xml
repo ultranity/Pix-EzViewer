@@ -68,12 +68,12 @@
         <item>zh-rTW</item>
         <item>ja</item>
     </string-array>
-    <string-array name="language_values">
-        <item>-1</item>
-        <item>0</item>
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
+    <string-array name="language_values" translatable="false">
+        <item>""</item>
+        <item>zh-CN</item>
+        <item>en</item>
+        <item>zh-TW</item>
+        <item>ja</item>
     </string-array>
     <string-array name="dark_mode">
         <item>跟随系统</item>

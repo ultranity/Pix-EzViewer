@@ -1,6 +1,7 @@
 package com.perol.asdpl.pixivez.ui.settings
 
 import android.content.DialogInterface
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.widget.addTextChangedListener
 import androidx.lifecycle.Lifecycle
@@ -15,11 +16,12 @@ import com.perol.asdpl.pixivez.base.getInputField
 import com.perol.asdpl.pixivez.base.setInput
 import com.perol.asdpl.pixivez.data.AppSettings
 import com.perol.asdpl.pixivez.data.appSettings
-import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.Storage
+import com.perol.asdpl.pixivez.objects.Toasty
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.io.IOException
+import timber.log.Timber
 
 internal class StorageSettings(private val fragment: PreferenceFragmentCompat) {
     private val pickStorageRoot =
@@ -29,9 +31,13 @@ internal class StorageSettings(private val fragment: PreferenceFragmentCompat) {
                 try {
                     Storage.setRoot(uri)
                 } catch (e: SecurityException) {
-                    CrashHandler.instance.e("Settings", "storage root rejected", e, toast = true)
+                    val message = "storage root rejected"
+                    Timber.tag("Settings").e(e, message)
+                    Toasty.show(message + (e.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
                 } catch (e: IOException) {
-                    CrashHandler.instance.e("Settings", "storage root unavailable", e, toast = true)
+                    val message = "storage root unavailable"
+                    Timber.tag("Settings").e(e, message)
+                    Toasty.show(message + (e.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
                 }
             }
         }

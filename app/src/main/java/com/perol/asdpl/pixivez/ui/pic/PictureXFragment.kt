@@ -28,6 +28,7 @@ package com.perol.asdpl.pixivez.ui.pic
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityOptions
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Bundle
 import android.util.Pair
@@ -189,12 +190,12 @@ class PictureXFragment : BaseFragment() {
             }
         }
         pictureXViewModel.followUser.observe(viewLifecycleOwner) {
-            binding.imageviewUserPicX.setBorderColor(
-                if (it) {
+            binding.imageviewUserPicX.setStrokeColor(
+                ColorStateList.valueOf(if (it) {
                     ThemeUtil.getColorHighlight(requireContext())
                 } else {
                     ThemeUtil.getColorPrimary(requireContext())
-                }
+                })
             )
             pictureXAdapter?.setUserDataIsFollowed(it)
         }
@@ -261,10 +262,8 @@ class PictureXFragment : BaseFragment() {
             //TODO: padding when only single image
         }
         if (it.user.is_followed) {
-            binding.imageviewUserPicX.setBorderColor(Color.YELLOW)
+            binding.imageviewUserPicX.setStrokeColor(ColorStateList.valueOf(Color.YELLOW))
         }
-        // else
-        //    binding.imageviewUserPicX.setBorderColor(ContextCompat.getColor(requireContext(), colorPrimary))
         binding.imageviewUserPicX.setOnLongClickListener {
             pictureXViewModel.likeUser()
             true

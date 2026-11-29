@@ -28,6 +28,7 @@ import android.view.View
 import android.view.LayoutInflater
 import android.view.MenuItem
 import android.content.ContentResolver
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.Lifecycle
@@ -39,8 +40,8 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.ActivityImgManagerBinding
-import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.Storage
+import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.ui.pic.PictureActivity
 import com.perol.asdpl.pixivez.ui.settings.showSaveFormatDialog
 import kotlinx.coroutines.CancellationException
@@ -51,6 +52,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
+import timber.log.Timber
 
 class ImgManagerActivity : RinkActivity() {
     private val pickFolder =
@@ -60,14 +62,17 @@ class ImgManagerActivity : RinkActivity() {
                 try {
                     withContext(Dispatchers.IO) { Storage.setImageManagerDirectory(uri) }
                 } catch (e: SecurityException) {
-                    CrashHandler.instance.e("ImgManager", "folder rejected", e, toast = true)
+                    val message = "folder rejected"
+                    Timber.tag("ImgManager").e(e, message)
+                    Toasty.show(message + (e.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
                     return@launch
                 }
                 val folder = withContext(Dispatchers.IO) {
                     Storage.imageManagerDirectory()
                 }
                 if (folder == null) {
-                    CrashHandler.instance.e("ImgManager", "selected folder is unavailable", toast = true)
+                    Timber.tag("ImgManager").e("selected folder is unavailable")
+                    Toasty.show("selected folder is unavailable", Toast.LENGTH_LONG)
                     return@launch
                 }
                 reset()
@@ -134,7 +139,9 @@ class ImgManagerActivity : RinkActivity() {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    CrashHandler.instance.e("ImgManager", "refresh index failed", e, toast = true)
+                    val message = "refresh index failed"
+                    Timber.tag("ImgManager").e(e, message)
+                    Toasty.show(message + (e.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
                 } finally {
                     binding.swipeRefreshLayout.isRefreshing = false
                 }

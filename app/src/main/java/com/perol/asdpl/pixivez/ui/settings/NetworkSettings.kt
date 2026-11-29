@@ -1,5 +1,6 @@
 package com.perol.asdpl.pixivez.ui.settings
 
+import com.perol.asdpl.pixivez.objects.Toasty
 import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
@@ -17,7 +18,6 @@ import com.perol.asdpl.pixivez.networks.ImageHttpDns
 import com.perol.asdpl.pixivez.networks.ImageHttpDns.ipPattern
 import com.perol.asdpl.pixivez.networks.SniMode
 import com.perol.asdpl.pixivez.networks.SniReplaceConfig
-import com.perol.asdpl.pixivez.objects.ToastQ
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -85,7 +85,7 @@ internal class NetworkSettings(private val fragment: PreferenceFragmentCompat) {
         // 自动选 SNI:读源站证书 SAN → 逐个实测(握手/421)→ 选当前网络可用的并落库,
         // 同时把 DNS=直连源站、SNI=替换 选上,保存重启即生效。
         binding.autoSni.setOnClickListener {
-            ToastQ.post("正在实测候选 SNI…")
+            Toasty.show("正在实测候选 SNI…")
             // fragment.viewLifecycleOwner 作用域:视图销毁即取消;回主线程后再确认仍 attached,
             // 避免向已关闭对话框的视图写入。autoSelect 已把选中 host 落库(立即生效语义)。
             fragment.viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
@@ -97,9 +97,9 @@ internal class NetworkSettings(private val fragment: PreferenceFragmentCompat) {
                             binding.dnsModeSpinner.setSelection(dnsOrder.indexOf(DnsMode.DIRECT).coerceAtLeast(0))
                             binding.sniModeSpinner.setSelection(sniOrder.indexOf(SniMode.REPLACE).coerceAtLeast(0))
                         }
-                        ToastQ.post("已选 SNI=$picked(已应用),点保存并重启生效")
+                        Toasty.show("已选 SNI=$picked(已应用),点保存并重启生效")
                     } else {
-                        ToastQ.post("候选 SNI 均不可用,请检查网络 / 直连 IP")
+                        Toasty.show("候选 SNI 均不可用,请检查网络 / 直连 IP")
                     }
                 }
             }

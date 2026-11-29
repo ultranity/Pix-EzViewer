@@ -29,16 +29,31 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private val viewableExtensions = setOf("jpg", "jpeg", "png", "gif")
+
+/** Pictures the file manager shows. */
+internal fun isViewablePicture(name: String) = name.substringAfterLast('.', "").lowercase(Locale.ROOT) in viewableExtensions
+
 class FileInfo(
     entry: Entry,
 ) {
     var uri: Uri = entry.uri
     var name: String = entry.name
     val isDirectory: Boolean = entry.isDirectory
-    val size: String = if (entry.isDirectory) "" else FileUtil.getSize(entry.size.toFloat())
-    val time: String = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date(entry.lastModified))
 
-    fun isPic() = listOf("jpg", "jpeg", "png", "gif").contains(ext.lowercase(Locale.ROOT))
+    // Negative size and time mean unknown: rows shown from the file index before the folder listing arrives.
+    val size: String = if (entry.isDirectory || entry.size < 0) "" else FileUtil.getSize(entry.size.toFloat())
+    val time: String =
+        if (entry.lastModified <
+            0
+        ) {
+            ""
+        } else {
+            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date(entry.lastModified))
+        }
+    val document: String get() = DocumentsContract.getDocumentId(uri)
+
+    fun isPic() = isViewablePicture(name)
 
     val ext get() = name.substringAfterLast('.', "")
     val pid: Int? get() = PictureNames.parse(name)?.pid
@@ -48,16 +63,15 @@ class FileInfo(
 object FileUtil {
     private val index = DownloadIndex()
 
-    fun listDir(dir: Uri): List<FileInfo> {
-        val (dirs, files) =
-            Storage
-                .list(dir)
-                .filterNot { it.name.startsWith(".") }
-                .map(::FileInfo)
-                .filter { it.isDirectory || it.isPic() }
-                .partition { it.isDirectory }
-        return dirs + files
-    }
+    internal val fileOrder = folderOrder<FileInfo>({ it.name }, { it.isDirectory })
+
+    fun listDir(dir: Uri): List<FileInfo> =
+        Storage
+            .list(dir)
+            .filterNot { it.name.startsWith(".") }
+            .map(::FileInfo)
+            .filter { it.isDirectory || it.isPic() }
+            .sortedWith(fileOrder)
 
     fun getSize(length: Float): String {
         val kb: Long = 1024
@@ -107,6 +121,15 @@ object FileUtil {
 
     /** Files directly in the download folder, as the last scan and later saves found them. */
     internal fun rootFiles(): List<IndexRecord> = index.rootFiles()
+
+    /** Changes with every change to the file index. */
+    internal val indexVersion get() = index.version
+
+    /** What the file index knows about [folder] (a path below the download root), or null before the scan ends. */
+    internal fun indexedFolder(folder: List<String>): List<FolderItem>? {
+        val path = folder.joinToString("/")
+        return index.filesIn(path)?.let { folderItems(it, path) }
+    }
 
     /** Empties the index for [root] and returns the generation its scan publishes with. */
     internal fun resetIndex(root: Uri?): Int = index.reset(root?.toString())

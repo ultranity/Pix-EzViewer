@@ -378,6 +378,14 @@ object Storage {
             DocumentsContract.getTreeDocumentId(treeUri),
         )
 
+    /** Path of the folder [uri] below the download root ([] for the root itself), or null if it is not inside it. */
+    fun pathInRoot(uri: Uri): List<String>? {
+        val root = mutableRoot.value ?: return null
+        if (uri.authority != root.authority) return null
+        if (DocumentsContract.getDocumentId(uri) == DocumentsContract.getDocumentId(root)) return emptyList()
+        return relativePath(uri, root)
+    }
+
     private fun relativePath(
         uri: Uri,
         root: Uri?,

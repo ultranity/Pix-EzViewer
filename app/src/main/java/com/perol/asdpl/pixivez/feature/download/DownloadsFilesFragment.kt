@@ -162,7 +162,8 @@ class DownloadsFilesFragment : androidx.fragment.app.Fragment() {
                 }
                 launch {
                     viewModel.loading.collectLatest { loading ->
-                        binding.filesLoading.visibility = if (loading) View.VISIBLE else View.GONE
+                        // Inline: the folder's last known content stays usable while it is listed again.
+                        if (loading) binding.filesLoading.show() else binding.filesLoading.hide()
                         binding.filesOrganize.isEnabled = !loading && !viewModel.editing.value && viewModel.dir.value != null
                     }
                 }

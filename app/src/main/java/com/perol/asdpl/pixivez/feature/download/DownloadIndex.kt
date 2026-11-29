@@ -1,5 +1,9 @@
 package com.perol.asdpl.pixivez.feature.download
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
 /** A saved file: its path below the download root, its document ID and the work it shows, if parsed. */
 internal data class IndexRecord(
     val path: String,
@@ -20,6 +24,11 @@ internal class DownloadIndex {
     /** Changes the app made while a scan runs, replayed onto the scan result so none is lost. */
     private var journal: MutableList<(IndexState) -> Unit>? = null
 
+    private val _version = MutableStateFlow(0L)
+
+    /** Changes with every reset, published scan and change, so views of the files can follow them. */
+    val version: StateFlow<Long> = _version.asStateFlow()
+
     val ready: Boolean get() = synchronized(lock) { state.ready }
 
     fun hasRoot(root: String): Boolean = synchronized(lock) { state.root == root }
@@ -38,11 +47,20 @@ internal class DownloadIndex {
     /** Files directly in the root, for organizing them into folders. */
     fun rootFiles(): List<IndexRecord> = synchronized(lock) { state.targets.values.filter { '/' !in it.path } }
 
+    /** Files at or below [folder] ("" for the root), or null until a scan has been published. */
+    fun filesIn(folder: String): List<IndexRecord>? =
+        synchronized(lock) {
+            if (!state.ready) return null
+            val prefix = if (folder.isEmpty()) "" else "$folder/"
+            state.targets.values.filter { it.path.startsWith(prefix) }
+        }
+
     /** Starts over for [root] (null: no download folder) and returns the generation a scan must publish with. */
     fun reset(root: String?): Int =
         synchronized(lock) {
             state = IndexState(root, ready = false)
             journal = if (root == null) null else mutableListOf()
+            _version.value++
             ++generation
         }
 
@@ -58,6 +76,7 @@ internal class DownloadIndex {
             journal?.forEach { it(rebuilt) }
             journal = null
             state = rebuilt
+            _version.value++
             true
         }
 
@@ -91,6 +110,7 @@ internal class DownloadIndex {
         synchronized(lock) {
             apply(state)
             journal?.add(apply)
+            _version.value++
         }
 
     private class IndexState(

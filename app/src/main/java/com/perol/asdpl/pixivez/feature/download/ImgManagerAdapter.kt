@@ -85,12 +85,13 @@ class ImgManagerAdapter(
                 override fun areItemsTheSame(
                     oldItem: ImgManagerRow,
                     newItem: ImgManagerRow,
-                ) = oldItem.uri == newItem.uri
+                ) = oldItem.document == newItem.document
 
+                // The same document reached through another tree URI shows the same picture, so it is not rebound.
                 override fun areContentsTheSame(
                     oldItem: ImgManagerRow,
                     newItem: ImgManagerRow,
-                ) = oldItem == newItem
+                ) = oldItem.copy(uri = newItem.uri) == newItem
             }
     }
 }

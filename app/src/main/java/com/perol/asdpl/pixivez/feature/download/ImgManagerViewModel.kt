@@ -28,14 +28,18 @@ import com.perol.asdpl.pixivez.ui.common.Toasty
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.IOException
 
 data class ImgManagerRow(
+    /** Stable key: the document ID stays the same whichever tree URI the row was built from. */
+    val document: String,
     val uri: Uri,
     val name: String,
     val isDirectory: Boolean,
@@ -73,11 +77,25 @@ class ImgManagerViewModel : BaseViewModel() {
     private val _renamedCount = MutableStateFlow(0)
     val renamedCount = _renamedCount.asStateFlow()
     private val parents = ArrayDeque<Uri>()
+
+    /** The shown folder's path below the download root, when it is inside it, and what the file index knew of it. */
+    private var folderPath: List<String>? = null
+    private var indexView: Set<String>? = null
     private var listingJob: Job? = null
     private var infoJob: Job? = null
     private var operationGeneration = 0
     val namingFormat get() = appSettings.imageManagerSaveFormat
     val tagSeparator get() = appSettings.imageManagerTagSeparator
+
+    init {
+        // The app's own saves, renames and moves reach the shown folder through the file index, without relisting it.
+        viewModelScope.launch {
+            FileUtil.indexVersion.collectLatest {
+                delay(INDEX_CHANGE_DELAY_MILLIS)
+                applyIndexChanges()
+            }
+        }
+    }
 
     fun browse(top: Uri) {
         parents.clear()
@@ -190,30 +208,47 @@ class ImgManagerViewModel : BaseViewModel() {
         _review.value = emptyList()
     }
 
+    /**
+     * Shows [target] at once from its last listing in this process or from the file index, then lists it in the
+     * background; the adapter applies only the differences.
+     */
     private fun navigate(target: Uri) {
+        val sameFolder = target == _dir.value
         _dir.value = target
         val generation = ++operationGeneration
         infoJob?.cancel()
         listingJob?.cancel()
-        sourceFiles.clear()
-        emitFiles()
         _review.value = emptyList()
         _editing.value = false
+        val parent = parents.lastOrNull()
+        val path = Storage.pathInRoot(target)
+        folderPath = path
+        indexView = null
+        val cached = FolderListings[target]
+        if (!sameFolder) setFiles(cached.orEmpty(), parent)
         listingJob =
             viewModelScope.launch {
                 _loading.value = true
+                // Thousands of rows: build the index view off the main thread.
+                val (indexed, known) =
+                    withContext(Dispatchers.Default) {
+                        val indexed = path?.let(FileUtil::indexedFolder)
+                        val known =
+                            indexed
+                                ?.takeIf { !sameFolder && cached == null }
+                                ?.filter { it.isDirectory || isViewablePicture(it.name) }
+                                ?.map { it.toFileInfo(target) }
+                                ?.sortedWith(FileUtil.fileOrder)
+                        indexed to known
+                    }
+                if (generation != operationGeneration) return@launch
+                indexView = indexed?.mapTo(HashSet()) { it.document }
+                known?.let { setFiles(it, parent) }
                 try {
-                    val parent = parents.lastOrNull()
-                    val items =
-                        withContext(Dispatchers.IO) {
-                            FileUtil.listDir(target).toMutableList().apply {
-                                if (parent != null) add(0, FileInfo(Entry(parent, PARENT, true, 0, 0)))
-                            }
-                        }
+                    val items = withContext(Dispatchers.IO) { FileUtil.listDir(target) }
                     if (generation == operationGeneration && _dir.value == target) {
-                        sourceFiles.clear()
-                        sourceFiles.addAll(items)
-                        emitFiles()
+                        FolderListings.put(target, items)
+                        setFiles(items, parent)
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -226,8 +261,47 @@ class ImgManagerViewModel : BaseViewModel() {
                 } finally {
                     if (generation == operationGeneration) _loading.value = false
                 }
+                // Saves made while listing, relative to the index view taken when the listing started.
+                if (generation == operationGeneration) applyIndexChanges()
             }
     }
+
+    private fun setFiles(
+        items: List<FileInfo>,
+        parent: Uri?,
+    ) {
+        sourceFiles.clear()
+        if (parent != null) sourceFiles += FileInfo(Entry(parent, PARENT, true, 0, 0))
+        sourceFiles += items
+        emitFiles()
+    }
+
+    private suspend fun applyIndexChanges() {
+        val path = folderPath ?: return
+        val dir = _dir.value ?: return
+        // A rename review reads the rows; it relists the folder when it ends.
+        if (_editing.value || _loading.value) return
+        val generation = operationGeneration
+        val before = indexView
+        val rows = sourceFiles.filter { it.name != PARENT }
+        val update =
+            withContext(Dispatchers.Default) {
+                val indexed = FileUtil.indexedFolder(path) ?: return@withContext null
+                val after = indexed.filter { it.isDirectory || isViewablePicture(it.name) }.associateBy { it.document }
+                val merged = applyFolderChanges(rows, FileInfo::document, before, after) { it.toFileInfo(dir) }
+                Triple(indexed.mapTo(HashSet()) { it.document }, merged.sortedWith(FileUtil.fileOrder), merged !== rows)
+            }
+        if (generation != operationGeneration || _editing.value) return
+        if (update == null) {
+            indexView = null
+            return
+        }
+        val (view, merged, changed) = update
+        indexView = view
+        if (changed) setFiles(merged, parents.lastOrNull())
+    }
+
+    private fun FolderItem.toFileInfo(folder: Uri) = FileInfo(Entry(Storage.documentUri(folder, document), name, isDirectory, -1, -1))
 
     private fun editFiles(edit: suspend () -> Unit): Job? {
         if (_loading.value || _editing.value || _dir.value == null) return null
@@ -280,6 +354,7 @@ class ImgManagerViewModel : BaseViewModel() {
         _files.value =
             sourceFiles.map { file ->
                 ImgManagerRow(
+                    document = if (file.name == PARENT) PARENT else file.document,
                     uri = file.uri,
                     name = file.name,
                     isDirectory = file.isDirectory,
@@ -291,6 +366,22 @@ class ImgManagerViewModel : BaseViewModel() {
 }
 
 const val PARENT = ".."
+
+private const val INDEX_CHANGE_DELAY_MILLIS = 300L
+
+/** The last listing of recently shown folders, kept for the process so reopening one shows it at once. */
+private object FolderListings {
+    private val cache = LruCache<Uri, List<FileInfo>>(4)
+
+    operator fun get(folder: Uri): List<FileInfo>? = cache.get(folder)
+
+    fun put(
+        folder: Uri,
+        items: List<FileInfo>,
+    ) {
+        cache.put(folder, items)
+    }
+}
 
 private object ImgManagerIllustCache {
     private val cache = LruCache<Int, Illust>(100)

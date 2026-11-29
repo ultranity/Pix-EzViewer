@@ -5,6 +5,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import timber.log.Timber
 import java.util.Collections
 
 data class Page<T>(
@@ -103,6 +104,7 @@ class NextUrlPager<T>(
             }
             throw cancelled
         } catch (error: Exception) {
+            Timber.w(error, "List page load failed")
             synchronized(lock) {
                 if (version == generation) {
                     settled = previous.copy(loadState = LoadState.Error(error, isFirstPage))

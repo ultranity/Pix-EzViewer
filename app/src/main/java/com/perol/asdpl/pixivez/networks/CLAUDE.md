@@ -24,3 +24,9 @@ API / OAuth 使用 OkHttp 4 + Retrofit 3。默认使用 ECH。
 ## 验证
 
 JVM 测试验证缓存、解析、网络模式、身份刷新、重试限制和 socket 行为。Android 测试覆盖实际 ECH ClientHello 与 ICU 小说正则。`PixivConnectivityInstrumentedTest` 必须显式传 `-e liveNetwork true`，在已有登录态的手机上使用正式客户端读取首页、刷新、小说详情和正文；不记录凭据或内容。
+
+## 排查记录
+
+- 列表加载失败、身份刷新失败都会写日志：`NextUrlPager` 记录堆栈，`AuthUpdateInterceptor` 记录触发刷新的 API 状态码与错误信息，`executeOAuthRefresh` 记录刷新失败的状态码、`server`、`cf-ray` 和响应前 300 字。均不含 token。
+- 2026-11-28 实测：access token 过期时 API 返回 400 `Error occurred at the OAuth process ... invalid_grant`；同一 ECH 路由下 `oauth.secure.pixiv.net/auth/token` 先返回 nginx 405（Cloudflare 后），约一小时后刷新成功，判断为服务端临时拒绝，不是 DNS/SNI/ECH 问题。
+- `NetworkRouteDiagnosticsInstrumentedTest` 按 DNS × SNI 组合逐一请求 OAuth 与 API 主机，用无效 token，输出状态、边缘节点和证书（logcat 标签 `PixEzRoute`）。需 `-e liveNetwork true`；用 `adb install` + `am instrument` 运行，不要用 `connected*AndroidTest`（结束时会卸载应用并清掉登录）。

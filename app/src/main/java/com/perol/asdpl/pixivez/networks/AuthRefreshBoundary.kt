@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
+import timber.log.Timber
 import java.io.IOException
 
 internal object PixivAuthErrors {
@@ -108,6 +109,7 @@ internal class AuthUpdateInterceptor(
             return response
         }
         if (!PixivAuthErrors.isAccessTokenExpired(response.code, errorBody)) return response
+        Timber.i("Access token rejected, refreshing: HTTP %d %s", response.code, errorBody.take(300))
 
         response.close()
         if (tokenIsCurrent) {

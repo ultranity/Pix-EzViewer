@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import retrofit2.Call
 import retrofit2.HttpException
+import timber.log.Timber
 import java.io.IOException
 import java.util.Collections
 
@@ -59,6 +60,15 @@ internal suspend fun executeOAuthRefresh(
     val response = withContext(Dispatchers.IO) { call.execute() }
     if (!response.isSuccessful) {
         val errorBody = response.errorBody()?.string().orEmpty()
+        val raw = response.raw()
+        Timber.w(
+            "OAuth refresh failed: HTTP %d %s server=%s cf-ray=%s body=%s",
+            raw.code,
+            raw.protocol,
+            raw.header("server"),
+            raw.header("cf-ray"),
+            errorBody.take(300),
+        )
         if (PixivAuthErrors.isRefreshTokenRejected(response.code(), errorBody)) {
             onRefreshTokenRejected()
             throw RefreshTokenExpiredException()

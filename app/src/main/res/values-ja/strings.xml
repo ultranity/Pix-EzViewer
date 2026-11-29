@@ -342,4 +342,10 @@
     <string name="novel_body_load_failed">本文を読み込めませんでした。再試行してください。</string>
     <string name="novel_retry">再試行</string>
     <string name="local_account_load_failed">保存したアカウントを読み込めませんでした。再試行してください。</string>
+    <string name="backup_exported">バックアップをエクスポートしました</string>
+    <string name="backup_export_failed">バックアップをエクスポートできませんでした</string>
+    <string name="backup_imported">バックアップをインポートしました</string>
+    <string name="backup_import_failed">バックアップをインポートできませんでした</string>
+    <string name="backup_unrecognized">ファイルを認識できません</string>
+    <string name="backup_no_match">選択した項目はバックアップに含まれていません</string>
 </resources>

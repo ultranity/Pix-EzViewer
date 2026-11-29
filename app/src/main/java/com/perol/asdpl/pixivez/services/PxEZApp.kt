@@ -82,20 +82,11 @@ class PxEZApp : Application() {
         FastKVConfig.setLogger(FastKVLogger())
         FastKVConfig.setExecutor(Dispatchers.IO.asExecutor())
         AppCompatDelegate.setDefaultNightMode(pre.getString("dark_mode", "-1")!!.toInt())
-        animationEnable = pre.getBoolean("animation", false)
-        ShowDownloadToast = pre.getBoolean("ShowDownloadToast", true)
-        CollectMode = pre.getString("CollectMode", "0")?.toInt() ?: 0
-        R18Private = pre.getBoolean("R18Private", true)
-        RestrictFolder = pre.getBoolean("R18Folder", false)
-        RestrictFolderPath = pre.getString("R18FolderPath", "xRestrict/")!!
-        restrictSanity = pre.getInt("restrictSanity", 8)
-        TagSeparator = pre.getString("TagSeparator", "#")!!
+        reloadPreferenceMirrors()
         Storage.init()
-        saveformat = pre.getString("filesaveformat", "{illustid}({userid})_{title}_{part}{type}")!!
         if (pre.getBoolean("crashreport", true)) {
             CrashHandler.instance.init()
         }
-        locale = LanguageUtil.langToLocale(pre.getString("language", "-1")!!.toInt())
 
         //val workManager = WorkManager.getInstance(this) //todo: config download concurrency
         ketch = Ketch.builder().setOkHttpClient(RestClient.downloadHttpClient)
@@ -188,6 +179,19 @@ class PxEZApp : Application() {
                 //
             }
         })
+    }
+
+    internal fun reloadPreferenceMirrors() {
+        animationEnable = pre.getBoolean("animation", false)
+        ShowDownloadToast = pre.getBoolean("ShowDownloadToast", true)
+        CollectMode = pre.getString("CollectMode", "0")?.toInt() ?: 0
+        R18Private = pre.getBoolean("R18Private", true)
+        RestrictFolder = pre.getBoolean("R18Folder", false)
+        RestrictFolderPath = pre.getString("R18FolderPath", "xRestrict/")!!
+        restrictSanity = pre.getInt("restrictSanity", 8)
+        TagSeparator = pre.getString("TagSeparator", "#")!!
+        saveformat = pre.getString("filesaveformat", "{illustid}({userid})_{title}_{part}{type}")!!
+        locale = LanguageUtil.langToLocale(pre.getString("language", "-1")!!.toInt())
     }
 
     fun awaitLocalUserInitialization(): Deferred<Result<UserEntity?>> =

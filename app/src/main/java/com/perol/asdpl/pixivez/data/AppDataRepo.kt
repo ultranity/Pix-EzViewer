@@ -29,7 +29,6 @@ import com.perol.asdpl.pixivez.data.entity.UserEntity
 import com.perol.asdpl.pixivez.objects.IllustCacheRepo
 import com.perol.asdpl.pixivez.objects.UserCacheRepo
 import com.perol.asdpl.pixivez.services.PxEZApp
-import kotlinx.coroutines.runBlocking
 
 object AppDataRepo {
     private val appDatabase = AppDatabase.getInstance(PxEZApp.instance)
@@ -93,10 +92,4 @@ object AppDataRepo {
     }
 
     suspend fun findUser(id: Int): List<UserEntity> = appDatabase.userDao().findUsers(id)
-
-    fun export() {
-        return runBlocking {
-            mutableMapOf("users" to getAllUser(), "pre" to pre.all)
-        }
-    }
 }

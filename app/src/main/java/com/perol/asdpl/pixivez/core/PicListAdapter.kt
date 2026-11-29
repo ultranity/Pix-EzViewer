@@ -31,12 +31,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.DMutableLiveData
 import com.perol.asdpl.pixivez.base.KotlinUtil.Int
-import com.perol.asdpl.pixivez.base.KotlinUtil.alsoIf
 import com.perol.asdpl.pixivez.base.LBaseQuickAdapter
-import com.perol.asdpl.pixivez.base.UtilFunc.compute
-import com.perol.asdpl.pixivez.base.UtilFunc.flip
-import com.perol.asdpl.pixivez.base.UtilFunc.forEachIndexed
-import com.perol.asdpl.pixivez.base.UtilFunc.forEachNotIndexed
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.objects.DataHolder
 import com.perol.asdpl.pixivez.objects.InteractionUtil
@@ -110,67 +105,29 @@ abstract class PicListAdapter(
     fun resetFilterFlag(notify: Boolean = true) {
         hidedFlag.clear()
         blockedFlag.clear()
-        //CoroutineScope(Dispatchers.IO).launch {
         data.clear()
-        if (mData.isNotEmpty())
-            addFilterData(mData)
-        if (notify)
-            notifyFilterChanged()
+        if (mData.isNotEmpty()) addFilterData(mData, notify = false)
+        if (notify) notifyDataSetChanged()
     }
 
-    fun resetFilterTag(tag: String, add: Boolean = false, notify: Boolean = true) {
-        //TODO: not finished
-        val visFlag = blockedFlag.compute { or(hidedFlag) }.flip()
-        var count = 0
+    fun resetFilterTag(tag: String) {
+        updateBlockedFlags { item -> item.tags.any { it.name == tag } }
+    }
 
-        if (add) {
-            visFlag.forEachIndexed { i, index ->
-                if (mData[index].tags.any { it.name == tag }) {
-                    //if (!filter.showBlocked)notifyItemRemoved(index - count) else
-                    notifyItemChanged(index - count)
-                    count++
-                    blockedFlag.set(i)
-                }
-            }
-        } else {
-            visFlag.forEachNotIndexed { i, index ->
-                if (mData[index].tags.any { it.name == tag }) {
-                    filter.needBlock(mData[index]).not().alsoIf {
-                        //if (!filter.showBlocked)notifyItemInserted(index + count) else
-                        notifyItemChanged(index + count)
-                        count++
-                        blockedFlag.clear(i)
-                    }
+    fun resetFilterUser(uid: Int) {
+        updateBlockedFlags { item -> item.user.id == uid }
+    }
+
+    private inline fun updateBlockedFlags(matches: (Illust) -> Boolean) {
+        mData.forEachIndexed { index, item ->
+            if (matches(item)) {
+                blockedFlag[index] = filter.needBlock(item)
+                val position = getItemPosition(item)
+                if (position >= 0) {
+                    notifyItemChanged(position + headerLayoutCount, Payload("filter"))
                 }
             }
         }
-    }
-
-    fun resetFilterUser(UID: Int, add: Boolean = false, notify: Boolean = true) {
-        val visFlag = blockedFlag.compute { or(hidedFlag) }.flip()
-        var count = 0
-        if (add) {
-            visFlag.forEachIndexed { i, index ->
-                if (mData[index].user.id == UID) {
-                    if (!filter.showBlocked) notifyItemRemoved(index - count)
-                    else notifyItemChanged(index - count)
-                    count++
-                    blockedFlag.set(i)
-                }
-            }
-        } else {
-            visFlag.forEachNotIndexed { i, index ->
-                if (mData[index].user.id == UID) {
-                    filter.needBlock(mData[index]).not().alsoIf {
-                        if (!filter.showBlocked) notifyItemInserted(index + count)
-                        else notifyItemChanged(index + count)
-                        count++
-                        blockedFlag.clear(i)
-                    }
-                }
-            }
-        }
-        //notifyFilterChanged()
     }
 
     fun notifyFilterChanged() {
@@ -393,11 +350,9 @@ abstract class PicListAdapter(
     // 抽出以复用 —— filter 变更经 Payload("filter") 只重跑这部分,跳过上面的
     // like/follow binder 与 tag 设置;图片走内存/RESOURCE 缓存即时命中,不重新解码。
     private fun bindFilterContent(holder: BaseViewHolder, item: Illust) {
-        val pos = holder.bindingAdapterPosition - headerLayoutCount
-        //Alt1: on the flight test
-        blockedFlag[pos] = filter.needBlock(item)
+        val blocked = filter.needBlock(item)
         val blockSanity = filter.blockSanity(item)
-        if (!filter.showBlocked and (blockedFlag[pos] or blockSanity)) {
+        if (!filter.showBlocked and (blocked or blockSanity)) {
             hideItemView(holder)
             return
         }
@@ -405,7 +360,7 @@ abstract class PicListAdapter(
         val needSmall = Works.needSmall(item, quality)
         val needFullSpan = !needSmall and ((1.0 * item.width / item.height) >
                 ((context.resources.configuration.orientation == ORIENTATION_LANDSCAPE).Int() * 2 + 2.1))
-        if (!blockedFlag[pos])
+        if (!blocked)
             setFullSpan(holder, needFullSpan)
 
         val numLayout = holder.getView<TextView>(R.id.textview_num)
@@ -437,7 +392,7 @@ abstract class PicListAdapter(
                 mainImage.layoutParams = lp
             }
         }
-        if (blockedFlag[pos]) {
+        if (blocked) {
             Glide.with(context)
                 .load(R.drawable.ic_action_block).transition(withCrossFade())
                 .placeholder(R.drawable.ai)
@@ -525,22 +480,23 @@ abstract class PicListAdapter(
         throw NotImplementedError("not filtered")
     }
 
-    fun addFilterData(newData: Collection<Illust>): Int {
+    fun addFilterData(newData: Collection<Illust>, notify: Boolean = true): Int {
         if (newData != mData)
             mData.addAll(newData)
         val newData = newData //chunked(32)
             .filterIndexed { i, illust ->
                 //see Alt1: which also on the flight test
                 val i = i + mData.size - newData.size
-                filter.needBlock(illust).alsoIf { blockedFlag.set(i) }
-                !filter.needHide(illust, checkSanity = !filter.showBlocked)
-                    .alsoIf { hidedFlag.set(i) }
+                blockedFlag[i] = filter.needBlock(illust)
+                val hidden = filter.needHide(illust, checkSanity = !filter.showBlocked)
+                hidedFlag[i] = hidden
+                !hidden
             }
         this.data.addAll(newData)
         checkEmptyListener?.invoke(newData.size)
         //emptyLayout?.findViewById<TextView>(R.id.text)?.text
         //setFooterView()
-        if (recyclerViewOrNull?.layoutManager?.isAttachedToWindow == true) {
+        if (notify && recyclerViewOrNull?.layoutManager?.isAttachedToWindow == true) {
             notifyItemRangeInserted(
                 this.data.size - newData.size + headerLayoutCount,
                 newData.size

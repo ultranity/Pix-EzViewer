@@ -45,9 +45,6 @@ class UserInfoSharedPreferences {
         val instance: UserInfoSharedPreferences = UserInfoSharedPreferences() //单例模式
     }
 
-    val all: Map<String, *>
-        get() = sp.all
-
     fun setString(key: String?, value: String?) {
         sp.edit { putString(key, value) }
     }

@@ -134,8 +134,11 @@ class UserListFragment : BaseVBFragment<FragmentListBinding>() {
         lifecycleScope.launch {
             FlowEventBus.observe<Event.BlockUsersChanged>(viewLifecycleOwner) {
                 userListAdapter.data.forEach { user ->
-                    if (it.diff == user.user.id) {
-                        user.user.is_blocked = it.add
+                    val blocked = user.user.id in it.blockUsers
+                    if ((it.diff == null || it.diff == user.user.id) &&
+                        (user.user.is_blocked == true) != blocked
+                    ) {
+                        user.user.is_blocked = blocked
                         userListAdapter.notifyItemChanged(userListAdapter.getItemPosition(user))
                     }
                 }

@@ -61,7 +61,10 @@ import com.perol.asdpl.pixivez.base.onClick
 import com.perol.asdpl.pixivez.base.onLongClick
 import com.perol.asdpl.pixivez.base.setItems
 import com.perol.asdpl.pixivez.data.AppDataRepo
-import com.perol.asdpl.pixivez.data.HistoryDatabase
+import com.perol.asdpl.pixivez.data.backup.Backup
+import com.perol.asdpl.pixivez.data.backup.BackupSection
+import com.perol.asdpl.pixivez.data.backup.BackupRestoreResult
+import com.perol.asdpl.pixivez.data.backup.UnrecognizedBackupException
 import com.perol.asdpl.pixivez.databinding.DialogApiConfigBinding
 import com.perol.asdpl.pixivez.databinding.DialogMeBinding
 import com.perol.asdpl.pixivez.databinding.DialogSaveFormatBinding
@@ -74,6 +77,7 @@ import com.perol.asdpl.pixivez.networks.DohConfig
 import com.perol.asdpl.pixivez.networks.SniReplaceConfig
 import com.perol.asdpl.pixivez.networks.VerifyConfig
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -91,7 +95,6 @@ import com.perol.asdpl.pixivez.services.Works
 import com.perol.asdpl.pixivez.ui.MainActivity
 import com.perol.asdpl.pixivez.ui.pic.PictureActivity
 import com.perol.asdpl.pixivez.ui.user.UserMActivity
-import org.json.JSONObject
 import java.io.File
 import java.io.FilenameFilter
 
@@ -121,6 +124,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
         }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        savedInstanceState?.getIntArray("backupIndices")?.let { backupIndices = it }
         defaultComponent =
             ComponentName(requireContext().packageName, "com.perol.asdpl.pixivez.pure")
         normalComponent =
@@ -128,6 +132,11 @@ class SettingsFragment : PreferenceFragmentCompat() {
         testComponent =
             ComponentName(requireContext().packageName, "com.perol.asdpl.pixivez.triangle")
         mdComponent = ComponentName(requireContext().packageName, "com.perol.asdpl.pixivez.md")
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putIntArray("backupIndices", backupIndices)
     }
 
     private lateinit var defaultComponent: ComponentName
@@ -276,7 +285,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
                     initialSelection = backupIndices,
                     waitForPositiveButton = false
                 ) { _, indices, _ ->
-                    if (indices.contains(0) && !backupIndices.contains(0)) {
+                    if (BackupSection.ACCOUNTS.ordinal in indices && BackupSection.ACCOUNTS.ordinal !in backupIndices) {
                         MaterialDialog(requireContext()).show {
                             title(android.R.string.dialog_alert_title)
                             message(R.string.token_warning)
@@ -286,10 +295,10 @@ class SettingsFragment : PreferenceFragmentCompat() {
                     backupIndices = indices
                 }
                 positiveButton(R.string.action_export) {
-                    exportBackupLauncher.launch("PixEzViewer.config")
+                    if (backupIndices.isNotEmpty()) exportBackupLauncher.launch("PixEzViewer.config")
                 }
                 neutralButton(R.string.action_import) {
-                    importBackupLauncher.launch(arrayOf("*/*"))
+                    if (backupIndices.isNotEmpty()) importBackupLauncher.launch(arrayOf("*/*"))
                 }
                 negativeButton(android.R.string.cancel)
             }
@@ -297,66 +306,46 @@ class SettingsFragment : PreferenceFragmentCompat() {
         }
     }
 
+    private fun selectedBackupSections(): Set<BackupSection> =
+        backupIndices.map { BackupSection.entries[it] }.toSet()
+
     private fun exportBackup(uri: Uri) {
-        val context = requireContext()
-        val data = mutableMapOf<String, Any>()
-        for (i in backupIndices) {
-            when (i) {
-                0 -> data["token"] = AppDataRepo.export()
-                1 -> data["setting"] = PxEZApp.instance.pre.all
-                2 -> data["search"] = HistoryDatabase.getInstance(context).searchHistoryDao()
-                3 -> data["view"] = HistoryDatabase.getInstance(context).viewHistoryDao()
-                4 -> data["block"] = BlockViewModel.export()
+        val sections = selectedBackupSections()
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                Backup.export(uri, sections)
+                ToastQ.post(R.string.backup_exported)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                CrashHandler.instance.e("Backup", "Export failed", e)
+                ToastQ.post(R.string.backup_export_failed)
             }
-        }
-        try {
-            context.contentResolver.openOutputStream(uri, "wt")!!.writer().use {
-                it.write(JSONObject(data).toString())
-            }
-            ToastQ.post("Exported SharedPreferences to ${Storage.filePath(uri) ?: uri}")
-        } catch (e: Exception) {
-            CrashHandler.instance.e("Settings", "export backup failed", e, toast = true)
         }
     }
 
     private fun importBackup(uri: Uri) {
-        try {
-            val text = requireContext().contentResolver.openInputStream(uri)!!
-                .bufferedReader().use { it.readText() }
-            val jsonObject = JSONObject(text)
-            for (i in backupIndices) {
-                when (i) {
-                    0 -> TODO()
-                    1 -> {
-                        val editor = PxEZApp.instance.pre.edit()
-                        val settings = jsonObject.getJSONObject("setting")
-                        // a granted folder does not carry over to another install
-                        for (key in settings.keys()) {
-                            if (key == Storage.KEY_ROOT) continue
-                            val value = settings.get(key)
-                            when (value) {
-                                is String -> editor.putString(key, value)
-                                is Int -> editor.putInt(key, value)
-                                is Boolean -> editor.putBoolean(key, value)
-                                is Long -> editor.putLong(key, value)
-                                is Float -> editor.putFloat(key, value)
-                            }
-                        }
-                        editor.apply()
-                    }
-
-                    2 -> TODO("search")
-                    3 -> TODO("view")
-                    4 -> TODO("block")
+        val sections = selectedBackupSections()
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                when (Backup.restore(uri, sections)) {
+                    BackupRestoreResult.SETTINGS_RESTORED -> snackbarForceRestart(Snackbar.LENGTH_INDEFINITE)
+                    BackupRestoreResult.RESTORED -> ToastQ.post(R.string.backup_imported)
+                    BackupRestoreResult.NO_MATCH -> ToastQ.post(R.string.backup_no_match)
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: UnrecognizedBackupException) {
+                ToastQ.post(R.string.backup_unrecognized)
+            } catch (e: Exception) {
+                CrashHandler.instance.e("Backup", "Import failed", e)
+                ToastQ.post(R.string.backup_import_failed)
             }
-        } catch (e: Exception) {
-            CrashHandler.instance.e("Settings", "import backup failed", e, toast = true)
         }
     }
 
-    private fun snackbarForceRestart() {
-        Snackbar.make(requireView(), getString(R.string.needtorestart), Snackbar.LENGTH_SHORT)
+    private fun snackbarForceRestart(duration: Int = Snackbar.LENGTH_SHORT) {
+        Snackbar.make(requireView(), getString(R.string.needtorestart), duration)
             .setAction(R.string.restart_now) {
                 // 真正重启进程(而非 recreate Activity):网络相关单例(DohApiDns 懒加载、
                 // RestClient 的 eager Retrofit 客户端等)只在进程重建时才会按新配置重新初始化。

@@ -342,4 +342,10 @@
     <string name="novel_body_load_failed">正文載入失敗，請重試</string>
     <string name="novel_retry">重試</string>
     <string name="local_account_load_failed">本機帳號讀取失敗，請重試</string>
+    <string name="backup_exported">備份已匯出</string>
+    <string name="backup_export_failed">備份匯出失敗</string>
+    <string name="backup_imported">備份已匯入</string>
+    <string name="backup_import_failed">備份匯入失敗</string>
+    <string name="backup_unrecognized">無法辨識檔案</string>
+    <string name="backup_no_match">檔案未包含所選項目</string>
 </resources>

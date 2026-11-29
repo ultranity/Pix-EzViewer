@@ -3,7 +3,10 @@ package com.perol.asdpl.pixivez.data.entity
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Required
+import kotlinx.serialization.Serializable
 
+@Serializable
 @Entity(tableName = "user")
 class UserEntity(
     var userid: Int,
@@ -17,5 +20,6 @@ class UserEntity(
     var Refresh_token: String,
     var Authorization: String,
     @PrimaryKey(autoGenerate = true)
+    @Required
     var Id: Int = 0
 )

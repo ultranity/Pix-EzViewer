@@ -344,4 +344,10 @@
     <string name="novel_body_load_failed">Could not load the novel text. Please retry.</string>
     <string name="novel_retry">Retry</string>
     <string name="local_account_load_failed">Could not load the local account. Please retry.</string>
+    <string name="backup_exported">Backup exported</string>
+    <string name="backup_export_failed">Could not export backup</string>
+    <string name="backup_imported">Backup imported</string>
+    <string name="backup_import_failed">Could not import backup</string>
+    <string name="backup_unrecognized">File not recognized</string>
+    <string name="backup_no_match">The backup has none of the selected items</string>
 </resources>

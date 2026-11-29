@@ -73,7 +73,9 @@ object BlockViewModel{
         }
     }
 
-    fun export(): Map<String, Set<Any>> {
-        return mapOf("blockTags" to getBlockTagString(), "blockUIDs" to getBlockUIDs())
+    suspend fun reloadAfterRestore() {
+        fetchAllTags()
+        FlowEventBus.post(Event.BlockTagsChanged(getBlockTagString()))
+        FlowEventBus.post(Event.BlockUsersChanged(fetchAllUIDs()))
     }
 }

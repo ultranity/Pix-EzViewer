@@ -245,6 +245,8 @@ open class PicListFragment : Fragment() {
         binding.root.findViewById<View>(R.id.list_state_retry).setOnClickListener {
             requestFirstLoad()
         }
+        filterModel.filter.blockTags = BlockViewModel.getBlockTagString()
+        filterModel.filter.blockUsers = BlockViewModel.getBlockUIDs()
         viewModel.data.observe(viewLifecycleOwner) {
             if (it != null) {
                 val loaded = onDataLoadedListener(it)
@@ -282,18 +284,17 @@ open class PicListFragment : Fragment() {
             }
         }
 
-        filterModel.filter.blockTags = BlockViewModel.getBlockTagString()
         lifecycleScope.launch {
             //check change
             FlowEventBus.observe<Event.BlockTagsChanged>(viewLifecycleOwner) {
                 filterModel.filter.blockTags = it.blockTags
-                it.diff?.apply { picListAdapter.resetFilterTag(this, it.add) }
+                it.diff?.apply { picListAdapter.resetFilterTag(this) }
                     ?: picListAdapter.resetFilterFlag()
             }
 
             FlowEventBus.observe<Event.BlockUsersChanged>(viewLifecycleOwner) {
                 filterModel.filter.blockUsers = it.blockUsers
-                it.diff?.apply { picListAdapter.resetFilterUser(this, it.add) }
+                it.diff?.apply { picListAdapter.resetFilterUser(this) }
                     ?: picListAdapter.resetFilterFlag()
             }
         }

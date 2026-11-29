@@ -1,0 +1,48 @@
+package com.perol.asdpl.pixivez.data.backup
+
+import com.perol.asdpl.pixivez.data.entity.BlockTagEntity
+import com.perol.asdpl.pixivez.data.entity.BlockUserEntity
+import com.perol.asdpl.pixivez.data.entity.HistoryEntity
+import com.perol.asdpl.pixivez.data.entity.SearchHistoryEntity
+import com.perol.asdpl.pixivez.data.entity.UserEntity
+import kotlinx.serialization.Required
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+
+internal class UnrecognizedBackupException : Exception()
+
+@Serializable
+internal data class BackupFile(
+    @Required val version: Int = VERSION,
+    val accounts: List<UserEntity>? = null,
+    val settings: Map<String, PreferenceValue>? = null,
+    val searchHistory: List<SearchHistoryEntity>? = null,
+    val viewHistory: List<HistoryEntity>? = null,
+    val blocks: BlockList? = null,
+) {
+    fun encode(): String = Json.encodeToString(this)
+
+    companion object {
+        private const val VERSION = 1
+
+        fun decode(text: String): BackupFile {
+            val backup = try {
+                Json.decodeFromString<BackupFile>(text)
+            } catch (_: SerializationException) {
+                // A parser error can include the original text, including account tokens.
+                throw UnrecognizedBackupException()
+            }
+            if (backup.version != VERSION ||
+                (backup.accounts == null && backup.settings == null && backup.searchHistory == null &&
+                    backup.viewHistory == null && backup.blocks == null)
+            ) {
+                throw UnrecognizedBackupException()
+            }
+            return backup
+        }
+    }
+}
+
+@Serializable
+internal data class BlockList(val tags: List<BlockTagEntity>, val users: List<BlockUserEntity>)

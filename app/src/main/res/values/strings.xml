@@ -381,4 +381,10 @@
     <string name="novel_body_load_failed">正文加载失败，请重试</string>
     <string name="novel_retry">重试</string>
     <string name="local_account_load_failed">本地账号读取失败，请重试</string>
+    <string name="backup_exported">备份已导出</string>
+    <string name="backup_export_failed">备份导出失败</string>
+    <string name="backup_imported">备份已导入</string>
+    <string name="backup_import_failed">备份导入失败</string>
+    <string name="backup_unrecognized">文件无法识别</string>
+    <string name="backup_no_match">文件不包含所选项目</string>
 </resources>

@@ -28,11 +28,15 @@ package com.perol.asdpl.pixivez.data.entity
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Required
+import kotlinx.serialization.Serializable
 
+@Serializable
 @Entity(tableName = "search", indices = [androidx.room.Index(value = ["word"], unique = true)])
 class SearchHistoryEntity(
     var word: String,
     @PrimaryKey(autoGenerate = true)
+    @Required
     var id: Int = 0
 )
 /*@Entity(tableName = "search")
@@ -47,6 +51,7 @@ class SearchHistoryEntity(
     constructor(word: String, modifiedAt: Long):this(word, System.currentTimeMillis(), modifiedAt)
 }*/
 
+@Serializable
 @Entity(
     tableName = "history",
     primaryKeys = ["id", "isUser"]
@@ -56,11 +61,15 @@ class HistoryEntity(
     val title: String,
     val thumb: String,
     @ColumnInfo(defaultValue = "false")
+    @Required
     val isUser: Boolean = false,
     @ColumnInfo(defaultValue = "1")
+    @Required
     var count: Int = 1,
     //@ColumnInfo(defaultValue = "CURRENT_TIMESTAMP")
+    @Required
     val createdAt: Long = System.currentTimeMillis(),
+    @Required
     var modifiedAt: Long = System.currentTimeMillis()
 )
 /*class IncreCount(

@@ -15,13 +15,10 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.KotlinUtil.all
-import com.perol.asdpl.pixivez.base.UtilFunc.compute
-import com.perol.asdpl.pixivez.base.UtilFunc.mapIndexed
+import com.perol.asdpl.pixivez.base.UtilFunc.mapSetBits
 import com.perol.asdpl.pixivez.base.UtilFunc.rotate
 import com.perol.asdpl.pixivez.base.UtilFunc.setMargins
-import com.perol.asdpl.pixivez.base.UtilFunc.size
 import com.perol.asdpl.pixivez.data.model.Illust
-import com.perol.asdpl.pixivez.objects.DataHolder
 import com.perol.asdpl.pixivez.objects.InteractionUtil
 import com.perol.asdpl.pixivez.objects.ToastQ
 import com.perol.asdpl.pixivez.objects.dp
@@ -42,23 +39,17 @@ class DownPicListAdapter(
 
     override fun convert(holder: BaseViewHolder, item: Illust) {
         super.convert(holder, item)
-        holder.itemView.findViewById<MaterialCardView>(R.id.cardview)
-            .isChecked = selectedFlag.get(getItemRealPosition(item))
+        bindSelection(holder, item)
     }
 
     override fun convert(holder: BaseViewHolder, item: Illust, payloads: List<Any>) {
         super.convert(holder, item, payloads)
-        val payload = payloads[0] as Payload
-        when (payload.type) {
-            "bookmarked" -> {
-                setUILike(item.is_bookmarked, holder)
-            }
+        bindSelection(holder, item)
+    }
 
-            "checked" -> {
-                holder.itemView.findViewById<MaterialCardView>(R.id.cardview).isChecked =
-                    (payload.value as Boolean)
-            }
-        }
+    private fun bindSelection(holder: BaseViewHolder, item: Illust) {
+        holder.itemView.findViewById<MaterialCardView>(R.id.cardview)
+            .isChecked = selectedFlag[mData.indexOf(item)]
     }
 }
 
@@ -83,6 +74,7 @@ class SelectDownloadFragment : PicListFragment() {
         filterModel.modeCollect = true
         super.onViewCreated(view, savedInstanceState)
         binding.swipeRefreshLayout.isEnabled = false
+        viewModel.data.observe(viewLifecycleOwner) { setBtnHintText() }
     }
 
     override var TAG = TAG_TYPE.Collect.name
@@ -91,31 +83,25 @@ class SelectDownloadFragment : PicListFragment() {
     private lateinit var blockedFlag: BitSet // = RoaringBitmap()
     private lateinit var selectedFlag: BitSet // = RoaringBitmap()
     private lateinit var hidedFlag: BitSet // = RoaringBitmap()
-    private val selectedButHided: BitSet
-        get() = selectedFlag.compute { and(hidedFlag.compute { or(blockedFlag) }) }
-
-    private fun toggleSelected(index: Int) {
-        selectedFlag.flip(index)
+    private fun setSelected(position: Int, selected: Boolean) {
+        selectedFlag.set(picListAdapter.mData.indexOf(picListAdapter.data[position]), selected)
         picListAdapter.notifyItemChanged(
-            index + picListAdapter.headerLayoutCount,
-            Payload("checked", selectedFlag[index])
+            position + picListAdapter.headerLayoutCount,
+            Payload("checked")
         )
         setBtnHintText()
     }
 
     private val receiver: DragSelectReceiver = object : DragSelectReceiver {
-        override fun isSelected(index: Int): Boolean = selectedFlag[index]
+        override fun isSelected(index: Int): Boolean =
+            selectedFlag[picListAdapter.mData.indexOf(picListAdapter.data[index])]
+
         override fun isIndexSelectable(index: Int) = true
-        override fun getItemCount(): Int = viewModel.data.value?.size ?: 0
-        override fun setSelected(index: Int, selected: Boolean) {
-            selectedFlag.set(index, selected)
-            picListAdapter.notifyItemChanged(
-                index + picListAdapter.headerLayoutCount,
-                Payload("checked", selected)
-            )
-            setBtnHintText()
-        }
+        override fun getItemCount(): Int = picListAdapter.data.size
+        override fun setSelected(index: Int, selected: Boolean) =
+            this@SelectDownloadFragment.setSelected(index, selected)
     }
+
     override val onDataAddedListener = { setBtnHintText() }
     override fun configAdapter(renew: Boolean) {
         super.configAdapter(renew)
@@ -136,7 +122,7 @@ class SelectDownloadFragment : PicListFragment() {
         }
         picListAdapter.setOnItemClickListener { adapter, view, position ->
             if (selectedFlag.isEmpty.not())
-                toggleSelected(position)
+                setSelected(position, !receiver.isSelected(position))
             else
                 picListAdapter.viewPics(picListAdapter, view, position)
         }
@@ -166,7 +152,6 @@ class SelectDownloadFragment : PicListFragment() {
                     }.show()
             }
             setOnLongClickListener {
-                //print("${selectedIndices.size}/${viewModel.data.value!!.size}")
                 ToastQ.post(getString(R.string.download) + selectedHintStr())
                 rotate()
                 downloadAllSelected()
@@ -228,7 +213,7 @@ class SelectDownloadFragment : PicListFragment() {
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.action_select)
                 .setPositiveButton(R.string.all) { _, _ ->
-                    selectedFlag.set(0, viewModel.data.value!!.size)
+                    selectedFlag.set(0, picListAdapter.mData.size)
                     picListAdapter.notifyFilterChanged()
                 }
                 .setNegativeButton(R.string.all_cancel) { _, _ ->
@@ -236,7 +221,7 @@ class SelectDownloadFragment : PicListFragment() {
                     picListAdapter.notifyFilterChanged()
                 }
                 .setNeutralButton(R.string.select_reverse) { _, _ ->
-                    selectedFlag.flip(0, viewModel.data.value!!.size)
+                    selectedFlag.flip(0, picListAdapter.mData.size)
                     picListAdapter.notifyFilterChanged()
                 }
                 .setOnDismissListener {
@@ -251,6 +236,7 @@ class SelectDownloadFragment : PicListFragment() {
             }
             selectedFlag.clear()
             picListAdapter.notifyFilterChanged()
+            setBtnHintText()
         }
     }
 
@@ -281,19 +267,24 @@ class SelectDownloadFragment : PicListFragment() {
         Works.downloadAll(selectedNotHide())
     }
 
-    private fun selectedNotHide(): List<Illust> {
-        val selectedNotHided = selectedFlag.compute {
-            and(hidedFlag.compute { or(blockedFlag) }.compute { flip(0, selectedFlag.size) })
+    private fun selectedVisibleFlags(): BitSet =
+        selectedFlag.get(0, picListAdapter.mData.size).apply {
+            andNot(hidedFlag)
+            andNot(blockedFlag)
         }
-        return viewModel.data.value?.let { data ->
-            selectedNotHided.mapIndexed { data[it] }
-        } ?: listOf()
+
+    private fun selectedNotHide(): List<Illust> {
+        val items = picListAdapter.mData
+        return selectedVisibleFlags().mapSetBits(items.size) { items[it] }
     }
 
     private fun selectedHintStr(debug: Boolean = false): String {
-        val skipped = selectedButHided.size
-        return "${selectedFlag.size - skipped}/${(viewModel.data.value ?: DataHolder.dataListRef!!).size}" +
-                if (debug) "(${skipped} skipped)" else ""
+        val total = picListAdapter.mData.size
+        val selected = selectedVisibleFlags().cardinality()
+        val count = "${selected}/${total}"
+        if (!debug) return count
+        val skipped = selectedFlag.get(0, total).cardinality() - selected
+        return "$count($skipped skipped)"
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

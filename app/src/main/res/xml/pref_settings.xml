@@ -47,12 +47,6 @@
             app:key="r18on"
             app:summaryOff="@string/h_not_ok"
             app:title="@string/_18" />
-        <ListPreference
-            app:key="CollectMode"
-            android:entries="@array/CollectMode"
-            android:entryValues="@array/CollectMode_value"
-            app:title="@string/collectmode"
-            app:useSimpleSummaryProvider="true" />
         <SwitchPreferenceCompat
             app:key="resume_unfinished_task"
             app:summaryOff="@string/resume_unfinished_task_off"
@@ -68,6 +62,25 @@
         <SwitchPreferenceCompat
             app:key="AutoLoadRelatedIllust"
             app:title="@string/auto_load_related_illust" />
+    </PreferenceCategory>
+    <PreferenceCategory app:title="@string/work_interactions">
+        <ListPreference
+            app:key="list_tap_action"
+            app:title="@string/work_tap_action"
+            app:useSimpleSummaryProvider="true" />
+        <ListPreference
+            app:key="list_long_press_action"
+            app:title="@string/work_long_press_action"
+            app:useSimpleSummaryProvider="true" />
+        <SwitchPreferenceCompat
+            app:key="download_also_bookmarks"
+            app:title="@string/download_also_bookmarks" />
+        <SwitchPreferenceCompat
+            app:key="bookmark_also_follows"
+            app:title="@string/bookmark_also_follows" />
+        <SwitchPreferenceCompat
+            app:key="show_quick_action"
+            app:title="@string/show_quick_action" />
     </PreferenceCategory>
     <PreferenceCategory app:title="Selection">
         <Preference

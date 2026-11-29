@@ -128,7 +128,6 @@
     <string name="supporttitle">支援</string>
     <string name="view_report">レポートを閲覧</string>
     <string name="needtorestart">アプリの再起動が必要です</string>
-    <string name="collectmode">画像保存モード</string>
     <string name="animation">アニメーション</string>
     <string name="animation_summary">オフにすると、画面遷移アニメーションによるメモリ使用量を節約できます</string>
     <string name="show_user_img_searchr">検索結果にユーザーのアバターを表示</string>
@@ -351,6 +350,15 @@
     <string name="exit_work_selection">選択を終了</string>
     <string name="select_all_works">すべて選択</string>
     <string name="language_system">システムに従う</string>
-    <string name="multi_select">選択</string>
+    <string name="multi_select">複数選択</string>
+    <string name="work_interactions">作品の操作</string>
+    <string name="work_tap_action">作品をタップ</string>
+    <string name="work_long_press_action">作品を長押し</string>
+    <string name="download_also_bookmarks">ダウンロード時にブックマーク</string>
+    <string name="bookmark_also_follows">ブックマーク時に作者をフォロー</string>
+    <string name="show_quick_action">クイック操作ボタンを表示</string>
+    <string name="work_open_details">詳細を開く</string>
+    <string name="work_action_dialog">操作ダイアログ</string>
+    <string name="work_quick_action_description">クイック操作：%1$s</string>
     <string name="work_detail">詳細</string>
 </resources>

@@ -10,7 +10,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.model.Illust
-import com.perol.asdpl.pixivez.feature.illust.PictureActivity
 import com.perol.asdpl.pixivez.feature.illust.list.ListSource
 import com.perol.asdpl.pixivez.feature.illust.list.PicListFragment
 import com.perol.asdpl.pixivez.feature.illust.list.PicListViewModel
@@ -34,7 +33,7 @@ class SearchResultFragment : PicListFragment() {
     override fun configSourceControls() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.openWork.collect { PictureActivity.start(requireContext(), it) }
+                viewModel.openWork.collect { startWorkDetail(intArrayOf(it), 0) }
             }
         }
         headerBinding.imgBtnR.setText(R.string.sort_by)

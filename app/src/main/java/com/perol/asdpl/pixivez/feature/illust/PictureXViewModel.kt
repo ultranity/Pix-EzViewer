@@ -270,15 +270,6 @@ class PictureXViewModel : BaseViewModel() {
         }
     }
 
-    fun fabClick() {
-        val work = illustDetail.value ?: return
-        if (_likeIllust.value) {
-            InteractionUtil.unlike(work)
-        } else {
-            InteractionUtil.like(work)
-        }
-    }
-
     fun onLoadTags() {
         if (illustDetail.value != null) {
             viewModelScope.launch {
@@ -296,9 +287,9 @@ class PictureXViewModel : BaseViewModel() {
         val needActionLike = !_likeIllust.value || private
         if (needActionLike) {
             if (private) illust.x_restrict = 1 // TODO: add setting for mark private => x_restrict=1
-            InteractionUtil.like(illust, selectedTags.takeIf { it.isNotEmpty() }, private)
+            WorkActions.bookmark(illust, tags = selectedTags.takeIf { it.isNotEmpty() }, forcePrivate = private)
         } else {
-            InteractionUtil.unlike(illust)
+            WorkActions.bookmark(illust, target = false)
         }
     }
 

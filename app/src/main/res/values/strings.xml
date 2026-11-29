@@ -145,7 +145,6 @@
     <string name="supporttitle">支持</string>
     <string name="view_report">查看报告</string>
     <string name="needtorestart">重启应用生效</string>
-    <string name="collectmode">收图模式</string>
     <string name="animation">更多动画</string>
     <string name="animation_summary">关闭可节省转场动画的运存</string>
     <string name="show_user_img_searchr">搜索结果页面显示用户头像</string>
@@ -390,5 +389,14 @@
     <string name="select_all_works">全选</string>
     <string name="language_system">跟随系统</string>
     <string name="multi_select">多选</string>
+    <string name="work_interactions">作品交互</string>
+    <string name="work_tap_action">轻点作品</string>
+    <string name="work_long_press_action">长按作品</string>
+    <string name="download_also_bookmarks">下载时收藏</string>
+    <string name="bookmark_also_follows">收藏时关注作者</string>
+    <string name="show_quick_action">显示快捷动作按钮</string>
+    <string name="work_open_details">打开详情</string>
+    <string name="work_action_dialog">操作菜单</string>
+    <string name="work_quick_action_description">快捷动作：%1$s</string>
     <string name="work_detail">详情</string>
 </resources>

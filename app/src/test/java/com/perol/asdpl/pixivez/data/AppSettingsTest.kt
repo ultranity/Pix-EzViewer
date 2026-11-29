@@ -25,7 +25,11 @@ class AppSettingsTest {
 
         assertFalse(settings.animation)
         assertTrue(settings.showDownloadToast)
-        assertEquals(0, settings.collectMode)
+        assertEquals(WorkAction.Open, settings.listTapAction)
+        assertEquals(WorkAction.Details, settings.listLongPressAction)
+        assertFalse(settings.downloadAlsoBookmarks)
+        assertFalse(settings.bookmarkAlsoFollows)
+        assertFalse(settings.showQuickAction)
         assertTrue(settings.privateAdultBookmarks)
         assertFalse(settings.restrictFolder)
         assertEquals("xRestrict/", settings.restrictFolderPath)
@@ -105,7 +109,6 @@ class AppSettingsTest {
         assertEquals(0L, settings.lastSupportPromptAt)
         settings.lastSupportPromptAt = null
         assertNull(settings.lastSupportPromptAt)
-        settings.collectMode = 2
         settings.dnsMode = DnsMode.DIRECT
         settings.sniMode = SniMode.REPLACE
         settings.replacementSniHost = "  example.org  "
@@ -117,13 +120,37 @@ class AppSettingsTest {
         assertEquals(123456789L, preferences.getLong("last_check_update", 0))
         assertEquals("clipboard", preferences.getString("lastclip2", null))
         assertNull(preferences.getString("novel_progress", null))
-        assertEquals("2", preferences.getString("CollectMode", null))
         assertEquals("direct", preferences.getString("apiDnsMode", null))
         assertEquals(DnsMode.DIRECT, settings.dnsMode)
         assertEquals("replace", preferences.getString("apiSniMode", null))
         assertEquals(SniMode.REPLACE, settings.sniMode)
         assertEquals("example.org", settings.replacementSniHost)
         assertEquals("https://1dot1dot1dot1.cloudflare-dns.com", settings.dohProvider)
+    }
+
+    @Test
+    fun workActionsPersistIndependentlyAndStayObservable() {
+        val preferences = MemoryPreferences()
+        val settings = AppSettings(preferences)
+
+        settings.listTapAction = WorkAction.Download
+        settings.listLongPressAction = WorkAction.Select
+        settings.downloadAlsoBookmarks = true
+        settings.bookmarkAlsoFollows = true
+        settings.showQuickAction = true
+
+        val reopened = AppSettings(preferences)
+        assertEquals(WorkAction.Download, reopened.listTapActionState.value)
+        assertEquals(WorkAction.Select, reopened.listLongPressAction)
+        assertTrue(reopened.downloadAlsoBookmarks)
+        assertTrue(reopened.bookmarkAlsoFollows)
+        assertTrue(reopened.showQuickActionState.value)
+
+        preferences.edit().putString(AppSettings.LIST_TAP_ACTION, WorkAction.Bookmark.name).apply()
+        preferences.edit().putBoolean(AppSettings.SHOW_QUICK_ACTION, false).apply()
+        assertEquals(WorkAction.Bookmark, settings.listTapActionState.value)
+        assertFalse(settings.showQuickActionState.value)
+        assertEquals(WorkAction.Select, settings.listLongPressAction)
     }
 
     @Test
@@ -245,7 +272,7 @@ class AppSettingsTest {
             collection.join()
 
             assertEquals(listOf("xRestrict/", "custom/"), values)
-            assertEquals(0, preferences.listenerCount)
+            assertEquals(1, preferences.listenerCount)
         }
 }
 

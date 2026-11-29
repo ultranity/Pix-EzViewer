@@ -8,6 +8,8 @@ import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
 import com.perol.asdpl.pixivez.networks.SniMode
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -23,7 +25,27 @@ internal class AppSettings(
 ) {
     var animation by boolean(ANIMATION, false)
     var showDownloadToast by boolean(SHOW_DOWNLOAD_TOAST, true)
-    var collectMode by listInt(COLLECT_MODE, 0)
+    var listTapAction by workAction(LIST_TAP_ACTION, WorkAction.Open)
+    var listLongPressAction by workAction(LIST_LONG_PRESS_ACTION, WorkAction.Details)
+    var downloadAlsoBookmarks by boolean(DOWNLOAD_ALSO_BOOKMARKS, false)
+    var bookmarkAlsoFollows by boolean(BOOKMARK_ALSO_FOLLOWS, false)
+    var showQuickAction by boolean(SHOW_QUICK_ACTION, false)
+
+    private val _listTapActionState = MutableStateFlow(listTapAction)
+    val listTapActionState = _listTapActionState.asStateFlow()
+    private val _showQuickActionState = MutableStateFlow(showQuickAction)
+    val showQuickActionState = _showQuickActionState.asStateFlow()
+
+    private val workActionListener =
+        SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == LIST_TAP_ACTION) _listTapActionState.value = listTapAction
+            if (key == null || key == SHOW_QUICK_ACTION) _showQuickActionState.value = showQuickAction
+        }
+
+    init {
+        preferences.registerOnSharedPreferenceChangeListener(workActionListener)
+    }
+
     var privateAdultBookmarks by boolean(R18_PRIVATE, true)
     var restrictFolder by boolean(RESTRICT_FOLDER, false)
     var restrictFolderPath by text(RESTRICT_FOLDER_PATH, DEFAULT_RESTRICT_FOLDER_PATH)
@@ -253,6 +275,14 @@ internal class AppSettings(
 
     private fun nullableText(key: String) = binding({ preferences.getString(key, null) }, { preferences.edit { putString(key, it) } })
 
+    private fun workAction(
+        key: String,
+        default: WorkAction,
+    ) = binding(
+        { WorkAction.valueOf(preferences.getString(key, default.name)!!) },
+        { preferences.edit { putString(key, it.name) } },
+    )
+
     // ListPreference persists the entry value as a String, even for a numeric setting.
     private fun listInt(
         key: String,
@@ -299,7 +329,11 @@ internal class AppSettings(
         const val SAVE_FORMAT = "filesaveformat"
         const val RESTRICT_FOLDER = "R18Folder"
         const val RESTRICT_SANITY = "restrictSanity"
-        const val COLLECT_MODE = "CollectMode"
+        const val LIST_TAP_ACTION = "list_tap_action"
+        const val LIST_LONG_PRESS_ACTION = "list_long_press_action"
+        const val DOWNLOAD_ALSO_BOOKMARKS = "download_also_bookmarks"
+        const val BOOKMARK_ALSO_FOLLOWS = "bookmark_also_follows"
+        const val SHOW_QUICK_ACTION = "show_quick_action"
         const val R18_PRIVATE = "R18Private"
         const val ADULT_CONTENT = "r18on"
         const val NIGHT_MODE = "dark_mode"

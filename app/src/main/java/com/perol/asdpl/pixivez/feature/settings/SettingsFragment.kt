@@ -43,7 +43,9 @@ import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.AppSettings
+import com.perol.asdpl.pixivez.data.WorkAction
 import com.perol.asdpl.pixivez.data.appSettings
+import com.perol.asdpl.pixivez.feature.illust.actionLabel
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import kotlinx.coroutines.launch
 
@@ -94,6 +96,18 @@ class SettingsFragment : PreferenceFragmentCompat() {
         }
     }
 
+    private fun bindWorkAction(
+        key: String,
+        actions: List<WorkAction>,
+        selected: WorkAction,
+    ) {
+        findPreference<ListPreference>(key)!!.apply {
+            entries = actions.map { getString(it.actionLabel) }.toTypedArray()
+            entryValues = actions.map { it.name }.toTypedArray()
+            value = selected.name
+        }
+    }
+
     private fun bindGeneralPreferences() {
         listValue(AppSettings.FIRST_PAGE, appSettings.firstPage)
         listValue(AppSettings.IMAGE_QUALITY, appSettings.imageQuality)
@@ -105,10 +119,11 @@ class SettingsFragment : PreferenceFragmentCompat() {
                 true
             }
         }
-        listValue(AppSettings.COLLECT_MODE, appSettings.collectMode).setOnPreferenceChangeListener { _, _ ->
-            promptActivityRecreation()
-            true
-        }
+        bindWorkAction(AppSettings.LIST_TAP_ACTION, WorkAction.tapActions, appSettings.listTapAction)
+        bindWorkAction(AppSettings.LIST_LONG_PRESS_ACTION, WorkAction.longPressActions, appSettings.listLongPressAction)
+        switchValue(AppSettings.DOWNLOAD_ALSO_BOOKMARKS, appSettings.downloadAlsoBookmarks)
+        switchValue(AppSettings.BOOKMARK_ALSO_FOLLOWS, appSettings.bookmarkAlsoFollows)
+        switchValue(AppSettings.SHOW_QUICK_ACTION, appSettings.showQuickAction)
         switchValue(AppSettings.ADULT_CONTENT, appSettings.adultContent).setOnPreferenceChangeListener { _, _ ->
             promptActivityRecreation()
             true

@@ -51,8 +51,6 @@ import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.Tag
 import com.perol.asdpl.pixivez.databinding.ViewPicturexDetailBinding
 import com.perol.asdpl.pixivez.feature.download.FileUtil
-import com.perol.asdpl.pixivez.feature.download.Works
-import com.perol.asdpl.pixivez.feature.download.withDownloadRoot
 import com.perol.asdpl.pixivez.feature.search.SearchActivity
 import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
 import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
@@ -250,7 +248,7 @@ internal class PictureInfoAdapter(
                 }
             } else {
                 binding.imagebuttonDownload.setOnClickListener {
-                    mContext.withDownloadRoot { Works.imageDownloadAll(illust) }
+                    WorkActions.download(mContext, illust)
                 }
             }
             binding.imagebuttonDownload.setOnLongClickListener {

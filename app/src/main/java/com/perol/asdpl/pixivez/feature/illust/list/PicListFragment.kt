@@ -27,15 +27,22 @@ package com.perol.asdpl.pixivez.feature.illust.list
 import android.annotation.SuppressLint
 import android.app.ActivityOptions
 import android.app.DatePickerDialog
+import android.graphics.Rect
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.addCallback
 import androidx.appcompat.content.res.AppCompatResources
+import androidx.appcompat.widget.PopupMenu
+import androidx.core.view.MenuItemCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.get
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -51,15 +58,19 @@ import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.bumptech.glide.Glide
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.data.InteractionUtil
+import com.perol.asdpl.pixivez.data.WorkAction
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.FragmentListFabBinding
 import com.perol.asdpl.pixivez.databinding.HeaderFilterBinding
-import com.perol.asdpl.pixivez.feature.download.Works
-import com.perol.asdpl.pixivez.feature.download.withDownloadRoot
 import com.perol.asdpl.pixivez.feature.home.trend.CalendarViewModel
 import com.perol.asdpl.pixivez.feature.illust.PictureActivity
+import com.perol.asdpl.pixivez.feature.illust.WORK_ACTION_TRANSITION
+import com.perol.asdpl.pixivez.feature.illust.WorkActionFab
+import com.perol.asdpl.pixivez.feature.illust.WorkActions
+import com.perol.asdpl.pixivez.feature.illust.actionLabel
+import com.perol.asdpl.pixivez.feature.illust.icon
+import com.perol.asdpl.pixivez.feature.illust.workActionIconTint
 import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
 import com.perol.asdpl.pixivez.feature.user.TagsShowDialog
 import com.perol.asdpl.pixivez.feature.user.UserMActivity
@@ -75,6 +86,7 @@ import com.perol.asdpl.pixivez.ui.common.paging.loadMoreNearEnd
 import com.perol.asdpl.pixivez.ui.common.view.BounceEdgeEffectFactory
 import com.perol.asdpl.pixivez.util.Event
 import com.perol.asdpl.pixivez.util.FlowEventBus
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
@@ -162,6 +174,8 @@ open class PicListFragment : Fragment() {
         filterModel.spanNum = 2 * resources.configuration.orientation
         filterModel.updateBlocked(BlockViewModel.getBlockTagString(), BlockViewModel.getBlockUIDs())
         setupSelectionControls()
+        setupQuickAction()
+        pinFloatingButtonsToViewport()
         val grid = workGrid
         val glide = Glide.with(this)
         grid.apply {
@@ -198,6 +212,10 @@ open class PicListFragment : Fragment() {
                     UserMActivity.start(requireContext(), user, transitionOptions(authorView))
                 },
                 isSelecting = { viewModel.selecting.value },
+                onSelectWork = { work ->
+                    startSelection()
+                    selection?.tracker?.select(work.id.toLong())
+                },
                 slideIn = animateGridEntries,
             )
         val header =
@@ -234,10 +252,6 @@ open class PicListFragment : Fragment() {
         FlowEventBus.observe<Event.BlockUsersChanged>(viewLifecycleOwner) {
             filterModel.updateBlockUsers(it.blockUsers)
         }
-        headerBinding.imgBtnSelect.setOnClickListener {
-            viewModel.startSelection()
-            updateSelectionControls()
-        }
         headerBinding.imgBtnConfig.setOnLongClickListener {
             viewModel.toggleAutoLoad()
             Toasty.show(if (viewModel.canAutoLoad) R.string.loading else R.string.all_stop)
@@ -250,6 +264,7 @@ open class PicListFragment : Fragment() {
                 filterModel,
                 layoutInflater,
                 (grid.layoutManager as StaggeredGridLayoutManager).spanCount,
+                ::startSelection,
             )
         }
         configSourceControls()
@@ -455,13 +470,110 @@ open class PicListFragment : Fragment() {
         val ids = gridAdapter.currentList.map { it.illust.id }.toIntArray()
         val index = ids.indexOf(clicked.id)
         if (index < 0) return
-        PictureActivity.start(
-            requireContext(),
-            ids,
-            index,
-            viewModel.detailPagerKey(),
-            options = transitionOptions(view),
-        )
+        startWorkDetail(ids, index, viewModel.detailPagerKey(), view)
+    }
+
+    protected fun startWorkDetail(
+        ids: IntArray,
+        index: Int,
+        pagerKey: String? = null,
+        sourceView: View? = null,
+    ) {
+        val fab = binding.workActionFab.root
+        val shareFab = appSettings.animation && fab.isShown
+        val options =
+            if (shareFab) {
+                ActivityOptions.makeSceneTransitionAnimation(requireActivity(), fab, WORK_ACTION_TRANSITION).toBundle()
+            } else {
+                transitionOptions(sourceView)
+            }
+        PictureActivity.start(requireContext(), ids, index, pagerKey, options = options, shareWorkAction = shareFab)
+    }
+
+    private fun setupQuickAction() {
+        val fab = binding.workActionFab.root
+        val renderer = WorkActionFab(fab)
+        fab.transitionName = WORK_ACTION_TRANSITION
+        fab.setOnClickListener {
+            val iconTint = fab.workActionIconTint()
+            PopupMenu(fab.context, fab)
+                .apply {
+                    setForceShowIcon(true)
+                    WorkAction.tapActions.forEachIndexed { index, action ->
+                        val item = menu.add(0, index, index, action.actionLabel).setIcon(action.icon())
+                        MenuItemCompat.setIconTintList(item, iconTint)
+                    }
+                    menu.setGroupCheckable(0, true, true)
+                    menu[WorkAction.tapActions.indexOf(appSettings.listTapAction)].isChecked = true
+                    setOnMenuItemClickListener { item ->
+                        val action = WorkAction.tapActions[item.itemId]
+                        appSettings.listTapAction = action
+                        if (action == WorkAction.Select) startSelection()
+                        true
+                    }
+                }.show()
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(appSettings.listTapActionState, appSettings.showQuickActionState) { action, enabled ->
+                    action to enabled
+                }.collect { (action, enabled) ->
+                    renderer.render(action)
+                    fab.contentDescription = getString(R.string.work_quick_action_description, getString(action.actionLabel))
+                    fab.isVisible = enabled && !viewModel.selecting.value
+                }
+            }
+        }
+    }
+
+    private fun pinFloatingButtonsToViewport() {
+        val viewport = binding.coordinatorlayout
+        val buttons = binding.listFloatingButtons
+        val fab = binding.workActionFab.root
+        val bottomBar = requireActivity().findViewById<View>(R.id.bottom_toolbar)
+        val visible = Rect()
+        val location = IntArray(2)
+        // Use the visible viewport, including when a collapsing header clips the pager.
+        val listener =
+            ViewTreeObserver.OnPreDrawListener {
+                if (fab.isVisible && viewport.getLocalVisibleRect(visible)) {
+                    viewport.getLocationInWindow(location)
+                    val bottomInset =
+                        ViewCompat
+                            .getRootWindowInsets(viewport)
+                            ?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+                            ?.bottom ?: 0
+                    val viewportTop = location[1]
+                    var safeBottom = viewport.rootView.height - bottomInset
+                    if (bottomBar?.isShown == true) {
+                        bottomBar.getLocationInWindow(location)
+                        safeBottom = minOf(safeBottom, location[1])
+                    }
+                    val bottom = minOf(visible.bottom, safeBottom - viewportTop)
+                    val translation = (bottom - viewport.height).coerceAtMost(0).toFloat()
+                    if (buttons.translationY != translation) buttons.translationY = translation
+                } else if (buttons.translationY != 0f) {
+                    buttons.translationY = 0f
+                }
+                true
+            }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                val observer = viewport.viewTreeObserver
+                observer.addOnPreDrawListener(listener)
+                try {
+                    awaitCancellation()
+                } finally {
+                    val currentObserver = if (observer.isAlive) observer else viewport.viewTreeObserver
+                    currentObserver.removeOnPreDrawListener(listener)
+                }
+            }
+        }
+    }
+
+    private fun startSelection() {
+        viewModel.startSelection()
+        updateSelectionControls()
     }
 
     private fun setupSelectionControls() {
@@ -503,6 +615,7 @@ open class PicListFragment : Fragment() {
         val selecting = viewModel.selecting.value
         selectionBack.isEnabled = isResumed && selecting
         binding.swipeRefreshLayout.isEnabled = !selecting
+        binding.workActionFab.root.isVisible = appSettings.showQuickAction && !selecting
         binding.workSelectionBar.apply {
             isVisible = selecting
             if (selecting) title = resources.getQuantityString(R.plurals.work_selection_count, count, count)
@@ -516,7 +629,7 @@ open class PicListFragment : Fragment() {
             .setTitle(R.string.download)
             .setMessage(resources.getQuantityString(R.plurals.work_selection_count, works.size, works.size))
             .setPositiveButton(R.string.ok) { _, _ ->
-                requireContext().withDownloadRoot { Works.downloadAll(works) }
+                WorkActions.download(requireContext(), works)
             }.show()
     }
 
@@ -527,13 +640,7 @@ open class PicListFragment : Fragment() {
         fun applyBookmarks(target: Boolean?) {
             works.forEach { work ->
                 val bookmark = target ?: !work.is_bookmarked
-                if (bookmark != work.is_bookmarked) {
-                    if (bookmark) {
-                        InteractionUtil.like(work) { viewModel.refreshVisibility() }
-                    } else {
-                        InteractionUtil.unlike(work) { viewModel.refreshVisibility() }
-                    }
-                }
+                if (bookmark != work.is_bookmarked) WorkActions.bookmark(work, target = bookmark)
             }
         }
         when {

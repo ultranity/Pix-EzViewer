@@ -36,6 +36,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
@@ -52,6 +53,7 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.base.BaseFragment
 import com.perol.asdpl.pixivez.data.HistoryDatabase
+import com.perol.asdpl.pixivez.data.WorkAction
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.entity.HistoryEntity
 import com.perol.asdpl.pixivez.data.model.Illust
@@ -71,6 +73,7 @@ import com.perol.asdpl.pixivez.util.FlowEventBus
 import com.perol.asdpl.pixivez.util.UtilFunc.firstCommonTags
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlin.properties.Delegates
@@ -80,6 +83,10 @@ import kotlin.properties.Delegates
  */
 class PictureXFragment : BaseFragment() {
     private var illustid by Delegates.notNull<Int>()
+
+    private val shareWorkAction
+        get() = requireActivity().intent.getBooleanExtra(PictureActivity.ARG_SHARE_WORK_ACTION, false)
+    private val fab get() = binding.workActionFab.root
 
     private val autoLoadRelated get() = appSettings.loadRelatedIllust
     private lateinit var pictureXViewModel: PictureXViewModel
@@ -102,11 +109,13 @@ class PictureXFragment : BaseFragment() {
     override fun onResume() {
         isLoaded = pictureXViewModel.illustDetail.value != null
         super.onResume()
+        if (shareWorkAction) fab.transitionName = WORK_ACTION_TRANSITION
         infoAdapter?.refreshDownloadIndicator()
         pageAdapter?.resumeAnimation()
     }
 
     override fun onPause() {
+        fab.transitionName = null
         pageAdapter?.pauseAnimation()
         super.onPause()
     }
@@ -135,9 +144,11 @@ class PictureXFragment : BaseFragment() {
             binding.blockView.visibility = View.VISIBLE
             binding.recyclerview.visibility = View.GONE
             binding.blockView.bringToFront()
+            fab.isVisible = false
         } else {
             binding.blockView.visibility = View.GONE
             binding.recyclerview.visibility = View.VISIBLE
+            fab.isVisible = true
         }
         if (!illustBlocked && !illustLoaded) {
             val historyDatabase = HistoryDatabase.getInstance(PxEZApp.instance)
@@ -178,13 +189,6 @@ class PictureXFragment : BaseFragment() {
                     }
                 }
                 launch { pictureXViewModel.related.collect(::renderRelated) }
-                launch {
-                    pictureXViewModel.likeIllust.collect { bookmarked ->
-                        binding.fab.setImageResource(
-                            if (bookmarked) R.drawable.ic_love else R.drawable.ic_love_outline,
-                        )
-                    }
-                }
                 launch { pictureXViewModel.followUser.collect(::renderFollow) }
                 launch { pictureXViewModel.progress.collect { pageAdapter?.setProgress(it) } }
                 launch {
@@ -292,7 +296,6 @@ class PictureXFragment : BaseFragment() {
                 }
             UserMActivity.start(requireContext(), it.user, options)
         }
-        binding.fab.show()
 
         // 数据绑定
     }
@@ -300,10 +303,39 @@ class PictureXFragment : BaseFragment() {
     var hasMoved = false
 
     private fun initView() {
-        binding.fab.setOnClickListener {
-            pictureXViewModel.fabClick()
+        val renderer = WorkActionFab(fab)
+
+        fun renderFab(
+            action: WorkAction,
+            bookmarked: Boolean,
+        ) {
+            renderer.render(action, bookmarked)
+            fab.contentDescription =
+                getString(if (action == WorkAction.Bookmark && bookmarked) R.string.dislike else action.actionLabel)
         }
-        binding.fab.setOnLongClickListener {
+        renderFab(detailFabAction(appSettings.showQuickAction, appSettings.listTapAction), pictureXViewModel.likeIllust.value)
+        if (shareWorkAction) fab.isVisible = true
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(
+                    appSettings.showQuickActionState,
+                    appSettings.listTapActionState,
+                    pictureXViewModel.likeIllust,
+                ) { enabled, action, bookmarked ->
+                    detailFabAction(enabled, action) to bookmarked
+                }.collect { (action, bookmarked) -> renderFab(action, bookmarked) }
+            }
+        }
+
+        fab.setOnClickListener {
+            val work = pictureXViewModel.illustDetail.value ?: return@setOnClickListener
+            if (detailFabAction(appSettings.showQuickAction, appSettings.listTapAction) == WorkAction.Download) {
+                WorkActions.download(requireContext(), work)
+            } else {
+                WorkActions.toggleBookmark(work)
+            }
+        }
+        fab.setOnLongClickListener {
             if (pictureXViewModel.illustDetail.value == null || pictureXViewModel.likeIllust.value) {
                 return@setOnLongClickListener true
             }
@@ -362,6 +394,7 @@ class PictureXFragment : BaseFragment() {
                 setNeutralButton("Just Show IT") { _, _ ->
                     binding.blockView.visibility = View.GONE
                     binding.recyclerview.visibility = View.VISIBLE
+                    fab.isVisible = true
                 }
                 cancelButton()
             }
@@ -400,7 +433,7 @@ class PictureXFragment : BaseFragment() {
         val initialTop = list.paddingTop
         val initialBottom = list.paddingBottom
         val bottomControls =
-            listOf(binding.fab, binding.constraintLayoutFold).associateWith {
+            listOf(fab, binding.constraintLayoutFold).associateWith {
                 (it.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
             }
         list.clipToPadding = false
@@ -419,8 +452,8 @@ class PictureXFragment : BaseFragment() {
             insets
         }
         ViewCompat.requestApplyInsets(view)
-        initViewModel()
         initView()
+        initViewModel()
     }
 
     companion object {

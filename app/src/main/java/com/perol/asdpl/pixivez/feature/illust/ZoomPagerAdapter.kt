@@ -45,7 +45,6 @@ import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.ViewPagerZoomBinding
 import com.perol.asdpl.pixivez.feature.download.Works
-import com.perol.asdpl.pixivez.feature.download.withDownloadRoot
 import com.perol.asdpl.pixivez.networks.ProgressInterceptor
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
 import java.io.File
@@ -107,7 +106,7 @@ class ZoomPagerAdapter(
                         MaterialDialogs(context).show {
                             setTitle(R.string.saveselectpic1)
                             confirmButton { _, _ ->
-                                context.withDownloadRoot {
+                                WorkActions.download(context, illust) {
                                     Works.imageDownloadWithFile(illust, file, position)
                                 }
                             }

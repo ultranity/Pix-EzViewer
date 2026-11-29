@@ -59,11 +59,6 @@
         <item>再開</item>
         <item>キャンセル</item>
     </string-array>
-    <string-array name="CollectMode">
-        <item>通常</item>
-        <item>同時ブクマ: ダウンロード時に自動でブックマーク</item>
-        <item>一括アクション: 1タップでブックマーク+ダウンロード＋作者フォロー、長押しで詳細ページ表示</item>
-    </string-array>
     <string-array name="backup_list">
         <item>⚠ログイン情報⚠</item>
         <item>アプリ設定</item>

@@ -29,12 +29,4 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/img_btn_select"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="4dp"
-        android:layout_weight="1"
-        android:text="@string/multi_select"
-        app:icon="@drawable/ic_done_black" />
 </LinearLayout>

@@ -148,6 +148,7 @@ fun showFilterDialog(
     filterModel: FilterViewModel,
     layoutInflater: LayoutInflater,
     currentSpanCount: Int,
+    startSelection: () -> Unit,
 ): AlertDialog {
     val propsMap = hashSetOf<Pair<Checkable, KMutableProperty0<Boolean>>>()
 
@@ -229,6 +230,7 @@ fun showFilterDialog(
             if (changed) filterModel.publishFilter()
             filterModel.applyConfig()
         }
+        setNeutralButton(R.string.multi_select) { _, _ -> startSelection() }
         setNegativeButton(R.string.sort_by) { _, _ ->
             MaterialDialogs(context).show {
                 setItems(

@@ -261,10 +261,6 @@ object Works {
         return saved
     }
 
-    suspend fun downloadAll(data: List<Illust>) {
-        for (item in data) imageDownloadAll(item)
-    }
-
     suspend fun imageDownloadAll(illust: Illust) = imageDownloadParts(illust, illust.meta.indices)
 
     suspend fun imageDownloadParts(

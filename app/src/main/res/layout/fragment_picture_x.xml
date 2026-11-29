@@ -154,16 +154,9 @@
     </FrameLayout>
 
 
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/fab"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_margin="@dimen/fab_margin"
-        app:backgroundTint="?attr/colorBackgroundFloating"
-        app:layout_anchor="@+id/frameLayout"
-        android:visibility="gone"
-        app:layout_anchorGravity="end|bottom"
-        app:tint="@null"/>
+    <include
+        android:id="@+id/work_action_fab"
+        layout="@layout/view_work_action_fab" />
 
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

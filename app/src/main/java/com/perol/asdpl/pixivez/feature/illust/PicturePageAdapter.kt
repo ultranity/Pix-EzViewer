@@ -49,7 +49,6 @@ import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.ViewPicturexItemBinding
 import com.perol.asdpl.pixivez.databinding.ViewPicturexSurfaceGifBinding
 import com.perol.asdpl.pixivez.feature.download.Works
-import com.perol.asdpl.pixivez.feature.download.withDownloadRoot
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
 import com.perol.asdpl.pixivez.ui.common.screenHeightPx
@@ -268,7 +267,7 @@ internal class PicturePageAdapter(
                 setMessage(data.toDetailString())
                 confirmButton { _, _ ->
                     val illust = data
-                    mContext.withDownloadRoot { Works.imageDownloadParts(illust, listOf(position)) }
+                    WorkActions.download(mContext, illust) { Works.imageDownloadParts(illust, listOf(position)) }
                 }
                 cancelButton()
                 if (data.meta.size > 1) {
@@ -295,7 +294,7 @@ internal class PicturePageAdapter(
                                 confirmButton { _, _ ->
                                     val illust = data
                                     if (mSelectedItems.isNotEmpty()) {
-                                        mContext.withDownloadRoot {
+                                        WorkActions.download(mContext, illust) {
                                             Works.imageDownloadParts(illust, mSelectedItems)
                                         }
                                     }
@@ -396,7 +395,7 @@ internal class PicturePageAdapter(
                 ),
             ) { _, index ->
                 val model = pictureXViewModel
-                mContext.withDownloadRoot {
+                WorkActions.download(mContext, illust) {
                     when (index) {
                         0 -> Works.imgD(illust, 0)
                         1 -> model.downloadUgoira()

@@ -59,11 +59,6 @@
         <item>RESUME</item>
         <item>CANCEL</item>
     </string-array>
-    <string-array name="CollectMode">
-        <item>Normal</item>
-        <item>set like on download</item>
-        <item>Tap to download, like &amp; follow user; long press for pic details</item>
-    </string-array>
     <string-array name="backup_list">
         <item>⚠Login Secret⚠</item>
         <item>App settings</item>

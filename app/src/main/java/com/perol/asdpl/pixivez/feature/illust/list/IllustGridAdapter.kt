@@ -53,6 +53,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.imageview.ShapeableImageView
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.InteractionUtil
+import com.perol.asdpl.pixivez.data.WorkAction
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.User
@@ -62,7 +63,8 @@ import com.perol.asdpl.pixivez.databinding.ViewRecommandItemBinding
 import com.perol.asdpl.pixivez.databinding.ViewRecommandItemSBinding
 import com.perol.asdpl.pixivez.feature.download.FileUtil
 import com.perol.asdpl.pixivez.feature.download.Works
-import com.perol.asdpl.pixivez.feature.download.withDownloadRoot
+import com.perol.asdpl.pixivez.feature.illust.ActionFeedback
+import com.perol.asdpl.pixivez.feature.illust.WorkActions
 import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
 import com.perol.asdpl.pixivez.ui.common.dp
 import com.perol.asdpl.pixivez.ui.common.view.PixelationTransformation
@@ -135,6 +137,7 @@ internal class IllustGridAdapter(
     private val onOpenWork: (View, Illust) -> Unit,
     private val onOpenAuthor: (View, User) -> Unit,
     private val isSelecting: () -> Boolean,
+    private val onSelectWork: (Illust) -> Unit,
     private val slideIn: Boolean,
 ) : ListAdapter<WorkRow, IllustGridAdapter.Holder>(IllustGridDiff) {
     private var submittedRows: List<WorkRow>? = null
@@ -232,37 +235,25 @@ internal class IllustGridAdapter(
         super.onViewRecycled(holder)
     }
 
-    private fun clickWork(
+    private fun performAction(
         view: View,
         work: Illust,
+        action: WorkAction,
     ) {
-        if (isSelecting()) return // The selection tracker owns taps in multi-select.
-        if (appSettings.collectMode == 2) {
-            download(view, work)
-            if (!work.is_bookmarked) InteractionUtil.like(work)
-            if (!work.user.is_followed) InteractionUtil.follow(work)
-        } else {
-            onOpenWork(view, work)
+        when (action) {
+            WorkAction.Open -> onOpenWork(view, work)
+            WorkAction.Bookmark -> WorkActions.toggleBookmark(work)
+            WorkAction.Download -> WorkActions.download(view.context, work)
+            WorkAction.Select -> onSelectWork(work)
+            WorkAction.Details ->
+                MaterialAlertDialogBuilder(view.context)
+                    .setTitle(R.string.work_detail)
+                    .setMessage(work.toDetailString())
+                    .setPositiveButton(R.string.save) { _, _ -> WorkActions.download(view.context, work) }
+                    .setNeutralButton(R.string.bookmark) { _, _ -> WorkActions.bookmark(work) }
+                    .setNegativeButton(R.string.follow) { _, _ -> InteractionUtil.follow(work) }
+                    .show()
         }
-    }
-
-    private fun longClickWork(
-        view: View,
-        work: Illust,
-    ): Boolean {
-        if (isSelecting()) return false
-        if (appSettings.collectMode == 2) {
-            onOpenWork(view, work)
-        } else {
-            MaterialAlertDialogBuilder(view.context)
-                .setTitle(R.string.work_detail)
-                .setMessage(work.toDetailString())
-                .setPositiveButton(R.string.save) { _, _ -> download(view, work) }
-                .setNeutralButton(R.string.bookmark) { _, _ -> InteractionUtil.like(work) }
-                .setNegativeButton(R.string.follow) { _, _ -> InteractionUtil.follow(work) }
-                .show()
-        }
-        return true
     }
 
     internal class Holder(
@@ -274,6 +265,8 @@ internal class IllustGridAdapter(
         private val quality = appSettings.imageQuality
         private var work: Illust? = null
         private var entryAnimation: ObjectAnimator? = null
+        private val bookmarkFeedback = (views.heart ?: views.like)?.let(::ActionFeedback)
+        private var boundBookmark: Boolean? = null
 
         init {
             views.card.apply {
@@ -283,39 +276,32 @@ internal class IllustGridAdapter(
                 checkedIconGravity = MaterialCardView.CHECKED_ICON_GRAVITY_TOP_START
                 setStrokeColor(primary)
                 setOnClickListener { view ->
-                    withWork { (bindingAdapter as IllustGridAdapter).clickWork(view, it) }
+                    withWork {
+                        val adapter = bindingAdapter as IllustGridAdapter
+                        if (!adapter.isSelecting()) adapter.performAction(view, it, appSettings.listTapAction)
+                    }
                 }
                 setOnLongClickListener { view ->
-                    val item = work
-                    item != null &&
-                        bindingAdapterPosition != RecyclerView.NO_POSITION &&
-                        (bindingAdapter as IllustGridAdapter).longClickWork(view, item)
+                    val adapter = bindingAdapter as? IllustGridAdapter
+                    adapter != null &&
+                        !adapter.isSelecting() &&
+                        withWork { adapter.performAction(view, it, appSettings.listLongPressAction) }
                 }
             }
             views.like?.setOnClickListener {
-                withWork(::toggleBookmark)
+                withWork(WorkActions::toggleBookmark)
             }
             views.like?.setOnLongClickListener {
-                withWork { InteractionUtil.like(it, forcePrivate = true) }
+                withWork { WorkActions.bookmark(it, forcePrivate = true) }
             }
             views.save?.setOnClickListener { view ->
-                withWork {
-                    download(view, it)
-                    if (appSettings.collectMode == 1 && !it.is_bookmarked) InteractionUtil.like(it)
-                }
+                withWork { WorkActions.download(view.context, it) }
             }
-            views.heart?.setOnClickListener { view ->
-                withWork {
-                    if (appSettings.collectMode == 1) {
-                        download(view, it)
-                        if (!it.is_bookmarked) InteractionUtil.like(it)
-                    } else {
-                        toggleBookmark(it)
-                    }
-                }
+            views.heart?.setOnClickListener {
+                withWork(WorkActions::toggleBookmark)
             }
             views.heart?.setOnLongClickListener { view ->
-                appSettings.collectMode != 1 && withWork { download(view, it) }
+                withWork { WorkActions.download(view.context, it) }
             }
             views.author?.setOnClickListener { view ->
                 withWork { (bindingAdapter as IllustGridAdapter).onOpenAuthor(view, it.user) }
@@ -339,11 +325,18 @@ internal class IllustGridAdapter(
         }
 
         fun bindWork(item: Illust) {
+            if (work?.id != item.id) resetBookmarkFeedback()
             work = item
+        }
+
+        private fun resetBookmarkFeedback() {
+            bookmarkFeedback?.reset()
+            boundBookmark = null
         }
 
         fun recycle(glide: RequestManager) {
             work = null
+            resetBookmarkFeedback()
             glide.clear(views.image)
             views.author?.let(glide::clear)
             entryAnimation?.cancel()
@@ -384,6 +377,8 @@ internal class IllustGridAdapter(
         }
 
         fun bindActions(row: WorkRow) {
+            if (boundBookmark?.let { it != row.bookmarked } == true && itemView.isShown) bookmarkFeedback?.play()
+            boundBookmark = row.bookmarked
             views.like?.setTextColor(if (row.bookmarked) highlight else primary)
             views.author?.strokeColor = ColorStateList.valueOf(if (row.followed) highlight else primary)
             val downloaded = FileUtil.isDownloaded(row.illust)
@@ -497,15 +492,4 @@ internal class IllustGridAdapter(
             }
         }
     }
-}
-
-private fun download(
-    view: View,
-    work: Illust,
-) {
-    view.context.withDownloadRoot { Works.imageDownloadAll(work) }
-}
-
-private fun toggleBookmark(work: Illust) {
-    if (work.is_bookmarked) InteractionUtil.unlike(work) else InteractionUtil.like(work)
 }

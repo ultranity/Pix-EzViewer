@@ -41,24 +41,25 @@
 
         <include layout="@layout/view_list_state" />
 
-        <com.google.android.material.floatingactionbutton.FloatingActionButton
-            android:id="@+id/fab"
-            android:visibility="gone"
+        <LinearLayout
+            android:id="@+id/list_floating_buttons"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_margin="@dimen/fab_margin"
-            app:layout_anchor="@+id/swipe_refresh_layout"
-            android:src="@drawable/ic_action_search"
-            app:layout_anchorGravity="right|bottom" />
+            android:layout_gravity="bottom|end"
+            android:gravity="end"
+            android:orientation="vertical">
 
-        <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
-            android:id="@+id/extended_fab"
-            android:visibility="gone"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_margin="@dimen/fab_margin"
-            app:layout_anchor="@+id/swipe_refresh_layout"
-            android:src="@drawable/ic_action_search"
-            app:layout_anchorGravity="right|bottom" />
+            <include
+                android:id="@+id/work_action_fab"
+                layout="@layout/view_work_action_fab" />
+
+            <com.google.android.material.floatingactionbutton.FloatingActionButton
+                android:id="@+id/fab"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_margin="@dimen/fab_margin"
+                android:src="@drawable/ic_action_search"
+                android:visibility="gone" />
+        </LinearLayout>
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 </LinearLayout>

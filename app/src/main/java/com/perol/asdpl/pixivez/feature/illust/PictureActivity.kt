@@ -30,8 +30,10 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
+import androidx.core.app.ActivityCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import androidx.viewpager.widget.ViewPager
@@ -47,6 +49,7 @@ class PictureActivity : RinkActivity() {
         private const val ARG_ILLUSTIDLIST = "illustidlist"
         private const val ARG_POSITION = "position"
         private const val ARG_PAGER_KEY = "pagerKey"
+        internal const val ARG_SHARE_WORK_ACTION = "shareWorkAction"
         const val ARG_THUMB_HINT = "SquareThumbHint"
 
         fun start(
@@ -56,8 +59,11 @@ class PictureActivity : RinkActivity() {
             pagerKey: String? = null,
             squareThumbHint: Boolean = false,
             options: Bundle? = null,
+            shareWorkAction: Boolean = false,
         ) {
-            context.startActivity(intentFor(context, ids, position, pagerKey, squareThumbHint), options)
+            val intent = intentFor(context, ids, position, pagerKey, squareThumbHint)
+            if (shareWorkAction) intent.putExtra(ARG_SHARE_WORK_ACTION, true)
+            context.startActivity(intent, options)
         }
 
         fun start(
@@ -117,7 +123,14 @@ class PictureActivity : RinkActivity() {
                 }
             },
         )
-        supportPostponeEnterTransition()
+        if (intent.getBooleanExtra(ARG_SHARE_WORK_ACTION, false)) {
+            ActivityCompat.setEnterSharedElementCallback(this, null)
+            window.sharedElementReturnTransition = window.sharedElementEnterTransition?.clone()
+            supportPostponeEnterTransition()
+            binding.viewpagePicture.doOnPreDraw { supportStartPostponedEnterTransition() }
+        } else if (appSettings.animation) {
+            supportPostponeEnterTransition()
+        }
         loadMoreAtEnd()
     }
 

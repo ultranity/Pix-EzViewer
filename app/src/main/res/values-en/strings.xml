@@ -129,7 +129,6 @@
     <string name="supporttitle">Support</string>
     <string name="view_report">View report</string>
     <string name="needtorestart">Restart needed to apply!</string>
-    <string name="collectmode">Collection mode</string>
     <string name="animation">Animation</string>
     <string name="animation_summary">Disable to reduce memory usage</string>
     <string name="show_user_img_searchr">Show artist avatar in search results</string>
@@ -353,6 +352,15 @@
     <string name="exit_work_selection">Exit selection</string>
     <string name="select_all_works">Select all</string>
     <string name="language_system">Follow system</string>
-    <string name="multi_select">Select</string>
+    <string name="multi_select">Multi-select</string>
+    <string name="work_interactions">Work interactions</string>
+    <string name="work_tap_action">Tap a work</string>
+    <string name="work_long_press_action">Long-press a work</string>
+    <string name="download_also_bookmarks">Bookmark on download</string>
+    <string name="bookmark_also_follows">Follow the artist on bookmark</string>
+    <string name="show_quick_action">Show quick action button</string>
+    <string name="work_open_details">Open details</string>
+    <string name="work_action_dialog">Action dialog</string>
+    <string name="work_quick_action_description">Quick action: %1$s</string>
     <string name="work_detail">Details</string>
 </resources>

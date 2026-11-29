@@ -3,6 +3,7 @@ package com.perol.asdpl.pixivez.data
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.perol.asdpl.pixivez.app.PxEZApp
+import com.perol.asdpl.pixivez.feature.download.DownloadFolderSplit
 import com.perol.asdpl.pixivez.networks.DnsMode
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
 import com.perol.asdpl.pixivez.networks.SniMode
@@ -55,7 +56,7 @@ internal class AppSettings(
     var nightMode by listInt(NIGHT_MODE, -1)
     var crashReport by boolean(CRASH_REPORT, true)
     var resumeUnfinishedTask by boolean(RESUME_TASKS, true)
-    var separateArtistFolder by boolean(ARTIST_FOLDER, false)
+    var downloadFolderSplit by listInt(DOWNLOAD_FOLDER_SPLIT, DownloadFolderSplit.NONE)
     var downloadQuality by listInt(DOWNLOAD_QUALITY, 2)
     var imageQuality by listInt(IMAGE_QUALITY, 0)
     var adultContent by boolean(ADULT_CONTENT, false)
@@ -356,7 +357,7 @@ internal class AppSettings(
         private const val CARD_STYLE = "card_style"
         const val SHOW_DOWNLOAD_TOAST = "ShowDownloadToast"
         const val AUTO_LOAD_RELATED_WORKS = "auto_load_related_works"
-        const val ARTIST_FOLDER = "needcreatefold"
+        const val DOWNLOAD_FOLDER_SPLIT = "download_folder_split"
         const val FIRST_PAGE = "firstpage"
         const val IMAGE_QUALITY = "quality"
         const val DOWNLOAD_QUALITY = "qualityDownload"

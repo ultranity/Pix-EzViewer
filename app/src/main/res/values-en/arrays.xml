@@ -69,4 +69,9 @@
         <item>R18 AI</item>
         <item>R18G</item>
     </string-array>
+    <string-array name="download_folder_split">
+        <item>None</item>
+        <item>By artist</item>
+        <item>By work ID range (per million)</item>
+    </string-array>
 </resources>

@@ -150,8 +150,7 @@
     <string name="action_apply">應用</string>
     <string name="action_select">選擇</string>
     <string name="action_change">更換</string>
-    <string name="create_painter_folder">為每個繪師單獨建立資料夾</string>
-    <string name="create_separate_folder">單獨建立資料夾</string>
+    <string name="download_folder_split">子資料夾</string>
     <string name="create_R18_folder">創建單獨R18資料夾</string>
     <string name="R18_folder">單獨R18資料夾名稱\n（默認xRestrict/）</string>
     <string name="R18_private">自動私密收藏</string>

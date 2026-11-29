@@ -150,8 +150,7 @@
     <string name="action_apply">適用</string>
     <string name="action_select">選択</string>
     <string name="action_change">置き換え</string>
-    <string name="create_painter_folder">投稿者ごとにフォルダを分割</string>
-    <string name="create_separate_folder">フォルダを分割</string>
+    <string name="download_folder_split">サブフォルダ</string>
     <string name="create_R18_folder">R18には別のフォルダを作成</string>
     <string name="R18_folder">R18用フォルダ名\n (デフォルト: xRestrict/)</string>
     <string name="R18_private">R18のブクマは自動で非公開にする</string>

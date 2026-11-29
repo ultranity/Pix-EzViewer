@@ -69,4 +69,9 @@
         <item>R18 AI</item>
         <item>R18G</item>
     </string-array>
+    <string-array name="download_folder_split">
+        <item>分けない</item>
+        <item>投稿者ごと</item>
+        <item>作品 ID の範囲ごと（100 万単位）</item>
+    </string-array>
 </resources>

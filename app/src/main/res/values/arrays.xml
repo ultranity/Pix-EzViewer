@@ -104,4 +104,14 @@
         <item>R18·AI</item>
         <item>R18G</item>
     </string-array>
+    <string-array name="download_folder_split">
+        <item>不分</item>
+        <item>按画师</item>
+        <item>按作品号分段（每 100 万）</item>
+    </string-array>
+    <string-array name="download_folder_split_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
 </resources>

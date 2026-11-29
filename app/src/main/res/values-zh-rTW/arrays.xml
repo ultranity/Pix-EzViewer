@@ -69,4 +69,9 @@
         <item>R18·AI</item>
         <item>R18G</item>
     </string-array>
+    <string-array name="download_folder_split">
+        <item>不分</item>
+        <item>依繪師</item>
+        <item>依作品編號分段（每 100 萬）</item>
+    </string-array>
 </resources>

@@ -7,6 +7,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.transition.Fade
 import android.util.TypedValue
 import android.view.View
 import android.view.animation.Interpolator
@@ -92,6 +93,16 @@ internal fun Activity.configureWindowMotion(sharedElementTargetId: Int = android
                 this.duration = duration
                 this.interpolator = interpolator
                 pathMotion = MaterialArcMotion()
+            }
+    }
+    if (sharedElementTargetId != android.R.id.content) {
+        // Only the target morphs back; fade the rest of the page instead of leaving it on screen until the morph ends.
+        window.returnTransition =
+            Fade().apply {
+                this.duration =
+                    MotionUtils.resolveThemeDuration(this@configureWindowMotion, MaterialR.attr.motionDurationShort3, 150).toLong()
+                excludeTarget(android.R.id.statusBarBackground, true)
+                excludeTarget(android.R.id.navigationBarBackground, true)
             }
     }
     window.sharedElementReturnTransition =

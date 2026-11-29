@@ -4,10 +4,12 @@
     <Preference
         app:key="storage_root"
         app:title="@string/savepath" />
-    <SwitchPreferenceCompat
-        app:key="needcreatefold"
-        app:title="@string/create_separate_folder"
-        app:summary="@string/create_painter_folder" />
+    <ListPreference
+        android:entryValues="@array/download_folder_split_values"
+        app:entries="@array/download_folder_split"
+        app:key="download_folder_split"
+        app:title="@string/download_folder_split"
+        app:useSimpleSummaryProvider="true" />
     <SwitchPreferenceCompat
         app:key="R18Folder"
         app:title="@string/create_R18_folder" />

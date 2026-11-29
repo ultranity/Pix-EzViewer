@@ -32,11 +32,16 @@ internal class SearchViewModel : BaseViewModel() {
     }
 
     fun loadTrends() {
+        val novel = appSettings.novelMode
+        TrendingTagCache.get(novel)?.let {
+            _trends.value = Result.success(it)
+            return
+        }
         viewModelScope.launch {
             _trends.value = null
             _trends.value =
                 runSuspendCatching {
-                    if (appSettings.novelMode) {
+                    if (novel) {
                         retrofit.api
                             .getNovelTrendTags()
                             .trend_tags
@@ -47,7 +52,7 @@ internal class SearchViewModel : BaseViewModel() {
                             .trend_tags
                             .map { it.toTrendingTag() }
                     }
-                }
+                }.onSuccess { TrendingTagCache.put(novel, it) }
         }
     }
 

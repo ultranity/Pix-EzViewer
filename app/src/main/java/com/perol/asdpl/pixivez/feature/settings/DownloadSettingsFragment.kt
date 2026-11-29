@@ -17,7 +17,7 @@ class DownloadSettingsFragment : PreferenceFragmentCompat() {
     ) {
         setPreferencesFromResource(R.xml.pref_downloads, rootKey)
         listValue(AppSettings.DOWNLOAD_QUALITY, appSettings.downloadQuality)
-        switchValue(AppSettings.ARTIST_FOLDER, appSettings.separateArtistFolder)
+        listValue(AppSettings.DOWNLOAD_FOLDER_SPLIT, appSettings.downloadFolderSplit)
         switchValue(AppSettings.RESTRICT_FOLDER, appSettings.restrictFolder)
         switchValue(AppSettings.SHOW_DOWNLOAD_TOAST, appSettings.showDownloadToast)
         switchValue(AppSettings.DOWNLOAD_PROGRESS_NOTIFICATION, appSettings.showDownloadProgressNotification)

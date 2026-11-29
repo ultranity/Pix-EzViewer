@@ -2,6 +2,7 @@ package com.perol.asdpl.pixivez.data
 
 import android.content.SharedPreferences
 import com.perol.asdpl.pixivez.data.backup.startupSnapshot
+import com.perol.asdpl.pixivez.feature.download.DownloadFolderSplit
 import com.perol.asdpl.pixivez.networks.DnsMode
 import com.perol.asdpl.pixivez.networks.SniMode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,7 +39,7 @@ class AppSettingsTest {
         assertEquals(-1, settings.nightMode)
         assertTrue(settings.crashReport)
         assertTrue(settings.resumeUnfinishedTask)
-        assertFalse(settings.separateArtistFolder)
+        assertEquals(DownloadFolderSplit.NONE, settings.downloadFolderSplit)
         assertEquals(2, settings.downloadQuality)
         assertEquals(0, settings.imageQuality)
         assertFalse(settings.adultContent)

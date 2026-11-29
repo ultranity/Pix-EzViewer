@@ -45,6 +45,16 @@ import kotlinx.serialization.encodeToString
 import java.io.File
 import java.io.IOException
 
+/** Values of the "split download folder" setting; stored as the ListPreference entry value. */
+object DownloadFolderSplit {
+    const val NONE = 0
+    const val ARTIST = 1
+    const val ID_RANGE = 2
+}
+
+/** One folder per million work IDs, named by the leading digits: 130123456 → "130xxxxxx". */
+internal fun idRangeFolder(id: Int): String = "${id / 1_000_000}xxxxxx"
+
 fun String.toLegal(): String =
     this
         .replace(Regex("[\\x00-\\x1f]"), "")
@@ -297,10 +307,10 @@ object Works {
     ): List<String> =
         Storage.relPath(
             if (appSettings.restrictFolder && (illust.restricted || illust.isR18)) appSettings.restrictFolderPath else "",
-            if (appSettings.separateArtistFolder) {
-                "${illust.user.name.toLegal()}_${illust.user.id}"
-            } else {
-                ""
+            when (appSettings.downloadFolderSplit) {
+                DownloadFolderSplit.ARTIST -> "${illust.user.name.toLegal()}_${illust.user.id}"
+                DownloadFolderSplit.ID_RANGE -> idRangeFolder(illust.id)
+                else -> ""
             },
             filename,
         )

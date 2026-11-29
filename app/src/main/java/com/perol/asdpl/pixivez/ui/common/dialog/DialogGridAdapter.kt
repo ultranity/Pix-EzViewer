@@ -22,9 +22,10 @@ internal data class DialogGridItem(
 internal class DialogGridAdapter(
     items: List<DialogGridItem>,
     private val selectable: Boolean = false,
+    initialSelectedPosition: Int = RecyclerView.NO_POSITION,
     private val onClick: (Int) -> Unit = {},
 ) : ListAdapter<DialogGridItem, DialogGridAdapter.Holder>(Diff) {
-    var selectedPosition = RecyclerView.NO_POSITION
+    var selectedPosition = initialSelectedPosition
         private set
 
     init {

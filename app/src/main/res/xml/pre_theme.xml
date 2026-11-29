@@ -10,6 +10,14 @@
     <Preference
         app:key="theme"
         app:title="@string/title_theme_color" />
+    <Preference
+        app:key="work_highlight_color"
+        app:title="@string/work_highlight_color" />
+    <Preference
+        app:key="work_bookmark_color"
+        app:title="@string/work_bookmark_color" />
+    <com.perol.asdpl.pixivez.feature.settings.ThemeWorkCardPreviewPreference
+        app:key="work_card_preview" />
     <SwitchPreferenceCompat
         android:key="dynamicColor"
         android:title="@string/dynamic_color" />

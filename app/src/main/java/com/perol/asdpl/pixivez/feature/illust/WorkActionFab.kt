@@ -99,12 +99,22 @@ internal class WorkActionFab(
     fun render(
         action: WorkAction,
         bookmarked: Boolean = false,
+        bookmarkedTint: Int? = null,
+        downloaded: Boolean = false,
+        highlightTint: Int? = null,
     ) {
         val nextIcon = action.icon(bookmarked)
+        view.supportImageTintList =
+            if (action == WorkAction.Bookmark && bookmarked) {
+                bookmarkedTint?.let(ColorStateList::valueOf)
+            } else if (action == WorkAction.Download && downloaded) {
+                highlightTint?.let(ColorStateList::valueOf)
+            } else {
+                iconTint
+            }
         if (nextIcon == icon) return
         if (icon != 0 && view.isShown) feedback.play()
         icon = nextIcon
-        view.supportImageTintList = if (action == WorkAction.Bookmark && bookmarked) null else iconTint
         view.setImageResource(nextIcon)
     }
 }

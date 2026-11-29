@@ -118,6 +118,24 @@
                 android:value="100"
                 app:tickVisibilityMode="hidden" />
 
+            <TextView
+                android:id="@+id/avatar_radius_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:labelFor="@id/avatar_radius"
+                android:text="@string/card_style_corner_radius"
+                android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/avatar_radius"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:stepSize="1"
+                android:valueFrom="0"
+                android:valueTo="100"
+                android:value="100"
+                app:tickVisibilityMode="hidden" />
+
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/bookmark_visible"
                 android:layout_width="match_parent"
@@ -176,6 +194,24 @@
                 android:value="100"
                 app:tickVisibilityMode="hidden" />
 
+            <TextView
+                android:id="@+id/bookmark_radius_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:labelFor="@id/bookmark_radius"
+                android:text="@string/card_style_corner_radius"
+                android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/bookmark_radius"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:stepSize="1"
+                android:valueFrom="0"
+                android:valueTo="100"
+                android:value="100"
+                app:tickVisibilityMode="hidden" />
+
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/author_visible"
                 android:layout_width="match_parent"
@@ -189,37 +225,82 @@
                 android:layout_height="wrap_content"
                 android:text="@string/card_style_show_title" />
 
-            <TextView
-                android:textAppearance="?attr/textAppearanceTitleMedium"
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/badge_visible"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:layout_marginBottom="8dp"
-                android:text="@string/card_style_download" />
+                android:layout_marginTop="16dp"
+                android:text="@string/card_style_badge" />
+
+            <TextView
+                android:id="@+id/badge_opacity_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:labelFor="@id/badge_opacity"
+                android:text="@string/card_style_opacity"
+                android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/badge_opacity"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:stepSize="1"
+                android:valueFrom="10"
+                android:valueTo="100"
+                android:value="100"
+                app:tickVisibilityMode="hidden" />
 
             <com.google.android.material.button.MaterialButtonToggleGroup
-                android:id="@+id/download_style"
+                android:id="@+id/badge_size"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
                 app:selectionRequired="true"
                 app:singleSelection="true">
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/download_style_ring"
+                    android:id="@+id/badge_size_small"
                     style="?attr/materialButtonOutlinedStyle"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="@string/card_download_ring" />
+                    android:text="@string/card_size_small" />
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/download_done_only"
+                    android:id="@+id/badge_size_medium"
                     style="?attr/materialButtonOutlinedStyle"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="@string/card_download_done_only" />
+                    android:text="@string/card_size_medium" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/badge_size_large"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/card_size_large" />
             </com.google.android.material.button.MaterialButtonToggleGroup>
+
+            <TextView
+                android:id="@+id/badge_radius_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:labelFor="@id/badge_radius"
+                android:text="@string/card_style_corner_radius"
+                android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/badge_radius"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:stepSize="1"
+                android:valueFrom="0"
+                android:valueTo="100"
+                android:value="100"
+                app:tickVisibilityMode="hidden" />
+
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

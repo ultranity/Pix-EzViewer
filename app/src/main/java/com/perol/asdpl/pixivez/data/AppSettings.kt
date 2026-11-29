@@ -66,6 +66,8 @@ internal class AppSettings(
     var harmonizeColor by boolean(HARMONIZE_COLOR, true)
     var seedColor by integer(SEED_COLOR, -16738310)
     var colorTheme by text(COLOR_THEME, "1")
+    var workHighlightColor by text(WORK_HIGHLIGHT_COLOR, WorkColorChoice.THEME)
+    var workBookmarkColor by text(WORK_BOOKMARK_COLOR, WorkColorChoice.THEME)
     var refreshTab by boolean(REFRESH_TAB, false)
     var firstPage by listInt(FIRST_PAGE, 0)
     var bannerAutoLoop by boolean(BANNER_AUTO_LOOP, true)
@@ -143,7 +145,7 @@ internal class AppSettings(
 
     private val _cardStyle =
         MutableStateFlow(
-            preferences.getString(CARD_STYLE, null)?.let { gson.decodeFromString<CardStyle>(it) } ?: CardStyle(),
+            preferences.getString(CARD_STYLE, null)?.let { gson.decodeFromString<CardStyle>(it).sanitized() } ?: CardStyle(),
         )
     val cardStyle = _cardStyle.asStateFlow()
 
@@ -367,6 +369,8 @@ internal class AppSettings(
         const val REFRESH_TAB = "refreshTab"
         const val ANIMATION = "animation"
         const val BANNER_AUTO_LOOP = "banner_auto_loop"
+        const val WORK_HIGHLIGHT_COLOR = "work_highlight_color"
+        const val WORK_BOOKMARK_COLOR = "work_bookmark_color"
 
         const val DEFAULT_RESTRICT_FOLDER_PATH = "xRestrict/"
         const val DEFAULT_IMAGE_HOST = "i.pximg.net"
@@ -394,6 +398,21 @@ internal class AppSettings(
         private const val SUPPORT_DOWNLOAD_COUNT = "totaldownloadcount"
         private const val LAST_SUPPORT_PROMPT = "last_time_ms"
     }
+}
+
+private fun CardStyle.sanitized(): CardStyle {
+    val defaults = CardStyle()
+    return copy(
+        avatarPosition = avatarPosition?.takeIf { it.x.isFinite() && it.y.isFinite() },
+        avatarOpacity = avatarOpacity.takeIf { it in 10..100 } ?: defaults.avatarOpacity,
+        avatarRadius = avatarRadius.takeIf { it in 0f..1f } ?: defaults.avatarRadius,
+        bookmarkPosition = bookmarkPosition?.takeIf { it.x.isFinite() && it.y.isFinite() },
+        bookmarkOpacity = bookmarkOpacity.takeIf { it in 10..100 } ?: defaults.bookmarkOpacity,
+        bookmarkRadius = bookmarkRadius.takeIf { it in 0f..1f } ?: defaults.bookmarkRadius,
+        badgePosition = badgePosition?.takeIf { it.x.isFinite() && it.y.isFinite() },
+        badgeOpacity = badgeOpacity.takeIf { it in 10..100 } ?: defaults.badgeOpacity,
+        badgeRadius = badgeRadius.takeIf { it in 0f..1f } ?: defaults.badgeRadius,
+    )
 }
 
 @Serializable

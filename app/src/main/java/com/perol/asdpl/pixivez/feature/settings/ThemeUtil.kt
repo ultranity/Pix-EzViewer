@@ -47,6 +47,7 @@ import com.google.android.material.color.HarmonizedColorsOptions
 import com.google.android.material.color.MaterialColors
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.app.PxEZApp
+import com.perol.asdpl.pixivez.data.WorkColorChoice
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.ui.common.dialog.DialogGridAdapter
 import com.perol.asdpl.pixivez.ui.common.dialog.DialogGridItem
@@ -245,6 +246,58 @@ object ThemeUtil {
                 onShow { it.getButton(DialogInterface.BUTTON_POSITIVE).isEnabled = false }
             }
     }
+
+    fun showWorkColorDialog(
+        fragment: ThemeFragment,
+        preference: Preference,
+        highlight: Boolean,
+    ) {
+        val context = preference.context
+        val choices = WorkColorChoice.choices
+        val defaultColor =
+            if (highlight) {
+                MaterialColors.getColor(context, com.google.android.material.R.attr.badgeTextColor, "ThemeUtil")
+            } else {
+                MaterialColors.getColor(context, R.attr.workBookmarkColor, "ThemeUtil")
+            }
+        val primary = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary, "ThemeUtil")
+        val selectedChoice = if (highlight) appSettings.workHighlightColor else appSettings.workBookmarkColor
+        val items =
+            choices.map { choice ->
+                val color = WorkColorChoice.resolve(choice, defaultColor, primary)
+                DialogGridItem(context.getString(workColorLabel(choice)), color = color)
+            }
+        lateinit var dialog: AlertDialog
+        dialog =
+            MaterialDialogs(context).show(fragment.viewLifecycleOwner) {
+                setTitle(if (highlight) R.string.work_highlight_color else R.string.work_bookmark_color)
+                setGrid(
+                    DialogGridAdapter(
+                        items,
+                        selectable = true,
+                        initialSelectedPosition = choices.indexOf(selectedChoice).coerceAtLeast(0),
+                    ) { position ->
+                        val choice = choices[position]
+                        if (highlight) appSettings.workHighlightColor = choice else appSettings.workBookmarkColor = choice
+                        preference.summary = context.getString(workColorLabel(choice))
+                        dialog.dismiss()
+                        applyColors()
+                    },
+                )
+                cancelButton()
+            }
+    }
+
+    internal fun workColorLabel(choice: String) =
+        when (choice) {
+            WorkColorChoice.RED -> R.string.work_color_red
+            WorkColorChoice.ORANGE -> R.string.work_color_orange
+            WorkColorChoice.YELLOW -> R.string.work_color_yellow
+            WorkColorChoice.GREEN -> R.string.work_color_green
+            WorkColorChoice.BLUE -> R.string.work_color_blue
+            WorkColorChoice.PURPLE -> R.string.work_color_purple
+            else -> R.string.work_color_theme
+        }
 
     fun isDarkMode(context: Context) =
         (

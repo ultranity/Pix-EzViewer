@@ -2,13 +2,14 @@
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/cardview"
+    style="?attr/materialCardViewElevatedStyle"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginStart="4dp"
     android:layout_marginTop="4dp"
     android:layout_marginEnd="2dp"
-    app:checkedIcon="@null"
-    style="?attr/materialCardViewElevatedStyle">
+    android:clipToOutline="true"
+    app:checkedIcon="@null">
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/content"
@@ -39,132 +40,132 @@
             app:layout_constraintStart_toStartOf="@id/image"
             app:layout_constraintTop_toTopOf="@id/image" />
 
-        <com.google.android.material.imageview.ShapeableImageView
-            android:id="@+id/avatar"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
-            android:background="@drawable/round_ripple"
-            android:scaleType="centerCrop"
-            app:layout_constraintStart_toStartOf="@id/image"
-            app:layout_constraintTop_toTopOf="@id/image"
-            app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.PixEz.Circle"
-            app:strokeWidth="2dp" />
+        <LinearLayout
+            android:id="@+id/text_bar"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:baselineAligned="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="8dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="4dp"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/image">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/bookmark"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:checkable="true"
-            android:contentDescription="@string/bookmark"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:insetLeft="0dp"
-            android:insetRight="0dp"
-            android:minWidth="0dp"
-            android:minHeight="0dp"
-            android:padding="0dp"
-            app:iconPadding="0dp"
-            app:toggleCheckedStateOnClick="false"
-            style="?attr/materialIconButtonFilledTonalStyle"
-            app:layout_constraintBottom_toBottomOf="@id/image"
-            app:layout_constraintEnd_toEndOf="@id/image"
-            app:icon="@drawable/ic_love_outline" />
+            <Space
+                android:id="@+id/avatar_dock"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_marginEnd="4dp"
+                android:visibility="gone" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textAppearance="?attr/textAppearanceTitleSmall"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/author_name"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:visibility="gone" />
+
+            </LinearLayout>
+
+            <Space
+                android:id="@+id/bookmark_dock"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_marginStart="4dp"
+                android:visibility="gone" />
+
+        </LinearLayout>
 
         <FrameLayout
-            android:id="@+id/download_status"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:importantForAccessibility="no"
-            android:visibility="invisible"
-            app:layout_constraintBottom_toBottomOf="@id/image"
-            app:layout_constraintEnd_toEndOf="@id/image">
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent">
 
-            <com.google.android.material.progressindicator.CircularProgressIndicator
-                android:id="@+id/download_ring"
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/avatar"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:scaleType="centerCrop"
+                app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.PixEz.Circle"
+                app:strokeWidth="2dp" />
+
+            <FrameLayout
+                android:id="@+id/bookmark_slot"
+                android:layout_width="40dp"
+                android:layout_height="40dp">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/bookmark"
+                    style="?attr/materialIconButtonFilledTonalStyle"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:checkable="true"
+                    android:contentDescription="@string/bookmark"
+                    android:insetBottom="0dp"
+                    android:insetLeft="0dp"
+                    android:insetRight="0dp"
+                    android:insetTop="0dp"
+                    android:minHeight="0dp"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
+                    app:icon="@drawable/ic_love_outline"
+                    app:iconPadding="0dp"
+                    app:toggleCheckedStateOnClick="false" />
+
+                <com.perol.asdpl.pixivez.feature.illust.list.WorkDownloadRing
+                    android:id="@+id/download_ring"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
+                    android:visibility="gone" />
+
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/count"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:importantForAccessibility="no"
-                android:max="1000"
-                app:indicatorInset="0dp"
-                app:indicatorSize="40dp"
-                app:trackColor="?attr/colorOutlineVariant"
-                app:trackCornerRadius="1dp"
-                app:trackThickness="2dp" />
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:visibility="gone" />
 
-            <androidx.appcompat.widget.AppCompatImageView
-                android:id="@+id/download_check"
-                android:layout_width="16dp"
-                android:layout_height="16dp"
-                android:layout_gravity="center"
-                android:background="@drawable/card_badge_background"
+            <ImageView
+                android:id="@+id/selection_check"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/card_selection_check"
                 android:importantForAccessibility="no"
-                android:padding="2dp"
-                android:visibility="invisible"
-                app:srcCompat="@drawable/ic_done_black"
-                app:tint="?attr/colorOnSurfaceInverse" />
+                android:padding="12dp"
+                android:src="@drawable/ic_done_black"
+                android:visibility="gone" />
 
         </FrameLayout>
-
-        <TextView
-            android:id="@+id/count"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_margin="4dp"
-            android:background="@drawable/card_badge_background"
-            android:maxLines="1"
-            android:paddingStart="5dp"
-            android:paddingEnd="5dp"
-            android:textColor="?attr/colorOnSurfaceInverse"
-            android:textAppearance="?attr/textAppearanceLabelMedium"
-            app:layout_constraintEnd_toEndOf="@id/image"
-            app:layout_constraintTop_toTopOf="@id/image" />
-
-        <ImageView
-            android:id="@+id/selection_check"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="@drawable/card_selection_check"
-            android:importantForAccessibility="no"
-            android:padding="12dp"
-            android:src="@drawable/ic_done_black"
-            android:visibility="gone"
-            app:layout_constraintBottom_toBottomOf="@id/image"
-            app:layout_constraintEnd_toEndOf="@id/image"
-            app:layout_constraintStart_toStartOf="@id/image"
-            app:layout_constraintTop_toTopOf="@id/image" />
-
-        <TextView
-            android:id="@+id/title"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:paddingStart="8dp"
-            android:paddingTop="4dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="4dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textAppearance="?attr/textAppearanceTitleSmall"
-            android:visibility="gone"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/image" />
-
-        <TextView
-            android:id="@+id/author_name"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:paddingStart="8dp"
-            android:paddingTop="4dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="4dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textAppearance="?attr/textAppearanceBodySmall"
-            android:visibility="gone"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/title" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 </com.google.android.material.card.MaterialCardView>

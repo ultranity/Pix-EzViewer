@@ -381,7 +381,7 @@ internal class IllustGridAdapter(
             glide: RequestManager,
         ) {
             if (views.avatar.isVisible) {
-                glide.load(item.user.profile_image_urls.medium).circleCrop().into(views.avatar)
+                glide.load(item.user.profile_image_urls.medium).centerCrop().into(views.avatar)
             } else {
                 glide.clear(views.avatar)
             }
@@ -403,13 +403,14 @@ internal class IllustGridAdapter(
                 fullSpan
 
             val pageCount = item.meta.size
-            views.count.isVisible = item.type == "ugoira" || pageCount > 1
-            views.count.text =
-                when (item.type) {
-                    "ugoira" -> "GIF"
-                    "illust" -> pageCount.toString()
+            card.bindBadge(
+                when {
+                    item.type == "ugoira" -> "GIF"
+                    pageCount <= 1 -> null
+                    item.type == "illust" -> pageCount.toString()
                     else -> "C$pageCount"
-                }
+                },
+            )
 
             val image = views.image
             image.updateLayoutParams<ConstraintLayout.LayoutParams> {

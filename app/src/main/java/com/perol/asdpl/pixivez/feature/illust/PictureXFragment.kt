@@ -57,8 +57,12 @@ import com.perol.asdpl.pixivez.data.WorkAction
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.entity.HistoryEntity
 import com.perol.asdpl.pixivez.data.model.Illust
+import com.perol.asdpl.pixivez.data.workBookmarkColor
+import com.perol.asdpl.pixivez.data.workHighlightColor
 import com.perol.asdpl.pixivez.databinding.FragmentPictureXBinding
 import com.perol.asdpl.pixivez.databinding.ViewPicturexBlankBinding
+import com.perol.asdpl.pixivez.feature.download.WorkDownloadState
+import com.perol.asdpl.pixivez.feature.download.WorkDownloadStates
 import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
 import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
 import com.perol.asdpl.pixivez.feature.user.UserMActivity
@@ -74,6 +78,7 @@ import com.perol.asdpl.pixivez.util.UtilFunc.firstCommonTags
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlin.properties.Delegates
@@ -207,7 +212,7 @@ class PictureXFragment : BaseFragment() {
         val context = requireContext()
         binding.imageviewUserPicX.strokeColor =
             ColorStateList.valueOf(
-                if (followed) ThemeUtil.getColorHighlight(context) else ThemeUtil.getColorPrimary(context),
+                if (followed) context.workHighlightColor() else ThemeUtil.getColorPrimary(context),
             )
         infoAdapter?.userFollowed = followed
     }
@@ -304,16 +309,30 @@ class PictureXFragment : BaseFragment() {
 
     private fun initView() {
         val renderer = WorkActionFab(fab)
+        val bookmarkTint = requireContext().workBookmarkColor()
+        val highlightTint = requireContext().workHighlightColor()
 
         fun renderFab(
             action: WorkAction,
             bookmarked: Boolean,
+            downloaded: Boolean,
         ) {
-            renderer.render(action, bookmarked)
+            renderer.render(
+                action,
+                bookmarked,
+                bookmarkTint,
+                downloaded,
+                highlightTint,
+            )
             fab.contentDescription =
                 getString(if (action == WorkAction.Bookmark && bookmarked) R.string.dislike else action.actionLabel)
         }
-        renderFab(detailFabAction(appSettings.showQuickAction, appSettings.listTapAction), pictureXViewModel.likeIllust.value)
+        val initialWork = pictureXViewModel.illustDetail.value
+        renderFab(
+            detailFabAction(appSettings.showQuickAction, appSettings.listTapAction),
+            pictureXViewModel.likeIllust.value,
+            initialWork?.let { WorkDownloadStates.states.value[it.id] == WorkDownloadState.Done } ?: false,
+        )
         if (shareWorkAction) fab.isVisible = true
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -321,9 +340,15 @@ class PictureXFragment : BaseFragment() {
                     appSettings.showQuickActionState,
                     appSettings.listTapActionState,
                     pictureXViewModel.likeIllust,
-                ) { enabled, action, bookmarked ->
-                    detailFabAction(enabled, action) to bookmarked
-                }.collect { (action, bookmarked) -> renderFab(action, bookmarked) }
+                    WorkDownloadStates.states,
+                    pictureXViewModel.illustDetail,
+                ) { enabled, action, bookmarked, states, work ->
+                    Triple(
+                        detailFabAction(enabled, action),
+                        bookmarked,
+                        work?.let { states[it.id] == WorkDownloadState.Done } ?: false,
+                    )
+                }.distinctUntilChanged().collect { (action, bookmarked, downloaded) -> renderFab(action, bookmarked, downloaded) }
             }
         }
 

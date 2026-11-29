@@ -157,6 +157,15 @@
     <string name="title_save_path">Save path</string>
     <string name="title_change_icon">Change icons</string>
     <string name="title_theme_color">Accent color</string>
+    <string name="work_highlight_color">Work highlight color</string>
+    <string name="work_bookmark_color">Bookmark heart color</string>
+    <string name="work_color_theme">Theme default</string>
+    <string name="work_color_red">Red</string>
+    <string name="work_color_orange">Orange</string>
+    <string name="work_color_yellow">Yellow</string>
+    <string name="work_color_green">Green</string>
+    <string name="work_color_blue">Blue</string>
+    <string name="work_color_purple">Purple</string>
     <string name="custom_theme_color">Custom color</string>
     <string name="action_apply">Apply</string>
     <string name="action_select">Select</string>

@@ -8,11 +8,6 @@ internal enum class CardSize {
     LARGE,
 }
 
-internal enum class CardDownloadStyle {
-    RING,
-    DONE_ONLY,
-}
-
 @Serializable
 internal data class CardPosition(
     val x: Float,
@@ -22,20 +17,27 @@ internal data class CardPosition(
 @Serializable
 internal data class CardStyle(
     val avatarVisible: Boolean = true,
-    val avatarPosition: CardPosition = DEFAULT_AVATAR_POSITION,
+    val avatarPosition: CardPosition? = null,
     val avatarOpacity: Int = 85,
     val avatarSize: CardSize = CardSize.MEDIUM,
+    val avatarRadius: Float = 1f,
+    val avatarDocked: Boolean = false,
     val bookmarkVisible: Boolean = true,
-    val bookmarkPosition: CardPosition = DEFAULT_BOOKMARK_POSITION,
+    val bookmarkPosition: CardPosition? = null,
     val bookmarkOpacity: Int = DEFAULT_BOOKMARK_OPACITY,
     val bookmarkSize: CardSize = CardSize.MEDIUM,
+    val bookmarkRadius: Float = 1f,
+    val bookmarkDocked: Boolean = false,
     val authorVisible: Boolean = false,
     val titleVisible: Boolean = false,
-    val downloadStyle: CardDownloadStyle = CardDownloadStyle.RING,
+    val badgeVisible: Boolean = true,
+    val badgePosition: CardPosition? = null,
+    val badgeOpacity: Int = DEFAULT_BADGE_OPACITY,
+    val badgeSize: CardSize = CardSize.MEDIUM,
+    val badgeRadius: Float = 0.5f,
 ) {
     companion object {
-        val DEFAULT_AVATAR_POSITION = CardPosition(0f, 0f)
-        val DEFAULT_BOOKMARK_POSITION = CardPosition(1f, 1f)
         const val DEFAULT_BOOKMARK_OPACITY = 40
+        const val DEFAULT_BADGE_OPACITY = 40
     }
 }

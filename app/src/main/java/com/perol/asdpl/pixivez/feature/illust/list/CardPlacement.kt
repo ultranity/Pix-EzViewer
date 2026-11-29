@@ -3,37 +3,93 @@ package com.perol.asdpl.pixivez.feature.illust.list
 import com.perol.asdpl.pixivez.data.CardPosition
 import kotlin.math.roundToInt
 
-internal fun CardPosition.clampCenter(
+/*
+ * A [CardPosition] is stored in "inside" coordinates: 0..1 moves the overlay from flush with the
+ * start/top edge to flush with the end/bottom edge, so it stays fully on the image for any card
+ * size. Values below 0 or above 1 push it past the edge, up to the point where its center sits on
+ * the edge; the card outline clips the part outside.
+ */
+
+private fun outsideRange(
+    length: Int,
+    overlay: Int,
+): Float = if (length > overlay) overlay / (2f * (length - overlay)) else 0f
+
+internal fun CardPosition.clampToImage(
     width: Int,
     height: Int,
-    size: Int,
+    overlayWidth: Int,
+    overlayHeight: Int,
 ): CardPosition {
-    val minX = (size / (2f * width)).coerceAtMost(0.5f)
-    val minY = (size / (2f * height)).coerceAtMost(0.5f)
-    return CardPosition(x.coerceIn(minX, 1f - minX), y.coerceIn(minY, 1f - minY))
+    val outsideX = outsideRange(width, overlayWidth)
+    val outsideY = outsideRange(height, overlayHeight)
+    return CardPosition(x.coerceIn(-outsideX, 1f + outsideX), y.coerceIn(-outsideY, 1f + outsideY))
+}
+
+/** Converts an overlay center in image pixels to a [CardPosition], without clamping. */
+internal fun cardPositionOf(
+    centerX: Float,
+    centerY: Float,
+    width: Int,
+    height: Int,
+    overlayWidth: Int,
+    overlayHeight: Int,
+): CardPosition {
+    fun axis(
+        center: Float,
+        length: Int,
+        overlay: Int,
+    ) = if (length > overlay) (center - overlay / 2f) / (length - overlay) else 0.5f
+    return CardPosition(axis(centerX, width, overlayWidth), axis(centerY, height, overlayHeight))
 }
 
 internal data class CardSnap(
     val position: CardPosition,
     val anchor: CardPosition?,
+    val dock: CardDock? = null,
+)
+
+internal enum class CardDock {
+    AVATAR_START,
+    BOOKMARK_END,
+}
+
+internal data class CardDockTarget(
+    val dock: CardDock,
+    val center: CardPosition,
 )
 
 internal fun CardPosition.snapCenter(
     width: Int,
     height: Int,
-    size: Int,
+    overlayWidth: Int,
+    overlayHeight: Int,
     threshold: Int,
+    dockTargets: List<CardDockTarget> = emptyList(),
 ): CardSnap {
-    val center = clampCenter(width, height, size)
+    val requested = this
+    val center = clampToImage(width, height, overlayWidth, overlayHeight)
+    val travelX = (width - overlayWidth).coerceAtLeast(1)
+    val travelY = (height - overlayHeight).coerceAtLeast(1)
     var nearest = CardSnap(center, null)
     var distanceLimit = threshold * threshold.toFloat()
-    for (anchor in snapAnchors) {
-        val target = anchor.clampCenter(width, height, size)
-        val dx = (center.x - target.x) * width
-        val dy = (center.y - target.y) * height
+    for (target in dockTargets) {
+        val dx = (requested.x - target.center.x) * travelX
+        val dy = (requested.y - target.center.y) * travelY
         val distance = dx * dx + dy * dy
         if (distance <= distanceLimit) {
-            nearest = CardSnap(target, anchor)
+            nearest = CardSnap(target.center, null, target.dock)
+            distanceLimit = distance
+        }
+    }
+    if (nearest.dock != null) return nearest
+    if (requested.x <= 0f || requested.x >= 1f || requested.y <= 0f || requested.y >= 1f) return nearest
+    for (anchor in snapAnchors) {
+        val dx = (center.x - anchor.x) * travelX
+        val dy = (center.y - anchor.y) * travelY
+        val distance = dx * dx + dy * dy
+        if (distance <= distanceLimit) {
+            nearest = CardSnap(anchor, anchor)
             distanceLimit = distance
         }
     }
@@ -61,13 +117,20 @@ internal fun CardPosition.overlayRect(
     width: Int,
     height: Int,
     size: Int,
+): CardRect = overlayRect(width, height, size, size)
+
+internal fun CardPosition.overlayRect(
+    width: Int,
+    height: Int,
+    overlayWidth: Int,
+    overlayHeight: Int,
 ): CardRect {
-    val center = clampCenter(width, height, size)
+    val position = clampToImage(width, height, overlayWidth, overlayHeight)
     return CardRect(
-        ((center.x * width) - (size / 2f)).roundToInt(),
-        ((center.y * height) - (size / 2f)).roundToInt(),
-        size,
-        size,
+        (position.x * (width - overlayWidth)).roundToInt(),
+        (position.y * (height - overlayHeight)).roundToInt(),
+        overlayWidth,
+        overlayHeight,
     )
 }
 

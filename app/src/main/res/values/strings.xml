@@ -173,6 +173,15 @@
     <string name="title_save_path">保存路径</string>
     <string name="title_change_icon">更换图标</string>
     <string name="title_theme_color">主题颜色</string>
+    <string name="work_highlight_color">作品强调色</string>
+    <string name="work_bookmark_color">收藏爱心颜色</string>
+    <string name="work_color_theme">跟随主题</string>
+    <string name="work_color_red">红色</string>
+    <string name="work_color_orange">橙色</string>
+    <string name="work_color_yellow">黄色</string>
+    <string name="work_color_green">绿色</string>
+    <string name="work_color_blue">蓝色</string>
+    <string name="work_color_purple">紫色</string>
     <string name="custom_theme_color">自定义颜色</string>
     <string name="action_apply">应用</string>
     <string name="action_select">选择</string>

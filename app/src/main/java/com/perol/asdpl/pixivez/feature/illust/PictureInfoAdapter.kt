@@ -49,6 +49,7 @@ import com.perol.asdpl.pixivez.data.entity.BlockTagEntity
 import com.perol.asdpl.pixivez.data.model.AIType
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.Tag
+import com.perol.asdpl.pixivez.data.workHighlightColor
 import com.perol.asdpl.pixivez.databinding.ViewPicturexDetailBinding
 import com.perol.asdpl.pixivez.feature.download.FileUtil
 import com.perol.asdpl.pixivez.feature.search.SearchActivity
@@ -115,7 +116,7 @@ internal class PictureInfoAdapter(
         fun refreshDownloadIndicator() {
             val tint =
                 if (FileUtil.isDownloaded(data)) {
-                    ThemeUtil.getColorHighlight(mContext)
+                    mContext.workHighlightColor()
                 } else {
                     ThemeUtil.getTextColorPrimary(mContext)
                 }
@@ -261,7 +262,7 @@ internal class PictureInfoAdapter(
         }
 
         fun bindFollow(followed: Boolean) {
-            val tint = if (followed) ThemeUtil.getColorHighlight(mContext) else ThemeUtil.getColorPrimary(mContext)
+            val tint = if (followed) mContext.workHighlightColor() else ThemeUtil.getColorPrimary(mContext)
             binding.imageviewUserPicX.strokeColor = ColorStateList.valueOf(tint)
         }
 

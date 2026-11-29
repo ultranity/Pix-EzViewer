@@ -263,18 +263,64 @@ class AppSettingsTest {
                 avatarPosition = CardPosition(0.38f, 0.76f),
                 avatarOpacity = 71,
                 avatarSize = CardSize.LARGE,
+                avatarRadius = 0.35f,
+                avatarDocked = true,
                 bookmarkVisible = false,
                 bookmarkPosition = CardPosition(0.71f, 0.29f),
                 bookmarkOpacity = 29,
                 bookmarkSize = CardSize.SMALL,
+                bookmarkRadius = 0.2f,
                 titleVisible = true,
                 authorVisible = true,
-                downloadStyle = CardDownloadStyle.DONE_ONLY,
+                badgePosition = CardPosition(0.8f, 0.2f),
+                badgeVisible = false,
+                badgeOpacity = 66,
+                badgeSize = CardSize.LARGE,
+                badgeRadius = 0.4f,
             )
         settings.setCardStyle(style)
 
         assertEquals(style, settings.cardStyle.value)
         assertEquals(style, AppSettings(preferences).cardStyle.value)
+    }
+
+    @Test
+    fun oldAndUnknownCardStyleValuesUseCurrentDefaults() {
+        val preferences = MemoryPreferences()
+        preferences
+            .edit()
+            .putString(
+                "card_style",
+                """{"avatarVisible":true,"avatarPosition":{"x":0,"y":0},"avatarSize":"FUTURE_SIZE","downloadStyle":"DONE_ONLY","obsolete":true}""",
+            ).apply()
+
+        assertEquals(CardStyle(avatarPosition = CardPosition(0f, 0f)), AppSettings(preferences).cardStyle.value)
+    }
+
+    @Test
+    fun invalidCardOpacityAndRadiusValuesUseDefaults() {
+        val preferences = MemoryPreferences()
+        preferences
+            .edit()
+            .putString(
+                "card_style",
+                """{"avatarOpacity":101,"avatarRadius":1.5,"bookmarkOpacity":0,"bookmarkRadius":-0.1,"badgeOpacity":-5,"badgeRadius":NaN}""",
+            ).apply()
+
+        assertEquals(CardStyle(), AppSettings(preferences).cardStyle.value)
+    }
+
+    @Test
+    fun nonFiniteCardPositionsUseDefaultPlacement() {
+        val preferences = MemoryPreferences()
+        preferences
+            .edit()
+            .putString(
+                "card_style",
+                """{"avatarPosition":{"x":NaN,"y":0},"bookmarkPosition":{"x":1,"y":Infinity},"badgePosition":{"x":0,"y":NaN}}""",
+            ).apply()
+
+        assertEquals(CardStyle(), AppSettings(preferences).cardStyle.value)
     }
 
     @Test

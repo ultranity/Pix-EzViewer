@@ -7,18 +7,26 @@ import org.junit.Test
 
 class CardPlacementTest {
     @Test
-    fun keepsWholeOverlayInsideWideAndTallImages() {
-        val topEnd = CardPosition(1.1f, -0.5f)
-        assertEquals(CardPosition(0.9f, 0.2f), topEnd.clampCenter(200, 100, 40))
-        assertEquals(CardPosition(0.8f, 0.1f), topEnd.clampCenter(100, 200, 40))
-        assertEquals(CardPosition(0.5f, 0.5f), topEnd.clampCenter(40, 40, 40))
+    fun zeroToOneKeepsTheOverlayInsideAndBeyondReachesHalfOutside() {
+        assertEquals(CardRect(0, 0, 40, 40), CardPosition(0f, 0f).overlayRect(200, 100, 40))
+        assertEquals(CardRect(160, 60, 40, 40), CardPosition(1f, 1f).overlayRect(200, 100, 40))
+        val farOut = CardPosition(1.5f, -1f).clampToImage(200, 100, 40, 40)
+        assertEquals(1.125f, farOut.x, 1e-4f)
+        assertEquals(-1f / 3, farOut.y, 1e-4f)
+        assertEquals(CardRect(180, -20, 40, 40), farOut.overlayRect(200, 100, 40))
     }
 
     @Test
     fun placesTheSameFractionOnDifferentCardSizes() {
         val position = CardPosition(0.25f, 0.75f)
-        assertEquals(CardRect(40, 65, 20, 20), position.overlayRect(200, 100, 20))
-        assertEquals(CardRect(15, 140, 20, 20), position.overlayRect(100, 200, 20))
+        assertEquals(CardRect(45, 60, 20, 20), position.overlayRect(200, 100, 20))
+        assertEquals(CardRect(20, 135, 20, 20), position.overlayRect(100, 200, 20))
+    }
+
+    @Test
+    fun convertsPixelCentersBackToPositions() {
+        assertEquals(CardPosition(0.5f, 0.5f), cardPositionOf(100f, 50f, 200, 100, 40, 40))
+        assertEquals(CardPosition(0f, 1f), cardPositionOf(20f, 80f, 200, 100, 40, 40))
     }
 
     @Test
@@ -26,15 +34,31 @@ class CardPlacementTest {
         for (x in listOf(0f, 0.5f, 1f)) {
             for (y in listOf(0f, 0.5f, 1f)) {
                 val anchor = CardPosition(x, y)
-                val target = anchor.clampCenter(200, 100, 40)
-                val nearby = CardPosition(target.x + 0.02f, target.y + 0.02f)
-                assertEquals(CardSnap(target, anchor), nearby.snapCenter(200, 100, 40, threshold = 6))
+                val inward = { v: Float -> if (v == 1f) -1f else 1f }
+                val nearby = CardPosition(x + inward(x) * 2f / 160, y + inward(y) * 2f / 60)
+                assertEquals(CardSnap(anchor, anchor), nearby.snapCenter(200, 100, 40, 40, threshold = 6))
             }
         }
         val free = CardPosition(0.55f, 0.5f)
-        assertEquals(CardSnap(free, null), free.snapCenter(200, 100, 40, threshold = 6))
-        val diagonallyOutside = CardPosition(0.525f, 0.55f)
-        assertNull(diagonallyOutside.snapCenter(200, 100, 40, threshold = 6).anchor)
+        assertEquals(CardSnap(free, null), free.snapCenter(200, 100, 40, 40, threshold = 6))
+        val diagonal = CardPosition(0.5f + 4f / 160, 0.5f + 5f / 60)
+        assertNull(diagonal.snapCenter(200, 100, 40, 40, threshold = 6).anchor)
+    }
+
+    @Test
+    fun positionsPastTheEdgeDoNotSnapBack() {
+        val past = CardPosition(-0.01f, 0.5f)
+        assertEquals(CardSnap(past, null), past.snapCenter(200, 100, 40, 40, threshold = 8))
+    }
+
+    @Test
+    fun snapsToDockTargetsAndKeepsDockIdentity() {
+        val target = CardDockTarget(CardDock.AVATAR_START, CardPosition(0.2f, 1.3f))
+        val dragged = CardPosition(0.21f, 1.31f)
+        assertEquals(
+            CardSnap(target.center, null, CardDock.AVATAR_START),
+            dragged.snapCenter(200, 100, 40, 40, threshold = 6, dockTargets = listOf(target)),
+        )
     }
 
     @Test

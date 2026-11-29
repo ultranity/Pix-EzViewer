@@ -156,6 +156,15 @@
     <string name="title_save_path">保存パス</string>
     <string name="title_change_icon">アイコンの変更</string>
     <string name="title_theme_color">テーマの色</string>
+    <string name="work_highlight_color">作品の強調色</string>
+    <string name="work_bookmark_color">ブックマークのハート色</string>
+    <string name="work_color_theme">テーマに合わせる</string>
+    <string name="work_color_red">赤</string>
+    <string name="work_color_orange">オレンジ</string>
+    <string name="work_color_yellow">黄色</string>
+    <string name="work_color_green">緑</string>
+    <string name="work_color_blue">青</string>
+    <string name="work_color_purple">紫</string>
     <string name="custom_theme_color">カスタムカラー</string>
     <string name="action_apply">適用</string>
     <string name="action_select">選択</string>

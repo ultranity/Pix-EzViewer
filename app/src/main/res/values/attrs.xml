@@ -1,4 +1,5 @@
 <resources>
+    <attr name="workBookmarkColor" format="color" />
 
     <declare-styleable name="ButtonBarContainerTheme">
         <attr name="metaButtonBarStyle" format="reference" />

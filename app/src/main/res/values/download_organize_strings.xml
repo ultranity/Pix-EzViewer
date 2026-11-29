@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="zh-CN">
+    <string name="organize_id_folders">整理到分段文件夹</string>
+    <plurals name="organize_id_folders_confirm">
+        <item quantity="other">将下载文件夹里的 %d 个文件移入按作品 ID 分段的文件夹（如 130xxxxxx）。之后的新下载也会存入这些文件夹。</item>
+    </plurals>
+    <string name="organize_id_folders_action">整理</string>
+    <string name="organize_id_folders_scanning">下载文件夹还在扫描，请稍后再试</string>
+    <string name="organize_id_folders_nothing">没有需要整理的文件</string>
+    <string name="organize_id_folders_progress">正在整理下载文件夹</string>
+    <string name="organize_id_folders_done">整理完成：移动 %1$d 个，失败 %2$d 个</string>
+</resources>

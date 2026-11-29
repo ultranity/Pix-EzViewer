@@ -124,6 +124,9 @@ internal class AppSettings(
     var imageMirrorFormat by text(IMAGE_MIRROR_FORMAT, DEFAULT_MIRROR_FORMAT)
 
     val storageRoot by nullableText(STORAGE_ROOT)
+
+    /** Size and modification time of the old download record last merged into history, so it is read once. */
+    var legacyDownloadLogStamp by nullableText(LEGACY_DOWNLOAD_LOG_STAMP)
     val imageManagerDirectory by nullableText(IMAGE_MANAGER_DIRECTORY)
     private var imageManagerSaveFormatOverride by nullableText(IMAGE_MANAGER_SAVE_FORMAT)
     private var imageManagerTagSeparatorOverride by nullableText(IMAGE_MANAGER_TAG_SEPARATOR)
@@ -374,6 +377,7 @@ internal class AppSettings(
         const val REMIND_COMMENT = "remind_comment"
         const val AUTO_LOAD_RELATED_WORKS = "auto_load_related_works"
         const val DOWNLOAD_FOLDER_SPLIT = "download_folder_split"
+        private const val LEGACY_DOWNLOAD_LOG_STAMP = "legacy_download_log_stamp"
         const val FIRST_PAGE = "firstpage"
         const val IMAGE_QUALITY = "quality"
         const val DOWNLOAD_QUALITY = "qualityDownload"

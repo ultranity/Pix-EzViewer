@@ -120,11 +120,29 @@ internal object DownloadHistory {
     }
 
     /** Unions [records] into history and returns how many works were not recorded before. */
-    fun merge(records: Collection<HistoryRecord>): Int {
+    fun merge(records: Collection<HistoryRecord>): Int = publishMerge(records, null)
+
+    /** Like [merge], then waits until the changed rows are written. */
+    suspend fun mergeAndFlush(records: Collection<HistoryRecord>): Int {
+        val written = CompletableDeferred<Unit>()
+        val added = publishMerge(records, written)
+        written.await()
+        return added
+    }
+
+    private fun publishMerge(
+        records: Collection<HistoryRecord>,
+        written: CompletableDeferred<Unit>?,
+    ): Int {
         var result: HistoryMerge? = null
         publish { current -> current.merge(records).also { result = it }.table }
-        val merge = result ?: return 0
-        if (merge.changed.isNotEmpty()) enqueue(Pending(merge.changed))
+        val merge = result
+        // Only changed rows are written, so merging the same records again costs no database work.
+        if (merge == null || merge.changed.isEmpty()) {
+            written?.complete(Unit)
+            return 0
+        }
+        enqueue(Pending(merge.changed, written))
         return merge.added
     }
 

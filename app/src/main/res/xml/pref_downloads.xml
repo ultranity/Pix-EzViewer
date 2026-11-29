@@ -10,6 +10,9 @@
         app:key="download_folder_split"
         app:title="@string/download_folder_split"
         app:useSimpleSummaryProvider="true" />
+    <Preference
+        app:key="organize_id_folders"
+        app:title="@string/organize_id_folders" />
     <SwitchPreferenceCompat
         app:key="R18Folder"
         app:title="@string/create_R18_folder" />

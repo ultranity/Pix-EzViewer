@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="organize_id_folders">作品IDフォルダに整理</string>
+    <plurals name="organize_id_folders_confirm">
+        <item quantity="other">ダウンロードフォルダの %d 件のファイルを作品IDごとのフォルダ（例：130xxxxxx）に移動します。今後のダウンロードもこれらのフォルダに保存されます。</item>
+    </plurals>
+    <string name="organize_id_folders_action">整理する</string>
+    <string name="organize_id_folders_scanning">ダウンロードフォルダをスキャン中です。しばらくしてからお試しください</string>
+    <string name="organize_id_folders_nothing">整理するファイルはありません</string>
+    <string name="organize_id_folders_progress">ダウンロードフォルダを整理中</string>
+    <string name="organize_id_folders_done">整理完了：移動 %1$d 件、失敗 %2$d 件</string>
+</resources>

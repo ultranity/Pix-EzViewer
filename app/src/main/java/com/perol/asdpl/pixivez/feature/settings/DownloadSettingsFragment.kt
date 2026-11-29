@@ -11,6 +11,7 @@ import com.perol.asdpl.pixivez.ui.common.Toasty
 class DownloadSettingsFragment : PreferenceFragmentCompat() {
     private val storage = StorageSettings(this)
     private val history = DownloadHistorySettings(this)
+    private val idRangeFolders = IdRangeFolderSettings(this)
 
     override fun onCreatePreferences(
         savedInstanceState: Bundle?,
@@ -27,6 +28,7 @@ class DownloadSettingsFragment : PreferenceFragmentCompat() {
         }
         storage.bind()
         history.bind()
+        idRangeFolders.bind()
     }
 
     override fun onViewCreated(
@@ -35,5 +37,6 @@ class DownloadSettingsFragment : PreferenceFragmentCompat() {
     ) {
         super.onViewCreated(view, savedInstanceState)
         storage.observeSummaries()
+        idRangeFolders.observe()
     }
 }

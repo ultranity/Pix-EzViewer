@@ -5,19 +5,28 @@ import android.content.Context
 import android.content.Intent
 import android.database.Cursor
 import android.net.Uri
+import android.os.Build
+import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
+import androidx.annotation.RequiresApi
 import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.feature.download.FileUtil
 import com.perol.asdpl.pixivez.feature.download.LEGACY_DOWNLOAD_LOG
 import com.perol.asdpl.pixivez.feature.download.PictureName
 import com.perol.asdpl.pixivez.feature.download.PictureNames
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
@@ -61,6 +70,8 @@ object Storage {
             Document.COLUMN_SIZE,
             Document.COLUMN_LAST_MODIFIED,
         )
+    private val CHILD_PROJECTION =
+        arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
     private val PERMISSION_FLAGS =
         Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
     private val context: Context get() = PxEZApp.instance
@@ -70,14 +81,16 @@ object Storage {
     val root: StateFlow<Uri?> = mutableRoot.asStateFlow()
 
     @Volatile private var cachedDisplayPath: String? = null
+
+    @Volatile private var scanJob: Job? = null
     val stagingRoot: File by lazy { File(context.noBackupFilesDir, "downloads") }
     val displayPath: String? get() = cachedDisplayPath
 
     suspend fun init() =
         ioMutex.withLock {
-            val entry = validatedRoot()
-            FileUtil.loadIndex(entry?.uri)
-            publishRoot(entry)
+            // Left by versions that kept the file index on disk.
+            File(context.noBackupFilesDir, "download-index.bin").delete()
+            publishRoot(validatedRoot())
         }
 
     /** A missing grant or unavailable document is treated as an unset download folder. */
@@ -101,13 +114,43 @@ object Storage {
         entry: Entry?,
         refresh: Boolean = false,
     ) {
-        if (entry == null) {
-            FileUtil.clearMemory()
-        } else if (refresh || !FileUtil.hasIndexedRoot(entry.uri)) {
-            scanRootLocked(entry.uri)
-        }
         cachedDisplayPath = entry?.name
         mutableRoot.value = entry?.uri
+        if (entry == null) {
+            scanJob?.cancel()
+            FileUtil.resetIndex(null)
+        } else if (refresh || !FileUtil.hasIndexedRoot(entry.uri)) {
+            startScan(entry.uri)
+        }
+    }
+
+    /** Scans the download folder in the background; saves and renames keep working meanwhile. */
+    private fun startScan(root: Uri) {
+        scanJob?.cancel()
+        val generation = FileUtil.resetIndex(root)
+        scanJob = PxEZApp.instance.applicationScope.launch(Dispatchers.IO) { scan(root, generation) }
+    }
+
+    private suspend fun scan(
+        root: Uri,
+        generation: Int,
+    ) {
+        val started = SystemClock.elapsedRealtime()
+        try {
+            val parser = PictureNames.current()
+            val saved = ArrayList<SavedFile>()
+            var legacyLog: String? = null
+            walk(root) { rel, document, name ->
+                if (rel.size == 1 && name == LEGACY_DOWNLOAD_LOG) legacyLog = document
+                if (isSavedPicture(name)) saved += SavedFile(rel, document, parser.parse(name))
+            }
+            FileUtil.publishScan(generation, saved, legacyLog?.let { stat(documentUri(root, it)) })
+            Timber.tag("Storage").d("download folder scan: %d files in %d ms", saved.size, SystemClock.elapsedRealtime() - started)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.tag("Storage").e(e, "download folder scan failed")
+        }
     }
 
     suspend fun setRoot(treeUri: Uri) =
@@ -117,9 +160,7 @@ object Storage {
                     ?: throw IOException("Selected storage folder is unavailable")
             grantLocked(treeUri, downloadRoot = true)
             Timber.tag("Storage").i("download folder set: %s", entry.uri)
-            val changed = mutableRoot.value != entry.uri
-            if (changed) FileUtil.loadIndex(entry.uri)
-            publishRoot(entry, refresh = changed)
+            publishRoot(entry, refresh = mutableRoot.value != entry.uri)
         }
 
     suspend fun setImageManagerDirectory(treeUri: Uri) =
@@ -349,38 +390,80 @@ object Storage {
         return id.removePrefix(prefix).split('/')
     }
 
-    suspend fun refreshIndex() =
-        ioMutex.withLock {
-            publishRoot(validatedRoot(), refresh = true)
-        }
-
-    private fun scanRootLocked(root: Uri) {
-        val saved = mutableListOf<SavedFile>()
-        var legacyLog: Uri? = null
-        walk(root) { rel, entry ->
-            if (rel == listOf(LEGACY_DOWNLOAD_LOG)) legacyLog = entry.uri
-            if (isSavedPicture(entry.name)) saved += SavedFile(rel, entry.uri, PictureNames.parse(entry.name))
-        }
-        FileUtil.rebuildIndex(saved, root, legacyLog)
+    /** Scans the download folder again and returns when the scan has finished. */
+    suspend fun refreshIndex() {
+        ioMutex.withLock { publishRoot(validatedRoot(), refresh = true) }
+        scanJob?.join()
     }
 
     /** Visits every file below the folder [treeUri] picked with `OpenDocumentTree`. */
-    fun walkTree(
+    suspend fun walkTree(
         treeUri: Uri,
-        visit: (List<String>, Entry) -> Unit,
+        visit: (path: List<String>, document: String, name: String) -> Unit,
     ) = walk(treeRoot(treeUri), visit = visit)
 
-    /** Visits every file below [dir] with its path relative to [dir]; hidden entries are skipped. */
-    private fun walk(
-        dir: Uri,
+    fun documentUri(
+        base: Uri,
+        document: String,
+    ): Uri = DocumentsContract.buildDocumentUriUsingTree(base, document)
+
+    /**
+     * Visits every file below [base] (or its descendant [document]) with its path, document ID and name; hidden
+     * entries are skipped. It queries only the columns a scan needs and builds no URIs, since folders hold thousands of
+     * files.
+     */
+    private suspend fun walk(
+        base: Uri,
+        document: String = DocumentsContract.getDocumentId(base),
         prefix: List<String> = emptyList(),
-        visit: (List<String>, Entry) -> Unit,
+        visit: (path: List<String>, document: String, name: String) -> Unit,
     ) {
-        for (entry in list(dir)) {
-            if (entry.name.startsWith('.')) continue
-            val rel = prefix + entry.name
-            if (entry.isDirectory) walk(entry.uri, rel, visit) else visit(rel, entry)
+        currentCoroutineContext().ensureActive()
+        val folders = ArrayList<Pair<String, String>>()
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(base, document)
+        resolver.query(children, CHILD_PROJECTION, null, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val name = c.getString(1) ?: continue
+                if (name.startsWith('.')) continue
+                if (c.getString(2) ==
+                    Document.MIME_TYPE_DIR
+                ) {
+                    folders += c.getString(0) to name
+                } else {
+                    visit(prefix + name, c.getString(0), name)
+                }
+            }
+        } ?: throw IOException("Cannot list $document")
+        for ((id, name) in folders) walk(base, id, prefix + name, visit)
+    }
+
+    /** Whether the download folder's provider can move documents (needed to organize files into folders). */
+    fun supportsMove(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
+        val root = mutableRoot.value ?: return false
+        return try {
+            resolver.query(root, arrayOf(Document.COLUMN_FLAGS), null, null, null)?.use {
+                it.moveToFirst() && it.getInt(0) and Document.FLAG_SUPPORTS_MOVE != 0
+            } == true
+        } catch (_: Exception) {
+            false
         }
+    }
+
+    /** Moves the root file [name] into the root folder [folder], creating it if needed. */
+    @RequiresApi(Build.VERSION_CODES.N)
+    suspend fun moveIntoFolder(
+        name: String,
+        document: String,
+        folder: String,
+    ) = ioMutex.withLock {
+        val root = requireRoot()
+        validatePath(listOf(name, folder))
+        val target = mkdirsLocked(listOf(folder), root)
+        val moved =
+            DocumentsContract.moveDocument(resolver, documentUri(root, document), root, target)
+                ?: throw IOException("move failed: $name")
+        FileUtil.renameSavedFile(listOf(name), listOf(folder, name), moved)
     }
 
     private fun query(
@@ -407,6 +490,6 @@ object Storage {
 
 internal data class SavedFile(
     val path: List<String>,
-    val uri: Uri,
+    val document: String,
     val picture: PictureName?,
 )

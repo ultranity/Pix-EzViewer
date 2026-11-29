@@ -357,7 +357,8 @@ internal class DownloadHistoryTable private constructor(
 
         /** Sorts by pid and unions duplicates; invalid IDs are dropped. */
         private fun collapse(records: Collection<HistoryRecord>): List<Pair<Int, Pages>> {
-            val sorted = records.filter { it.pid > 0 }.sortedBy { it.pid }
+            // A primitive comparison: sortedBy would box both IDs on every comparison of ~200k records.
+            val sorted = records.filter { it.pid > 0 }.sortedWith { a, b -> a.pid.compareTo(b.pid) }
             val result = ArrayList<Pair<Int, Pages>>(sorted.size)
             for (record in sorted) {
                 val last = result.lastOrNull()

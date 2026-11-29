@@ -1,167 +1,106 @@
 package com.perol.asdpl.pixivez.feature.download
 
-import java.io.DataOutput
-import java.io.DataOutputStream
-import java.io.EOFException
-import java.io.File
-import java.io.IOException
-import java.io.RandomAccessFile
-
+/** A saved file: its path below the download root, its document ID and the work it shows, if parsed. */
 internal data class IndexRecord(
     val path: String,
-    val uri: String,
+    val document: String,
     val picture: PictureName?,
 )
 
 /**
- * Saved files under the current download root, for finding a local copy of a page. Download state comes from
- * [DownloadHistory], not from this index.
+ * Saved files under the current download root, kept in memory only: files get moved off the device, so paths written
+ * to disk would go stale. A background scan fills it after every start; until it is [ready], callers fall back to the
+ * exact save path. Download state comes from [DownloadHistory], not from this index.
  */
-internal class DownloadIndex(
-    private val file: File,
-) {
-    private val writerLock = Any()
-    private val memoryLock = Any()
-    private var state = IndexState(null)
+internal class DownloadIndex {
+    private val lock = Any()
+    private var state = IndexState(null, ready = false)
+    private var generation = 0
 
-    fun uri(path: String): String? = synchronized(memoryLock) { state.targets[path]?.uri }
+    /** Changes the app made while a scan runs, replayed onto the scan result so none is lost. */
+    private var journal: MutableList<(IndexState) -> Unit>? = null
+
+    val ready: Boolean get() = synchronized(lock) { state.ready }
+
+    fun hasRoot(root: String): Boolean = synchronized(lock) { state.root == root }
+
+    fun document(path: String): String? = synchronized(lock) { state.targets[path]?.document }
 
     /** A still image saved for [pid]; [part] null is a single-page name without a page number. */
-    fun uri(
+    fun document(
         pid: Int,
         part: Int?,
     ): String? =
-        synchronized(memoryLock) {
-            state.pictures[pictureKey(pid, part)]?.lastOrNull()?.let { state.targets[it]?.uri }
+        synchronized(lock) {
+            state.pictures[pictureKey(pid, part)]?.lastOrNull()?.let { state.targets[it]?.document }
         }
 
-    fun hasRoot(root: String): Boolean = synchronized(memoryLock) { state.root == root }
+    /** Files directly in the root, for organizing them into folders. */
+    fun rootFiles(): List<IndexRecord> = synchronized(lock) { state.targets.values.filter { '/' !in it.path } }
+
+    /** Starts over for [root] (null: no download folder) and returns the generation a scan must publish with. */
+    fun reset(root: String?): Int =
+        synchronized(lock) {
+            state = IndexState(root, ready = false)
+            journal = if (root == null) null else mutableListOf()
+            ++generation
+        }
+
+    /** Replaces the contents with [scanned] unless another reset happened since [scanGeneration]. */
+    fun publish(
+        scanGeneration: Int,
+        scanned: List<IndexRecord>,
+    ): Boolean =
+        synchronized(lock) {
+            if (scanGeneration != generation) return false
+            val rebuilt = IndexState(state.root, ready = true)
+            for (record in scanned) rebuilt.applyChange(null, record)
+            journal?.forEach { it(rebuilt) }
+            journal = null
+            state = rebuilt
+            true
+        }
 
     fun record(
         path: String,
-        uri: String,
+        document: String,
         picture: PictureName?,
-    ) = synchronized(writerLock) {
-        val record = IndexRecord(path, uri, picture ?: state.targets[path]?.picture)
-        if (record != state.targets[path]) append(null, record)
-    }
+    ) = change { it.applyChange(null, IndexRecord(path, document, picture ?: it.targets[path]?.picture)) }
 
     fun rename(
-        oldUri: String,
+        oldDocument: String,
         name: String,
-        newUri: String,
-    ) = synchronized(writerLock) {
-        val old = state.targets.values.firstOrNull { it.uri == oldUri } ?: return@synchronized
+        newDocument: String,
+    ) = change { state ->
+        val old = state.targets.values.firstOrNull { it.document == oldDocument } ?: return@change
         val parent = old.path.substringBeforeLast('/', "")
         val newPath = if (parent.isEmpty()) name else "$parent/$name"
-        append(old.path, old.copy(path = newPath, uri = newUri))
+        state.applyChange(old.path, old.copy(path = newPath, document = newDocument))
     }
 
-    fun renameByPath(
+    fun move(
         oldPath: String,
         newPath: String,
-        newUri: String,
-    ) = synchronized(writerLock) {
-        val old = state.targets[oldPath] ?: return@synchronized
-        append(oldPath, old.copy(path = newPath, uri = newUri))
+        newDocument: String,
+    ) = change { state ->
+        val old = state.targets[oldPath] ?: return@change
+        state.applyChange(oldPath, old.copy(path = newPath, document = newDocument))
     }
 
-    /** Reads the index for [currentRoot]; another root or an older file format leaves it empty, which triggers a rescan. */
-    fun load(currentRoot: String?) =
-        synchronized(writerLock) {
-            var loaded = IndexState(null)
-            if (file.exists() && currentRoot != null) {
-                RandomAccessFile(file, "rw").use { input ->
-                    val matches =
-                        try {
-                            input.readUTF() == FORMAT && input.readUTF() == currentRoot
-                        } catch (_: EOFException) {
-                            false
-                        }
-                    if (matches) {
-                        loaded = IndexState(currentRoot)
-                        while (input.filePointer < input.length()) {
-                            val start = input.filePointer
-                            try {
-                                val oldPath = input.readUTF().ifEmpty { null }
-                                val path = input.readUTF()
-                                val uri = input.readUTF()
-                                val pid = input.readInt()
-                                val part = input.readInt()
-                                val picture = if (pid > 0) PictureName(pid, part.takeIf { it >= 0 }) else null
-                                loaded.applyChange(oldPath, IndexRecord(path, uri, picture))
-                            } catch (_: EOFException) {
-                                // A process can stop while appending the final record.
-                                input.setLength(start)
-                            }
-                        }
-                    }
-                }
-            }
-            synchronized(memoryLock) { state = loaded }
+    private fun change(apply: (IndexState) -> Unit) =
+        synchronized(lock) {
+            apply(state)
+            journal?.add(apply)
         }
-
-    fun clearMemory() =
-        synchronized(writerLock) {
-            synchronized(memoryLock) { state = IndexState(null) }
-        }
-
-    /** Replaces the index with [scanned]; files whose names no longer parse keep the work recorded when saved. */
-    fun rebuild(
-        scanned: List<IndexRecord>,
-        currentRoot: String,
-    ) = synchronized(writerLock) {
-        val previous = if (state.root == currentRoot) state.targets else emptyMap()
-        val rebuilt = IndexState(currentRoot)
-        val temporary = File(file.parentFile, "${file.name}.tmp")
-        DataOutputStream(temporary.outputStream().buffered()).use { output ->
-            output.writeUTF(FORMAT)
-            output.writeUTF(currentRoot)
-            for (item in scanned) {
-                val record = item.copy(picture = item.picture ?: previous[item.path]?.picture)
-                output.writeChange(null, record)
-                rebuilt.applyChange(null, record)
-            }
-        }
-        if (!temporary.renameTo(file)) throw IOException("Cannot replace download index")
-        synchronized(memoryLock) { state = rebuilt }
-    }
-
-    private fun append(
-        oldPath: String?,
-        record: IndexRecord,
-    ) {
-        RandomAccessFile(file, "rw").use { output ->
-            val start = output.length()
-            output.seek(start)
-            try {
-                output.writeChange(oldPath, record)
-            } catch (e: IOException) {
-                output.setLength(start)
-                throw e
-            }
-        }
-        synchronized(memoryLock) { state.applyChange(oldPath, record) }
-    }
-
-    private fun DataOutput.writeChange(
-        oldPath: String?,
-        record: IndexRecord,
-    ) {
-        writeUTF(oldPath.orEmpty())
-        writeUTF(record.path)
-        writeUTF(record.uri)
-        writeInt(record.picture?.pid ?: 0)
-        writeInt(record.picture?.part ?: -1)
-    }
 
     private class IndexState(
         val root: String?,
+        val ready: Boolean,
     ) {
-        val targets = mutableMapOf<String, IndexRecord>()
+        val targets = HashMap<String, IndexRecord>()
 
         /** Paths of still images by work ID and page. */
-        val pictures = mutableMapOf<Long, MutableList<String>>()
+        val pictures = HashMap<Long, MutableList<String>>()
 
         fun applyChange(
             oldPath: String?,
@@ -182,22 +121,33 @@ internal class DownloadIndex(
     }
 
     private companion object {
-        /** Written before the root; another value, or a root string in older files, makes [load] start empty. */
-        const val FORMAT = "download-index-2"
-        val stillImages = setOf("jpg", "jpeg", "png")
-
         fun pictureKey(
             pid: Int,
             part: Int?,
         ): Long = (pid.toLong() shl 32) or ((part ?: -1) + 1).toLong()
 
-        /** Ugoira frames are not pages of the work. */
-        val ugoiraFrame = Regex("""_ugoira[0-9]+\.[^.]+$""")
-
         fun IndexRecord.pictureKey(): Long? {
             val picture = picture ?: return null
-            if (path.substringAfterLast('.', "").lowercase() !in stillImages || ugoiraFrame.containsMatchIn(path)) return null
+            if (!isStillImage(path) || isUgoiraFrame(path)) return null
             return pictureKey(picture.pid, picture.part)
+        }
+
+        // Plain string checks: scans run these for every file, and regex matchers are costly on Android.
+        fun isStillImage(path: String): Boolean {
+            val extension = path.length - path.lastIndexOf('.') - 1
+            if (extension != 3 && extension != 4) return false
+            return path.endsWith(".jpg", ignoreCase = true) ||
+                path.endsWith(".png", ignoreCase = true) ||
+                path.endsWith(".jpeg", ignoreCase = true)
+        }
+
+        /** `…_ugoira<n>.<ext>`: an ugoira frame, which is not a page of the work. */
+        fun isUgoiraFrame(path: String): Boolean {
+            var index = path.lastIndexOf('.')
+            if (index < 0) return false
+            val digitsEnd = index
+            while (index > 0 && path[index - 1] in '0'..'9') index--
+            return index < digitsEnd && path.startsWith("_ugoira", index - 7)
         }
     }
 }

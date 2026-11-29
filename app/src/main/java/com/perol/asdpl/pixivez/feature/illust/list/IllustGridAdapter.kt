@@ -140,12 +140,19 @@ internal class IllustGridAdapter(
 
     private fun CardStyle.forList(): CardStyle = if (singleAuthor && avatarVisible) copy(avatarVisible = false) else this
 
+    // One range notification: a history import can change every row, and per-row notifications stall the list.
     fun updateDownloads(states: WorkDownloads) {
         val previous = downloads
         downloads = states
+        var first = -1
+        var last = -1
         currentList.forEachIndexed { position, row ->
-            if (previous.state(row.illust) != states.state(row.illust)) notifyItemChanged(position, GridPayload.Download)
+            if (previous.state(row.illust) != states.state(row.illust)) {
+                if (first < 0) first = position
+                last = position
+            }
         }
+        if (first >= 0) notifyItemRangeChanged(first, last - first + 1, GridPayload.Download)
     }
 
     init {

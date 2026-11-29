@@ -16,7 +16,8 @@
 package com.perol.asdpl.pixivez.feature.download
 
 import android.net.Uri
-import com.perol.asdpl.pixivez.app.PxEZApp
+import android.provider.DocumentsContract
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.storage.Entry
 import com.perol.asdpl.pixivez.data.storage.SavedFile
 import com.perol.asdpl.pixivez.data.storage.Storage
@@ -24,7 +25,6 @@ import com.perol.asdpl.pixivez.data.storage.isSavedPicture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -46,9 +46,7 @@ class FileInfo(
 }
 
 object FileUtil {
-    private val index by lazy {
-        DownloadIndex(File(PxEZApp.instance.noBackupFilesDir, "download-index.bin"))
-    }
+    private val index = DownloadIndex()
 
     fun listDir(dir: Uri): List<FileInfo> {
         val (dirs, files) =
@@ -80,74 +78,82 @@ object FileUtil {
         path: List<String>,
         uri: Uri,
         picture: PictureName?,
-    ) = index.record(path.joinToString("/"), uri.toString(), picture)
+    ) = index.record(path.joinToString("/"), DocumentsContract.getDocumentId(uri), picture)
 
     fun renameSavedUri(
         oldUri: Uri,
         name: String,
         newUri: Uri,
-    ) = index.rename(oldUri.toString(), name, newUri.toString())
+    ) = index.rename(DocumentsContract.getDocumentId(oldUri), name, DocumentsContract.getDocumentId(newUri))
 
     fun renameSavedFile(
         from: List<String>,
         to: List<String>,
         uri: Uri,
-    ) = index.renameByPath(from.joinToString("/"), to.joinToString("/"), uri.toString())
+    ) = index.move(from.joinToString("/"), to.joinToString("/"), DocumentsContract.getDocumentId(uri))
 
-    fun downloadedUri(target: List<String>): Uri? = index.uri(target.joinToString("/"))?.let(Uri::parse)
+    /** Whether the background scan of the download folder has finished; before that, lookups find nothing. */
+    val isIndexReady: Boolean get() = index.ready
+
+    fun downloadedUri(target: List<String>): Uri? = index.document(target.joinToString("/"))?.let(::documentUri)
 
     /** A saved still image of page [part] of [pid]; [part] null finds single-page names without a page number. */
     fun downloadedUri(
         pid: Int,
         part: Int?,
-    ): Uri? = index.uri(pid, part)?.let(Uri::parse)
+    ): Uri? = index.document(pid, part)?.let(::documentUri)
 
-    fun loadIndex(root: Uri?) = index.load(root?.toString())
+    private fun documentUri(document: String): Uri? = Storage.root.value?.let { Storage.documentUri(it, document) }
 
-    fun clearMemory() = index.clearMemory()
+    /** Files directly in the download folder, as the last scan and later saves found them. */
+    internal fun rootFiles(): List<IndexRecord> = index.rootFiles()
 
-    /**
-     * Rebuilds the file index. Every picture found in the download folder also counts as downloaded in history, as
-     * does every work in an old [LEGACY_DOWNLOAD_LOG] at its root.
-     */
-    internal fun rebuildIndex(
-        scanned: List<SavedFile>,
-        root: Uri,
-        legacyLog: Uri?,
-    ) {
-        index.rebuild(
-            scanned.map { IndexRecord(it.path.joinToString("/"), it.uri.toString(), it.picture) },
-            root.toString(),
-        )
-        // Only names parsed in this scan count; names kept from earlier saves were recorded when saved.
-        DownloadHistory.merge(scanned.mapNotNull { it.picture?.toHistoryRecord() } + legacyRecords(legacyLog))
-    }
+    /** Empties the index for [root] and returns the generation its scan publishes with. */
+    internal fun resetIndex(root: Uri?): Int = index.reset(root?.toString())
 
     fun hasIndexedRoot(root: Uri) = index.hasRoot(root.toString())
+
+    /**
+     * Publishes a finished scan. Every picture found also counts as downloaded in history, as does every work in an
+     * old [LEGACY_DOWNLOAD_LOG] at the root, which is read again only when its size or modification time changed.
+     */
+    internal suspend fun publishScan(
+        generation: Int,
+        scanned: List<SavedFile>,
+        legacyLog: Entry?,
+    ) {
+        if (!index.publish(generation, scanned.map { IndexRecord(it.path.joinToString("/"), it.document, it.picture) })) return
+        val stamp = legacyLog?.let { "${it.size}:${it.lastModified}" }
+        val readLegacy = stamp != null && stamp != appSettings.legacyDownloadLogStamp
+        val legacy = if (readLegacy) legacyRecords(legacyLog!!.uri) else emptyList()
+        DownloadHistory.awaitLoaded()
+        // Waits for the rows so the record is not skipped next time when the process dies before they are written.
+        DownloadHistory.mergeAndFlush(scanned.mapNotNull { it.picture?.toHistoryRecord() } + legacy)
+        if (readLegacy) appSettings.legacyDownloadLogStamp = stamp
+    }
 
     /** Adds every picture below the picked folder [treeUri] to history and returns how many works are new. */
     suspend fun importHistory(treeUri: Uri): Int =
         withContext(Dispatchers.IO) {
+            val parser = PictureNames.current()
             val records = ArrayList<HistoryRecord>()
-            var legacyLog: Uri? = null
-            Storage.walkTree(treeUri) { path, entry ->
-                if (path == listOf(LEGACY_DOWNLOAD_LOG)) legacyLog = entry.uri
-                if (isSavedPicture(entry.name)) PictureNames.parse(entry.name)?.toHistoryRecord()?.let(records::add)
+            var legacyLog: String? = null
+            Storage.walkTree(treeUri) { path, document, name ->
+                if (path.size == 1 && name == LEGACY_DOWNLOAD_LOG) legacyLog = document
+                if (isSavedPicture(name)) parser.parse(name)?.toHistoryRecord()?.let(records::add)
             }
-            records += legacyRecords(legacyLog)
+            legacyLog?.let { records += legacyRecords(Storage.documentUri(treeUri, it)) }
             DownloadHistory.awaitLoaded()
-            DownloadHistory.merge(records)
+            DownloadHistory.mergeAndFlush(records)
         }
 
-    private fun legacyRecords(log: Uri?): List<HistoryRecord> =
-        log?.let {
-            try {
-                Storage.openInput(it).use(::readLegacyDownloadLog)
-            } catch (e: Exception) {
-                Timber.tag("DownloadHistory").w(e, "Cannot open %s", LEGACY_DOWNLOAD_LOG)
-                emptyList()
-            }
-        } ?: emptyList()
+    private fun legacyRecords(log: Uri): List<HistoryRecord> =
+        try {
+            Storage.openInput(log).use(::readLegacyDownloadLog)
+        } catch (e: Exception) {
+            Timber.tag("DownloadHistory").w(e, "Cannot open %s", LEGACY_DOWNLOAD_LOG)
+            emptyList()
+        }
 }
 
 /**

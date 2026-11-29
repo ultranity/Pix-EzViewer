@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.ketch.DownloadModel
@@ -49,7 +50,7 @@ internal class DownloadProgressNotification(
             notificationManager.cancel(NOTIFICATION_ID)
             return
         }
-        if (!canPostNotifications()) return
+        if (!canPostNotifications(appContext, CHANNEL_ID)) return
 
         val intent =
             DownloadManagerActivity
@@ -77,37 +78,7 @@ internal class DownloadProgressNotification(
         notificationManager.notify(NOTIFICATION_ID, notification)
     }
 
-    private fun canPostNotifications(): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            appContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            return false
-        }
-
-        return notificationManager.areNotificationsEnabled() &&
-            (
-                Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-                    notificationManager
-                        .getNotificationChannel(CHANNEL_ID)
-                        ?.importance
-                        ?.let { it > NotificationManager.IMPORTANCE_NONE } == true
-            )
-    }
-
-    private fun createChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel =
-                NotificationChannel(
-                    CHANNEL_ID,
-                    appContext.getString(R.string.download_progress),
-                    NotificationManager.IMPORTANCE_LOW,
-                )
-            appContext
-                .getSystemService(NotificationManager::class.java)
-                .createNotificationChannel(channel)
-        }
-    }
+    private fun createChannel() = createLowNotificationChannel(appContext, CHANNEL_ID, R.string.download_progress)
 
     private companion object {
         const val CHANNEL_ID = "download_progress"
@@ -118,4 +89,36 @@ internal class DownloadProgressNotification(
 internal fun aggregateDownloadProgress(percentages: List<Int>): Int? {
     if (percentages.isEmpty()) return null
     return (percentages.sumOf { it.coerceIn(0, 100).toLong() } / percentages.size).toInt()
+}
+
+internal fun canPostNotifications(
+    context: Context,
+    channelId: String,
+): Boolean {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+    ) {
+        return false
+    }
+    val notificationManager = NotificationManagerCompat.from(context)
+    return notificationManager.areNotificationsEnabled() &&
+        (
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+                notificationManager
+                    .getNotificationChannel(channelId)
+                    ?.importance
+                    ?.let { it > NotificationManager.IMPORTANCE_NONE } == true
+        )
+}
+
+internal fun createLowNotificationChannel(
+    context: Context,
+    channelId: String,
+    @StringRes name: Int,
+) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        context
+            .getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(NotificationChannel(channelId, context.getString(name), NotificationManager.IMPORTANCE_LOW))
+    }
 }

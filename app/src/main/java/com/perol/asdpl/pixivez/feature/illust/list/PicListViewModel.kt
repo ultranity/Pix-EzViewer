@@ -12,6 +12,7 @@ import com.perol.asdpl.pixivez.ui.common.paging.LoadState
 import com.perol.asdpl.pixivez.ui.common.paging.NextUrlPager
 import com.perol.asdpl.pixivez.ui.common.paging.Page
 import com.perol.asdpl.pixivez.ui.common.paging.PagerSessionRegistry
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +21,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -72,9 +75,16 @@ open class PicListViewModel(
     private val sortState = MutableStateFlow<LocalSort?>(null)
     private val loadedItems = pageState.map { it.items }.distinctUntilChanged()
 
-    // The "hide downloaded" filter follows download history: its load, new downloads, imports and clearing.
+    // The "hide downloaded" filter follows download history (load, new downloads, imports, clearing); lists that do not
+    // filter by download ignore history changes.
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val historyForFilter =
+        filters.filterState
+            .map { it.filterDownloads }
+            .distinctUntilChanged()
+            .flatMapLatest { if (it) DownloadHistory.version else flowOf(0L) }
     val visibleItems =
-        combine(loadedItems, filters.filterState, sortState, filterRefresh, DownloadHistory.version) { items, filter, sort, _, _ ->
+        combine(loadedItems, filters.filterState, sortState, filterRefresh, historyForFilter) { items, filter, sort, _, _ ->
             visibleRows(items, filter, sort)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 

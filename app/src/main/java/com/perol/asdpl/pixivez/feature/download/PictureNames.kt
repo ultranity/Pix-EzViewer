@@ -1,6 +1,8 @@
 package com.perol.asdpl.pixivez.feature.download
 
 import com.perol.asdpl.pixivez.data.appSettings
+import java.util.regex.Matcher
+import java.util.regex.Pattern
 
 /**
  * Work ID and page parsed from a saved file name; [part] is null when the name carries no page.
@@ -22,47 +24,101 @@ internal class PictureNameParser(
 ) {
     private val template: Template? = template(saveFormat.substringAfterLast('/'))
 
+    // Creating a Matcher is costly on Android (a native ICU peer per call), so each thread reuses one.
+    private val matchers =
+        template?.let {
+            object : ThreadLocal<Matcher>() {
+                override fun initialValue(): Matcher = it.pattern.matcher("")
+            }
+        }
+
     fun parse(name: String): PictureName? {
         if (name.startsWith("user_")) return null
-        template?.let { (regex, pidGroup, partGroup) ->
-            val match = regex.matchEntire(name) ?: return@let
-            val pid = match.groupValues[pidGroup].toIntOrNull()
-            val digits = if (partGroup > 0) match.groupValues[partGroup] else ""
-            val part = page(digits)
-            if (pid != null && pid > 0 && (digits.isEmpty() || part != null)) return PictureName(pid, part)
+        return matchTemplate(name) ?: pixivName(name) ?: guess(name)
+    }
+
+    private fun matchTemplate(name: String): PictureName? {
+        val template = template ?: return null
+        val matcher = matchers!!.get()!!.reset(name)
+        if (!matcher.matches()) return null
+        val pidDigits = matcher.group(template.pidGroup)
+        val pid = workId(pidDigits, 0, pidDigits.length) ?: return null
+        val pageDigits = if (template.partGroup > 0) matcher.group(template.partGroup) else null
+        if (pageDigits == null) return PictureName(pid, null)
+        return page(pageDigits, 0, pageDigits.length)?.let { PictureName(pid, it) }
+    }
+
+    /** pixiv's own `<id>_p<page>…` names. */
+    private fun pixivName(name: String): PictureName? {
+        val idEnd = digitsEnd(name, 0)
+        if (idEnd == 0 || !name.startsWith("_p", idEnd)) return null
+        val pageEnd = digitsEnd(name, idEnd + 2)
+        val pid = workId(name, 0, idEnd) ?: return null
+        return page(name, idEnd + 2, pageEnd)?.let { PictureName(pid, it) }
+    }
+
+    /** The first 7–9 digit number is the work ID; trailing `_<page>` or `_p<page>` before the extension is the page. */
+    private fun guess(name: String): PictureName? {
+        var pid: Int? = null
+        var index = 0
+        while (index < name.length && pid == null) {
+            if (name[index] in '0'..'9') {
+                val end = digitsEnd(name, index)
+                if (end - index in 7..9) pid = name.substring(index, end).toInt()
+                index = end
+            } else {
+                index++
+            }
         }
-        pixivName.find(name)?.let { match ->
-            val pid = match.groupValues[1].toIntOrNull()
-            val part = page(match.groupValues[2])
-            if (pid != null && pid > 0 && part != null) return PictureName(pid, part)
-        }
-        val pid = legacyId.find(name)?.value?.toIntOrNull() ?: return null
-        val part =
-            legacyPage
-                .find(name.substringBeforeLast('.'))
-                ?.groupValues
-                ?.get(1)
-                ?.let(::page)
+        pid ?: return null
+        val stemEnd = name.lastIndexOf('.').takeIf { it >= 0 } ?: name.length
+        var pageStart = stemEnd
+        while (pageStart > 0 && name[pageStart - 1] in '0'..'9') pageStart--
+        val prefixed = name.startsWith("_", pageStart - 1) || name.startsWith("_p", pageStart - 2)
+        val part = if (pageStart < stemEnd && prefixed) page(name, pageStart, stemEnd) else null
         return PictureName(pid, part, guessed = true)
     }
 
-    private fun page(digits: String): Int? {
+    private fun digitsEnd(
+        text: String,
+        start: Int,
+    ): Int {
+        var end = start
+        while (end < text.length && text[end] in '0'..'9') end++
+        return end
+    }
+
+    private fun workId(
+        text: String,
+        start: Int,
+        end: Int,
+    ): Int? {
+        if (end <= start || end - start > 10) return null
+        return text
+            .substring(start, end)
+            .toLong()
+            .takeIf { it in 1..Int.MAX_VALUE }
+            ?.toInt()
+    }
+
+    private fun page(
+        text: String,
+        start: Int,
+        end: Int,
+    ): Int? {
         // More digits than any valid page also guards the conversion against overflow.
-        if (digits.isEmpty() || digits.length > 4) return null
-        return digits.toInt().takeIf(::isValidPage)
+        if (end <= start || end - start > 4) return null
+        return text.substring(start, end).toInt().takeIf(::isValidPage)
     }
 
     /** A file-name pattern and the indices of its work ID and page groups; 0 means no page group. */
-    private data class Template(
-        val regex: Regex,
+    private class Template(
+        val pattern: Pattern,
         val pidGroup: Int,
         val partGroup: Int,
     )
 
     private companion object {
-        val pixivName = Regex("""^([0-9]+)_p([0-9]+)""")
-        val legacyId = Regex("""(?<![0-9])[0-9]{7,9}(?![0-9])""")
-        val legacyPage = Regex("""_p?([0-9]+)$""")
         val placeholder = Regex("""\{[^{}]*\}""")
         const val EXTENSION = """\.[A-Za-z0-9]+"""
 
@@ -108,7 +164,7 @@ internal class PictureNameParser(
             }
             literal(format.length)
             if ("{type}" !in format) pattern.append("(?:$EXTENSION)?")
-            return Template(Regex(pattern.append('$').toString()), pidGroup, partGroup)
+            return Template(Pattern.compile(pattern.append('$').toString()), pidGroup, partGroup)
         }
     }
 }
@@ -116,10 +172,12 @@ internal class PictureNameParser(
 internal object PictureNames {
     @Volatile private var parser: PictureNameParser? = null
 
-    /** Parses [name] with the current save format. */
-    fun parse(name: String): PictureName? {
+    /** The parser for the current save format, built once per format. */
+    fun current(): PictureNameParser {
         val format = appSettings.saveFormat
-        val current = parser?.takeIf { it.saveFormat == format } ?: PictureNameParser(format).also { parser = it }
-        return current.parse(name)
+        return parser?.takeIf { it.saveFormat == format } ?: PictureNameParser(format).also { parser = it }
     }
+
+    /** Parses [name] with the current save format. */
+    fun parse(name: String): PictureName? = current().parse(name)
 }

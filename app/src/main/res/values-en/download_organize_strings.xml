@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="organize_id_folders">Organize into ID folders</string>
+    <plurals name="organize_id_folders_confirm">
+        <item quantity="one">Move %d file in the download folder into folders by work ID (such as 130xxxxxx). New downloads will also go into these folders.</item>
+        <item quantity="other">Move %d files in the download folder into folders by work ID (such as 130xxxxxx). New downloads will also go into these folders.</item>
+    </plurals>
+    <string name="organize_id_folders_action">Organize</string>
+    <string name="organize_id_folders_scanning">Still scanning the download folder. Try again shortly.</string>
+    <string name="organize_id_folders_nothing">Nothing to organize</string>
+    <string name="organize_id_folders_progress">Organizing the download folder</string>
+    <string name="organize_id_folders_done">Done. Moved: %1$d, failed: %2$d</string>
+</resources>

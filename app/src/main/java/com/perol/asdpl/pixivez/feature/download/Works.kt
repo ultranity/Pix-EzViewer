@@ -368,7 +368,10 @@ object Works {
             filename,
         )
 
-    /** A saved still image of [part], found by work ID and page first, then by the current save format's path. */
+    /**
+     * A saved still image of [part], found by work ID and page first, then by the current save format's path. Runs on
+     * the main thread while binding pages, so it only reads the in-memory index and finds nothing until the scan ends.
+     */
     fun downloadedUri(
         illust: Illust,
         part: Int,
@@ -453,14 +456,18 @@ object Works {
             PageRequest.QUEUED
         }
 
-    /** Whether the download folder has [part]: an indexed file that still exists, or a file at the exact [target]. */
+    /**
+     * Whether the download folder has [part]: an indexed file that still exists, or, until the folder scan finishes, a
+     * file at the exact [target].
+     */
     private fun isSaved(
         illust: Illust,
         part: Int,
         target: List<String>,
     ): Boolean {
-        val indexed = downloadedUri(illust, part)
-        return (indexed != null && Storage.stat(indexed) != null) || Storage.find(target) != null
+        if (!FileUtil.isIndexReady) return Storage.find(target) != null
+        val indexed = downloadedUri(illust, part) ?: return false
+        return Storage.stat(indexed) != null
     }
 
     private fun getQualityUrl(

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="organize_id_folders">整理到分段資料夾</string>
+    <plurals name="organize_id_folders_confirm">
+        <item quantity="other">將下載資料夾中的 %d 個檔案移入依作品 ID 分段的資料夾（如 130xxxxxx）。之後的新下載也會存入這些資料夾。</item>
+    </plurals>
+    <string name="organize_id_folders_action">整理</string>
+    <string name="organize_id_folders_scanning">下載資料夾仍在掃描，請稍後再試</string>
+    <string name="organize_id_folders_nothing">沒有需要整理的檔案</string>
+    <string name="organize_id_folders_progress">正在整理下載資料夾</string>
+    <string name="organize_id_folders_done">整理完成：移動 %1$d 個，失敗 %2$d 個</string>
+</resources>

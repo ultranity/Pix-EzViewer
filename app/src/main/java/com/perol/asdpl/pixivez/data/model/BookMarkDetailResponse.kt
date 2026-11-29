@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 class BookMarkDetailResponse(
-    val bookmark_detail: BookmarkDetailBean
+    val bookmark_detail: BookmarkDetailBean,
 )
 
 /**
@@ -19,7 +19,7 @@ class BookMarkDetailResponse(
 class BookmarkDetailBean(
     val is_bookmarked: Boolean,
     val restrict: String,
-    val tags: MutableList<TagsBean>
+    val tags: MutableList<TagsBean>,
 )
 
 /**
@@ -29,5 +29,5 @@ class BookmarkDetailBean(
 @Serializable
 data class TagsBean(
     val name: String,
-    val is_registered: Boolean
+    val is_registered: Boolean,
 )

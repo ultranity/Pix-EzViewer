@@ -17,7 +17,7 @@
     </queries>
 
     <application
-        android:name=".services.PxEZApp"
+        android:name=".app.PxEZApp"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher_blue"
         android:label="@string/app_name"
@@ -28,7 +28,7 @@
         tools:replace="android:theme">
 
         <meta-data
-            android:name="com.perol.asdpl.pixivez.services.CustomGlideModule"
+            android:name="com.perol.asdpl.pixivez.app.image.CustomGlideModule"
             android:value="GlideModule" />
 
         <service
@@ -41,7 +41,7 @@
         </service>
 
         <activity
-            android:name=".ui.MainActivity"
+            android:name=".feature.home.MainActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -54,7 +54,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher_blue"
             android:label="@string/app_name"
-            android:targetActivity=".ui.MainActivity">
+            android:targetActivity=".feature.home.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -66,7 +66,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launchermd"
             android:label="@string/app_name"
-            android:targetActivity=".ui.MainActivity">
+            android:targetActivity=".feature.home.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -78,7 +78,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcherep"
             android:label="@string/app_name"
-            android:targetActivity=".ui.MainActivity">
+            android:targetActivity=".feature.home.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -90,7 +90,7 @@
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:label="@string/app_name"
-            android:targetActivity=".ui.MainActivity">
+            android:targetActivity=".feature.home.MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -98,53 +98,53 @@
         </activity-alias>
 
         <activity
-            android:name=".ui.FragmentActivity"
+            android:name=".ui.common.FragmentActivity"
             android:exported="true"
             android:resizeableActivity="true"
             android:theme="@style/AppThemeBase.NoActionBar"
             tools:ignore="UnusedAttribute" />
         <activity
-            android:name=".ui.account.NewUserActivity"
+            android:name=".feature.account.NewUserActivity"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".ui.account.LoginActivity"
+            android:name=".feature.account.LoginActivity"
             android:exported="true" />
         <activity
-            android:name=".ui.user.UserMActivity"
+            android:name=".feature.user.UserMActivity"
             android:exported="true" />
         <activity
-            android:name=".ui.novel.NovelActivity"
+            android:name=".feature.novel.NovelActivity"
             android:theme="@style/AppThemeBase.NoActionBar" />
-        <activity android:name=".ui.novel.NovelSearchResultActivity" />
-        <activity android:name=".ui.manager.DownloadManagerActivity" />
+        <activity android:name=".feature.novel.NovelSearchResultActivity" />
+        <activity android:name=".feature.download.DownloadManagerActivity" />
         <activity
-            android:name=".ui.manager.ImgManagerActivity"
+            android:name=".feature.download.ImgManagerActivity"
             android:exported="true" />
         <activity
-            android:name=".ui.WebViewActivity"
+            android:name=".feature.web.WebViewActivity"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".ui.settings.SettingsActivity"
+            android:name=".feature.settings.SettingsActivity"
             android:label="@string/title_activity_setting"
             android:exported="true" />
         <activity
-            android:name=".ui.home.pixivision.PixivsionActivity"
+            android:name=".feature.home.pixivision.PixivsionActivity"
             android:exported="true" />
         <activity
-            android:name=".ui.home.pixivision.SpotlightActivity"
+            android:name=".feature.home.pixivision.SpotlightActivity"
             android:exported="true" />
         <activity
-            android:name=".ui.search.SearchActivity"
+            android:name=".feature.search.SearchActivity"
             android:label="@string/title_activity_search_r"
             android:exported="true"
             android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".ui.search.SearchResultActivity" />
+        <activity android:name=".feature.search.SearchResultActivity" />
         <activity
-            android:name=".ui.pic.PictureActivity"
+            android:name=".feature.illust.PictureActivity"
             android:exported="true"
             android:windowSoftInputMode="adjustResize|stateHidden" />
         <activity
-            android:name=".ui.settings.SaucenaoActivity"
+            android:name=".feature.search.SaucenaoActivity"
             android:exported="true"
             android:label="@string/title_activity_saucenao">
             <intent-filter>
@@ -156,7 +156,7 @@
             </intent-filter>
         </activity>
         <activity
-            android:name=".IntentActivity"
+            android:name=".app.IntentActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

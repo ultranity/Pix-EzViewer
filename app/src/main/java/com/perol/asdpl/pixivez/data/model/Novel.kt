@@ -1,6 +1,6 @@
 package com.perol.asdpl.pixivez.data.model
 
-import com.perol.asdpl.pixivez.base.EmptyAsNullJsonTransformingSerializer
+import com.perol.asdpl.pixivez.util.EmptyAsNullJsonTransformingSerializer
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -56,8 +56,9 @@ data class Novel(
     @SerialName("is_x_restricted")
     val is_x_restricted: Boolean = false,
     @SerialName("novel_ai_type")
-    val novel_ai_type: Int = 0
+    val novel_ai_type: Int = 0,
 )
+
 object EmptyAsNullSeries :
     EmptyAsNullJsonTransformingSerializer<Series?>(Series.serializer().nullable)
 
@@ -67,7 +68,7 @@ object EmptyAsNullSeries :
 @Serializable
 class NovelResponse(
     val novels: MutableList<Novel>,
-    override val next_url: String?
+    override val next_url: String?,
 ) : INext<Novel> {
     override fun data() = novels
 }
@@ -75,7 +76,7 @@ class NovelResponse(
 // GET /v2/novel/detail
 @Serializable
 class NovelDetailResponse(
-    val novel: Novel
+    val novel: Novel,
 )
 
 // GET /webview/v2/novel 内嵌 JSON 的正文模型:字段为 camelCase、id 为字符串;
@@ -90,7 +91,7 @@ class NovelWebResponse(
     @Serializable(with = NovelImageMapSerializer::class)
     val images: Map<String, NovelImage>? = null,
     @Serializable(with = NovelIllustMapSerializer::class)
-    val illusts: Map<String, NovelIllustRef?>? = null
+    val illusts: Map<String, NovelIllustRef?>? = null,
 )
 
 /**
@@ -106,7 +107,10 @@ private open class EmptyArrayAsEmptyMapSerializer<T>(
 
     override val descriptor = delegate.descriptor
 
-    override fun serialize(encoder: Encoder, value: Map<String, T>?) {
+    override fun serialize(
+        encoder: Encoder,
+        value: Map<String, T>?,
+    ) {
         if (encoder is JsonEncoder) {
             encoder.encodeJsonElement(encoder.json.encodeToJsonElement(delegate, value))
         } else {
@@ -130,51 +134,57 @@ private object NovelImageMapSerializer : EmptyArrayAsEmptyMapSerializer<NovelIma
 private object NovelIllustMapSerializer : EmptyArrayAsEmptyMapSerializer<NovelIllustRef?>(NovelIllustRef.serializer().nullable)
 
 @Serializable
-class NovelImage(val urls: NovelImageUrls = NovelImageUrls())
+class NovelImage(
+    val urls: NovelImageUrls = NovelImageUrls(),
+)
 
 @Serializable
 class NovelImageUrls(
     @SerialName("480mw") val mw480: String? = null,
-    val original: String? = null
+    val original: String? = null,
 )
 
 @Serializable
-class NovelIllustRef(val illust: NovelIllustBody? = null)
+class NovelIllustRef(
+    val illust: NovelIllustBody? = null,
+)
 
 @Serializable
-class NovelIllustBody(val images: NovelIllustImages = NovelIllustImages())
+class NovelIllustBody(
+    val images: NovelIllustImages = NovelIllustImages(),
+)
 
 @Serializable
 class NovelIllustImages(
     val medium: String? = null,
-    val original: String? = null
+    val original: String? = null,
 )
 
 @Serializable
 class SeriesNavigation(
     val prevNovel: NovelNaviItem? = null,
-    val nextNovel: NovelNaviItem? = null
+    val nextNovel: NovelNaviItem? = null,
 )
 
 @Serializable
 class NovelNaviItem(
     val id: Int,
     val viewable: Boolean = true,
-    val title: String = ""
+    val title: String = "",
 )
 
 // Legacy GET /v1/novel/text response model; the reader uses /webview/v2/novel.
 @Serializable
 class NovelTextResponse(
     @SerialName("novel_text")
-    val novel_text: String = ""
+    val novel_text: String = "",
 )
 
 // GET /v1/trending-tags/novel:结构对照 trending-tags/illust,承载对象为 novel
 @Serializable
 class NovelTrendingtagResponse(
     @SerialName("trend_tags")
-    val trend_tags: MutableList<NovelTrendTagsBean>
+    val trend_tags: MutableList<NovelTrendTagsBean>,
 )
 
 @Serializable
@@ -182,5 +192,5 @@ class NovelTrendTagsBean(
     val tag: String,
     @SerialName("translated_name")
     val translated_name: String?,
-    val novel: Novel
+    val novel: Novel,
 )

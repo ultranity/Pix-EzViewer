@@ -14,7 +14,6 @@ import java.util.Timer
 import kotlin.collections.set
 import kotlin.concurrent.schedule
 
-
 // designed by lucasDev: https://www.jianshu.com/p/79d70b2712ee
 val VMStores = HashMap<String, VMStore>()
 
@@ -22,13 +21,12 @@ val VMStores = HashMap<String, VMStore>()
 inline fun <reified VM : ViewModel> Fragment.activitySharedViewModel(
     scopeName: String,
     holder: LifecycleOwner? = null,
-    factory: ViewModelProvider.Factory? = null
+    factory: ViewModelProvider.Factory? = null,
 ): Lazy<VM> {
     val store: VMStore
     if (VMStores.keys.contains(scopeName)) {
         store = VMStores[scopeName]!!
-    }
-    else {
+    } else {
         store = VMStore(scopeName)
         VMStores[scopeName] = store
     }
@@ -41,7 +39,7 @@ inline fun <reified VM : ViewModel> LifecycleOwner.sharedViewModel(
     scopeName: String,
     holder: LifecycleOwner? = null,
     factory: ViewModelProvider.Factory? = null,
-    clearBindDelay: Long = 1000
+    clearBindDelay: Long = 1000,
 ): Lazy<VM> {
     val store: VMStore
     if (VMStores.keys.contains(scopeName)) {
@@ -54,7 +52,8 @@ inline fun <reified VM : ViewModel> LifecycleOwner.sharedViewModel(
     return ViewModelLazy(
         VM::class,
         { store.viewModelStore },
-        { factory ?: ViewModelProvider.NewInstanceFactory() })
+        { factory ?: ViewModelProvider.NewInstanceFactory() },
+    )
 }
 
 fun isChangingConfigurations(owner: LifecycleOwner): Boolean {
@@ -64,35 +63,44 @@ fun isChangingConfigurations(owner: LifecycleOwner): Boolean {
     }
     return if (owner is FragmentActivity) {
         owner.isChangingConfigurations
-    } else false
+    } else {
+        false
+    }
 }
 
-class VMStore(val scopeName: String, private val clearBindDelay: Long = 1000) :
-    ViewModelStoreOwner {
-
+class VMStore(
+    val scopeName: String,
+    private val clearBindDelay: Long = 1000,
+) : ViewModelStoreOwner {
     private val bindTargets = ArrayList<LifecycleOwner>()
     private var vmStore: ViewModelStore? = null
 
     fun register(host: LifecycleOwner) {
         if (!bindTargets.contains(host)) {
             bindTargets.add(host)
-            host.lifecycle.addObserver(object : LifecycleEventObserver {
-                override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
-                    if (event == Lifecycle.Event.ON_DESTROY) {
-                        host.lifecycle.removeObserver(this)
-                        bindTargets.remove(host)
-                        Timer().schedule(clearBindDelay) {
-                            if (bindTargets.isEmpty()) { // 如果当前没有关联对象
-                                //check if is restoring: https://blog.csdn.net/huweijian5/article/details/114575986
-                                if (isChangingConfigurations(source))
-                                    return@schedule
-                                vmStore?.clear()
-                                VMStores.remove(scopeName)
+            host.lifecycle.addObserver(
+                object : LifecycleEventObserver {
+                    override fun onStateChanged(
+                        source: LifecycleOwner,
+                        event: Lifecycle.Event,
+                    ) {
+                        if (event == Lifecycle.Event.ON_DESTROY) {
+                            host.lifecycle.removeObserver(this)
+                            bindTargets.remove(host)
+                            Timer().schedule(clearBindDelay) {
+                                if (bindTargets.isEmpty()) { // 如果当前没有关联对象
+                                    // check if is restoring: https://blog.csdn.net/huweijian5/article/details/114575986
+                                    if (isChangingConfigurations(source)) {
+                                        return@schedule
+                                    }
+                                    vmStore?.clear()
+                                    VMStores.remove(scopeName)
+                                }
                             }
                         }
                     }
-                }
-            })
+                },
+            )
         }
     }
 

@@ -27,7 +27,6 @@ import com.perol.asdpl.pixivez.data.entity.UserEntity
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-
 /**
  * access_token : SrsL1Z7tGhM6yArRKeGkfaZ-ID3TTiTdFWtLmJtvWBA
  * expires_in : 3600
@@ -45,8 +44,8 @@ class PixivOAuthResponse(
     val scope: String?,
     val refresh_token: String,
     val user: UserBean,
-    //private val device_token: String?
-    //ignore val respose: PixivOAuthResponse?
+    // private val device_token: String?
+    // ignore val respose: PixivOAuthResponse?
 )
 
 /**
@@ -72,11 +71,20 @@ class UserBean(
     val profile_image_urls: ProfileImageUrlsBean,
     @SerialName("require_policy_agreement")
     val requirePolicyAgreement: Boolean = false,
-){
-    fun toUserEntity(refreshToken: String, accessToken: String) = UserEntity(
-        id, name, mail_address,
-        is_premium, x_restrict, profile_image_urls.px_170x170,
-        "OAuth2", refreshToken, "Bearer $accessToken"
+) {
+    fun toUserEntity(
+        refreshToken: String,
+        accessToken: String,
+    ) = UserEntity(
+        id,
+        name,
+        mail_address,
+        is_premium,
+        x_restrict,
+        profile_image_urls.px_170x170,
+        "OAuth2",
+        refreshToken,
+        "Bearer $accessToken",
     )
 }
 
@@ -89,5 +97,5 @@ class UserBean(
 class ProfileImageUrlsBean(
     val px_16x16: String?,
     val px_50x50: String?,
-    val px_170x170: String
+    val px_170x170: String,
 )

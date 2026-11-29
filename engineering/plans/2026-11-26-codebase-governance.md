@@ -4,6 +4,27 @@
 依据：按存储/下载、列表界面、网络/数据、基础设施四层逐一读代码评审；标「已核实」的条目对照代码确认过，其余来自评审、未逐条复核。全部没有在真机上验证。
 本机构建：`JAVA_HOME=$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home sh gradlew :app:compileGitDebugKotlin :app:testGitDebugUnitTest`，SAF 分支编译通过，92 个单元测试全过（需要先做 0.1 里仓库顺序的改动）。
 
+## 执行状态（2026-11-27）
+
+阶段 0–5 已在 `feat/saf-storage` 上全部实现，代码部分的最后一个提交为 `fd4b108e`。每个任务在独立的 worktree 里完成，审查后合并；合并后都跑过 `lintKotlin`、单元测试（176 个）和 `:app:lintGitDebug`，并打包了 GitDebug APK。
+
+| 阶段 | 提交 | 内容 |
+|---|---|---|
+| 0 | `4ed35016`、`954379eb`、D | 仓库顺序、gradlew 可执行位、BitSet 死循环、备份重写、账号门控崩溃（并入 D） |
+| 1 | `63de9c21` | 签名可选、toolchain、依赖清理、CI、AGENTS.md、工程文档移到 `engineering/` |
+| 2 | B、E、Q | 只保留 SAF；targetSdk 35（edge-to-edge、通知权限、预测性返回）；16 KB 原生库 |
+| 3 | C、D、M | 网络层统一与 token 刷新；`AccountState`；类型化 `AppSettings` |
+| 4 | H、G、I、J、K | `NextUrlPager`；删除 FastAdapter/material-dialogs/drag-select；按 id 交接与列表内多选；`IllustGridAdapter`；删除 BRVAH |
+| 5 | N、P | Timber、Toasty 合并、AppCompat 多语言、ShapeableImageView；按功能分包、格式化、CI lint 门禁 |
+
+在 API 35 模拟器上验证过（无账号）：冷启动进入登录页、edge-to-edge 布局、设置页、语言即时切换、SAF 选目录并在重启后保持授权、备份导出与导入；ECH 握手和小说正则的 instrumentation 测试通过。
+
+**仍需完成：**
+- 需要登录的流程都没有在设备上跑过：首页与各列表、详情、下载提交到 SAF、多选、token 刷新与重新登录、桌面小部件。各任务的手动验证清单见对应提交说明。
+- ECH 405 的根因（需真机 + 已登录账号）。
+- Ketch 子模块里没用的 `notification/` 包和泛型 `cancelX<T>`：需要在 fork 仓库提交，本次未改。
+- 老用户升级后需要重新选择一次下载目录；已放在桌面上的小部件和启动图标保持原名，不受影响。
+
 ## 总体判断
 
 问题集中在两个结构上，其余多是附带症状：

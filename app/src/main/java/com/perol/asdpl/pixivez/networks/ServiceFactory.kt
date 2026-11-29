@@ -13,19 +13,20 @@ import java.util.concurrent.TimeUnit
 object ServiceFactory {
     val contentType = "application/json".toMediaType()
 
-    val gson = Json {
-        encodeDefaults = true
-        explicitNulls = false
-        isLenient = true
-        coerceInputValues = true
-        allowSpecialFloatingPointValues = true
-        allowStructuredMapKeys = true
-        prettyPrint = false
-        useArrayPolymorphism = false
-        ignoreUnknownKeys = true
-        //namingStrategy = JsonNamingStrategy.SnakeCase
-        //useAlternativeNames = false
-    }
+    val gson =
+        Json {
+            encodeDefaults = true
+            explicitNulls = false
+            isLenient = true
+            coerceInputValues = true
+            allowSpecialFloatingPointValues = true
+            allowStructuredMapKeys = true
+            prettyPrint = false
+            useArrayPolymorphism = false
+            ignoreUnknownKeys = true
+            // namingStrategy = JsonNamingStrategy.SnakeCase
+            // useAlternativeNames = false
+        }
 
     /**
      * API declarations([T]) must be interfaces.
@@ -46,28 +47,31 @@ object ServiceFactory {
     }
 
     fun build(
-        httpUrl: String, //.toHttpUrl()
+        httpUrl: String, // .toHttpUrl()
         httpClient: OkHttpClient,
         converterFactory: Converter.Factory? = gson.asConverterFactory(contentType),
         callAdapterFactory: CallAdapter.Factory? = null,
-        block: (Retrofit.Builder.() -> Unit)? = null
+        block: (Retrofit.Builder.() -> Unit)? = null,
     ): Retrofit {
-        val retrofit = Retrofit.Builder()
-            .apply {
-                callAdapterFactory?.let { addCallAdapterFactory(it) }
-                converterFactory?.let { addConverterFactory(it) }
-                block?.invoke(this)
-            }
-            .baseUrl(httpUrl)
-            .client(httpClient)
-            .validateEagerly(BuildConfig.DEBUG)
-            .build()
+        val retrofit =
+            Retrofit
+                .Builder()
+                .apply {
+                    callAdapterFactory?.let { addCallAdapterFactory(it) }
+                    converterFactory?.let { addConverterFactory(it) }
+                    block?.invoke(this)
+                }.baseUrl(httpUrl)
+                .client(httpClient)
+                .validateEagerly(BuildConfig.DEBUG)
+                .build()
 
         return retrofit
     }
+
     object HttpClient {
         val DEFAULT: OkHttpClient by lazy {
-            NetworkHttpClient.root.newBuilder()
+            NetworkHttpClient.root
+                .newBuilder()
                 .connectTimeout(8L, TimeUnit.SECONDS)
                 .readTimeout(8L, TimeUnit.SECONDS)
                 .writeTimeout(8L, TimeUnit.SECONDS)

@@ -2,10 +2,10 @@ package com.perol.asdpl.pixivez.data
 
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.networks.DnsMode
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
 import com.perol.asdpl.pixivez.networks.SniMode
-import com.perol.asdpl.pixivez.services.PxEZApp
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -18,7 +18,9 @@ import kotlin.reflect.KProperty
 
 internal val appSettings: AppSettings get() = PxEZApp.instance.settings
 
-internal class AppSettings(internal val preferences: SharedPreferences) {
+internal class AppSettings(
+    internal val preferences: SharedPreferences,
+) {
     var animation by boolean(ANIMATION, false)
     var showDownloadToast by boolean(SHOW_DOWNLOAD_TOAST, true)
     var collectMode by listInt(COLLECT_MODE, 0)
@@ -97,13 +99,19 @@ internal class AppSettings(internal val preferences: SharedPreferences) {
     var selectedAccountIndex by integer(SELECTED_ACCOUNT_INDEX, 0)
     var firstInfoSeen by boolean("firstinfo", false)
     val supportDownloadCount: Int?
-        get() = if (preferences.contains(SUPPORT_DOWNLOAD_COUNT)) {
-            preferences.getInt(SUPPORT_DOWNLOAD_COUNT, 0)
-        } else null
+        get() =
+            if (preferences.contains(SUPPORT_DOWNLOAD_COUNT)) {
+                preferences.getInt(SUPPORT_DOWNLOAD_COUNT, 0)
+            } else {
+                null
+            }
     var lastSupportPromptAt by binding<Long?>(
         read = {
-            if (preferences.contains(LAST_SUPPORT_PROMPT)) preferences.getLong(LAST_SUPPORT_PROMPT, 0)
-            else null
+            if (preferences.contains(LAST_SUPPORT_PROMPT)) {
+                preferences.getLong(LAST_SUPPORT_PROMPT, 0)
+            } else {
+                null
+            }
         },
         write = { value ->
             preferences.edit {
@@ -126,24 +134,40 @@ internal class AppSettings(internal val preferences: SharedPreferences) {
         if (!preferences.contains(PICTURE_ACTION_BAR)) showPictureActionBar = true
     }
 
-    fun setDownloadNaming(format: String, separator: String) = preferences.edit {
+    fun setDownloadNaming(
+        format: String,
+        separator: String,
+    ) = preferences.edit {
         putString(SAVE_FORMAT, format)
         putString(TAG_SEPARATOR, separator)
     }
 
-    fun setImageManagerNaming(format: String, separator: String) = preferences.edit {
+    fun setImageManagerNaming(
+        format: String,
+        separator: String,
+    ) = preferences.edit {
         putString(IMAGE_MANAGER_SAVE_FORMAT, format)
         putString(IMAGE_MANAGER_TAG_SEPARATOR, separator)
     }
 
-    fun setThemeColor(label: String, color: Int) = preferences.edit {
+    fun setThemeColor(
+        label: String,
+        color: Int,
+    ) = preferences.edit {
         putString(COLOR_THEME, label)
         putInt(SEED_COLOR, color)
     }
 
     fun saveNetworkConfig(
-        dns: DnsMode, sni: SniMode, doh: String, verify: Boolean, shuffle: Boolean,
-        customIps: String, mirrorEnabled: Boolean, mirrorHost: String, mirrorFormat: String,
+        dns: DnsMode,
+        sni: SniMode,
+        doh: String,
+        verify: Boolean,
+        shuffle: Boolean,
+        customIps: String,
+        mirrorEnabled: Boolean,
+        mirrorHost: String,
+        mirrorFormat: String,
     ) = preferences.edit {
         putString(DNS_MODE, dns.code)
         putString(SNI_MODE, sni.code)
@@ -156,7 +180,10 @@ internal class AppSettings(internal val preferences: SharedPreferences) {
         putString(IMAGE_MIRROR_FORMAT, mirrorFormat)
     }
 
-    fun saveStorageFolder(downloadRoot: Boolean, uri: String?) {
+    fun saveStorageFolder(
+        downloadRoot: Boolean,
+        uri: String?,
+    ) {
         val key = if (downloadRoot) STORAGE_ROOT else IMAGE_MANAGER_DIRECTORY
         if (!preferences.edit().putString(key, uri).commit()) {
             throw IOException("Could not save the selected storage folder")
@@ -167,65 +194,103 @@ internal class AppSettings(internal val preferences: SharedPreferences) {
         preferences.getString(listFilterKey(tag), null)?.let { gson.decodeFromString(it) }
             ?: ListFilterSettings()
 
-    fun saveListFilter(tag: String, filter: ListFilterSettings) = preferences.edit {
+    fun saveListFilter(
+        tag: String,
+        filter: ListFilterSettings,
+    ) = preferences.edit {
         putString(listFilterKey(tag), gson.encodeToString(filter))
     }
 
     private fun listFilterKey(tag: String) = "listFilter.$tag"
 
-    data class ImageDnsCache(val timestamp: Long, val addresses: String)
+    data class ImageDnsCache(
+        val timestamp: Long,
+        val addresses: String,
+    )
 
     fun readImageDnsCache(host: String): ImageDnsCache? =
         preferences.getString(imageDnsAddressesKey(host), null)?.let {
             ImageDnsCache(preferences.getLong(imageDnsTimestampKey(host), 0), it)
         }
 
-    fun writeImageDnsCache(host: String, timestamp: Long, addresses: String) = preferences.edit {
+    fun writeImageDnsCache(
+        host: String,
+        timestamp: Long,
+        addresses: String,
+    ) = preferences.edit {
         putLong(imageDnsTimestampKey(host), timestamp)
         putString(imageDnsAddressesKey(host), addresses)
     }
 
     private fun imageDnsAddressesKey(host: String) = "imageDns.$host.addresses"
+
     private fun imageDnsTimestampKey(host: String) = "imageDns.$host.at"
 
-    private fun boolean(key: String, default: Boolean) =
-        binding({ preferences.getBoolean(key, default) }, { preferences.edit { putBoolean(key, it) } })
+    private fun boolean(
+        key: String,
+        default: Boolean,
+    ) = binding({ preferences.getBoolean(key, default) }, { preferences.edit { putBoolean(key, it) } })
 
-    private fun integer(key: String, default: Int) =
-        binding({ preferences.getInt(key, default) }, { preferences.edit { putInt(key, it) } })
+    private fun integer(
+        key: String,
+        default: Int,
+    ) = binding({ preferences.getInt(key, default) }, { preferences.edit { putInt(key, it) } })
 
-    private fun long(key: String, default: Long) =
-        binding({ preferences.getLong(key, default) }, { preferences.edit { putLong(key, it) } })
+    private fun long(
+        key: String,
+        default: Long,
+    ) = binding({ preferences.getLong(key, default) }, { preferences.edit { putLong(key, it) } })
 
-    private fun decimal(key: String, default: Float) =
-        binding({ preferences.getFloat(key, default) }, { preferences.edit { putFloat(key, it) } })
+    private fun decimal(
+        key: String,
+        default: Float,
+    ) = binding({ preferences.getFloat(key, default) }, { preferences.edit { putFloat(key, it) } })
 
-    private fun text(key: String, default: String) =
-        binding({ preferences.getString(key, default)!! }, { preferences.edit { putString(key, it) } })
+    private fun text(
+        key: String,
+        default: String,
+    ) = binding({ preferences.getString(key, default)!! }, { preferences.edit { putString(key, it) } })
 
-    private fun nullableText(key: String) =
-        binding({ preferences.getString(key, null) }, { preferences.edit { putString(key, it) } })
+    private fun nullableText(key: String) = binding({ preferences.getString(key, null) }, { preferences.edit { putString(key, it) } })
 
     // ListPreference persists the entry value as a String, even for a numeric setting.
-    private fun listInt(key: String, default: Int) = binding(
+    private fun listInt(
+        key: String,
+        default: Int,
+    ) = binding(
         { preferences.getString(key, default.toString())!!.toInt() },
         { preferences.edit { putString(key, it.toString()) } },
     )
 
-    private fun <T> binding(read: () -> T, write: (T) -> Unit) =
-        object : ReadWriteProperty<AppSettings, T> {
-            override fun getValue(thisRef: AppSettings, property: KProperty<*>) = read()
-            override fun setValue(thisRef: AppSettings, property: KProperty<*>, value: T) = write(value)
-        }
+    private fun <T> binding(
+        read: () -> T,
+        write: (T) -> Unit,
+    ) = object : ReadWriteProperty<AppSettings, T> {
+        override fun getValue(
+            thisRef: AppSettings,
+            property: KProperty<*>,
+        ) = read()
 
-    private fun <T> changes(key: String, read: () -> T): Flow<T> = callbackFlow {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
-            if (changed == null || changed == key) trySend(read())
-        }
-        preferences.registerOnSharedPreferenceChangeListener(listener)
-        trySend(read())
-        awaitClose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
-    }.conflate().distinctUntilChanged()
+        override fun setValue(
+            thisRef: AppSettings,
+            property: KProperty<*>,
+            value: T,
+        ) = write(value)
+    }
+
+    private fun <T> changes(
+        key: String,
+        read: () -> T,
+    ): Flow<T> =
+        callbackFlow {
+            val listener =
+                SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
+                    if (changed == null || changed == key) trySend(read())
+                }
+            preferences.registerOnSharedPreferenceChangeListener(listener)
+            trySend(read())
+            awaitClose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+        }.conflate().distinctUntilChanged()
 
     companion object {
         const val SELECTED_ACCOUNT_INDEX = "usernum"

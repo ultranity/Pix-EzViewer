@@ -109,7 +109,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_21
     }
     lint {
-        abortOnError = false
+        abortOnError = true
+        baseline = file("lint-baseline.xml")
     }
 }
 

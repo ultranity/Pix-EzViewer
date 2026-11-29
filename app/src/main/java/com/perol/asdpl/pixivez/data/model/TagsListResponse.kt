@@ -25,9 +25,10 @@
 package com.perol.asdpl.pixivez.data.model
 
 import kotlinx.serialization.Serializable
+
 @Serializable
 class TagsListResponse(
-    val tags: List<Tag>
+    val tags: List<Tag>,
 )
 
 /**
@@ -36,13 +37,9 @@ class TagsListResponse(
 @Serializable
 class Tag(
     val name: String,
-    val translated_name: String?
+    val translated_name: String?,
 ) {
-    override fun toString(): String {
-        return if (translated_name.isNullOrBlank()) name else "$name($translated_name)"
-    }
+    override fun toString(): String = if (translated_name.isNullOrBlank()) name else "$name($translated_name)"
 
-    fun vis(): String {
-        return if (translated_name.isNullOrBlank()) name else "$name|$translated_name"
-    }
+    fun vis(): String = if (translated_name.isNullOrBlank()) name else "$name|$translated_name"
 }

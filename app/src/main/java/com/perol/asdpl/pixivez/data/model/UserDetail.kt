@@ -88,7 +88,7 @@ data class ProfileBean(
     val twitter_url: String?,
     val pawoo_url: String?,
     val is_premium: Boolean = false,
-    val is_using_custom_profile_image: Boolean = false
+    val is_using_custom_profile_image: Boolean = false,
 )
 
 /**
@@ -106,7 +106,7 @@ data class ProfilePublicityBean(
     val birth_day: String,
     val birth_year: String,
     val job: String,
-    val pawoo: Boolean = false
+    val pawoo: Boolean = false,
 )
 
 /**
@@ -138,5 +138,5 @@ data class WorkspaceBean(
     val desk: String,
     val chair: String,
     val comment: String,
-    val workspace_image_url: String?
+    val workspace_image_url: String?,
 )

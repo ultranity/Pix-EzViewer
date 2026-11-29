@@ -36,5 +36,5 @@ import kotlinx.serialization.Serializable
 class SearchIllustResponse(
     override val illusts: MutableList<Illust>,
     override val next_url: String?,
-    //ignore val search_span_limit: Int
+    // ignore val search_span_limit: Int
 ) : IIllustNext

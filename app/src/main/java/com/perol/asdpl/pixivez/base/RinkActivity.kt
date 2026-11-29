@@ -48,11 +48,13 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.transition.platform.MaterialArcMotion
 import com.google.android.material.transition.platform.MaterialContainerTransform
 import com.google.android.material.transition.platform.MaterialContainerTransformSharedElementCallback
+import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.data.appSettings
-import com.perol.asdpl.pixivez.objects.Storage
-import com.perol.asdpl.pixivez.objects.ThemeUtil
-import com.perol.asdpl.pixivez.objects.Toasty
-import com.perol.asdpl.pixivez.services.PxEZApp
+import com.perol.asdpl.pixivez.data.storage.Storage
+import com.perol.asdpl.pixivez.feature.download.DownloadRootRequests
+import com.perol.asdpl.pixivez.feature.download.shouldRequestDownloadNotifications
+import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
+import com.perol.asdpl.pixivez.ui.common.Toasty
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -87,61 +89,65 @@ abstract class RinkActivity : AppCompatActivity() {
     }
 
     private fun checkPendingDownloadRoot() {
-        if (downloadRequests.actions.isNotEmpty() && !downloadRequests.picking &&
-            !downloadRequests.requestingNotifications && checkingDownloadRoot?.isActive != true
+        if (downloadRequests.actions.isNotEmpty() &&
+            !downloadRequests.picking &&
+            !downloadRequests.requestingNotifications &&
+            checkingDownloadRoot?.isActive != true
         ) {
             resolveDownloadRoot()
         }
     }
 
     private fun resolveDownloadRoot(selected: Uri? = null) {
-        checkingDownloadRoot = lifecycleScope.launch {
-            try {
-                val root = withContext(Dispatchers.IO) {
-                    if (selected == null) {
-                        Storage.revalidate()
-                    } else {
-                        Storage.setRoot(selected)
-                        Storage.root.value
+        checkingDownloadRoot =
+            lifecycleScope.launch {
+                try {
+                    val root =
+                        withContext(Dispatchers.IO) {
+                            if (selected == null) {
+                                Storage.revalidate()
+                            } else {
+                                Storage.setRoot(selected)
+                                Storage.root.value
+                            }
+                        }
+                    if (root == null) {
+                        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
+                        downloadRequests.picking = true
+                        pickDownloadRoot.launch(null)
+                        return@launch
                     }
-                }
-                if (root == null) {
                     if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
-                    downloadRequests.picking = true
-                    pickDownloadRoot.launch(null)
-                    return@launch
-                }
-                if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
-                if (downloadRequests.actions.isNotEmpty() && requestDownloadNotifications()) return@launch
-                while (downloadRequests.actions.isNotEmpty()) {
-                    val action = downloadRequests.actions.removeFirst()
-                    PxEZApp.instance.applicationScope.launch {
-                        try {
-                            PxEZApp.instance.awaitDownloadInitialization()
-                            action()
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            val message = "save failed"
-                            Timber.tag("Download").e(e, message)
-                            Toasty.show(message + (e.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
+                    if (downloadRequests.actions.isNotEmpty() && requestDownloadNotifications()) return@launch
+                    while (downloadRequests.actions.isNotEmpty()) {
+                        val action = downloadRequests.actions.removeFirst()
+                        PxEZApp.instance.applicationScope.launch {
+                            try {
+                                PxEZApp.instance.awaitDownloadInitialization()
+                                action()
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                val message = "save failed"
+                                Timber.tag("Download").e(e, message)
+                                Toasty.show(message + (e.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
+                            }
                         }
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    downloadRequests.picking = false
+                    downloadRequests.actions.clear()
+                    val message = "storage folder unavailable"
+                    Timber.tag("Download").e(e, message)
+                    Toasty.show(message + (e.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                downloadRequests.picking = false
-                downloadRequests.actions.clear()
-                val message = "storage folder unavailable"
-                Timber.tag("Download").e(e, message)
-                Toasty.show(message + (e.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
             }
-        }
     }
 
     protected var className = javaClass.simpleName + " "
-    //private val Activity.simpleName get() = javaClass.simpleName
+    // private val Activity.simpleName get() = javaClass.simpleName
 
     private fun requestDownloadNotifications(): Boolean {
         val permission = Manifest.permission.POST_NOTIFICATIONS
@@ -167,27 +173,29 @@ abstract class RinkActivity : AppCompatActivity() {
     protected fun applySafeContentInsets(
         content: View,
         scrollingContent: ViewGroup? = null,
-        bottomControls: List<View> = emptyList()
+        bottomControls: List<View> = emptyList(),
     ) {
         val left = content.paddingLeft
         val top = content.paddingTop
         val right = content.paddingRight
         val bottom = content.paddingBottom
         val scrollingBottom = scrollingContent?.paddingBottom ?: 0
-        val controlMargins = bottomControls.associateWith {
-            (it.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
-        }
+        val controlMargins =
+            bottomControls.associateWith {
+                (it.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
+            }
         scrollingContent?.clipToPadding = false
         ViewCompat.setOnApplyWindowInsetsListener(content) { _, insets ->
-            val safe = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
+            val safe =
+                insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
+                )
             val bottomInset = maxOf(safe.bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom)
             content.updatePadding(
                 left = left + safe.left,
                 top = top + safe.top,
                 right = right + safe.right,
-                bottom = bottom + if (scrollingContent == null) bottomInset else 0
+                bottom = bottom + if (scrollingContent == null) bottomInset else 0,
             )
             scrollingContent?.updatePadding(bottom = scrollingBottom + bottomInset)
             controlMargins.forEach { (control, margin) ->
@@ -201,36 +209,43 @@ abstract class RinkActivity : AppCompatActivity() {
         ViewCompat.requestApplyInsets(content)
     }
 
-    protected fun buildContainerTransform(entering: Boolean, contentTarget:Boolean=true, duration: Long=300): MaterialContainerTransform {
+    protected fun buildContainerTransform(
+        entering: Boolean,
+        contentTarget: Boolean = true,
+        duration: Long = 300,
+    ): MaterialContainerTransform {
         val transform = MaterialContainerTransform(this, entering)
         // Use all 3 container layer colors since this transform can be configured using any fade mode
         // and some of the start views don't have a background and the end view doesn't have a
         // background.
-        //transform.setAllContainerColors(
+        // transform.setAllContainerColors(
         //    MaterialColors.getColor(findViewById(R.id.content), com.google.android.material.R.attr.colorSurface)
-        //)
-        if (contentTarget)
+        // )
+        if (contentTarget) {
             transform.addTarget(android.R.id.content)
+        }
         transform.duration = duration
         transform.interpolator = FastOutSlowInInterpolator()
         transform.pathMotion = MaterialArcMotion()
         transform.fadeMode = MaterialContainerTransform.FADE_MODE_IN
         return transform
     }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Enable Activity Transitions. Optionally enable Activity transitions in your
         // theme with <item name=”android:windowActivityTransitions”>true</item>.
-        //window.requestFeature(Window.FEATURE_ACTIVITY_TRANSITIONS)
+        // window.requestFeature(Window.FEATURE_ACTIVITY_TRANSITIONS)
         // set false to kKeep system bars (status bar, navigation bar) persistent throughout the transition.
-        //window.sharedElementsUseOverlay = false
+        // window.sharedElementsUseOverlay = false
         setEnterSharedElementCallback(MaterialContainerTransformSharedElementCallback())
         setExitSharedElementCallback(MaterialContainerTransformSharedElementCallback())
         findViewById<View>(android.R.id.content).transitionName = "shared_element_container"
         // Set this Activity’s enter and return transition to a MaterialContainerTransform
-        window.sharedElementReturnTransition = MaterialContainerTransform().apply {
-            addTarget(android.R.id.content)
-            duration = 250L
-        }
+        window.sharedElementReturnTransition =
+            MaterialContainerTransform().apply {
+                addTarget(android.R.id.content)
+                duration = 250L
+            }
         super.onCreate(savedInstanceState)
         ThemeUtil.themeInit(this)
         enableEdgeToEdge()

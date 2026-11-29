@@ -15,5 +15,5 @@ class BlockTagEntity(
     var translateName: String,
     @PrimaryKey(autoGenerate = true)
     @Required
-    var Id: Int = 0
+    var Id: Int = 0,
 )

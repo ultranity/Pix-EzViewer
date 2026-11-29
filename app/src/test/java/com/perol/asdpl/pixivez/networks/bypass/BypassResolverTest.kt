@@ -10,10 +10,11 @@ class BypassResolverTest {
     private fun ip(s: String) = InetAddress.getByName(s)
 
     @Test fun picks_first_probe_ok_candidate() {
-        val cands = listOf(
-            Endpoint(ip("1.1.1.1"), SniMode.EMPTY, null, true),
-            Endpoint(ip("2.2.2.2"), SniMode.EMPTY, null, true),
-        )
+        val cands =
+            listOf(
+                Endpoint(ip("1.1.1.1"), SniMode.EMPTY, null, true),
+                Endpoint(ip("2.2.2.2"), SniMode.EMPTY, null, true),
+            )
         val prober = Prober { addr, _, _, _ -> addr.hostAddress == "2.2.2.2" }
         assertEquals("2.2.2.2", BypassResolver.pick(cands, "h", prober)?.ip?.hostAddress)
     }

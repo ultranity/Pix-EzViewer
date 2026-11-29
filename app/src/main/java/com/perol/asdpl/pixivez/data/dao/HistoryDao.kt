@@ -47,7 +47,6 @@ abstract class DownloadHistoryDao {
 
 @Dao
 interface SearchHistoryDao {
-
     @Query("SELECT * FROM search")
     suspend fun getAll(): List<SearchHistoryEntity>
 
@@ -70,8 +69,8 @@ interface SearchHistoryDao {
     @Query("DELETE FROM search WHERE word = (:word)")
     suspend fun delete(word: String)
 
-    //@Delete(entity = SearchHistoryEntity::class)
-    //suspend fun deleteHistory(word: String)
+    // @Delete(entity = SearchHistoryEntity::class)
+    // suspend fun deleteHistory(word: String)
 }
 
 @Dao
@@ -83,33 +82,46 @@ interface ViewHistoryDao {
     fun observeAll(): Flow<List<HistoryEntity>>
 
     @Query("SELECT * FROM history where id=(:id) and isUser=(:isUser) LIMIT 1")
-    suspend fun getEntity(id: Int, isUser: Boolean = false): HistoryEntity?
+    suspend fun getEntity(
+        id: Int,
+        isUser: Boolean = false,
+    ): HistoryEntity?
 
-    //@Query("SELECT * FROM history where id=(:id) and NOT user LIMIT 1")
-    //suspend fun getIllust(id: Int): IllustEntity
+    // @Query("SELECT * FROM history where id=(:id) and NOT user LIMIT 1")
+    // suspend fun getIllust(id: Int): IllustEntity
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(query: HistoryEntity)
 
     @Query("INSERT INTO history (id,title,thumb,isUser) VALUES (:id,:title,:thumb,:isUser)")
-    suspend fun insert(id: Int, title: String, thumb: String, isUser: Boolean = false)
+    suspend fun insert(
+        id: Int,
+        title: String,
+        thumb: String,
+        isUser: Boolean = false,
+    )
 
     @Update(entity = HistoryEntity::class)
     suspend fun update(item: HistoryEntity)
 
     suspend fun increment(item: HistoryEntity) {
-        update(item.apply {
-            count++
-            modifiedAt = System.currentTimeMillis()
-        })
+        update(
+            item.apply {
+                count++
+                modifiedAt = System.currentTimeMillis()
+            },
+        )
     }
 
     @Delete
     suspend fun delete(query: HistoryEntity)
 
-    //@Delete(entity = HistoryEntity::class)
+    // @Delete(entity = HistoryEntity::class)
     @Query("DELETE FROM history WHERE id=(:id) and isUser=(:isUser)")
-    suspend fun delete(id: Int, isUser: Boolean)
+    suspend fun delete(
+        id: Int,
+        isUser: Boolean,
+    )
 
     @Query("DELETE FROM history")
     suspend fun clear()

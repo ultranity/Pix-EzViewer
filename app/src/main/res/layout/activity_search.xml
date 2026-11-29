@@ -29,7 +29,7 @@
     android:id="@+id/root_container"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    tools:context="com.perol.asdpl.pixivez.ui.search.SearchActivity">
+    tools:context="com.perol.asdpl.pixivez.feature.search.SearchActivity">
 
     <com.google.android.material.appbar.AppBarLayout
         android:layout_width="match_parent"

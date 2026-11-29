@@ -37,7 +37,7 @@ class SearchHistoryEntity(
     var word: String,
     @PrimaryKey(autoGenerate = true)
     @Required
-    var id: Int = 0
+    var id: Int = 0,
 )
 /*@Entity(tableName = "search")
 class SearchHistoryEntity(
@@ -54,7 +54,7 @@ class SearchHistoryEntity(
 @Serializable
 @Entity(
     tableName = "history",
-    primaryKeys = ["id", "isUser"]
+    primaryKeys = ["id", "isUser"],
 )
 class HistoryEntity(
     val id: Int,
@@ -66,11 +66,11 @@ class HistoryEntity(
     @ColumnInfo(defaultValue = "1")
     @Required
     var count: Int = 1,
-    //@ColumnInfo(defaultValue = "CURRENT_TIMESTAMP")
+    // @ColumnInfo(defaultValue = "CURRENT_TIMESTAMP")
     @Required
     val createdAt: Long = System.currentTimeMillis(),
     @Required
-    var modifiedAt: Long = System.currentTimeMillis()
+    var modifiedAt: Long = System.currentTimeMillis(),
 )
 /*class IncreCount(
     var count: Int = 1,

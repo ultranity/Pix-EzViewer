@@ -7,12 +7,12 @@ import kotlinx.serialization.Serializable
 @Serializable
 class UserAISettingsResponse(
     @SerialName("show_ai")
-    val show_ai: Boolean = true
+    val show_ai: Boolean = true,
 )
 
 // GET /v1/user/restricted-mode-settings
 @Serializable
 class RestrictedModeSettingsResponse(
     @SerialName("is_restricted_mode_enabled")
-    val is_restricted_mode_enabled: Boolean = false
+    val is_restricted_mode_enabled: Boolean = false,
 )

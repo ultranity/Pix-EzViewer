@@ -33,7 +33,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class SpotlightResponse(
     override val next_url: String?,
-    val spotlight_articles: MutableList<SpotlightArticlesBean>
+    val spotlight_articles: MutableList<SpotlightArticlesBean>,
 ) : INext<SpotlightArticlesBean> {
     override fun data() = spotlight_articles
 }
@@ -57,5 +57,5 @@ data class SpotlightArticlesBean(
     val article_url: String?,
     val publish_date: String?,
     val category: String?,
-    val subcategory_label: String?
+    val subcategory_label: String?,
 )

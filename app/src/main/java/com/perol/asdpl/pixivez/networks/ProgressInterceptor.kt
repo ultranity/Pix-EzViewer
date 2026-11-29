@@ -5,9 +5,13 @@ import okhttp3.Interceptor
 import okhttp3.MediaType
 import okhttp3.Response
 import okhttp3.ResponseBody
-import okio.*
+import okio.Buffer
+import okio.BufferedSource
+import okio.ForwardingSource
+import okio.Source
+import okio.buffer
 import java.io.IOException
-import java.util.*
+import java.util.WeakHashMap
 
 fun interface ProgressListener {
     fun onProgress(progress: Int)
@@ -20,9 +24,10 @@ class ProgressInterceptor : Interceptor {
         val response = chain.proceed(request)
         val url = request.url.toString()
         val body = response.body!!
-        if (LISTENER_MAP.isNotEmpty())
+        if (LISTENER_MAP.isNotEmpty()) {
             return response.newBuilder().body(ProgressResponseBody(url, body)).build()
-        return  response
+        }
+        return response
     }
 
     companion object {
@@ -30,7 +35,10 @@ class ProgressInterceptor : Interceptor {
             WeakHashMap()
 
         // 入注册下载监听
-        fun addListener(url: String, listener: ProgressListener) {
+        fun addListener(
+            url: String,
+            listener: ProgressListener,
+        ) {
             LISTENER_MAP[url] = listener
         }
 
@@ -41,18 +49,16 @@ class ProgressInterceptor : Interceptor {
     }
 }
 
-class ProgressResponseBody(url: String?, private val responseBody: ResponseBody) :
-    ResponseBody() {
+class ProgressResponseBody(
+    url: String?,
+    private val responseBody: ResponseBody,
+) : ResponseBody() {
     private var bufferedSource: BufferedSource? = null
     private var listener: ProgressListener?
 
-    override fun contentType(): MediaType? {
-        return responseBody.contentType()
-    }
+    override fun contentType(): MediaType? = responseBody.contentType()
 
-    override fun contentLength(): Long {
-        return responseBody.contentLength()
-    }
+    override fun contentLength(): Long = responseBody.contentLength()
 
     override fun source(): BufferedSource {
         if (bufferedSource == null) {
@@ -61,18 +67,21 @@ class ProgressResponseBody(url: String?, private val responseBody: ResponseBody)
         return bufferedSource as BufferedSource
     }
 
-    private inner class ProgressSource(source: Source) :
-        ForwardingSource(source) {
+    private inner class ProgressSource(
+        source: Source,
+    ) : ForwardingSource(source) {
         var totalBytesRead: Long = 0
         var currentProgress = 0
 
-        override fun read(sink: Buffer, byteCount: Long): Long {
+        override fun read(
+            sink: Buffer,
+            byteCount: Long,
+        ): Long {
             val bytesRead = super.read(sink, byteCount)
             val fullLength = responseBody.contentLength()
             if (bytesRead == -1L) {
                 totalBytesRead = fullLength
-            }
-            else {
+            } else {
                 totalBytesRead += bytesRead
             }
             if (listener != null) {

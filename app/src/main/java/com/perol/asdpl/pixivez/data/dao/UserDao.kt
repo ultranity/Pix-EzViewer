@@ -23,7 +23,10 @@ interface UserDao {
     suspend fun updateUser(query: UserEntity)
 
     @Query("UPDATE user SET Authorization = '', Refresh_token = '' WHERE Id = :id AND Refresh_token = :refreshToken")
-    suspend fun clearCredentials(id: Int, refreshToken: String): Int
+    suspend fun clearCredentials(
+        id: Int,
+        refreshToken: String,
+    ): Int
 
     @Query("DELETE FROM user")
     suspend fun deleteUsers()

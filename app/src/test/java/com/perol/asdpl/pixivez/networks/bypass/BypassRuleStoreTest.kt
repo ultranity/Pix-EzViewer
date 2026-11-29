@@ -5,13 +5,14 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class BypassRuleStoreTest {
-    private val rules = CealingHostParser.parse(
-        """[
+    private val rules =
+        CealingHostParser.parse(
+            """[
           [["*pixiv.net"],"pixiv.me","210.140.139.155"],
           [["www.pixiv.net"],"","210.140.139.223"],
           [["*pximg.net"],"","210.140.139.133"]
-        ]"""
-    )
+        ]""",
+        )
 
     @Test fun longest_match_wins() {
         // www.pixiv.net 同时命中 "*pixiv.net" 与精确 "www.pixiv.net",取更具体者

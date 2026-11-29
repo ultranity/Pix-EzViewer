@@ -39,32 +39,42 @@ import java.io.InputStream
 
 class HeaderLoaderFactory : ModelLoaderFactory<String, InputStream> {
     private val modelCache = ModelCache<String, GlideUrl>(250)
+
     override fun build(multiFactory: MultiModelLoaderFactory): ModelLoader<String, InputStream> {
         // 添加拦截器到Glide
         // val okHttpClient = builder.build()
         return OkHttpUrlHeaderLoader(
-            OkHttpUrlLoader.Factory(RestClient.imageHttpClient).build(multiFactory), modelCache
+            OkHttpUrlLoader.Factory(RestClient.imageHttpClient).build(multiFactory),
+            modelCache,
         )
     }
 
-    override fun teardown() { /* nothing to free */
+    override fun teardown() { // nothing to free
     }
 }
 
-class OkHttpUrlHeaderLoader(concreteLoader: ModelLoader<GlideUrl, InputStream>, modelCache: ModelCache<String, GlideUrl>) : BaseGlideUrlLoader<String>(concreteLoader, modelCache) {
-    override fun getUrl(model: String, width: Int, height: Int, options: Options?): String {
-        return model
-    }
+class OkHttpUrlHeaderLoader(
+    concreteLoader: ModelLoader<GlideUrl, InputStream>,
+    modelCache: ModelCache<String, GlideUrl>,
+) : BaseGlideUrlLoader<String>(concreteLoader, modelCache) {
+    override fun getUrl(
+        model: String,
+        width: Int,
+        height: Int,
+        options: Options?,
+    ): String = model
 
-    override fun handles(model: String): Boolean {
-        return true
-    }
+    override fun handles(model: String): Boolean = true
 
-    override fun getHeaders(model: String?, width: Int, height: Int, options: Options?): Headers? {
-        return LazyHeaders.Builder()
+    override fun getHeaders(
+        model: String?,
+        width: Int,
+        height: Int,
+        options: Options?,
+    ): Headers? =
+        LazyHeaders
+            .Builder()
             .setHeader("User-Agent", RestClient.UA)
             .setHeader("referer", "https://app-api.pixiv.net/")
             .build()
-    }
-
 }

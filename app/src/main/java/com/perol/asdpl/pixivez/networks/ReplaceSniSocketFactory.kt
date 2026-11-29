@@ -39,35 +39,52 @@ class ReplaceSniSocketFactory(
     private val sniHost: String,
     private val accepts: (String) -> Boolean = { true },
 ) : SSLSocketFactory() {
-
     private val delegate = getDefault() as SSLSocketFactory
 
     override fun getDefaultCipherSuites(): Array<String> = delegate.defaultCipherSuites
 
     override fun getSupportedCipherSuites(): Array<String> = delegate.supportedCipherSuites
 
-    override fun createSocket(socket: Socket?, host: String?, port: Int, autoClose: Boolean): Socket {
+    override fun createSocket(
+        socket: Socket?,
+        host: String?,
+        port: Int,
+        autoClose: Boolean,
+    ): Socket {
         // 以对端 IP 作 peerHost:IP 不会被自动当作 SNI 发送,从而由下面的 serverNames 独占控制。
         requireNotNull(host)
         if (!accepts(host)) return delegate.createSocket(socket, host, port, autoClose)
         val ip = socket!!.inetAddress.hostAddress
         return (delegate.createSocket(socket, ip, port, autoClose) as SSLSocket).apply {
-            sslParameters = sslParameters.apply {
-                serverNames = listOf(SNIHostName(sniHost))
-            }
+            sslParameters =
+                sslParameters.apply {
+                    serverNames = listOf(SNIHostName(sniHost))
+                }
         }
     }
 
     // 以下重载 OkHttp 不会调用(它只用上面的分层重载套 TLS);委托默认工厂以免 NPE。
-    override fun createSocket(host: String?, port: Int): Socket =
-        delegate.createSocket(host, port)
+    override fun createSocket(
+        host: String?,
+        port: Int,
+    ): Socket = delegate.createSocket(host, port)
 
-    override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): Socket =
-        delegate.createSocket(host, port, localHost, localPort)
+    override fun createSocket(
+        host: String?,
+        port: Int,
+        localHost: InetAddress?,
+        localPort: Int,
+    ): Socket = delegate.createSocket(host, port, localHost, localPort)
 
-    override fun createSocket(address: InetAddress?, port: Int): Socket =
-        delegate.createSocket(address, port)
+    override fun createSocket(
+        address: InetAddress?,
+        port: Int,
+    ): Socket = delegate.createSocket(address, port)
 
-    override fun createSocket(address: InetAddress?, port: Int, localAddress: InetAddress?, localPort: Int): Socket =
-        delegate.createSocket(address, port, localAddress, localPort)
+    override fun createSocket(
+        address: InetAddress?,
+        port: Int,
+        localAddress: InetAddress?,
+        localPort: Int,
+    ): Socket = delegate.createSocket(address, port, localAddress, localPort)
 }

@@ -17,7 +17,11 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
 
 object CealingHostParser {
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+    private val json =
+        Json {
+            ignoreUnknownKeys = true
+            isLenient = true
+        }
 
     fun parse(text: String): List<BypassRule> {
         val root = json.parseToJsonElement(text).jsonArray
@@ -39,11 +43,14 @@ object CealingHostParser {
     }
 
     private fun toPattern(token: String): HostPattern? {
-        if (token.startsWith("#")) return null            // 标签,非匹配项
-        var t = token.removePrefix("$")                   // 次级标记按普通处理
-        t = t.substringBefore("^").trim()                 // 排除分隔:保守取正例
+        if (token.startsWith("#")) return null // 标签,非匹配项
+        var t = token.removePrefix("$") // 次级标记按普通处理
+        t = t.substringBefore("^").trim() // 排除分隔:保守取正例
         if (t.isEmpty()) return null
-        return if (t.startsWith("*")) HostPattern.Suffix(t.removePrefix("*"))
-        else HostPattern.Exact(t)
+        return if (t.startsWith("*")) {
+            HostPattern.Suffix(t.removePrefix("*"))
+        } else {
+            HostPattern.Exact(t)
+        }
     }
 }

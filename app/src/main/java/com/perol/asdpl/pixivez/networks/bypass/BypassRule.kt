@@ -12,14 +12,17 @@ sealed class HostPattern {
     /** 命中返回特异度(越大越具体),否则 -1。 */
     abstract fun match(host: String): Int
 
-    data class Exact(val host: String) : HostPattern() {
+    data class Exact(
+        val host: String,
+    ) : HostPattern() {
         override fun match(host: String) = if (host.equals(this.host, true)) this.host.length + 1 else -1
     }
 
     /** Cealing `*base`:任意前缀 + base 结尾(含 base 本身)。 */
-    data class Suffix(val base: String) : HostPattern() {
-        override fun match(host: String) =
-            if (host.equals(base, true) || host.endsWith(".$base", true)) base.length else -1
+    data class Suffix(
+        val base: String,
+    ) : HostPattern() {
+        override fun match(host: String) = if (host.equals(base, true) || host.endsWith(".$base", true)) base.length else -1
     }
 }
 

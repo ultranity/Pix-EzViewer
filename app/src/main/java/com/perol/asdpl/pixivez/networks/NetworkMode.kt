@@ -25,10 +25,10 @@
 
 package com.perol.asdpl.pixivez.networks
 
-import com.perol.asdpl.pixivez.data.appSettings
 import android.util.Log
-import okhttp3.Dns
+import com.perol.asdpl.pixivez.data.appSettings
 import okhttp3.ConnectionSpec
+import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.net.InetAddress
@@ -52,7 +52,9 @@ import javax.net.ssl.X509TrustManager
  * 空/替换 SNI 配 Pixiv 专属直连 IP(共享 anycast 无 SNI 时选不出证书 → 握手失败),
  * 故 [SniMode.EMPTY]/[SniMode.REPLACE] 须配 [DIRECT];[SniMode.PLAIN] 配 [DOH](anycast)。
  */
-enum class DnsMode(val code: String) {
+enum class DnsMode(
+    val code: String,
+) {
     /** Pixiv 专属直连 IP([PixivDirectDns])。接受空/替换 SNI、按 Host 服务 API;墙内绕过用。 */
     DIRECT("direct"),
 
@@ -60,18 +62,23 @@ enum class DnsMode(val code: String) {
     DOH("doh"),
 
     /** 系统 DNS。无墙 / 走代理 / VPN 场景。 */
-    SYSTEM("system");
+    SYSTEM("system"),
+    ;
 
     companion object {
         val default = SYSTEM
         val displayOrder = listOf(DIRECT, DOH, SYSTEM)
+
         fun fromCode(code: String?) = entries.firstOrNull { it.code == code } ?: default
+
         fun current() = appSettings.dnsMode
     }
 }
 
 /** SNI 模式:负责 TLS ClientHello 里如何呈现域名(对抗 GFW 的 SNI 封锁)。 */
-enum class SniMode(val code: String) {
+enum class SniMode(
+    val code: String,
+) {
     /** Encrypted ClientHello with automatically refreshed Cloudflare ECH keys/edges. */
     ECH("ech"),
 
@@ -86,12 +93,15 @@ enum class SniMode(val code: String) {
     EMPTY("empty"),
 
     /** 明文真实 SNI + 证书校验。配 DoH/anycast;无墙 / 代理可用;墙内会被 SNI RST。 */
-    PLAIN("plain");
+    PLAIN("plain"),
+    ;
 
     companion object {
         val default = ECH
         val displayOrder = listOf(ECH, REPLACE, EMPTY, PLAIN)
+
         fun fromCode(code: String?) = entries.firstOrNull { it.code == code } ?: default
+
         fun current() = appSettings.sniMode
     }
 }
@@ -115,32 +125,43 @@ object VerifyConfig {
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 object SniReplaceConfig {
-
     // 读 SAN 失败时的兜底候选(均在源站证书 SAN 内)。非 *.pixiv.net 域名优先 ——
     // 更可能逃过 GFW 对 pixiv.net 的 SNI 过滤。
-    val FALLBACK_CANDIDATES = listOf(
-        "pixiv.me", "www.pixivision.net", "fanbox.cc",
-        "public-api.secure.pixiv.net", "oauth.secure.pixiv.net", "pixiv.net",
-    )
+    val FALLBACK_CANDIDATES =
+        listOf(
+            "pixiv.me",
+            "www.pixivision.net",
+            "fanbox.cc",
+            "public-api.secure.pixiv.net",
+            "oauth.secure.pixiv.net",
+            "pixiv.net",
+        )
 
     fun host(): String = appSettings.replacementSniHost
 
     // 探测客户端复用同一 dispatcher + 连接池(newBuilder),仅替换 SSLSocketFactory,
     // 避免每次探测各起线程/连接池而泄漏。
     private val probeBase: OkHttpClient by lazy {
-        NetworkHttpClient.root.newBuilder()
+        NetworkHttpClient.root
+            .newBuilder()
             .dns(PixivDirectDns)
             .connectTimeout(6, TimeUnit.SECONDS)
             .readTimeout(6, TimeUnit.SECONDS)
             .callTimeout(8, TimeUnit.SECONDS)
             .followRedirects(false)
-            .connectionSpecs(listOf(ConnectionSpec.Builder(ConnectionSpec.MODERN_TLS)
-                .supportsTlsExtensions(false).build()))
-            .build()
+            .connectionSpecs(
+                listOf(
+                    ConnectionSpec
+                        .Builder(ConnectionSpec.MODERN_TLS)
+                        .supportsTlsExtensions(false)
+                        .build(),
+                ),
+            ).build()
     }
 
     private fun probeClient(factory: SSLSocketFactory): OkHttpClient =
-        probeBase.newBuilder()
+        probeBase
+            .newBuilder()
             .sslSocketFactory(factory, systemTrustManager)
             .build()
 
@@ -150,37 +171,57 @@ object SniReplaceConfig {
     }
 
     /** 读源站证书 SAN 作候选(空 SNI 握手即可拿到多-SAN 证书);失败回退 [FALLBACK_CANDIDATES]。 */
-    fun candidates(): List<String> = try {
-        probeClient(RubySSLSocketFactory())
-            .newCall(Request.Builder().url("https://oauth.secure.pixiv.net/").head().build())
-            .execute().use { resp ->
-                val cert = resp.handshake?.peerCertificates?.firstOrNull() as? X509Certificate
-                val sans = cert?.subjectAlternativeNames
-                    ?.mapNotNull { it.getOrNull(1) as? String }
-                    ?.filterNot { it.startsWith("*.") }
-                    ?.distinct().orEmpty()
-                if (sans.isEmpty()) FALLBACK_CANDIDATES
-                else sans.sortedBy { it.endsWith("pixiv.net") } // 非-pixiv.net 优先
-            }
-    } catch (e: Exception) {
-        Log.w("SniReplace", "read SAN failed, use fallback", e)
-        FALLBACK_CANDIDATES
-    }
+    fun candidates(): List<String> =
+        try {
+            probeClient(RubySSLSocketFactory())
+                .newCall(
+                    Request
+                        .Builder()
+                        .url("https://oauth.secure.pixiv.net/")
+                        .head()
+                        .build(),
+                ).execute()
+                .use { resp ->
+                    val cert = resp.handshake?.peerCertificates?.firstOrNull() as? X509Certificate
+                    val sans =
+                        cert
+                            ?.subjectAlternativeNames
+                            ?.mapNotNull { it.getOrNull(1) as? String }
+                            ?.filterNot { it.startsWith("*.") }
+                            ?.distinct()
+                            .orEmpty()
+                    if (sans.isEmpty()) {
+                        FALLBACK_CANDIDATES
+                    } else {
+                        sans.sortedBy { it.endsWith("pixiv.net") } // 非-pixiv.net 优先
+                    }
+                }
+        } catch (e: Exception) {
+            Log.w("SniReplace", "read SAN failed, use fallback", e)
+            FALLBACK_CANDIDATES
+        }
 
     /**
      * 实测:连源站 + 该 SNI,握手成功(未被 RST)、HTTP 非 421、且对端证书确为 Pixiv
      * (防 captive portal / 透明代理用非-Pixiv 证书冒充成"可用")才视为当前网络可用。
      */
-    fun probe(sniHost: String): Boolean = try {
-        probeClient(ReplaceSniSocketFactory(sniHost))
-            .newCall(Request.Builder().url("https://app-api.pixiv.net/").head().build())
-            .execute().use { resp ->
-                resp.code != 421 &&
-                    certIsPixiv(resp.handshake?.peerCertificates?.firstOrNull() as? X509Certificate)
-            }
-    } catch (e: Exception) {
-        false
-    }
+    fun probe(sniHost: String): Boolean =
+        try {
+            probeClient(ReplaceSniSocketFactory(sniHost))
+                .newCall(
+                    Request
+                        .Builder()
+                        .url("https://app-api.pixiv.net/")
+                        .head()
+                        .build(),
+                ).execute()
+                .use { resp ->
+                    resp.code != 421 &&
+                        certIsPixiv(resp.handshake?.peerCertificates?.firstOrNull() as? X509Certificate)
+                }
+        } catch (e: Exception) {
+            false
+        }
 
     /** 逐个实测候选,第一个可用者写入 pref 并返回;都不可用返回 null。须在 IO 线程调用。 */
     fun autoSelect(): String? {
@@ -201,7 +242,6 @@ object SniReplaceConfig {
  * 客户端无需经(可能被污染的)系统 DNS 去解析 DoH 主机本身。
  */
 object DohConfig {
-
     // 默认 DoH 主机(1dot1dot1dot1.cloudflare-dns.com)的入口 IP。
     val DEFAULT_BOOTSTRAP = DohTransport.BOOTSTRAP_IPS
 
@@ -218,18 +258,21 @@ object DohConfig {
 
     /** 仅默认服务商提供 bootstrap IP;自定义服务商需经系统 DNS 解析其主机。 */
     fun bootstrapIps(): List<InetAddress> =
-        if (DohTransport.usesDefaultHost(url()))
+        if (DohTransport.usesDefaultHost(url())) {
             DEFAULT_BOOTSTRAP.map { InetAddress.getByName(it) }
-        else emptyList()
+        } else {
+            emptyList()
+        }
 }
 
 /** Pixiv 鉴权/接口域名。 */
 object PixivApiHosts {
-    val HOSTS = setOf(
-        "app-api.pixiv.net",
-        "oauth.secure.pixiv.net",
-        "accounts.pixiv.net",
-    )
+    val HOSTS =
+        setOf(
+            "app-api.pixiv.net",
+            "oauth.secure.pixiv.net",
+            "accounts.pixiv.net",
+        )
 }
 
 /*
@@ -240,9 +283,13 @@ object PixivApiHosts {
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 object PixivDirectDns : Dns {
-    val DEFAULT_IPS = listOf(
-        "210.140.139.155", "210.140.139.156", "210.140.139.157", "210.140.139.158",
-    )
+    val DEFAULT_IPS =
+        listOf(
+            "210.140.139.155",
+            "210.140.139.156",
+            "210.140.139.157",
+            "210.140.139.158",
+        )
 
     private val IPV4 =
         Regex("^((25[0-5]|2[0-4]\\d|[01]?\\d?\\d)\\.){3}(25[0-5]|2[0-4]\\d|[01]?\\d?\\d)$")
@@ -257,9 +304,11 @@ object PixivDirectDns : Dns {
     }
 
     override fun lookup(hostname: String): List<InetAddress> =
-        if (hostname in PixivApiHosts.HOSTS)
+        if (hostname in PixivApiHosts.HOSTS) {
             configured().map { InetAddress.getByName(it) }.shuffled()
-        else Dns.SYSTEM.lookup(hostname)
+        } else {
+            Dns.SYSTEM.lookup(hostname)
+        }
 }
 
 /*
@@ -285,7 +334,11 @@ object DohApiDns : Dns {
 
     /** WebView rules may query hosts beyond the API allowlist. */
     fun lookupPublic(host: String): List<InetAddress> =
-        try { transport.lookup(host) } catch (_: Exception) { emptyList() }
+        try {
+            transport.lookup(host)
+        } catch (_: Exception) {
+            emptyList()
+        }
 }
 
 /*
@@ -312,8 +365,15 @@ private fun OkHttpClient.Builder.applySni(
     accepts: (String) -> Boolean = { true },
 ) = apply {
     // Preserve chosen SNI on older Android adapters that overwrite it; also disables ALPN.
-    connectionSpecs(listOf(ConnectionSpec.Builder(ConnectionSpec.MODERN_TLS)
-        .supportsTlsExtensions(false).build(), ConnectionSpec.CLEARTEXT))
+    connectionSpecs(
+        listOf(
+            ConnectionSpec
+                .Builder(ConnectionSpec.MODERN_TLS)
+                .supportsTlsExtensions(false)
+                .build(),
+            ConnectionSpec.CLEARTEXT,
+        ),
+    )
     if (verify) {
         sslSocketFactory(factory, systemTrustManager)
     } else {
@@ -329,11 +389,12 @@ internal data class NetworkConfig(
     val verify: Boolean,
 ) {
     val imageSni: SniMode
-        get() = when (sni) {
-            SniMode.ECH -> if (dns == DnsMode.DIRECT) SniMode.EMPTY else SniMode.PLAIN
-            SniMode.REPLACE -> SniMode.EMPTY // The API replacement hostname is not a pximg endpoint.
-            else -> sni
-        }
+        get() =
+            when (sni) {
+                SniMode.ECH -> if (dns == DnsMode.DIRECT) SniMode.EMPTY else SniMode.PLAIN
+                SniMode.REPLACE -> SniMode.EMPTY // The API replacement hostname is not a pximg endpoint.
+                else -> sni
+            }
 
     val verifyLegacy: Boolean get() = verify || sni == SniMode.ECH || sni == SniMode.PLAIN
 
@@ -350,11 +411,12 @@ internal fun OkHttpClient.Builder.applyLegacySni(
     accepts: (String) -> Boolean = { true },
 ) = apply {
     when (mode) {
-        SniMode.REPLACE -> applySni(
-            ReplaceSniSocketFactory(replacementHost ?: SniReplaceConfig.host(), accepts),
-            verify,
-            accepts,
-        )
+        SniMode.REPLACE ->
+            applySni(
+                ReplaceSniSocketFactory(replacementHost ?: SniReplaceConfig.host(), accepts),
+                verify,
+                accepts,
+            )
         SniMode.EMPTY -> applySni(RubySSLSocketFactory(accepts = accepts), verify, accepts)
         SniMode.PLAIN -> Unit
         SniMode.ECH -> error("ECH requires EchApiTransport")
@@ -365,40 +427,44 @@ fun OkHttpClient.Builder.applyApiNetwork(
     dnsMode: DnsMode = NetworkConfig.current.dns,
     sniMode: SniMode = NetworkConfig.current.sni,
     verify: Boolean = NetworkConfig.current.verify,
-): OkHttpClient.Builder = apply {
-    if (sniMode == SniMode.ECH) {
-        EchApiTransport.apply(this)
-    } else {
-        dns(when (dnsMode) {
-            DnsMode.DIRECT -> PixivDirectDns
-            DnsMode.DOH -> DohApiDns
-            DnsMode.SYSTEM -> Dns.SYSTEM
-        })
-        applyLegacySni(sniMode, verify, accepts = { it in PixivApiHosts.HOSTS })
+): OkHttpClient.Builder =
+    apply {
+        if (sniMode == SniMode.ECH) {
+            EchApiTransport.apply(this)
+        } else {
+            dns(
+                when (dnsMode) {
+                    DnsMode.DIRECT -> PixivDirectDns
+                    DnsMode.DOH -> DohApiDns
+                    DnsMode.SYSTEM -> Dns.SYSTEM
+                },
+            )
+            applyLegacySni(sniMode, verify, accepts = { it in PixivApiHosts.HOSTS })
+        }
     }
-}
 
-internal fun OkHttpClient.Builder.applyImageNetwork(
-    config: NetworkConfig = NetworkConfig.current,
-): OkHttpClient.Builder = apply {
-    dns(when (config.dns) {
-        DnsMode.DIRECT -> DnsLookup { ImageHttpDns.lookupDirect(it) }
-        DnsMode.DOH -> DnsLookup { ImageHttpDns.lookup(it) }
-        DnsMode.SYSTEM -> Dns.SYSTEM
-    })
-    applyLegacySni(config.imageSni, config.verifyLegacy, accepts = ImageDnsHosts::contains)
-    if (config.dns == DnsMode.DOH) {
-        addInterceptor { chain ->
-            val request = chain.request()
-            val host = request.url.host
-            try {
-                chain.proceed(request).also { response ->
-                    if (response.code == 421 && ImageDnsHosts.contains(host)) ImageHttpDns.connectionFailed(host)
+internal fun OkHttpClient.Builder.applyImageNetwork(config: NetworkConfig = NetworkConfig.current): OkHttpClient.Builder =
+    apply {
+        dns(
+            when (config.dns) {
+                DnsMode.DIRECT -> DnsLookup { ImageHttpDns.lookupDirect(it) }
+                DnsMode.DOH -> DnsLookup { ImageHttpDns.lookup(it) }
+                DnsMode.SYSTEM -> Dns.SYSTEM
+            },
+        )
+        applyLegacySni(config.imageSni, config.verifyLegacy, accepts = ImageDnsHosts::contains)
+        if (config.dns == DnsMode.DOH) {
+            addInterceptor { chain ->
+                val request = chain.request()
+                val host = request.url.host
+                try {
+                    chain.proceed(request).also { response ->
+                        if (response.code == 421 && ImageDnsHosts.contains(host)) ImageHttpDns.connectionFailed(host)
+                    }
+                } catch (e: java.io.IOException) {
+                    if (ImageDnsHosts.contains(host)) ImageHttpDns.connectionFailed(host)
+                    throw e
                 }
-            } catch (e: java.io.IOException) {
-                if (ImageDnsHosts.contains(host)) ImageHttpDns.connectionFailed(host)
-                throw e
             }
         }
     }
-}

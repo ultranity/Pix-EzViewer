@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 8.11.0" type="baseline" client="gradle" dependencies="false" name="AGP (8.11.0)" version="8.11.0">
+    <issue id="MissingPermission" message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`" errorLine1="        notificationManager.notify(NOTIFICATION_ID, notification)" errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/java/com/perol/asdpl/pixivez/feature/download/DownloadProgressNotification.kt" line="71" column="9" />
+    </issue>
+    <issue id="NewApi" message="Call requires API level 24 (current min is 21): `javax.net.ssl.SNIHostName()`" errorLine1="                    serverNames = listOf(SNIHostName(sniHost))" errorLine2="                                         ~~~~~~~~~~~">
+        <location file="src/main/java/com/perol/asdpl/pixivez/networks/ReplaceSniSocketFactory.kt" line="61" column="42" />
+    </issue>
+    <issue id="NewApi" message="Call requires API level 24 (current min is 21): `javax.net.ssl.SNIHostName()`" errorLine1="                    serverNames = listOf(SNIHostName(sniHost))" errorLine2="                                         ~~~~~~~~~~~">
+        <location file="src/main/java/com/perol/asdpl/pixivez/networks/ReplaceSniSocketFactory.kt" line="61" column="42" />
+    </issue>
+    <issue id="NewApi" message="Call requires API level 24 (current min is 21): `javax.net.ssl.SNIHostName()`" errorLine1="                    serverNames = listOf(SNIHostName(sniHost))" errorLine2="                                         ~~~~~~~~~~~">
+        <location file="src/main/java/com/perol/asdpl/pixivez/networks/ReplaceSniSocketFactory.kt" line="61" column="42" />
+    </issue>
+    <issue id="NewApi" message="Call requires API level 24 (current min is 21): `javax.net.ssl.SNIHostName()`" errorLine1="                    serverNames = listOf(SNIHostName(sniHost))" errorLine2="                                         ~~~~~~~~~~~">
+        <location file="src/main/java/com/perol/asdpl/pixivez/networks/ReplaceSniSocketFactory.kt" line="61" column="42" />
+    </issue>
+    <issue id="NewApi" message="Call requires API level 24 (current min is 21): `javax.net.ssl.SSLParameters#setServerNames`" errorLine1="                    serverNames = listOf(SNIHostName(sniHost))" errorLine2="                    ~~~~~~~~~~~">
+        <location file="src/main/java/com/perol/asdpl/pixivez/networks/ReplaceSniSocketFactory.kt" line="61" column="21" />
+    </issue>
+    <issue id="NewApi" message="Call requires API level 24 (current min is 21): `javax.net.ssl.SSLParameters#setServerNames`" errorLine1="                    serverNames = listOf(SNIHostName(sniHost))" errorLine2="                    ~~~~~~~~~~~">
+        <location file="src/main/java/com/perol/asdpl/pixivez/networks/ReplaceSniSocketFactory.kt" line="61" column="21" />
+    </issue>
+    <issue id="NewApi" message="Call requires API level 24 (current min is 21): `javax.net.ssl.SSLParameters#setServerNames`" errorLine1="                    serverNames = listOf(SNIHostName(sniHost))" errorLine2="                                ~">
+        <location file="src/main/java/com/perol/asdpl/pixivez/networks/ReplaceSniSocketFactory.kt" line="61" column="33" />
+    </issue>
+    <issue id="NewApi" message="Call requires API level 24 (current min is 21): `javax.net.ssl.SSLParameters#setServerNames`" errorLine1="                    serverNames = listOf(SNIHostName(sniHost))" errorLine2="                                ~">
+        <location file="src/main/java/com/perol/asdpl/pixivez/networks/ReplaceSniSocketFactory.kt" line="61" column="33" />
+    </issue>
+    <issue id="NewApi" message="Call requires API level 24, or core library desugaring (current min is 21): `java.util.Collection#removeIf`" errorLine1="                        keys.removeIf { k -&gt; k.lowercase() == &quot;set-cookie&quot; }" errorLine2="                             ~~~~~~~~">
+        <location file="src/main/java/com/perol/asdpl/pixivez/networks/bypass/WebViewBypassInterceptor.kt" line="96" column="30" />
+    </issue>
+    <issue id="NewApi" message="Call requires API level 24, or core library desugaring (current min is 21): `java.util.Collection#removeIf`" errorLine1="                        keys.removeIf { k -&gt; k.lowercase() == &quot;set-cookie&quot; }" errorLine2="                             ~~~~~~~~">
+        <location file="src/main/java/com/perol/asdpl/pixivez/networks/bypass/WebViewBypassInterceptor.kt" line="96" column="30" />
+    </issue>
+    <issue id="DiffUtilEquals" message="Suspicious equality check: `equals()` is not implemented in UserEntity" errorLine1="                ) = oldItem == newItem" errorLine2="                            ~~">
+        <location file="src/main/java/com/perol/asdpl/pixivez/feature/account/AccountChoiceAdapter.kt" line="108" column="29" />
+    </issue>
+    <issue id="DiffUtilEquals" message="Suspicious equality check: `equals()` is not implemented in CommentsBean" errorLine1="        ) = oldItem == newItem" errorLine2="                    ~~">
+        <location file="src/main/java/com/perol/asdpl/pixivez/feature/illust/CommentAdapter.kt" line="109" column="21" />
+    </issue>
+    <issue id="DiffUtilEquals" message="Suspicious equality check: Did you mean `==` instead of `===` ?" errorLine1="    ) = oldItem.illust === newItem.illust &amp;&amp; oldItem == newItem" errorLine2="                       ~~~">
+        <location file="src/main/java/com/perol/asdpl/pixivez/feature/illust/list/IllustGridAdapter.kt" line="95" column="24" />
+    </issue>
+    <issue id="DiffUtilEquals" message="Suspicious equality check: `equals()` is not implemented in Tag" errorLine1="                ) = oldItem == newItem" errorLine2="                            ~~">
+        <location file="src/main/java/com/perol/asdpl/pixivez/feature/search/SearchSuggestionFragment.kt" line="48" column="29" />
+    </issue>
+    <issue id="DiffUtilEquals" message="Suspicious equality check: `equals()` is not implemented in T" errorLine1="            ) = oldItem == newItem" errorLine2="                        ~~">
+        <location file="src/main/java/com/perol/asdpl/pixivez/feature/settings/SettingsInfo.kt" line="167" column="25" />
+    </issue>
+    <issue id="DiffUtilEquals" message="Suspicious equality check: `equals()` is not implemented in Spotlight" errorLine1="        ) = oldItem == newItem" errorLine2="                    ~~">
+        <location file="src/main/java/com/perol/asdpl/pixivez/feature/home/pixivision/SpotlightAdapter.kt" line="107" column="21" />
+    </issue>
+    <issue id="DiffUtilEquals" message="Suspicious equality check: Did you mean `==` instead of `===` ?" errorLine1="                ) = oldItem === newItem || oldItem.meta[0].square_medium == newItem.meta[0].square_medium" errorLine2="                            ~~~">
+        <location file="src/main/java/com/perol/asdpl/pixivez/feature/illust/SquareMediumAdapter.kt" line="109" column="29" />
+    </issue>
+    <issue id="DiffUtilEquals" message="Suspicious equality check: `equals()` is not implemented in BookmarkTagsBean" errorLine1="        ) = oldItem == newItem" errorLine2="                    ~~">
+        <location file="src/main/java/com/perol/asdpl/pixivez/feature/user/TagsShowAdapter.kt" line="74" column="21" />
+    </issue>
+    <issue id="DiffUtilEquals" message="Suspicious equality check: `equals()` is not implemented in TrendTagsBean" errorLine1="        ) = oldItem == newItem" errorLine2="                    ~~">
+        <location file="src/main/java/com/perol/asdpl/pixivez/feature/search/TrendingTagAdapter.kt" line="95" column="21" />
+    </issue>
+    <issue id="DiffUtilEquals" message="Suspicious equality check: Did you mean `==` instead of `===` ?" errorLine1="        ) = oldItem === newItem" errorLine2="                    ~~~">
+        <location file="src/main/java/com/perol/asdpl/pixivez/feature/user/UsersAdapter.kt" line="109" column="21" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;auto_select_sni&quot; is not translated in &quot;ja&quot; (Japanese) or &quot;zh&quot; (Chinese)" errorLine1="    &lt;string name=&quot;auto_select_sni&quot;&gt;自动选 SNI&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="346" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;verify_cert&quot; is not translated in &quot;ja&quot; (Japanese) or &quot;zh&quot; (Chinese)" errorLine1="    &lt;string name=&quot;verify_cert&quot;&gt;校验证书&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="347" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;refresh&quot; is not translated in &quot;ja&quot; (Japanese), &quot;en&quot; (English), &quot;zh&quot; (Chinese)" errorLine1="    &lt;string name=&quot;refresh&quot;&gt;刷新&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="356" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;search_or_url&quot; is not translated in &quot;ja&quot; (Japanese), &quot;en&quot; (English), &quot;zh&quot; (Chinese)" errorLine1="    &lt;string name=&quot;search_or_url&quot;&gt;搜索或输入网址&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="357" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;copy_link&quot; is not translated in &quot;ja&quot; (Japanese), &quot;en&quot; (English), &quot;zh&quot; (Chinese)" errorLine1="    &lt;string name=&quot;copy_link&quot;&gt;复制链接&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="358" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;open_in_browser&quot; is not translated in &quot;ja&quot; (Japanese), &quot;en&quot; (English), &quot;zh&quot; (Chinese)" errorLine1="    &lt;string name=&quot;open_in_browser&quot;&gt;用外部浏览器打开&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="359" column="13" />
+    </issue>
+    <issue id="MissingTranslation" message="&quot;forward&quot; is not translated in &quot;ja&quot; (Japanese), &quot;en&quot; (English), &quot;zh&quot; (Chinese)" errorLine1="    &lt;string name=&quot;forward&quot;&gt;前进&lt;/string&gt;" errorLine2="            ~~~~~~~~~~~~~~">
+        <location file="src/main/res/values/strings.xml" line="360" column="13" />
+    </issue>
+</issues>

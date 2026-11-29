@@ -26,12 +26,12 @@
 package com.perol.asdpl.pixivez.networks
 
 import androidx.core.app.LocaleManagerCompat
-import com.perol.asdpl.pixivez.data.AppDataRepo
+import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.data.AccountState
+import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.appSettings
+import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.networks.ServiceFactory.build
-import com.perol.asdpl.pixivez.services.PxEZApp
-import com.perol.asdpl.pixivez.services.Works
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -51,35 +51,43 @@ object RestClient {
     private const val HASH_SALT =
         "28c1fdd170a5204386cb1313c7077b34f83e4aaf4aa829ce78c231e05b0bae2c"
     private val acceptLanguage: String
-        get() = (LocaleManagerCompat.getApplicationLocales(PxEZApp.instance)[0]
-            ?: Locale.getDefault()).toLanguageTag()
+        get() =
+            (
+                LocaleManagerCompat.getApplicationLocales(PxEZApp.instance)[0]
+                    ?: Locale.getDefault()
+            ).toLanguageTag()
 
     val downloadHttpClient: OkHttpClient by lazy {
-        NetworkHttpClient.root.newBuilder()
+        NetworkHttpClient.root
+            .newBuilder()
             .addInterceptor { chain ->
-                val request = chain.request().newBuilder()
-                    .header("User-Agent", UA)
-                    .header("Referer", "https://www.pixiv.net/")
-                    .build()
+                val request =
+                    chain
+                        .request()
+                        .newBuilder()
+                        .header("User-Agent", UA)
+                        .header("Referer", "https://www.pixiv.net/")
+                        .build()
                 chain.proceed(request)
-            }
-            .applyImageNetwork()
+            }.applyImageNetwork()
             .build()
     }
 
     val imageHttpClient: OkHttpClient by lazy {
-        NetworkHttpClient.root.newBuilder()
+        NetworkHttpClient.root
+            .newBuilder()
             .addInterceptor { chain ->
                 val original = chain.request()
-                val request = original.newBuilder()
-                    .apply { if (appSettings.imageMirrorEnabled) url(Works.mirrorLink(original.url.toString())) }
-                    .header("User-Agent", UA)
-                    .header("Accept-Language", acceptLanguage)
-                    .header("Referer", "https://app-api.pixiv.net/")
-                    .build()
+                val request =
+                    original
+                        .newBuilder()
+                        .apply { if (appSettings.imageMirrorEnabled) url(Works.mirrorLink(original.url.toString())) }
+                        .header("User-Agent", UA)
+                        .header("Accept-Language", acceptLanguage)
+                        .header("Referer", "https://app-api.pixiv.net/")
+                        .build()
                 chain.proceed(request)
-            }
-            .applyImageNetwork()
+            }.applyImageNetwork()
             .addInterceptor(ProgressInterceptor())
             .build()
     }
@@ -92,12 +100,17 @@ object RestClient {
     val retrofitOauthSecure by lazy {
         build("https://oauth.secure.pixiv.net", okHttpClient("oauth.secure.pixiv.net"))
     }
-    private fun encode(text: String) = MessageDigest.getInstance("MD5").digest(text.toByteArray())
-        .joinToString("") { "%02x".format(it) }
+
+    private fun encode(text: String) =
+        MessageDigest
+            .getInstance("MD5")
+            .digest(text.toByteArray())
+            .joinToString("") { "%02x".format(it) }
 
     private fun clientHeaderRequest(original: Request): Request.Builder {
         val isoDate = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssZZZZZ", Locale.US).format(Date())
-        return original.newBuilder()
+        return original
+            .newBuilder()
             .header("User-Agent", UA)
             .header("App-OS", APP_OS)
             .header("App-OS-Version", App_OS_Version)
@@ -109,7 +122,7 @@ object RestClient {
 
     private fun okHttpClient(
         host: String,
-        needAuth: Boolean = false
+        needAuth: Boolean = false,
     ): OkHttpClient {
         val builder = NetworkHttpClient.root.newBuilder()
         builder.apply {
@@ -119,22 +132,31 @@ object RestClient {
                         addAuthHeaders = { request ->
                             if (request.url.host == host) {
                                 val user = (AppDataRepo.accountState.value as? AccountState.Ready)?.user
-                                clientHeaderRequest(request).apply {
-                                    if (user != null) header("Authorization", user.Authorization)
-                                    else removeHeader("Authorization")
-                                }.build()
-                            } else request
+                                clientHeaderRequest(request)
+                                    .apply {
+                                        if (user != null) {
+                                            header("Authorization", user.Authorization)
+                                        } else {
+                                            removeHeader("Authorization")
+                                        }
+                                    }.build()
+                            } else {
+                                request
+                            }
                         },
                         currentAuthorization = {
-                            (AppDataRepo.accountState.value as? AccountState.Ready)?.user
-                                ?.Authorization.orEmpty()
+                            (AppDataRepo.accountState.value as? AccountState.Ready)
+                                ?.user
+                                ?.Authorization
+                                .orEmpty()
                         },
                         currentAccountId = {
                             (AppDataRepo.accountState.value as? AccountState.Ready)?.user?.Id
                         },
                         refreshIfCurrent = { failedAuthorization ->
                             runBlocking {
-                                RefreshToken.getInstance()
+                                RefreshToken
+                                    .getInstance()
                                     .refreshIfCurrentAccessToken(failedAuthorization)
                             }
                         },

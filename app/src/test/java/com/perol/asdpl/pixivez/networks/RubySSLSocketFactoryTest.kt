@@ -1,6 +1,8 @@
 package com.perol.asdpl.pixivez.networks
 
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -22,7 +24,8 @@ class RubySSLSocketFactoryTest {
                         try {
                             server.accept().close()
                             fail("Unexpected second TCP connection")
-                        } catch (_: SocketTimeoutException) { }
+                        } catch (_: SocketTimeoutException) {
+                        }
                     }
                     assertTrue("autoClose must close the original socket", raw.isClosed)
                 }

@@ -23,10 +23,10 @@
  */
 package com.perol.asdpl.pixivez.data.model
 
-import com.perol.asdpl.pixivez.base.EmptyAsNullJsonTransformingSerializer
-import com.perol.asdpl.pixivez.objects.CopyFrom
-import com.perol.asdpl.pixivez.objects.UserCacheRepo
-import com.perol.asdpl.pixivez.ui.settings.BlockViewModel
+import com.perol.asdpl.pixivez.data.cache.CopyFrom
+import com.perol.asdpl.pixivez.data.cache.UserCacheRepo
+import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
+import com.perol.asdpl.pixivez.util.EmptyAsNullJsonTransformingSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encoding.Decoder
 
@@ -58,7 +58,7 @@ data class UserX(
         }
 
     override fun copyFrom(src: User) {
-        //TODO: id = src.id
+        // TODO: id = src.id
         name = src.name
         account = src.account
         profile_image_urls = src.profile_image_urls
@@ -66,8 +66,11 @@ data class UserX(
         is_followed = src.is_followed
     }
 }
+
 // workaround until https://github.com/Kotlin/kotlinx.serialization/issues/1169 fixed
-typealias User = @Serializable(with = UserSerializer::class) UserX
+typealias User =
+    @Serializable(with = UserSerializer::class)
+    UserX
 
 object UserSerializer : EmptyAsNullJsonTransformingSerializer<User>(User.serializer()) {
     override fun deserialize(decoder: Decoder): User {
@@ -82,5 +85,5 @@ object UserSerializer : EmptyAsNullJsonTransformingSerializer<User>(User.seriali
  */
 @Serializable
 data class ProfileImageUrls(
-    val medium: String
+    val medium: String,
 )

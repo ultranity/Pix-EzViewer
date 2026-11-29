@@ -9,30 +9,42 @@ internal sealed class PreferenceValue {
 
     @Serializable
     @SerialName("string")
-    data class Text(override val value: String) : PreferenceValue()
+    data class Text(
+        override val value: String,
+    ) : PreferenceValue()
 
     @Serializable
     @SerialName("int")
-    data class Integer(override val value: Int) : PreferenceValue()
+    data class Integer(
+        override val value: Int,
+    ) : PreferenceValue()
 
     @Serializable
     @SerialName("long")
-    data class LongInteger(override val value: Long) : PreferenceValue()
+    data class LongInteger(
+        override val value: Long,
+    ) : PreferenceValue()
 
     @Serializable
     @SerialName("float")
-    data class Decimal(val bits: Int) : PreferenceValue() {
+    data class Decimal(
+        val bits: Int,
+    ) : PreferenceValue() {
         // Preserve every Float value while keeping the backup valid JSON.
         override val value: Float get() = Float.fromBits(bits)
     }
 
     @Serializable
     @SerialName("boolean")
-    data class Flag(override val value: Boolean) : PreferenceValue()
+    data class Flag(
+        override val value: Boolean,
+    ) : PreferenceValue()
 
     @Serializable
     @SerialName("stringSet")
-    data class TextSet(override val value: Set<String>) : PreferenceValue()
+    data class TextSet(
+        override val value: Set<String>,
+    ) : PreferenceValue()
 
     companion object {
         fun fromPreferences(values: Map<String, *>): Map<String, PreferenceValue> =
@@ -44,7 +56,7 @@ internal sealed class PreferenceValue {
                     is Float -> Decimal(value.toRawBits())
                     is Boolean -> Flag(value)
                     is Set<*> -> TextSet(value.map { it as String }.toSet())
-                    else -> error("Unsupported preference value for ${key}")
+                    else -> error("Unsupported preference value for $key")
                 }
             }
     }

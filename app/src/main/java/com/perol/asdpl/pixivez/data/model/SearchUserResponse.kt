@@ -31,7 +31,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 class SearchUserResponse(
     override val next_url: String?,
-    val user_previews: MutableList<UserPreviewsBean>
+    val user_previews: MutableList<UserPreviewsBean>,
 ) : INext<UserPreviewsBean> {
     override fun data() = user_previews
 }
@@ -41,5 +41,5 @@ class UserPreviewsBean(
     val user: User,
     var is_muted: Boolean = false,
     val illusts: MutableList<Illust>,
-    val novels: MutableList<Novel>
+    val novels: MutableList<Novel>,
 )

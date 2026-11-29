@@ -34,9 +34,10 @@ class CealingHostParserTest {
 
     @Test fun label_and_operator_tokens_are_tolerated() {
         // '#'/'$' 前缀为标签/次级标记,'^' 为排除分隔;解析不得崩溃,仍产出可匹配正例
-        val rules = CealingHostParser.parse(
-            """[ [["#*google*","$*google.com","*gstatic.com"],"g.cn","183.56.143.147"] ]"""
-        )
+        val rules =
+            CealingHostParser.parse(
+                """[ [["#*google*","$*google.com","*gstatic.com"],"g.cn","183.56.143.147"] ]""",
+            )
         assertTrue(rules.single().match("www.gstatic.com") >= 0)
         assertTrue(rules.single().match("accounts.google.com") >= 0)
     }

@@ -43,8 +43,8 @@ class IllustsEntity(
     var part: String?,
     var uid: Int,
     var url: String,
-    //@ColumnInfo(defaultValue = "CURRENT_TIMESTAMP")
+    // @ColumnInfo(defaultValue = "CURRENT_TIMESTAMP")
     val createdAt: Long = System.currentTimeMillis(),
-    //@ColumnInfo(defaultValue = "CURRENT_TIMESTAMP")
-    var modifiedAt: Long = System.currentTimeMillis()
+    // @ColumnInfo(defaultValue = "CURRENT_TIMESTAMP")
+    var modifiedAt: Long = System.currentTimeMillis(),
 )

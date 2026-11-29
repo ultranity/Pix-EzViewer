@@ -43,8 +43,8 @@ import com.perol.asdpl.pixivez.data.entity.UserEntity
     entities = [UserEntity::class, BlockTagEntity::class, BlockUserEntity::class],
     version = 8,
     autoMigrations = [
-        AutoMigration(6, 7, AppDatabase.AutoMigration6to7::class)
-    ]
+        AutoMigration(6, 7, AppDatabase.AutoMigration6to7::class),
+    ],
 )
 abstract class AppDatabase : RoomDatabase() {
     @DeleteTable("illusthistory")
@@ -53,7 +53,9 @@ abstract class AppDatabase : RoomDatabase() {
     class AutoMigration6to7 : AutoMigrationSpec
 
     abstract fun userDao(): UserDao
+
     abstract fun blockTagDao(): BlockTagDao
+
     abstract fun blockUserDao(): BlockUserDao
 
     companion object {
@@ -65,17 +67,22 @@ abstract class AppDatabase : RoomDatabase() {
                 INSTANCE ?: buildDatabase(context).also { INSTANCE = it }
             }
 
-        private val migration7to8 = Migration(7, 8) {
-            it.execSQL("ALTER TABLE `user` ADD COLUMN `x_restrict` INTEGER NOT NULL DEFAULT 0")
-            it.execSQL("CREATE TABLE IF NOT EXISTS `blockUser` (`uid` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`uid`))")
-            it.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_blockTag_name` ON `blockTag` (`name`)")
-        }
+        private val migration7to8 =
+            Migration(7, 8) {
+                it.execSQL("ALTER TABLE `user` ADD COLUMN `x_restrict` INTEGER NOT NULL DEFAULT 0")
+                it.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `blockUser` (`uid` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`uid`))",
+                )
+                it.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_blockTag_name` ON `blockTag` (`name`)")
+            }
+
         private fun buildDatabase(context: Context) =
-            Room.databaseBuilder(
-                context.applicationContext,
-                AppDatabase::class.java,
-                "app.db"
-            ).addMigrations(migration7to8)
+            Room
+                .databaseBuilder(
+                    context.applicationContext,
+                    AppDatabase::class.java,
+                    "app.db",
+                ).addMigrations(migration7to8)
                 .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
     }

@@ -6,8 +6,7 @@
 
 ```sh
 git submodule update --init --recursive
-sh gradlew --console=plain :app:compileGitDebugKotlin :app:testGitDebugUnitTest
-sh gradlew --console=plain :app:assembleGitDebug
+sh gradlew --console=plain :app:compileGitDebugKotlin :app:testGitDebugUnitTest lintKotlin :app:lintGitDebug :app:assembleGitDebug
 ```
 
 本机也可执行 `chmod +x gradlew` 后使用 `./gradlew`。GitDebug 使用 Android 默认 debug 签名，APK 在 `app/build/outputs/apk/git/debug/`。正式 Git Release 由 GitHub Actions 注入发布签名并校验证书指纹。
@@ -21,18 +20,22 @@ sh gradlew --console=plain :app:assembleGitDebug
 
 | App 包 | 职责 |
 | --- | --- |
-| `base` | Activity、Fragment、ViewModel、Adapter 等基类及通用 UI 辅助。 |
-| `core` | 可复用的作品、用户列表及浏览组件。 |
-| `data` | API 数据模型、Room 实体和 DAO、本地偏好。 |
-| `networks` | OkHttp/Retrofit、认证、DNS/TLS、WebView 请求拦截。 |
-| `objects` | 设置、缓存、文件及其他共享工具。 |
-| `services` | 应用初始化、API 接口、作品下载与保存、图片加载。 |
-| `ui` | 登录、首页、搜索、作品、小说、用户、下载管理和设置页面。 |
-| `view` | 自定义 View、布局及图片加载扩展。 |
+| `app` | Application、外部 Intent 入口、初始化、日志、更新、Glide 和桌面小部件。 |
+| `base` | Activity、Fragment、ViewModel 基类及其作用域。 |
+| `data` | API 数据模型、仓库、Room、偏好、备份、缓存和 SAF 存储。 |
+| `networks` | Retrofit API 接口与传输层、认证、DNS/TLS、WebView 请求拦截。 |
+| `feature/account`、`feature/home` | 登录与账号切换、主界面与首页各标签页。 |
+| `feature/illust`、`feature/user` | 插画详情和通用作品列表、用户主页和通用用户列表。 |
+| `feature/novel`、`feature/search` | 小说浏览和阅读、搜索入口与结果。 |
+| `feature/download`、`feature/settings`、`feature/web` | 下载调度与管理、应用设置、内嵌浏览器。 |
+| `ui/common` | 跨功能共用的对话框、视图、列表分页和 UI 辅助。 |
+| `util` | 通用扩展、剪贴板和事件总线。 |
 
 ## 开发约定
 
 - 新增 UI 字符串同时更新 `app/src/main/res/` 下的 `values`、`values-en`、`values-ja` 和 `values-zh-rTW`。
 - Room schema 导出到 `app/schemas/`，数据库结构变更时一并更新。
+- 系统按名字记住的组件不能改名或换包：桌面小部件 `objects.NewAppWidget`、Manifest 里的四个启动图标 `activity-alias`。改了会让用户桌面上已有的小部件和图标失效。
+- 用 `sh gradlew :app:formatKotlin` 格式化 Kotlin。`lintKotlin` 和 `:app:lintGitDebug` 在 PR 和 push 时执行，Android Lint 基线只收录启用门禁前已有的错误。
 - JUnit 测试在 `app/src/test/`，Android instrumentation 测试在 `app/src/androidTest/`。网络和小说相关约定见对应包下的 `CLAUDE.md`。
 - 工程说明在 [engineering/](engineering/)，下分 [修复记录](engineering/fixes/)、[实施计划](engineering/plans/) 和 [设计规格](engineering/specs/)。GitHub Pages 从 `master` 的 `docs/` 发布站点。

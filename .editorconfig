@@ -1,0 +1,17 @@
+root = true
+
+[*.kt]
+ktlint_code_style = ktlint_official
+
+# Preserve existing API/Room property names and uppercase non-const identifiers.
+ktlint_standard_property-naming = disabled
+# Private UI and state accessors also use the underscore backing-property convention.
+ktlint_standard_backing-property-naming = disabled
+
+[**/{FilterViewModel,NovelListViewModel}.kt]
+# Preserve the existing work-list and novel-list enum names.
+ktlint_standard_class-naming = disabled
+
+[**/WebViewActivity.kt]
+# Keep the injected CSS and JavaScript literals intact.
+ktlint_standard_max-line-length = disabled

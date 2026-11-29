@@ -35,8 +35,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
-open class BaseViewModel : ViewModel(), LifecycleObserver {
+open class BaseViewModel :
+    ViewModel(),
+    LifecycleObserver {
     val retrofit = RetrofitRepository.getInstance()
+
     fun launchUI(block: suspend CoroutineScope.() -> Unit) {
         try {
             viewModelScope.launch(Dispatchers.Main) {
@@ -73,19 +76,21 @@ open class BaseViewModel : ViewModel(), LifecycleObserver {
         nextUrl: MutableLiveData<String?>?,
         transform: (MutableList<R>) -> MutableList<R> = { it },
         onError: ((Throwable) -> Unit)? = null,
-        onCompleted: (() -> Unit)? = null
+        onCompleted: (() -> Unit)? = null,
     ) {
         viewModelScope.launch(Dispatchers.Main) {
-            try { //Next
+            try {
+                // Next
                 val it = getter()
                 target.value = transform(it.data())
                 nextUrl?.value = it.next_url
-            } catch (e: Exception) { //Error
+            } catch (e: Exception) {
+                // Error
                 target.value = null
                 Timber.tag("subscribeNext").e(e, e.message.toString())
                 onError?.invoke(e)
             } finally {
-                //Completed
+                // Completed
                 onCompleted?.invoke()
             }
         }

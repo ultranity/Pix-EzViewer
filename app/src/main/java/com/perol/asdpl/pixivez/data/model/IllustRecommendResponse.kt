@@ -38,5 +38,5 @@ data class IllustRecommendResponse(
     val ranking_illusts: MutableList<Illust>,
     val privacy_policy: Map<String, String?>,
     override val illusts: MutableList<Illust>,
-    override val next_url: String?
+    override val next_url: String?,
 ) : IIllustNext

@@ -7,10 +7,14 @@ import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.security.SecureRandom
 
-class PKCEItem(val verify: String, val challenge: String)
+class PKCEItem(
+    val verify: String,
+    val challenge: String,
+)
 
 object Pkce {
     private var pkceItem: PKCEItem? = null
+
     fun getPkce(): PKCEItem {
         if (pkceItem == null) {
             val verify: String = generateCodeVerifier()
@@ -26,7 +30,7 @@ object Pkce {
         secureRandom.nextBytes(codeVerifier)
         return Base64.encodeToString(
             codeVerifier,
-            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
+            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING,
         )
     }
 

@@ -1,12 +1,12 @@
 package com.perol.asdpl.pixivez.networks
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.SerializationException
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import okhttp3.Interceptor
 import okhttp3.Request
 import okhttp3.Response
@@ -15,18 +15,29 @@ import java.io.IOException
 internal object PixivAuthErrors {
     private val json = Json { ignoreUnknownKeys = true }
 
-    fun isAccessTokenExpired(code: Int, body: String): Boolean {
+    fun isAccessTokenExpired(
+        code: Int,
+        body: String,
+    ): Boolean {
         if (code !in setOf(400, 401)) return false
         return errorText(body).any { message ->
             message.contains("invalid access token", ignoreCase = true) ||
                 message.contains("access token has expired", ignoreCase = true) ||
-                (message.contains("oauth process", ignoreCase = true) &&
-                    (message.contains("access token", ignoreCase = true) ||
-                        message.contains("invalid_grant", ignoreCase = true)))
+                (
+                    message.contains("oauth process", ignoreCase = true) &&
+                        (
+                            message.contains("access token", ignoreCase = true) ||
+                                message.contains("invalid_grant", ignoreCase = true)
+                        )
+                )
         }
     }
 
-    fun isRefreshTokenRejected(code: Int, body: String, oauthResponse: Boolean = true): Boolean {
+    fun isRefreshTokenRejected(
+        code: Int,
+        body: String,
+        oauthResponse: Boolean = true,
+    ): Boolean {
         if (code != 400 && code != 401) return false
         return errorText(body).any { message ->
             message.contains("invalid refresh token", ignoreCase = true) ||
@@ -35,15 +46,19 @@ internal object PixivAuthErrors {
     }
 
     private fun errorText(body: String): List<String> {
-        val root = try {
-            json.parseToJsonElement(body)
-        } catch (_: SerializationException) {
-            return emptyList()
-        }
+        val root =
+            try {
+                json.parseToJsonElement(body)
+            } catch (_: SerializationException) {
+                return emptyList()
+            }
         return buildList { collectStrings(root, this) }
     }
 
-    private fun collectStrings(element: JsonElement, result: MutableList<String>) {
+    private fun collectStrings(
+        element: JsonElement,
+        result: MutableList<String>,
+    ) {
         when (element) {
             is JsonObject -> element.values.forEach { collectStrings(it, result) }
             is JsonPrimitive -> if (element.isString) result += element.content
@@ -80,12 +95,13 @@ internal class AuthUpdateInterceptor(
         if (response.code != 400 && response.code != 401) return response
         if (originalAccountId != currentAccountId()) return response
         val failedAuthorization = original.header("Authorization") ?: return response
-        val errorBody = try {
-            response.peekBody(64 * 1024).string()
-        } catch (error: IOException) {
-            response.close()
-            throw error
-        }
+        val errorBody =
+            try {
+                response.peekBody(64 * 1024).string()
+            } catch (error: IOException) {
+                response.close()
+                throw error
+            }
         val tokenIsCurrent = failedAuthorization == currentAuthorization()
         if (PixivAuthErrors.isRefreshTokenRejected(response.code, errorBody, oauthResponse = false)) {
             if (tokenIsCurrent) onRefreshTokenRejected(originalAccountId, failedAuthorization)

@@ -30,17 +30,17 @@ import kotlinx.serialization.Serializable
 @Serializable
 class ErrorResponse(
     val errors: Errors,
-    val has_error: Boolean
+    val has_error: Boolean,
 )
 
 @Serializable
 class Errors(
     @SerialName("system")
-    val system: SystemX
+    val system: SystemX,
 )
 
 @Serializable
 data class SystemX(
     val code: Int,
-    val message: String
+    val message: String,
 )

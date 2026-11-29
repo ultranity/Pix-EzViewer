@@ -19,8 +19,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PRODUCTION_FILES = (
-    ROOT / "app/src/main/java/com/perol/asdpl/pixivez/ui/novel/NovelMarkup.kt",
-    ROOT / "app/src/main/java/com/perol/asdpl/pixivez/ui/novel/NovelViewModel.kt",
+    ROOT / "app/src/main/java/com/perol/asdpl/pixivez/feature/novel/NovelMarkup.kt",
+    ROOT / "app/src/main/java/com/perol/asdpl/pixivez/feature/novel/NovelViewModel.kt",
 )
 
 

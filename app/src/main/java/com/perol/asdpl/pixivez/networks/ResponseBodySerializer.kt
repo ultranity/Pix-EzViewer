@@ -1,4 +1,4 @@
-//copied from package com.jakewharton.retrofit2.converter.kotlinx.serialization for debug
+// copied from package com.jakewharton.retrofit2.converter.kotlinx.serialization for debug
 package com.perol.asdpl.pixivez.networks
 
 import kotlinx.serialization.BinaryFormat
@@ -16,18 +16,18 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.ResponseBody
 import retrofit2.Converter
 import retrofit2.Retrofit
-import java.lang.reflect.Type
 import timber.log.Timber
+import java.lang.reflect.Type
 
 internal class ResponseBodyFactory(
     private val contentType: MediaType,
-    private val serializer: ResponseBodySerializer
+    private val serializer: ResponseBodySerializer,
 ) : Converter.Factory() {
     @Suppress("RedundantNullableReturnType") // Retaining interface contract.
     override fun responseBodyConverter(
         type: Type,
         annotations: Array<out Annotation>,
-        retrofit: Retrofit
+        retrofit: Retrofit,
     ): Converter<ResponseBody, *>? {
         val loader = serializer.serializer(type)
         return DeserializationStrategyConverter(loader, serializer)
@@ -38,7 +38,7 @@ internal class ResponseBodyFactory(
         type: Type,
         parameterAnnotations: Array<out Annotation>,
         methodAnnotations: Array<out Annotation>,
-        retrofit: Retrofit
+        retrofit: Retrofit,
     ): Converter<*, RequestBody>? {
         val saver = serializer.serializer(type)
         return SerializationStrategyConverter(contentType, saver, serializer)
@@ -55,13 +55,12 @@ internal class ResponseBodyFactory(
 @JvmName("create")
 fun <T : StringFormat> T.asConverterFactory(
     contentType: MediaType,
-    changeElement: (JsonElement.() -> JsonElement)? = null
-): Converter.Factory {
-    return ResponseBodyFactory(
+    changeElement: (JsonElement.() -> JsonElement)? = null,
+): Converter.Factory =
+    ResponseBodyFactory(
         contentType,
-        ResponseBodySerializer.FromString(this, changeElement)
+        ResponseBodySerializer.FromString(this, changeElement),
     )
-}
 
 /**
  * Return a [Converter.Factory] which uses Kotlin serialization for byte-based payloads.
@@ -71,19 +70,22 @@ fun <T : StringFormat> T.asConverterFactory(
  * instance last to allow the other converters a chance to see their types.
  */
 @JvmName("create")
-fun <T : BinaryFormat> T.asConverterFactory(contentType: MediaType): Converter.Factory {
-    return ResponseBodyFactory(
+fun <T : BinaryFormat> T.asConverterFactory(contentType: MediaType): Converter.Factory =
+    ResponseBodyFactory(
         contentType,
-        ResponseBodySerializer.FromBytes(this)
+        ResponseBodySerializer.FromBytes(this),
     )
-}
 
 internal sealed class ResponseBodySerializer {
-    abstract fun <T> fromResponseBody(loader: DeserializationStrategy<T>, body: ResponseBody): T
+    abstract fun <T> fromResponseBody(
+        loader: DeserializationStrategy<T>,
+        body: ResponseBody,
+    ): T
+
     abstract fun <T> toRequestBody(
         contentType: MediaType,
         saver: SerializationStrategy<T>,
-        value: T
+        value: T,
     ): RequestBody
 
     protected abstract val format: SerialFormat
@@ -92,11 +94,11 @@ internal sealed class ResponseBodySerializer {
 
     class FromString<T : StringFormat>(
         override val format: T,
-        val changeElement: (JsonElement.() -> JsonElement)? = null
+        val changeElement: (JsonElement.() -> JsonElement)? = null,
     ) : ResponseBodySerializer() {
         override fun <T> fromResponseBody(
             loader: DeserializationStrategy<T>,
-            body: ResponseBody
+            body: ResponseBody,
         ): T {
             val string = body.string()
             return try {
@@ -116,17 +118,19 @@ internal sealed class ResponseBodySerializer {
         override fun <T> toRequestBody(
             contentType: MediaType,
             saver: SerializationStrategy<T>,
-            value: T
+            value: T,
         ): RequestBody {
             val string = format.encodeToString(saver, value)
             return string.toRequestBody(contentType)
         }
     }
 
-    class FromBytes(override val format: BinaryFormat) : ResponseBodySerializer() {
+    class FromBytes(
+        override val format: BinaryFormat,
+    ) : ResponseBodySerializer() {
         override fun <T> fromResponseBody(
             loader: DeserializationStrategy<T>,
-            body: ResponseBody
+            body: ResponseBody,
         ): T {
             val bytes = body.bytes()
             return format.decodeFromByteArray(loader, bytes)
@@ -135,7 +139,7 @@ internal sealed class ResponseBodySerializer {
         override fun <T> toRequestBody(
             contentType: MediaType,
             saver: SerializationStrategy<T>,
-            value: T
+            value: T,
         ): RequestBody {
             val bytes = format.encodeToByteArray(saver, value)
             return bytes.toRequestBody(contentType, 0, bytes.size)
@@ -145,7 +149,7 @@ internal sealed class ResponseBodySerializer {
 
 internal class DeserializationStrategyConverter<T>(
     private val loader: DeserializationStrategy<T>,
-    private val serializer: ResponseBodySerializer
+    private val serializer: ResponseBodySerializer,
 ) : Converter<ResponseBody, T> {
     override fun convert(value: ResponseBody) = serializer.fromResponseBody(loader, value)
 }
@@ -153,7 +157,7 @@ internal class DeserializationStrategyConverter<T>(
 internal class SerializationStrategyConverter<T>(
     private val contentType: MediaType,
     private val saver: SerializationStrategy<T>,
-    private val serializer: ResponseBodySerializer
+    private val serializer: ResponseBodySerializer,
 ) : Converter<T, RequestBody> {
     override fun convert(value: T) = serializer.toRequestBody(contentType, saver, value)
 }

@@ -113,7 +113,7 @@ jobs:
       - name: Run offline ECH and Android ICU instrumentation tests
         run: |
           ./gradlew --no-daemon --stacktrace \
-            -Pandroid.testInstrumentationRunnerArguments.class=com.perol.asdpl.pixivez.networks.EchHandshakeInstrumentedTest,com.perol.asdpl.pixivez.ui.novel.NovelRegexInstrumentedTest \
+            -Pandroid.testInstrumentationRunnerArguments.class=com.perol.asdpl.pixivez.networks.EchHandshakeInstrumentedTest,com.perol.asdpl.pixivez.feature.novel.NovelRegexInstrumentedTest \
             :app:connectedGitDebugAndroidTest
 
       - name: Collect emulator diagnostics

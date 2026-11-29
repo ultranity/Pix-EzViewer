@@ -34,11 +34,10 @@ import com.perol.asdpl.pixivez.data.model.SearchUserResponse
 import com.perol.asdpl.pixivez.data.model.SpotlightResponse
 import com.perol.asdpl.pixivez.networks.RestClient
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
-import com.perol.asdpl.pixivez.services.PixivApiService
-import com.perol.asdpl.pixivez.services.PixivFileService
+import com.perol.asdpl.pixivez.networks.api.PixivApiService
+import com.perol.asdpl.pixivez.networks.api.PixivFileService
 
 class RetrofitRepository {
-
     var api: PixivApiService =
         RestClient.retrofitAppApi.create(PixivApiService::class.java)
     var gif: PixivFileService =
@@ -50,15 +49,22 @@ class RetrofitRepository {
         }
 
     suspend fun getNextUser(url: String): ListUserResponse = getNext(url)
+
     suspend fun getNextSearchUser(url: String): SearchUserResponse = getNext(url)
+
     suspend fun getNextTags(url: String): BookMarkTagsResponse = getNext(url)
+
     suspend fun getIllustNext(url: String): IllustNext = getNext(url)
+
     suspend fun getNextIllustComments(url: String): CommentsResponse = getNext(url)
+
     suspend fun getNextPixivisionArticles(url: String): SpotlightResponse = getNext(url)
+
     suspend fun getNextNovels(url: String): NovelResponse = getNext(url)
 
     companion object {
         private var instance: RetrofitRepository? = null
+
         fun getInstance(): RetrofitRepository {
             if (instance == null) {
                 synchronized(RetrofitRepository::class.java) {

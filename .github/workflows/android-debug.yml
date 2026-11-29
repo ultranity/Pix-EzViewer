@@ -71,6 +71,10 @@ jobs:
       - name: Run unit tests
         run: ./gradlew :app:testGitDebugUnitTest --stacktrace
 
+      - name: Run Kotlin and Android lint
+        if: github.event_name == 'push' || github.event_name == 'pull_request'
+        run: ./gradlew lintKotlin :app:lintGitDebug --stacktrace
+
       - name: Build ${{ env.FLAVOR }}Debug APK
         run: ./gradlew "assemble${FLAVOR^}Debug" --stacktrace
 

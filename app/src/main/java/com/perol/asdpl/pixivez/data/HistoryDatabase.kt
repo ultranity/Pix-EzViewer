@@ -29,20 +29,20 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
+import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.data.dao.SearchHistoryDao
 import com.perol.asdpl.pixivez.data.dao.ViewHistoryDao
 import com.perol.asdpl.pixivez.data.entity.HistoryEntity
 import com.perol.asdpl.pixivez.data.entity.SearchHistoryEntity
-import com.perol.asdpl.pixivez.services.PxEZApp
 
 @Database(
     entities = [SearchHistoryEntity::class, HistoryEntity::class],
-    version = 2
+    version = 2,
 )
 abstract class HistoryDatabase : RoomDatabase() {
     abstract fun searchHistoryDao(): SearchHistoryDao
 
-    //abstract fun downloadHistoryDao(): DownloadHistoryDao
+    // abstract fun downloadHistoryDao(): DownloadHistoryDao
     abstract fun viewHistoryDao(): ViewHistoryDao
 
     companion object {
@@ -54,17 +54,20 @@ abstract class HistoryDatabase : RoomDatabase() {
                 INSTANCE ?: buildDatabase(context).also { INSTANCE = it }
             }
 
-        private val migration1to2 = Migration(1, 2) {
-            it.execSQL("ALTER TABLE search RENAME COLUMN Id TO id")
-            it.execSQL("DELETE FROM search WHERE id NOT IN (SELECT MIN(id) FROM search GROUP BY word)")
-            it.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_search_word` ON `search` (`word`)")
-        }
+        private val migration1to2 =
+            Migration(1, 2) {
+                it.execSQL("ALTER TABLE search RENAME COLUMN Id TO id")
+                it.execSQL("DELETE FROM search WHERE id NOT IN (SELECT MIN(id) FROM search GROUP BY word)")
+                it.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_search_word` ON `search` (`word`)")
+            }
+
         private fun buildDatabase(context: Context) =
-            Room.databaseBuilder(
-                context.applicationContext,
-                HistoryDatabase::class.java,
-                "history.db"
-            ).addMigrations(migration1to2)
+            Room
+                .databaseBuilder(
+                    context.applicationContext,
+                    HistoryDatabase::class.java,
+                    "history.db",
+                ).addMigrations(migration1to2)
                 .fallbackToDestructiveMigrationOnDowngrade()
                 .build()
     }
@@ -72,19 +75,20 @@ abstract class HistoryDatabase : RoomDatabase() {
 
 object HistoryDataRepo {
     private val appDatabase = HistoryDatabase.getInstance(PxEZApp.instance)
-    suspend fun getSearchHistory(): List<SearchHistoryEntity> =
-        appDatabase.searchHistoryDao().getAll()
+
+    suspend fun getSearchHistory(): List<SearchHistoryEntity> = appDatabase.searchHistoryDao().getAll()
 
     suspend fun insertSearchHistory(word: String) = appDatabase.searchHistoryDao().insert(word)
+
     suspend fun deleteSearchHistory(word: String) = appDatabase.searchHistoryDao().delete(word)
+
     suspend fun deleteAllSearchHistory() = appDatabase.searchHistoryDao().clear()
 
     suspend fun getViewHistory(): List<HistoryEntity> = appDatabase.viewHistoryDao().getAll()
-    suspend fun insertViewHistory(historyEntity: HistoryEntity) =
-        appDatabase.viewHistoryDao().insert(historyEntity)
 
-    suspend fun deleteViewHistory(historyEntity: HistoryEntity) =
-        appDatabase.viewHistoryDao().delete(historyEntity)
+    suspend fun insertViewHistory(historyEntity: HistoryEntity) = appDatabase.viewHistoryDao().insert(historyEntity)
+
+    suspend fun deleteViewHistory(historyEntity: HistoryEntity) = appDatabase.viewHistoryDao().delete(historyEntity)
 
     suspend fun deleteAllViewHistory() = appDatabase.viewHistoryDao().clear()
 }

@@ -20,8 +20,17 @@ internal class RefreshingDns(
     private val retryMs: Long = 60_000L,
     private val staleMs: Long = 24 * 60 * 60_000L,
 ) : Dns {
-    data class Saved(val at: Long, val addresses: List<InetAddress>)
-    private class State(@Volatile var saved: Saved?, var nextRefresh: Long = 0, var lastInvalidated: Long? = null)
+    data class Saved(
+        val at: Long,
+        val addresses: List<InetAddress>,
+    )
+
+    private class State(
+        @Volatile var saved: Saved?,
+        var nextRefresh: Long = 0,
+        var lastInvalidated: Long? = null,
+    )
+
     private val states = ConcurrentHashMap<String, State>()
 
     override fun lookup(hostname: String): List<InetAddress> {
@@ -67,7 +76,10 @@ internal class RefreshingDns(
         return addresses(host, state.saved)
     }
 
-    private fun addresses(host: String, saved: Saved?): List<InetAddress> {
+    private fun addresses(
+        host: String,
+        saved: Saved?,
+    ): List<InetAddress> {
         val cached = saved?.takeIf { clock() - it.at in 0..staleMs }?.addresses.orEmpty()
         // Retain fallback routes so OkHttp can try another address after a connection failure.
         return (preferred() + order(cached) + order(fallback(host))).distinct()
@@ -75,6 +87,8 @@ internal class RefreshingDns(
 }
 
 /** OkHttp 4.12's Kotlin Dns is not a fun interface. */
-internal class DnsLookup(private val resolve: (String) -> List<InetAddress>) : Dns {
+internal class DnsLookup(
+    private val resolve: (String) -> List<InetAddress>,
+) : Dns {
     override fun lookup(hostname: String): List<InetAddress> = resolve(hostname)
 }

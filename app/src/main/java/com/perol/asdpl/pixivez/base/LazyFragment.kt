@@ -4,6 +4,7 @@ import androidx.fragment.app.Fragment
 
 abstract class LazyFragment : Fragment() {
     var isLoaded = false
+
     override fun onResume() {
         super.onResume()
         if (!isLoaded) {

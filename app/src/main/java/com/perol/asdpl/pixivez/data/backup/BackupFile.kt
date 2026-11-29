@@ -27,15 +27,21 @@ internal data class BackupFile(
         private const val VERSION = 1
 
         fun decode(text: String): BackupFile {
-            val backup = try {
-                Json.decodeFromString<BackupFile>(text)
-            } catch (_: SerializationException) {
-                // A parser error can include the original text, including account tokens.
-                throw UnrecognizedBackupException()
-            }
+            val backup =
+                try {
+                    Json.decodeFromString<BackupFile>(text)
+                } catch (_: SerializationException) {
+                    // A parser error can include the original text, including account tokens.
+                    throw UnrecognizedBackupException()
+                }
             if (backup.version != VERSION ||
-                (backup.accounts == null && backup.settings == null && backup.searchHistory == null &&
-                    backup.viewHistory == null && backup.blocks == null)
+                (
+                    backup.accounts == null &&
+                        backup.settings == null &&
+                        backup.searchHistory == null &&
+                        backup.viewHistory == null &&
+                        backup.blocks == null
+                )
             ) {
                 throw UnrecognizedBackupException()
             }
@@ -45,4 +51,7 @@ internal data class BackupFile(
 }
 
 @Serializable
-internal data class BlockList(val tags: List<BlockTagEntity>, val users: List<BlockUserEntity>)
+internal data class BlockList(
+    val tags: List<BlockTagEntity>,
+    val users: List<BlockUserEntity>,
+)

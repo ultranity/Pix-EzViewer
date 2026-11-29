@@ -32,10 +32,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 class BookMarkTagsResponse(
     val bookmark_tags: MutableList<BookmarkTagsBean>,
-    override val next_url: String?
+    override val next_url: String?,
 ) : INext<BookmarkTagsBean> {
     override fun data() = bookmark_tags
-
 }
 
 /**
@@ -45,5 +44,5 @@ class BookMarkTagsResponse(
 @Serializable
 class BookmarkTagsBean(
     val name: String,
-    val count: Int = 0
+    val count: Int = 0,
 )

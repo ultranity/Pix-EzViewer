@@ -22,35 +22,40 @@ object EchConfigParser {
     private const val HTTPS_RECORD_TYPE = 65
 
     fun parse(json: String): EchConfig {
-        val root = try {
-            Json.parseToJsonElement(json) as? JsonObject
-                ?: throw IOException("ECH DNS response is not an object")
-        } catch (error: IOException) {
-            throw error
-        } catch (error: Exception) {
-            throw IOException("Invalid ECH DNS response JSON", error)
-        }
+        val root =
+            try {
+                Json.parseToJsonElement(json) as? JsonObject
+                    ?: throw IOException("ECH DNS response is not an object")
+            } catch (error: IOException) {
+                throw error
+            } catch (error: Exception) {
+                throw IOException("Invalid ECH DNS response JSON", error)
+            }
 
         root["Status"]?.let { statusElement ->
-            val status = (statusElement as? JsonPrimitive)?.longOrNull
-                ?: throw IOException("ECH DNS response has an invalid status")
+            val status =
+                (statusElement as? JsonPrimitive)?.longOrNull
+                    ?: throw IOException("ECH DNS response has an invalid status")
             if (status != 0L) throw IOException("ECH DNS response status=$status")
         }
 
-        val answers = root["Answer"] as? JsonArray
-            ?: throw IOException("ECH DNS response has no Answer array")
+        val answers =
+            root["Answer"] as? JsonArray
+                ?: throw IOException("ECH DNS response has no Answer array")
 
         for (answer in answers) {
             val record = answer as? JsonObject ?: throw IOException("Invalid DNS answer record")
             val type = (record["type"] as? JsonPrimitive)?.intOrNull ?: continue
             if (type != HTTPS_RECORD_TYPE) continue
 
-            val data = (record["data"] as? JsonPrimitive)?.content
-                ?: throw IOException("HTTPS answer has no data")
+            val data =
+                (record["data"] as? JsonPrimitive)?.content
+                    ?: throw IOException("HTTPS answer has no data")
             val params = parseSvcParams(data)
             val encoded = params["ech"] ?: continue
-            val ttl = (record["TTL"] as? JsonPrimitive)?.longOrNull
-                ?: throw IOException("HTTPS answer has no valid TTL")
+            val ttl =
+                (record["TTL"] as? JsonPrimitive)?.longOrNull
+                    ?: throw IOException("HTTPS answer has no valid TTL")
             if (ttl < 0L) throw IOException("HTTPS answer has a negative TTL")
 
             return EchConfig(
@@ -82,30 +87,31 @@ object EchConfigParser {
             }
             index++
 
-            val value = if (index < data.length && data[index] == '"') {
-                index++
-                val valueBuilder = StringBuilder()
-                var closed = false
-                while (index < data.length) {
-                    val character = data[index++]
-                    when {
-                        character == '"' -> {
-                            closed = true
-                            break
+            val value =
+                if (index < data.length && data[index] == '"') {
+                    index++
+                    val valueBuilder = StringBuilder()
+                    var closed = false
+                    while (index < data.length) {
+                        val character = data[index++]
+                        when {
+                            character == '"' -> {
+                                closed = true
+                                break
+                            }
+                            character == '\\' && index < data.length -> valueBuilder.append(data[index++])
+                            else -> valueBuilder.append(character)
                         }
-                        character == '\\' && index < data.length -> valueBuilder.append(data[index++])
-                        else -> valueBuilder.append(character)
                     }
+                    if (!closed || (index < data.length && !data[index].isWhitespace())) {
+                        throw IOException("Unterminated HTTPS SVCB value")
+                    }
+                    valueBuilder.toString()
+                } else {
+                    val valueStart = index
+                    while (index < data.length && !data[index].isWhitespace()) index++
+                    data.substring(valueStart, index)
                 }
-                if (!closed || (index < data.length && !data[index].isWhitespace())) {
-                    throw IOException("Unterminated HTTPS SVCB value")
-                }
-                valueBuilder.toString()
-            } else {
-                val valueStart = index
-                while (index < data.length && !data[index].isWhitespace()) index++
-                data.substring(valueStart, index)
-            }
 
             if ((key == "ech" || key == "ipv4hint") && params.containsKey(key)) {
                 throw IOException("Duplicate HTTPS SVCB parameter: $key")
@@ -119,8 +125,9 @@ object EchConfigParser {
         if (encoded.isEmpty() || encoded.length % 4 != 0 || !BASE64.matches(encoded)) {
             throw IOException("Invalid ECH base64")
         }
-        val decoded = encoded.decodeBase64()
-            ?: throw IOException("Invalid ECH base64")
+        val decoded =
+            encoded.decodeBase64()
+                ?: throw IOException("Invalid ECH base64")
         // Reject non-canonical padding/trailing bits accepted by permissive decoders.
         if (decoded.base64() != encoded) throw IOException("Non-canonical ECH base64")
 
@@ -152,21 +159,25 @@ object EchConfigParser {
         if (value == null) return emptyList()
         if (value.isEmpty()) throw IOException("Empty IPv4 hint")
 
-        return value.split(',').map { hint ->
-            val address = hint.trim()
-            val octets = address.split('.')
-            if (octets.size != 4 || octets.any { it.isEmpty() || it.length > 3 || !it.all(Char::isDigit) }) {
-                throw IOException("Invalid IPv4 hint: $address")
-            }
-            if (octets.any { it.toIntOrNull() !in 0..255 }) {
-                throw IOException("Invalid IPv4 hint: $address")
-            }
-            address
-        }.distinct()
+        return value
+            .split(',')
+            .map { hint ->
+                val address = hint.trim()
+                val octets = address.split('.')
+                if (octets.size != 4 || octets.any { it.isEmpty() || it.length > 3 || !it.all(Char::isDigit) }) {
+                    throw IOException("Invalid IPv4 hint: $address")
+                }
+                if (octets.any { it.toIntOrNull() !in 0..255 }) {
+                    throw IOException("Invalid IPv4 hint: $address")
+                }
+                address
+            }.distinct()
     }
 
-    private fun readUnsignedShort(bytes: ByteArray, offset: Int): Int =
-        ((bytes[offset].toInt() and 0xff) shl 8) or (bytes[offset + 1].toInt() and 0xff)
+    private fun readUnsignedShort(
+        bytes: ByteArray,
+        offset: Int,
+    ): Int = ((bytes[offset].toInt() and 0xff) shl 8) or (bytes[offset + 1].toInt() and 0xff)
 }
 
 /**
@@ -193,57 +204,60 @@ class EchConfigCache(
     private var lastFailure: IOException? = null
     private var lastInvalidatedAtMs: Long? = null
 
-    fun get(): EchConfig = synchronized(monitor) {
-        val timestamp = now()
-        fresh?.let { value ->
-            if (timestamp < freshUntilMs) return value
-        }
+    fun get(): EchConfig =
+        synchronized(monitor) {
+            val timestamp = now()
+            fresh?.let { value ->
+                if (timestamp < freshUntilMs) return value
+            }
 
-        if (retryAfterMs?.let { timestamp < it } == true) {
-            return usableLastGood(timestamp) ?: throw lastFailureOrDefault()
-        }
+            if (retryAfterMs?.let { timestamp < it } == true) {
+                return usableLastGood(timestamp) ?: throw lastFailureOrDefault()
+            }
 
-        fresh = null
-        freshUntilMs = 0L
-        try {
-            val loaded = loader()
-            lastGood = loaded
-            lastGoodAtMs = timestamp
-            fresh = loaded
-            freshUntilMs = expiry(timestamp, loaded.ttlSeconds)
-            retryAfterMs = null
-            lastFailure = null
-            loaded
-        } catch (error: Exception) {
-            val failure = if (error is IOException) error else IOException("ECH config refresh failed", error)
-            lastFailure = failure
-            retryAfterMs = plus(timestamp, FAILURE_BACKOFF_MS)
-            usableLastGood(timestamp) ?: throw failure
+            fresh = null
+            freshUntilMs = 0L
+            try {
+                val loaded = loader()
+                lastGood = loaded
+                lastGoodAtMs = timestamp
+                fresh = loaded
+                freshUntilMs = expiry(timestamp, loaded.ttlSeconds)
+                retryAfterMs = null
+                lastFailure = null
+                loaded
+            } catch (error: Exception) {
+                val failure = if (error is IOException) error else IOException("ECH config refresh failed", error)
+                lastFailure = failure
+                retryAfterMs = plus(timestamp, FAILURE_BACKOFF_MS)
+                usableLastGood(timestamp) ?: throw failure
+            }
         }
-    }
 
     /** Clears only the fresh snapshot. Returns false when the 60-second invalidation limit applies. */
-    fun invalidate(): Boolean = synchronized(monitor) {
-        val timestamp = now()
-        val previous = lastInvalidatedAtMs
-        if (previous != null && timestamp >= previous && timestamp - previous < INVALIDATE_INTERVAL_MS) {
-            return false
+    fun invalidate(): Boolean =
+        synchronized(monitor) {
+            val timestamp = now()
+            val previous = lastInvalidatedAtMs
+            if (previous != null && timestamp >= previous && timestamp - previous < INVALIDATE_INTERVAL_MS) {
+                return false
+            }
+            lastInvalidatedAtMs = timestamp
+            fresh = null
+            freshUntilMs = 0L
+            // An explicit invalidation is the caller's request to try once now; failed attempts still
+            // establish the normal 30-second refresh backoff.
+            retryAfterMs = null
+            true
         }
-        lastInvalidatedAtMs = timestamp
-        fresh = null
-        freshUntilMs = 0L
-        // An explicit invalidation is the caller's request to try once now; failed attempts still
-        // establish the normal 30-second refresh backoff.
-        retryAfterMs = null
-        true
-    }
 
     /** A new connection must not inherit the offline connection's negative cache. */
-    fun onNetworkAvailable() = synchronized(monitor) {
-        retryAfterMs = null
-        lastFailure = null
-        lastInvalidatedAtMs = null
-    }
+    fun onNetworkAvailable() =
+        synchronized(monitor) {
+            retryAfterMs = null
+            lastFailure = null
+            lastInvalidatedAtMs = null
+        }
 
     private fun usableLastGood(timestamp: Long): EchConfig? {
         val savedAt = lastGoodAtMs ?: return null
@@ -251,15 +265,19 @@ class EchConfigCache(
         return lastGood
     }
 
-    private fun expiry(timestamp: Long, ttlSeconds: Long): Long {
+    private fun expiry(
+        timestamp: Long,
+        ttlSeconds: Long,
+    ): Long {
         if (ttlSeconds <= 0L) return timestamp
         val boundedSeconds = minOf(ttlSeconds, MAX_AGE_MS / 1_000)
         return plus(timestamp, boundedSeconds * 1_000)
     }
 
-    private fun plus(base: Long, delta: Long): Long =
-        if (base > Long.MAX_VALUE - delta) Long.MAX_VALUE else base + delta
+    private fun plus(
+        base: Long,
+        delta: Long,
+    ): Long = if (base > Long.MAX_VALUE - delta) Long.MAX_VALUE else base + delta
 
-    private fun lastFailureOrDefault(): IOException =
-        lastFailure ?: IOException("ECH config refresh is backing off")
+    private fun lastFailureOrDefault(): IOException = lastFailure ?: IOException("ECH config refresh is backing off")
 }

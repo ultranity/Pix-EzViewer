@@ -34,9 +34,15 @@ class RubySSLSocketFactory(
     private val accepts: (String) -> Boolean = { true },
 ) : SSLSocketFactory() {
     override fun getDefaultCipherSuites(): Array<String> = delegate.defaultCipherSuites
+
     override fun getSupportedCipherSuites(): Array<String> = delegate.supportedCipherSuites
 
-    override fun createSocket(socket: Socket?, host: String?, port: Int, autoClose: Boolean): Socket {
+    override fun createSocket(
+        socket: Socket?,
+        host: String?,
+        port: Int,
+        autoClose: Boolean,
+    ): Socket {
         requireNotNull(socket)
         requireNotNull(host)
         if (!accepts(host)) return delegate.createSocket(socket, host, port, autoClose)
@@ -45,15 +51,27 @@ class RubySSLSocketFactory(
         return delegate.createSocket(socket, socket.inetAddress.hostAddress, port, autoClose)
     }
 
-    override fun createSocket(host: String?, port: Int): Socket =
-        delegate.createSocket(InetAddress.getByName(host), port)
+    override fun createSocket(
+        host: String?,
+        port: Int,
+    ): Socket = delegate.createSocket(InetAddress.getByName(host), port)
 
-    override fun createSocket(host: String?, port: Int, localHost: InetAddress?, localPort: Int): Socket =
-        delegate.createSocket(InetAddress.getByName(host), port, localHost, localPort)
+    override fun createSocket(
+        host: String?,
+        port: Int,
+        localHost: InetAddress?,
+        localPort: Int,
+    ): Socket = delegate.createSocket(InetAddress.getByName(host), port, localHost, localPort)
 
-    override fun createSocket(address: InetAddress?, port: Int): Socket =
-        delegate.createSocket(address, port)
+    override fun createSocket(
+        address: InetAddress?,
+        port: Int,
+    ): Socket = delegate.createSocket(address, port)
 
-    override fun createSocket(address: InetAddress?, port: Int, localAddress: InetAddress?, localPort: Int): Socket =
-        delegate.createSocket(address, port, localAddress, localPort)
+    override fun createSocket(
+        address: InetAddress?,
+        port: Int,
+        localAddress: InetAddress?,
+        localPort: Int,
+    ): Socket = delegate.createSocket(address, port, localAddress, localPort)
 }

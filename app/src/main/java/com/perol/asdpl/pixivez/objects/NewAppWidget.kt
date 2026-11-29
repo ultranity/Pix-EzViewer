@@ -33,28 +33,32 @@ import android.widget.RemoteViews
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.target.AppWidgetTarget
 import com.perol.asdpl.pixivez.R
+import com.perol.asdpl.pixivez.feature.illust.PictureActivity
 import com.perol.asdpl.pixivez.networks.RestClient
-import com.perol.asdpl.pixivez.services.PixivApiService
-import com.perol.asdpl.pixivez.ui.pic.PictureActivity
+import com.perol.asdpl.pixivez.networks.api.PixivApiService
 import jp.wasabeef.glide.transformations.RoundedCornersTransformation
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import java.util.Random
 
 /**
- * Implementation of App Widget functionality.
- * App Widget Configuration implemented in [NewAppWidgetConfigureActivity]
+ * Home screen widget showing a random illust.
+ *
+ * Keeps its original fully qualified name: launchers bind placed widgets to the receiver
+ * class, so moving it would silently break widgets users already have on their home screen.
  */
 class NewAppWidget : AppWidgetProvider() {
-
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
         super.onReceive(context, intent)
     }
 
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
-        appWidgetIds: IntArray
+        appWidgetIds: IntArray,
     ) {
         // There may be multiple widgets active, so update all of them
 
@@ -63,7 +67,10 @@ class NewAppWidget : AppWidgetProvider() {
         }
     }
 
-    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+    override fun onDeleted(
+        context: Context,
+        appWidgetIds: IntArray,
+    ) {
         super.onDeleted(context, appWidgetIds)
     }
 
@@ -76,11 +83,10 @@ class NewAppWidget : AppWidgetProvider() {
     }
 
     companion object {
-
         internal fun updateAppWidget(
             context: Context,
             appWidgetManager: AppWidgetManager,
-            appWidgetId: Int
+            appWidgetId: Int,
         ) {
             val pixivApiService =
                 RestClient.retrofitAppApi.create(PixivApiService::class.java)
@@ -91,27 +97,32 @@ class NewAppWidget : AppWidgetProvider() {
                     val randomnum = rand.nextInt(resp.illusts.size - 1)
                     val views = RemoteViews(context.packageName, R.layout.new_app_widget)
                     val intent = PictureActivity.intentFor(context, intArrayOf(resp.illusts[randomnum].id))
-                    val pendingIntent = PendingIntent.getActivity(
-                        context,
-                        appWidgetId,
-                        intent,
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                    )
+                    val pendingIntent =
+                        PendingIntent.getActivity(
+                            context,
+                            appWidgetId,
+                            intent,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                        )
                     views.setOnClickPendingIntent(R.id.widget_image, pendingIntent)
-                    Glide.with(context.applicationContext).asBitmap()
+                    Glide
+                        .with(context.applicationContext)
+                        .asBitmap()
                         .load(resp.illusts[randomnum].meta[0].medium)
                         .transform(
                             RoundedCornersTransformation(
                                 24,
                                 0,
-                                RoundedCornersTransformation.CornerType.ALL
-                            )
-                        ).into(object : AppWidgetTarget(
-                            context.applicationContext,
-                            R.id.widget_image,
-                            views,
-                            appWidgetId
-                        ) {})
+                                RoundedCornersTransformation.CornerType.ALL,
+                            ),
+                        ).into(
+                            object : AppWidgetTarget(
+                                context.applicationContext,
+                                R.id.widget_image,
+                                views,
+                                appWidgetId,
+                            ) {},
+                        )
 //                            appWidgetManager.updateAppWidget(appWidgetId, views)
                 }
             }

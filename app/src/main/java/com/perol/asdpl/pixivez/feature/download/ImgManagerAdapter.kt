@@ -25,6 +25,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.google.android.material.color.MaterialColors
 import com.perol.asdpl.pixivez.R
+import com.perol.asdpl.pixivez.data.storage.Storage
 import com.perol.asdpl.pixivez.databinding.ViewImgmanagerItemBinding
 
 class ImgManagerAdapter(
@@ -62,6 +63,8 @@ class ImgManagerAdapter(
             } else {
                 android.widget.ImageView.ScaleType.CENTER_CROP
             }
+        // Thumbnails read through the storage provider; the background folder scan holds off meanwhile.
+        if (!item.isDirectory) Storage.noteForeground()
         Glide
             .with(binding.itemImg.context)
             .load(if (item.isDirectory) R.drawable.ic_folder_downloads else item.uri)

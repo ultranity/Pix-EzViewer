@@ -382,7 +382,10 @@ object Works {
             } else {
                 FileUtil.downloadedUri(illust.id, part)
             }
-        return byName ?: FileUtil.downloadedUri(downloadTarget(illust, parseSaveFormat(illust, part)))
+        val saved = byName ?: FileUtil.downloadedUri(downloadTarget(illust, parseSaveFormat(illust, part)))
+        // The caller is about to read the file, so the background folder scan holds off.
+        if (saved != null) Storage.noteForeground()
+        return saved
     }
 
     private fun stagingDir(rel: List<String>) = rel.fold(Storage.stagingRoot, ::File)

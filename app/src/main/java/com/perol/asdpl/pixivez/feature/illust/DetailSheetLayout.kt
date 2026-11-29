@@ -12,12 +12,14 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.children
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.dynamicanimation.animation.DynamicAnimation
 import androidx.dynamicanimation.animation.SpringAnimation
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.color.MaterialColors
 import com.perol.asdpl.pixivez.R
@@ -52,6 +54,9 @@ internal class DetailSheetLayout(
     private var work: Illust? = null
     private var pages: PicturePageAdapter? = null
     private var imageFirst = true
+    private var geometryApplied = false
+    private var measuredWidth = 0
+    private var measuredPages = arrayOfNulls<Int>(0)
     private val scrollRule = DetailSheetScrollRule(ViewConfiguration.get(context).scaledTouchSlop * 6)
     private var immersive = false
     private val fade =
@@ -237,6 +242,7 @@ internal class DetailSheetLayout(
     ) {
         if (!available) return
         if (dy != 0 || atEnd) setImmersive(dy > 0 && !atEnd)
+        if (measurePages()) scheduleGeometry()
         val sheet = behavior ?: return
         if (sheet.state == BottomSheetBehavior.STATE_DRAGGING ||
             (sheet.state == BottomSheetBehavior.STATE_SETTLING && requestedState == null)
@@ -262,6 +268,29 @@ internal class DetailSheetLayout(
             controls.alpha = if (hide) 0f else 1f
             controls.isInvisible = hide
         }
+    }
+
+    /** Remembers the laid-out height of every page seen so far; returns whether one changed. */
+    private fun measurePages(): Boolean {
+        val list = binding.recyclerview
+        val layout = list.layoutManager ?: return false
+        val count = pages?.itemCount ?: return false
+        if (measuredPages.size != count || measuredWidth != list.width) {
+            measuredPages = arrayOfNulls(count)
+            measuredWidth = list.width
+        }
+        var changed = false
+        for (child in list.children) {
+            val position = list.getChildAdapterPosition(child)
+            // A page whose image has not loaded yet has no height.
+            if (position == RecyclerView.NO_POSITION || position >= count || child.height == 0) continue
+            val height = layout.getDecoratedMeasuredHeight(child)
+            if (measuredPages[position] != height) {
+                measuredPages[position] = height
+                changed = true
+            }
+        }
+        return changed
     }
 
     private val geometryUpdate = Runnable { updateGeometry() }
@@ -290,23 +319,31 @@ internal class DetailSheetLayout(
                     bottomInset,
                     verticalOffset = 0,
                     imageFirst = false,
+                    endPeek = bottomInset,
                 )
             } else {
+                measurePages()
                 detailFirstScreen(
                     windowHeight,
                     artworkWidth,
                     artworkTop,
                     minimumPeek,
+                    minimumBody = 48.dp,
                     work.width,
                     work.height,
-                    singlePage = work.meta.size == 1,
+                    otherPageHeights = measuredPages.drop(1),
                 )
             }
+        val wasImageFirst = imageFirst
         imageFirst = firstScreen?.imageFirst ?: true
         if (firstScreen != null) pages?.sizeFirstPage(firstScreen, artwork.findViewHolderForAdapterPosition(0))
         val peek = firstScreen?.peek ?: minimumPeek
+        var shownHeight = peek
         behavior?.let { sheet ->
-            if (sheet.peekHeight != peek) sheet.peekHeight = peek
+            if (sheet.peekHeight != peek) {
+                // Pages that turn out to fit once loaded raise the sheet from its header to the smart peek.
+                sheet.setPeekHeight(peek, geometryApplied && wasImageFirst != imageFirst && context.systemAnimationsEnabled())
+            }
             val expandedTop = maxOf(topInset, if (showToolbar || binding.pageCounter.isVisible) binding.topControls.bottom else 0)
             if (sheet.expandedOffset != expandedTop) {
                 sheet.expandedOffset = expandedTop
@@ -314,17 +351,22 @@ internal class DetailSheetLayout(
             }
             val bodyPadding = bottomInset + margin + expandedTop
             if (info.infoList.paddingBottom != bodyPadding) info.infoList.updatePadding(bottom = bodyPadding)
-            // Keep a distinct half stop and space for the body on short landscape screens.
-            val halfHeight = maxOf(windowHeight * 0.58f, peek + 48.dp.toFloat())
+            // Image-first artwork opens to the height it leaves below the last picture; otherwise keep a distinct
+            // half stop and space for the body on short landscape screens.
+            val halfHeight =
+                firstScreen?.endPeek?.takeIf { imageFirst }?.toFloat() ?: maxOf(windowHeight * 0.58f, peek + 48.dp.toFloat())
             val maxHalfHeight = (windowHeight - expandedTop - 8.dp).coerceAtLeast(peek + 1)
             val ratio = (minOf(halfHeight, maxHalfHeight.toFloat()) / windowHeight).coerceAtMost(0.99f)
+            // Same rounding as the behavior's half-expanded offset.
+            if (imageFirst) shownHeight = windowHeight - (windowHeight * (1 - ratio)).toInt()
             if (sheet.halfExpandedRatio != ratio) {
                 sheet.halfExpandedRatio = ratio
                 binding.root.requestLayout()
             }
         }
         val paddedArtworkTop = artworkTop + (firstScreen?.verticalOffset ?: 0)
-        val artworkBottom = if (wide) bottomInset else peek
+        // The end of image-first artwork rests above the opened sheet, so opening there covers none of it.
+        val artworkBottom = if (wide) bottomInset else shownHeight
         if (artwork.paddingTop != paddedArtworkTop || artwork.paddingBottom != artworkBottom) {
             artwork.updatePadding(top = paddedArtworkTop, bottom = artworkBottom)
         }
@@ -333,6 +375,7 @@ internal class DetailSheetLayout(
         behavior?.let { sheet ->
             if (!imageFirst && (requestedState ?: state) == DetailSheetState.Hidden) settle(sheet, DetailSheetState.Collapsed)
         }
+        geometryApplied = true
         updateFab()
     }
 

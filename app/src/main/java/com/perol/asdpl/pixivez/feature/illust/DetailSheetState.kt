@@ -7,7 +7,8 @@ internal enum class DetailSheetState { Hidden, Collapsed, HalfExpanded, Expanded
  * above the sheet (a long image or several pages); artwork that fits never moves the sheet.
  *
  * - Scrolling down hides the collapsed sheet; an opened sheet stays open.
- * - Scrolling down onto the end of the artwork opens the sheet once. After the sheet collapses near the end, it opens
+ * - Scrolling down onto the end of the artwork opens the sheet once, to its half-expanded stop, which for image-first
+ *   artwork is the height left below the last picture. After the sheet collapses near the end, it opens
  *   there again only once the user has scrolled back at least [rearmDistance] (one screen of artwork), so looking at
  *   the last picture again does not bring the sheet back over it.
  * - Scrolling back up by at least [collapseDistance] in total collapses a hidden or opened sheet to its header.

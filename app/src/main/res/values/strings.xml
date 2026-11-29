@@ -181,7 +181,6 @@
     <string name="title_activity_manager_settings">设置</string>
     <string name="all_stop">全部暂停</string>
     <string name="unfinished_task">下载未完成的任务</string>
-    <string name="show_download_toast">下载中显示Toast提醒</string>
     <string name="resume_unfinished_task_on">启动app时自动恢复未完成任务</string>
     <string name="resume_unfinished_task_off">启动app时仅保留下载未完成任务</string>
     <string name="already_encoding">已在进行</string>
@@ -196,7 +195,6 @@
     <string name="share">分享</string>
     <string name="uploading">Uploading</string>
     <string name="upload_success">Upload Success,Plz re-enter this page</string>
-    <string name="copied">Copied</string>
     <string name="saved">Saved</string>
     <string name="username">用户名</string>
     <string name="account_create_button">创建</string>

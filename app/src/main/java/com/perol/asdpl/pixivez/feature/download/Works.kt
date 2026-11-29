@@ -37,7 +37,7 @@ import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.ImageUrlsX
 import com.perol.asdpl.pixivez.data.storage.Storage
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
-import com.perol.asdpl.pixivez.ui.common.Toasty
+import com.perol.asdpl.pixivez.ui.common.FeedbackKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -224,7 +224,7 @@ object Works {
         part: Int?,
     ) {
         save(illust, downloadTarget(illust, parseSaveFormat(illust, part)), file)
-        if (appSettings.showDownloadToast) Toasty.show(R.string.savesuccess)
+        FeedbackKind.DownloadSaved.toast(R.string.savesuccess)
     }
 
     suspend fun saveProfileImage(
@@ -235,7 +235,7 @@ object Works {
         val request = requestManager.downloadOnly().load(url).submit()
         try {
             Storage.copyIn(request.get(), listOf(name))
-            Toasty.show(R.string.saved)
+            FeedbackKind.DownloadSaved.toast(R.string.saved)
         } finally {
             requestManager.clear(request)
         }
@@ -273,14 +273,21 @@ object Works {
         return saved
     }
 
-    suspend fun imageDownloadAll(illust: Illust) = imageDownloadParts(illust, illust.meta.indices)
+    suspend fun imageDownloadAll(
+        illust: Illust,
+        showQueueReminder: Boolean = true,
+    ) = imageDownloadParts(illust, illust.meta.indices, showQueueReminder)
 
     suspend fun imageDownloadParts(
         illust: Illust,
         parts: Iterable<Int>,
+        showQueueReminder: Boolean = true,
     ) {
-        if (appSettings.showDownloadToast) Toasty.show(R.string.join_download_queue)
-        for (part in parts) imgD(illust, part)
+        var queued = false
+        for (part in parts) {
+            if (enqueueImage(illust, part)) queued = true
+        }
+        if (queued && showQueueReminder) FeedbackKind.DownloadQueued.toast(R.string.join_download_queue)
     }
 
     suspend fun ugoiraDownloadAll(ugoira: Illust) {
@@ -298,6 +305,7 @@ object Works {
                 metaData = gson.encodeToString(ugoira.toIllustD(index)),
             )
         }
+        if (ugoira.meta.isNotEmpty()) FeedbackKind.DownloadQueued.toast(R.string.join_download_queue)
     }
 
     /** Path segments, relative to the storage root, of [filename] (which may contain `/`). */
@@ -356,29 +364,35 @@ object Works {
                 .api
                 .getIllust(pid)
                 .illust
-        imgD(illust, part.coerceAtLeast(0))
+        enqueueImage(illust, part.coerceAtLeast(0))
     }
 
     suspend fun imgD(
         illust: Illust,
         part: Int,
-    ) = withContext(Dispatchers.IO) {
-        val page = if (illust.meta.size == 1) null else part
-        val url = mirrorLink(getQualityUrl(illust, page ?: 0))
-        val target = downloadTarget(illust, parseSaveFormat(illust, page))
-        if (Storage.find(target) != null) {
-            Toasty.show(R.string.alreadysaved)
-            return@withContext
+    ) = imageDownloadParts(illust, listOf(part))
+
+    private suspend fun enqueueImage(
+        illust: Illust,
+        part: Int,
+    ): Boolean =
+        withContext(Dispatchers.IO) {
+            val page = if (illust.meta.size == 1) null else part
+            val url = mirrorLink(getQualityUrl(illust, page ?: 0))
+            val target = downloadTarget(illust, parseSaveFormat(illust, page))
+            if (Storage.find(target) != null) {
+                FeedbackKind.DownloadSaved.toast(R.string.alreadysaved)
+                return@withContext false
+            }
+            ketch.downloadSync(
+                url,
+                stagingDir(target.dropLast(1)).path,
+                target.last(),
+                tag = illust.id.toString(),
+                metaData = gson.encodeToString(illust.toIllustD(page)),
+            )
+            true
         }
-        ketch.downloadSync(
-            url,
-            stagingDir(target.dropLast(1)).path,
-            target.last(),
-            tag = illust.id.toString(),
-            metaData = gson.encodeToString(illust.toIllustD(page)),
-        )
-        Unit
-    }
 
     private fun getQualityUrl(
         illust: Illust,

@@ -17,5 +17,4 @@
     <string name="detail_comments_count">%1$s (%2$s)</string>
     <string name="detail_followed">Following %1$s</string>
     <string name="detail_unfollowed">Unfollowed %1$s</string>
-    <string name="detail_link_copied">Link copied</string>
 </resources>

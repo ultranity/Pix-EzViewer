@@ -129,8 +129,8 @@ class AccountFragment : Fragment() {
                 ClipBoardUtil.putTextIntoClipboard(
                     context,
                     userToken,
-                    false,
-                    "PxEz Token",
+                    label = "PxEz Token",
+                    sensitive = true,
                 )
             }.show()
     }

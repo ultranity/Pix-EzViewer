@@ -18,5 +18,4 @@
     <string name="detail_no_related">暂无相关作品</string>
     <string name="detail_followed">已关注 %1$s</string>
     <string name="detail_unfollowed">已取消关注 %1$s</string>
-    <string name="detail_link_copied">已复制链接</string>
 </resources>

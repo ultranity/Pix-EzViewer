@@ -60,6 +60,12 @@ class BrowsingSettingsFragment : PreferenceFragmentCompat() {
             true
         }
         switchValue(AppSettings.CHECK_CLIPBOARD, appSettings.checkClipboard)
+        switchValue(AppSettings.REMIND_DOWNLOAD_QUEUED, appSettings.remindDownloadQueued)
+        switchValue(AppSettings.REMIND_DOWNLOAD_SAVED, appSettings.remindDownloadSaved)
+        switchValue(AppSettings.REMIND_BOOKMARK, appSettings.remindBookmark)
+        switchValue(AppSettings.REMIND_FOLLOW, appSettings.remindFollow)
+        switchValue(AppSettings.REMIND_CLIPBOARD, appSettings.remindClipboard)
+        switchValue(AppSettings.REMIND_COMMENT, appSettings.remindComment)
         switchValue(AppSettings.AUTO_LOAD_RELATED_WORKS, appSettings.autoLoadRelatedWorks)
         switchValue(AppSettings.R18_PRIVATE, appSettings.privateAdultBookmarks)
         switchValue(AppSettings.PICTURE_STATUS_BAR, appSettings.showPictureStatusBar)

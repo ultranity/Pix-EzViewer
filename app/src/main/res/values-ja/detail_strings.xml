@@ -17,5 +17,4 @@
     <string name="detail_comments_count">%1$s (%2$s)</string>
     <string name="detail_followed">%1$s をフォローしました</string>
     <string name="detail_unfollowed">%1$s のフォローを解除しました</string>
-    <string name="detail_link_copied">リンクをコピーしました</string>
 </resources>

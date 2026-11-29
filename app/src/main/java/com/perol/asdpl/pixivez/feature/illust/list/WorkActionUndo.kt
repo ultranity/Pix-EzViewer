@@ -20,6 +20,7 @@ import com.perol.asdpl.pixivez.data.model.User
 import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.feature.download.withDownloadRoot
 import com.perol.asdpl.pixivez.feature.illust.WorkActions
+import com.perol.asdpl.pixivez.ui.common.FeedbackKind
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -99,19 +100,21 @@ internal class WorkActionUndo(
         if (!canShow() || !action.hasActiveAccount()) {
             return
         }
-        val message = action.message(viewport) ?: return
-        dismiss()
-        updateAnchor()
-        snackbar =
-            Snackbar
-                .make(viewport, message, Snackbar.LENGTH_LONG)
-                .setAnchorView(anchor)
-                .setAction(R.string.undo) {
-                    PxEZApp.instance.applicationScope.launch { mutations.withLock { action.undo() } }
-                }.also {
-                    it.setAnchorViewLayoutListenerEnabled(true)
-                    it.show()
-                }
+        val (kind, message) = action.message(viewport) ?: return
+        kind.show {
+            dismiss()
+            updateAnchor()
+            snackbar =
+                Snackbar
+                    .make(viewport, message, Snackbar.LENGTH_LONG)
+                    .setAnchorView(anchor)
+                    .setAction(R.string.undo) {
+                        PxEZApp.instance.applicationScope.launch { mutations.withLock { action.undo() } }
+                    }.also {
+                        it.setAnchorViewLayoutListenerEnabled(true)
+                        it.show()
+                    }
+        }
     }
 
     private class Action {
@@ -156,7 +159,7 @@ internal class WorkActionUndo(
                 val tag = work.id.toString()
                 val before = ketch.getDownloadModelByTag(tag).associateBy { it.id }
                 try {
-                    Works.imageDownloadAll(work)
+                    Works.imageDownloadAll(work, showQueueReminder = false)
                 } finally {
                     val added =
                         ketch.getDownloadModelByTag(tag).filter { task ->
@@ -167,20 +170,24 @@ internal class WorkActionUndo(
                 }
             }
 
-        fun message(view: View): String? {
+        fun message(view: View): Pair<FeedbackKind, String>? {
+            val kind: FeedbackKind
             val count: Int
             val label: Int
             when {
                 downloads.isNotEmpty() -> {
+                    kind = FeedbackKind.DownloadQueued
                     count = downloads.size
                     label = R.plurals.work_action_downloaded
                 }
                 bookmarks.isEmpty() -> {
                     if (follows.isEmpty()) return null
+                    kind = FeedbackKind.Follow
                     count = follows.size
                     label = R.plurals.work_action_followed
                 }
                 else -> {
+                    kind = FeedbackKind.Bookmark
                     count = bookmarks.size
                     label =
                         when {
@@ -190,7 +197,7 @@ internal class WorkActionUndo(
                         }
                 }
             }
-            return view.resources.getQuantityString(label, count, count)
+            return kind to view.resources.getQuantityString(label, count, count)
         }
 
         suspend fun undo() {

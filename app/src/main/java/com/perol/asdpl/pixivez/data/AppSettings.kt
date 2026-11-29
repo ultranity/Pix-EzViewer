@@ -24,7 +24,12 @@ internal val appSettings: AppSettings get() = PxEZApp.instance.settings
 internal class AppSettings(
     internal val preferences: SharedPreferences,
 ) {
-    var showDownloadToast by boolean(SHOW_DOWNLOAD_TOAST, true)
+    var remindDownloadQueued by boolean(REMIND_DOWNLOAD_QUEUED, true)
+    var remindDownloadSaved by boolean(REMIND_DOWNLOAD_SAVED, true)
+    var remindBookmark by boolean(REMIND_BOOKMARK, true)
+    var remindFollow by boolean(REMIND_FOLLOW, true)
+    var remindClipboard by boolean(REMIND_CLIPBOARD, true)
+    var remindComment by boolean(REMIND_COMMENT, true)
     var listTapAction by workAction(LIST_TAP_ACTION, WorkAction.Open)
     var listLongPressAction by workAction(LIST_LONG_PRESS_ACTION, WorkAction.Details)
     var downloadAlsoBookmarks by boolean(DOWNLOAD_ALSO_BOOKMARKS, false)
@@ -361,7 +366,12 @@ internal class AppSettings(
         const val CHECK_CLIPBOARD = "check_clipboard"
         const val DOWNLOAD_PROGRESS_NOTIFICATION = "download_progress_notification"
         private const val CARD_STYLE = "card_style"
-        const val SHOW_DOWNLOAD_TOAST = "ShowDownloadToast"
+        const val REMIND_DOWNLOAD_QUEUED = "remind_download_queued"
+        const val REMIND_DOWNLOAD_SAVED = "remind_download_saved"
+        const val REMIND_BOOKMARK = "remind_bookmark"
+        const val REMIND_FOLLOW = "remind_follow"
+        const val REMIND_CLIPBOARD = "remind_clipboard"
+        const val REMIND_COMMENT = "remind_comment"
         const val AUTO_LOAD_RELATED_WORKS = "auto_load_related_works"
         const val DOWNLOAD_FOLDER_SPLIT = "download_folder_split"
         const val FIRST_PAGE = "firstpage"

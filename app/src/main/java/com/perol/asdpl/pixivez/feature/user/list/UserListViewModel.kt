@@ -32,6 +32,7 @@ import com.perol.asdpl.pixivez.data.cache.UserCacheRepo
 import com.perol.asdpl.pixivez.data.model.SearchUserResponse
 import com.perol.asdpl.pixivez.data.model.User
 import com.perol.asdpl.pixivez.data.model.UserPreviewsBean
+import com.perol.asdpl.pixivez.data.showFollowReminder
 import com.perol.asdpl.pixivez.feature.illust.WorkActions
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.paging.LoadState
@@ -137,7 +138,8 @@ class UserListViewModel : BaseViewModel() {
         pendingFollows.update { it + user.id }
         viewModelScope.launch {
             try {
-                WorkActions.setListFollow(user, !user.is_followed)
+                val followed = !user.is_followed
+                if (WorkActions.setListFollow(user, followed)) showFollowReminder(user, followed)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {

@@ -7,7 +7,6 @@
     <string name="image_search_browser">在浏览器中打开</string>
     <string name="image_search_handoff">在 %1$s 中打开</string>
     <string name="image_search_episode">第 %1$s 集</string>
-    <string name="image_search_link_copied">已复制链接</string>
     <string name="image_search_unreadable">无法读取图片，请重新选择</string>
     <string name="image_search_none_enabled">请在搜图设置中启用至少一个引擎</string>
     <string name="image_search_all_failed">所有引擎均搜索失败</string>

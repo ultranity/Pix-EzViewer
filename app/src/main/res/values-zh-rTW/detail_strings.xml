@@ -17,5 +17,4 @@
     <string name="detail_comments_count">%1$s (%2$s)</string>
     <string name="detail_followed">已追蹤 %1$s</string>
     <string name="detail_unfollowed">已取消追蹤 %1$s</string>
-    <string name="detail_link_copied">已複製連結</string>
 </resources>

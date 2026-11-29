@@ -1,9 +1,6 @@
 package com.perol.asdpl.pixivez.feature.settings
 
 import android.content.ActivityNotFoundException
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -26,6 +23,7 @@ import com.perol.asdpl.pixivez.feature.download.FileUtil
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.linear
 import com.perol.asdpl.pixivez.ui.common.paging.SingleViewAdapter
+import com.perol.asdpl.pixivez.util.ClipBoardUtil
 import java.util.concurrent.TimeUnit
 
 class SupportDialog : BaseDialogFragment<DialogEmptyListBinding>() {
@@ -105,20 +103,15 @@ class SupportDialog : BaseDialogFragment<DialogEmptyListBinding>() {
                         appSettings.lastSupportPromptAt = System.currentTimeMillis()
                     }
                     setPositiveButton(R.string.ali) { _, _ ->
-                        val clipboard =
-                            requireActivity().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        val clip: ClipData =
-                            ClipData.newPlainText(
-                                "simple text",
-                                String(
-                                    Base64.decode(
-                                        "I+e7meaIkei9rOi0piPplb/mjInlpI3liLbmraTmnaHmtojmga/vvIzljrvmlK/ku5jlrp3pppbp\n" +
-                                            "obXov5vooYzmkJzntKLnspjotLTljbPlj6/nu5nmiJHovazotKZUaFlXMlhqNzBTdyM=\n",
-                                        Base64.DEFAULT,
-                                    ),
+                        val text =
+                            String(
+                                Base64.decode(
+                                    "I+e7meaIkei9rOi0piPplb/mjInlpI3liLbmraTmnaHmtojmga/vvIzljrvmlK/ku5jlrp3pppbp\n" +
+                                        "obXov5vooYzmkJzntKLnspjotLTljbPlj6/nu5nmiJHovazotKZUaFlXMlhqNzBTdyM=\n",
+                                    Base64.DEFAULT,
                                 ),
                             )
-                        clipboard.setPrimaryClip(clip)
+                        ClipBoardUtil.putTextIntoClipboard(requireActivity(), text, label = "simple text")
                         gotoAliPay()
                         appSettings.lastSupportPromptAt = System.currentTimeMillis()
                     }

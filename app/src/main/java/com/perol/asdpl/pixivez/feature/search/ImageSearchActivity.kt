@@ -2,7 +2,6 @@ package com.perol.asdpl.pixivez.feature.search
 
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,7 +25,6 @@ import com.perol.asdpl.pixivez.feature.search.image.ImageSearchEngineId
 import com.perol.asdpl.pixivez.feature.search.image.ImageSearchViewModel
 import com.perol.asdpl.pixivez.feature.search.image.imageSearchRows
 import com.perol.asdpl.pixivez.feature.web.WebViewActivity
-import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.util.ClipBoardUtil
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -53,11 +51,7 @@ class ImageSearchActivity : RinkActivity() {
                     if (target == null) openBrowser(item.sourceUrl) else target.open(this)
                 },
                 copyLink = { url ->
-                    ClipBoardUtil.putTextIntoClipboard(this, url, showHint = false, label = getString(R.string.copy_link))
-                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                        com.perol.asdpl.pixivez.ui.common.Toasty
-                            .show(R.string.image_search_link_copied, context = this)
-                    }
+                    ClipBoardUtil.putTextIntoClipboard(this, url, label = getString(R.string.copy_link))
                 },
             )
         binding.results.layoutManager = LinearLayoutManager(this)

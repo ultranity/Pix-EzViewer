@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminders">操作の通知</string>
+    <string name="remind_download_queued">ダウンロードキューに追加</string>
+    <string name="remind_download_saved">ダウンロードの保存</string>
+    <string name="remind_bookmark">ブックマークの変更</string>
+    <string name="remind_follow">フォローの変更</string>
+    <string name="remind_clipboard">クリップボードにコピー</string>
+    <string name="remind_comment">コメントの投稿</string>
+    <string name="feedback_copied">コピーしました</string>
+    <string name="feedback_bookmark_saved">ブックマークを保存しました</string>
+    <string name="feedback_bookmark_removed">ブックマークを削除しました</string>
+</resources>

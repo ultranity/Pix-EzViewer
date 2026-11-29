@@ -1,10 +1,13 @@
 package com.perol.asdpl.pixivez.util
 
-import android.app.Application
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
-import com.perol.asdpl.pixivez.ui.common.Toasty
+import android.os.Build
+import android.os.PersistableBundle
+import com.perol.asdpl.pixivez.R
+import com.perol.asdpl.pixivez.ui.common.FeedbackKind
 
 /**
  * Origin:https://github.com/RikkaW/SearchByImage.git
@@ -13,25 +16,22 @@ import com.perol.asdpl.pixivez.ui.common.Toasty
  * Created by Rikka on 2015/12/18.
  */
 object ClipBoardUtil {
-    private lateinit var mApplication: Application
-
-    fun init(application: Application) {
-        mApplication = application
-    }
-
-    // @JvmOverloads
     fun putTextIntoClipboard(
         context: Context,
         text: String,
-        showHint: Boolean = true,
         label: String = "copy text",
+        sensitive: Boolean = false,
     ) {
         val clipboardManager =
             context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clipData = ClipData.newPlainText(label, text)
+        if (sensitive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            clipData.description.extras =
+                PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+        }
         clipboardManager.setPrimaryClip(clipData)
-        if (showHint) {
-            Toasty.show(text, context = context)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            FeedbackKind.Clipboard.toast(R.string.feedback_copied, context = context)
         }
     }
 

@@ -57,6 +57,7 @@ import com.perol.asdpl.pixivez.networks.RefreshToken
 import com.perol.asdpl.pixivez.networks.RestClient
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
 import com.perol.asdpl.pixivez.networks.bypass.BypassRuleStore
+import com.perol.asdpl.pixivez.ui.common.FeedbackKind
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -331,11 +332,13 @@ class PxEZApp : Application() {
             for (download in ketch.getDownloadModelByStatus(Status.SUCCESS).filter(::isStaged)) {
                 try {
                     val committed = Works.commitDownload(download)
-                    if (committed != null) WorkDownloadStates.onPageSaved(download.id)
-                    if (committed != null && settings.showDownloadToast) {
-                        val illust = gson.decodeFromString<IllustD>(download.metaData)
-                        val saved = ContextCompat.getString(this, R.string.savesuccess)
-                        Toasty.show("${illust.title} ${illust.pString()}$saved")
+                    if (committed != null) {
+                        WorkDownloadStates.onPageSaved(download.id)
+                        FeedbackKind.DownloadSaved.show {
+                            val illust = gson.decodeFromString<IllustD>(download.metaData)
+                            val saved = ContextCompat.getString(this, R.string.savesuccess)
+                            Toasty.show("${illust.title} ${illust.pString()}$saved")
+                        }
                     }
                     if (clearCommittedRecords) ketch.clearDbX(download.id, false)
                 } catch (e: CancellationException) {

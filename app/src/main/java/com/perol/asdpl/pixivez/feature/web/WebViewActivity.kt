@@ -26,9 +26,6 @@
 package com.perol.asdpl.pixivez.feature.web
 
 import android.annotation.SuppressLint
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
@@ -57,6 +54,7 @@ import com.perol.asdpl.pixivez.feature.user.UserMActivity
 import com.perol.asdpl.pixivez.networks.RestClient
 import com.perol.asdpl.pixivez.networks.bypass.WebViewBypassInterceptor
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
+import com.perol.asdpl.pixivez.util.ClipBoardUtil
 import timber.log.Timber
 
 class WebViewActivity : RinkActivity() {
@@ -372,8 +370,7 @@ class WebViewActivity : RinkActivity() {
 
     private fun copyLink(url: String?) {
         if (url.isNullOrEmpty()) return
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("url", url))
+        ClipBoardUtil.putTextIntoClipboard(this, url, label = "url")
     }
 
     private fun shareLink(url: String?) {

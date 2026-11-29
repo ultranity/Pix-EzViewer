@@ -47,7 +47,7 @@ internal object WorkActions {
     fun download(
         context: Context,
         works: List<Illust>,
-    ) = withDownload(context, works, Works::imageDownloadAll)
+    ) = withDownload(context, works) { Works.imageDownloadAll(it) }
 
     suspend fun bookmarkDetails(work: Illust): BookmarkDetailBean =
         RetrofitRepository

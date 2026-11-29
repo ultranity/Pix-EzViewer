@@ -7,7 +7,6 @@
     <string name="image_search_browser">Open in browser</string>
     <string name="image_search_handoff">Open in %1$s</string>
     <string name="image_search_episode">Episode %1$s</string>
-    <string name="image_search_link_copied">Link copied</string>
     <string name="image_search_unreadable">Couldn’t read the image. Choose another.</string>
     <string name="image_search_none_enabled">Enable an engine in image search settings.</string>
     <string name="image_search_all_failed">All engines failed</string>

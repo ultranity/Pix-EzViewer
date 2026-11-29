@@ -27,6 +27,7 @@ import com.perol.asdpl.pixivez.feature.search.SearchRouter
 import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
 import com.perol.asdpl.pixivez.feature.user.UserMActivity
 import com.perol.asdpl.pixivez.feature.user.UsersFragment
+import com.perol.asdpl.pixivez.ui.common.FeedbackKind
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
 import com.perol.asdpl.pixivez.ui.common.paging.LoadState
 import com.perol.asdpl.pixivez.ui.common.paging.PagerState
@@ -113,15 +114,21 @@ internal class PictureInfoSheet(
             authorImage.setOnLongClickListener {
                 val wasFollowing = model.followUser.value
                 val wasPrivate = model.privateFollow.value
-                model.likeUser()
-                Snackbar
-                    .make(
-                        binding.root,
-                        context.getString(if (wasFollowing) R.string.detail_unfollowed else R.string.detail_followed, work.user.name),
-                        Snackbar.LENGTH_LONG,
-                    ).setAction(R.string.undo) {
-                        if (wasFollowing) model.setFollowPrivacy(wasPrivate) else model.unfollowUser()
-                    }.show()
+                model.likeUser(showReminder = false) {
+                    if (!binding.root.isAttachedToWindow) return@likeUser
+                    FeedbackKind.Follow.show {
+                        val message = if (wasFollowing) R.string.detail_unfollowed else R.string.detail_followed
+                        Snackbar
+                            .make(binding.root, context.getString(message, work.user.name), Snackbar.LENGTH_LONG)
+                            .setAction(R.string.undo) {
+                                if (wasFollowing) {
+                                    model.setFollowPrivacy(wasPrivate, showReminder = false)
+                                } else {
+                                    model.unfollowUser(showReminder = false)
+                                }
+                            }.show()
+                    }
+                }
                 true
             }
             follow.setOnClickListener { model.likeUser() }
@@ -130,8 +137,7 @@ internal class PictureInfoSheet(
                 context.startActivity(Intent.createChooser(send, context.getString(R.string.share)))
             }
             share.setOnLongClickListener {
-                ClipBoardUtil.putTextIntoClipboard(context, work.detailLink, showHint = false)
-                Snackbar.make(binding.root, R.string.detail_link_copied, Snackbar.LENGTH_SHORT).show()
+                ClipBoardUtil.putTextIntoClipboard(context, work.detailLink)
                 true
             }
             follow.setOnLongClickListener {

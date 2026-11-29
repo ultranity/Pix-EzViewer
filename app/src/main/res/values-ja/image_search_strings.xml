@@ -7,7 +7,6 @@
     <string name="image_search_browser">ブラウザで開く</string>
     <string name="image_search_handoff">%1$s で開く</string>
     <string name="image_search_episode">第%1$s話</string>
-    <string name="image_search_link_copied">リンクをコピーしました</string>
     <string name="image_search_unreadable">画像を読み込めませんでした。選び直してください。</string>
     <string name="image_search_none_enabled">画像検索の設定で検索エンジンを有効にしてください。</string>
     <string name="image_search_all_failed">すべての検索エンジンで失敗しました</string>

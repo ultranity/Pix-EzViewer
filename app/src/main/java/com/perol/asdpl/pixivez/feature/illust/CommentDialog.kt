@@ -45,6 +45,7 @@ import com.perol.asdpl.pixivez.data.model.CommentsBean
 import com.perol.asdpl.pixivez.databinding.DialogCommentBinding
 import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
 import com.perol.asdpl.pixivez.feature.user.UserMActivity
+import com.perol.asdpl.pixivez.ui.common.FeedbackKind
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.argument
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
@@ -78,7 +79,7 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
         lifecycleScope.launchCatching({
             retrofit.api.postIllustComment(pid, text, replyTo)
         }, {
-            Toasty.show(R.string.comment_successful, context = requireContext())
+            FeedbackKind.Comment.toast(R.string.comment_successful, context = requireContext())
             binding.edittextComment.setText("")
             replyToCommentId = null
             binding.edittextComment.hint = ""

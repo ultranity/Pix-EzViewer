@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminders">Reminders</string>
+    <string name="remind_download_queued">Added to download queue</string>
+    <string name="remind_download_saved">Downloads saved</string>
+    <string name="remind_bookmark">Bookmark changes</string>
+    <string name="remind_follow">Follow changes</string>
+    <string name="remind_clipboard">Copied to clipboard</string>
+    <string name="remind_comment">Comments posted</string>
+    <string name="feedback_copied">Copied</string>
+    <string name="feedback_bookmark_saved">Bookmark saved</string>
+    <string name="feedback_bookmark_removed">Bookmark removed</string>
+</resources>

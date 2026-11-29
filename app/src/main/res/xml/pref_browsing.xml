@@ -74,4 +74,25 @@
             app:key="auto_load_related_works"
             app:title="@string/detail_auto_load_related" />
     </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/reminders">
+        <SwitchPreferenceCompat
+            app:key="remind_download_queued"
+            app:title="@string/remind_download_queued" />
+        <SwitchPreferenceCompat
+            app:key="remind_download_saved"
+            app:title="@string/remind_download_saved" />
+        <SwitchPreferenceCompat
+            app:key="remind_bookmark"
+            app:title="@string/remind_bookmark" />
+        <SwitchPreferenceCompat
+            app:key="remind_follow"
+            app:title="@string/remind_follow" />
+        <SwitchPreferenceCompat
+            app:key="remind_clipboard"
+            app:title="@string/remind_clipboard" />
+        <SwitchPreferenceCompat
+            app:key="remind_comment"
+            app:title="@string/remind_comment" />
+    </PreferenceCategory>
 </PreferenceScreen>

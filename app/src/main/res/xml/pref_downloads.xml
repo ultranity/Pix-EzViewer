@@ -28,9 +28,6 @@
         app:summaryOn="@string/resume_unfinished_task_on"
         app:title="@string/unfinished_task" />
     <SwitchPreferenceCompat
-        app:key="ShowDownloadToast"
-        app:title="@string/show_download_toast" />
-    <SwitchPreferenceCompat
         app:key="download_progress_notification"
         app:title="@string/download_progress_notification" />
 </PreferenceScreen>

@@ -26,8 +26,6 @@
 package com.perol.asdpl.pixivez.feature.user
 
 import android.app.Activity
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -68,6 +66,7 @@ import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
 import com.perol.asdpl.pixivez.ui.common.view.AutoTabLayoutMediator
 import com.perol.asdpl.pixivez.ui.common.view.loadBGImage
 import com.perol.asdpl.pixivez.ui.common.view.loadUserImage
+import com.perol.asdpl.pixivez.util.ClipBoardUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -263,7 +262,6 @@ class UserMActivity : RinkActivity() {
             viewModel.onFabClick()
         }
         binding.fab.setOnLongClickListener {
-            Toasty.show("Private...", context = applicationContext)
             viewModel.onFabLongClick()
             true
         }
@@ -278,11 +276,7 @@ class UserMActivity : RinkActivity() {
                 .setItems(array) { i, which ->
                     when (which) {
                         0 -> {
-                            val clipboard =
-                                getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                            val clip: ClipData = ClipData.newPlainText("share Link", shareLink)
-                            clipboard.setPrimaryClip(clip)
-                            Toasty.show(R.string.copied, context = this@UserMActivity)
+                            ClipBoardUtil.putTextIntoClipboard(this, shareLink, label = "share Link")
                         }
 
                         1 -> {

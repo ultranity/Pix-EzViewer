@@ -164,7 +164,6 @@
     <string name="title_activity_manager_settings">設定</string>
     <string name="all_stop">すべてを一時停止</string>
     <string name="unfinished_task">未完了タスクをダウンロード</string>
-    <string name="show_download_toast">トーストのダウンロードのリマインダーを表示</string>
     <string name="resume_unfinished_task_on">アプリ起動時、未完了のタスクを自動的に再開</string>
     <string name="resume_unfinished_task_off">アプリ起動時、未完了のダウンロードタスクのみ保持</string>
     <string name="already_encoding">すでに進行中です</string>
@@ -179,7 +178,6 @@
     <string name="share">共有</string>
     <string name="uploading">アップロード中</string>
     <string name="upload_success">アップロード完了。このページを再読み込みしてください。</string>
-    <string name="copied">コピーされました</string>
     <string name="saved">保存されました</string>
     <string name="username">ユーザー名</string>
     <string name="account_create_button">作成</string>

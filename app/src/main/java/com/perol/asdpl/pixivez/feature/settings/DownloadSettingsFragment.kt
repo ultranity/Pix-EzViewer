@@ -19,7 +19,6 @@ class DownloadSettingsFragment : PreferenceFragmentCompat() {
         listValue(AppSettings.DOWNLOAD_QUALITY, appSettings.downloadQuality)
         listValue(AppSettings.DOWNLOAD_FOLDER_SPLIT, appSettings.downloadFolderSplit)
         switchValue(AppSettings.RESTRICT_FOLDER, appSettings.restrictFolder)
-        switchValue(AppSettings.SHOW_DOWNLOAD_TOAST, appSettings.showDownloadToast)
         switchValue(AppSettings.DOWNLOAD_PROGRESS_NOTIFICATION, appSettings.showDownloadProgressNotification)
         switchValue(AppSettings.RESUME_TASKS, appSettings.resumeUnfinishedTask).setOnPreferenceChangeListener { _, _ ->
             Toasty.show(R.string.needtorestart, context = requireContext())

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reminders">提醒</string>
+    <string name="remind_download_queued">加入下載佇列</string>
+    <string name="remind_download_saved">下載已儲存</string>
+    <string name="remind_bookmark">收藏變更</string>
+    <string name="remind_follow">追蹤變更</string>
+    <string name="remind_clipboard">複製到剪貼簿</string>
+    <string name="remind_comment">留言發布</string>
+    <string name="feedback_copied">已複製</string>
+    <string name="feedback_bookmark_saved">已儲存收藏</string>
+    <string name="feedback_bookmark_removed">已取消收藏</string>
+</resources>

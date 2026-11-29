@@ -40,6 +40,7 @@ import com.perol.asdpl.pixivez.data.model.UgoiraMetadataBean
 import com.perol.asdpl.pixivez.data.storage.Storage
 import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.feature.illust.list.toPage
+import com.perol.asdpl.pixivez.ui.common.FeedbackKind
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.paging.NextUrlPager
 import com.perol.asdpl.pixivez.util.KotlinUtil.launchCatching
@@ -138,9 +139,9 @@ class PictureXViewModel : BaseViewModel() {
 
     private fun alreadySaved(target: List<String>): Boolean {
         val saved = Storage.find(target) ?: return false
-        Toasty.show(
-            "${PxEZApp.instance.getString(R.string.alreadysaved)}:${saved.name}",
-        )
+        FeedbackKind.DownloadSaved.show {
+            Toasty.show("${PxEZApp.instance.getString(R.string.alreadysaved)}:${saved.name}")
+        }
         return true
     }
 
@@ -148,7 +149,7 @@ class PictureXViewModel : BaseViewModel() {
         if (alreadySaved(zipTarget)) return
         prepareUgoiraZip()
         Works.save(illust, zipTarget, fileCachedZIP)
-        Toasty.show(R.string.save_zip_success)
+        FeedbackKind.DownloadSaved.toast(R.string.save_zip_success)
     }
 
     suspend fun saveGIF() {
@@ -163,7 +164,7 @@ class PictureXViewModel : BaseViewModel() {
                 encodeUgoiraGif(fileCachedZIP, fileCachedGIF, ugoiraDetail.value!!.frames)
             }
             Works.save(illust, gifTarget, fileCachedGIF)
-            Toasty.show(R.string.savegifsuccess)
+            FeedbackKind.DownloadSaved.toast(R.string.savegifsuccess)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -279,20 +280,31 @@ class PictureXViewModel : BaseViewModel() {
         }
     }
 
-    fun likeUser() {
+    fun likeUser(
+        showReminder: Boolean = true,
+        onConfirmed: () -> Unit = {},
+    ) {
         if (_followUser.value) {
-            unfollowUser()
+            unfollowUser(showReminder, onConfirmed)
         } else {
-            setFollowPrivacy(privateFollow = false)
+            setFollowPrivacy(privateFollow = false, showReminder = showReminder, onConfirmed = onConfirmed)
         }
     }
 
-    fun unfollowUser() = InteractionUtil.unfollow(illust.user)
+    fun unfollowUser(
+        showReminder: Boolean = true,
+        onConfirmed: () -> Unit = {},
+    ) = InteractionUtil.unfollow(illust.user, showReminder, onConfirmed)
 
-    fun setFollowPrivacy(privateFollow: Boolean) {
-        InteractionUtil.follow(illust.user, privateFollow) {
+    fun setFollowPrivacy(
+        privateFollow: Boolean,
+        showReminder: Boolean = true,
+        onConfirmed: () -> Unit = {},
+    ) {
+        InteractionUtil.follow(illust.user, privateFollow, showReminder) {
             followPrivacyRequest?.cancel()
             _privateFollow.value = privateFollow
+            onConfirmed()
         }
     }
 

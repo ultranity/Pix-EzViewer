@@ -5,6 +5,7 @@ import com.perol.asdpl.pixivez.data.backup.startupSnapshot
 import com.perol.asdpl.pixivez.feature.download.DownloadFolderSplit
 import com.perol.asdpl.pixivez.networks.DnsMode
 import com.perol.asdpl.pixivez.networks.SniMode
+import com.perol.asdpl.pixivez.ui.common.FeedbackKind
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -24,7 +25,6 @@ class AppSettingsTest {
         val preferences = MemoryPreferences()
         val settings = AppSettings(preferences)
 
-        assertTrue(settings.showDownloadToast)
         assertEquals(WorkAction.Open, settings.listTapAction)
         assertEquals(WorkAction.Details, settings.listLongPressAction)
         assertFalse(settings.downloadAlsoBookmarks)
@@ -88,6 +88,42 @@ class AppSettingsTest {
         assertEquals(7, settings.restrictSanity)
         assertFalse(settings.bannerAutoLoop)
         assertTrue(settings.showPictureActionBar)
+    }
+
+    @Test
+    fun allRemindersAreEnabledByDefault() {
+        val settings = AppSettings(MemoryPreferences())
+        assertTrue(settings.remindDownloadQueued)
+        assertTrue(settings.remindDownloadSaved)
+        assertTrue(settings.remindBookmark)
+        assertTrue(settings.remindFollow)
+        assertTrue(settings.remindClipboard)
+        assertTrue(settings.remindComment)
+    }
+
+    @Test
+    fun eachReminderFollowsOnlyItsOwnPersistedSetting() {
+        val switches =
+            mapOf(
+                FeedbackKind.DownloadQueued to AppSettings::remindDownloadQueued,
+                FeedbackKind.DownloadSaved to AppSettings::remindDownloadSaved,
+                FeedbackKind.Bookmark to AppSettings::remindBookmark,
+                FeedbackKind.Follow to AppSettings::remindFollow,
+                FeedbackKind.Clipboard to AppSettings::remindClipboard,
+                FeedbackKind.Comment to AppSettings::remindComment,
+            )
+        assertEquals(FeedbackKind.entries.toSet(), switches.keys)
+        for ((changedKind, setting) in switches) {
+            val preferences = MemoryPreferences()
+            val settings = AppSettings(preferences)
+            setting.set(settings, false)
+            val reloaded = AppSettings(preferences)
+            for (kind in FeedbackKind.entries) {
+                assertEquals("$kind with $changedKind off", kind != changedKind, kind.isEnabled(reloaded))
+            }
+            setting.set(settings, true)
+            assertTrue(changedKind.isEnabled(reloaded))
+        }
     }
 
     @Test

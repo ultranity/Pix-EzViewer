@@ -29,7 +29,6 @@
     <string name="wechat">WeChatにジャンプ</string>
     <string name="thanks_to">感謝</string>
     <string name="thanks">ありがとうございます: 腐奇，爱酱,Snake，PoisonBCat,涛灬,万物皆虚,繁落,碘酒,betray,right now,niconiconi,firok,YAMAHA,OneMice,SC61，果干辣，吸血姬，逢田梨香子的老公,吃猫的咸鱼等</string>
-    <string name="img_manager">イラストの管理</string>
     <string name="checkupdate">アップデートを確認</string>
     <string name="_18">R-18絵プレビューを表示</string>
     <string name="pic_quality">画像サムネイルの画質</string>
@@ -130,7 +129,6 @@
     <string name="again_to_exit">もう一度タップして終了</string>
     <string name="dark_mode">ダークモード</string>
     <string name="restart_now">今すぐ再起動</string>
-    <string name="restart">再起動</string>
     <string name="account_management">アカウント管理</string>
     <string name="auto_check_update">更新を自動で確認</string>
     <string name="bookmark_private">非公開</string>
@@ -165,10 +163,7 @@
     <string name="block_tag">タグをブロック</string>
     <string name="block_user">ユーザーをブロック</string>
     <string name="title_activity_manager_settings">設定</string>
-    <string name="all_resume">すべてを再開</string>
     <string name="all_stop">すべてを一時停止</string>
-    <string name="all_cancel">キューをクリア</string>
-    <string name="finished_cancel">完了済みを除去</string>
     <string name="unfinished_task">未完了タスクをダウンロード</string>
     <string name="show_download_toast">トーストのダウンロードのリマインダーを表示</string>
     <string name="resume_unfinished_task_on">アプリ起動時、未完了のタスクを自動的に再開</string>
@@ -214,8 +209,6 @@
     <string name="jumpto">ジャンプ: </string>
     <string name="h_is_ok">HもOK！ԅ(¯﹃¯ԅ)</string>
     <string name="h_not_ok">Hなのはダメ！(￣^￣)</string>
-    <string name="length_filter_desc">長いファイル名を無視</string>
-    <string name="all_rename">名前変更時に確認しない</string>
     <string name="not_this_one">識別エラー</string>
     <string name="I_know">わかった</string>
     <string name="read_it">必ずお読みください</string>

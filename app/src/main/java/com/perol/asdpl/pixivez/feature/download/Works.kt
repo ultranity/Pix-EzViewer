@@ -67,6 +67,7 @@ class IllustD(
 //    val userName: String? = null,
     val restricted: Boolean = false,
     val title: String? = null,
+    val thumbnailUrl: String? = null,
 ) {
     fun pString(prefix: String = "p") = if (part == -1) "" else "$prefix$part"
 }
@@ -79,6 +80,7 @@ fun Illust.toIllustD(part: Int? = null) =
 //            userId = user.id,
         restricted = restricted || isR18,
         title = title,
+        thumbnailUrl = meta[part ?: 0].square_medium,
     )
 
 fun byteLimit(

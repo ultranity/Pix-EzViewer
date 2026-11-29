@@ -40,13 +40,6 @@
         <item>アバターを保存</item>
         <item>アバターを変更</item>
     </string-array>
-    <string-array name="download_task_choice">
-        <item>情報</item>
-        <item>再試行</item>
-        <item>一時停止</item>
-        <item>再開</item>
-        <item>キャンセル</item>
-    </string-array>
     <string-array name="backup_list">
         <item>⚠ログイン情報⚠</item>
         <item>アプリ設定</item>

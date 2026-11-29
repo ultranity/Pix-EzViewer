@@ -15,7 +15,6 @@ import com.ketch.Ketch
 import com.ketch.Status
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.appSettings
-import com.perol.asdpl.pixivez.feature.download.DownloadManagerActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
@@ -53,7 +52,8 @@ internal class DownloadProgressNotification(
         if (!canPostNotifications()) return
 
         val intent =
-            Intent(appContext, DownloadManagerActivity::class.java)
+            DownloadManagerActivity
+                .intentFor(appContext, DownloadManagerActivity.Tab.QUEUE)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val contentIntent =
             PendingIntent.getActivity(

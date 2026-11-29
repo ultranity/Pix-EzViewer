@@ -287,18 +287,6 @@ class PxEZApp : Application() {
         }
     }
 
-    suspend fun resumeAllDownloads() {
-        awaitDownloadInitialization()
-        for (download in ketch.getAllDownloads()) {
-            if (download.status == Status.FAILED ||
-                download.status == Status.PAUSED ||
-                download.status == Status.QUEUED
-            ) {
-                resumeDownload(download)
-            }
-        }
-    }
-
     suspend fun clearDownload(download: com.ketch.DownloadModel) {
         awaitDownloadInitialization()
         ketch.clearDbX(download.id, isStaged(download))
@@ -309,12 +297,11 @@ class PxEZApp : Application() {
         for (download in ketch.getAllDownloads()) clearDownload(download)
     }
 
-    suspend fun clearCommittedDownloads() {
+    internal suspend fun committedDownloadRecords(): List<com.ketch.DownloadModel> {
         awaitDownloadInitialization()
-        ketch
+        return ketch
             .getDownloadModelByStatus(Status.SUCCESS)
             .filter { isStaged(it) && !File(it.path, it.fileName).isFile }
-            .forEach { ketch.clearDbX(it.id, false) }
     }
 
     private suspend fun migrateLegacyDownload(

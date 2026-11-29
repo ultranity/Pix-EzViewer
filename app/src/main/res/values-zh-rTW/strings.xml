@@ -29,7 +29,6 @@
     <string name="wechat">跳轉到微信</string>
     <string name="thanks_to">感謝</string>
     <string name="thanks">感謝腐奇，爱酱,Snake，PoisonBCat,涛灬,万物皆虚,繁落,碘酒,betray,right now,niconiconi,firok,YAMAHA,OneMice,SC61幫助我測試的弹幕委员会的熱心你群群友們，以及提供會員帳號的果干辣，還有積極提供建議的吸血姬，逢田梨香子的老公,吃猫的咸鱼等熱心用戶們</string>
-    <string name="img_manager">圖片管理</string>
     <string name="checkupdate">檢查更新</string>
     <string name="_18">隐藏遮罩</string>
     <string name="pic_quality">圖像品質</string>
@@ -130,7 +129,6 @@
     <string name="again_to_exit">再次點擊返回鍵以退出</string>
     <string name="dark_mode">深色主題</string>
     <string name="restart_now">立即重新啟動</string>
-    <string name="restart">重新啟動</string>
     <string name="account_management">賬號管理</string>
     <string name="auto_check_update">自動檢查更新</string>
     <string name="bookmark_private">私密收藏</string>
@@ -164,10 +162,7 @@
     <string name="add_to_block_tag_list">添加到屏蔽標簽列表</string>
     <string name="block_tag">標簽屏蔽</string>
     <string name="title_activity_manager_settings">設置</string>
-    <string name="all_resume">全部恢復</string>
     <string name="all_stop">全部暂停</string>
-    <string name="all_cancel">清空佇列</string>
-    <string name="finished_cancel">移除已完成任務</string>
     <string name="unfinished_task">下載未完成的任務</string>
     <string name="show_download_toast">下載中顯示Toast提醒</string>
     <string name="resume_unfinished_task_on">載入app时自动恢复未完成任務</string>
@@ -213,8 +208,6 @@
     <string name="jumpto">跳轉至:</string>
     <string name="h_is_ok">H是可以的！ </string>
     <string name="h_not_ok">H是不行的！ </string>
-    <string name="length_filter_desc">忽略長名稱文件</string>
-    <string name="all_rename">不確認直接重命名</string>
     <string name="not_this_one">識別錯誤</string>
     <string name="I_know">我已知曉</string>
     <string name="read_it">請務必讀完</string>

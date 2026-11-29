@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloads_title">Downloads</string>
+    <string name="download_queue_tab">Queue</string>
+    <string name="download_files_tab">Files</string>
+    <string name="download_with_count">%1$s %2$d</string>
+    <string name="download_filter_all">All</string>
+    <string name="download_filter_downloading">Downloading</string>
+    <string name="download_filter_failed">Failed</string>
+    <string name="download_filter_completed">Completed</string>
+    <string name="download_pause_all">Pause all</string>
+    <string name="download_resume_all">Resume all</string>
+    <string name="download_retry_all">Retry all</string>
+    <string name="download_remove_finished">Remove completed</string>
+    <string name="download_export">Export records</string>
+    <string name="download_import">Import records</string>
+    <string name="download_clear_queue">Clear queue</string>
+    <string name="download_clear_confirmation">Clear all download tasks? Files saved to your download folder will be kept.</string>
+    <string name="download_empty_queue">No download tasks</string>
+    <string name="download_empty_filter">No matching tasks</string>
+    <string name="download_open_work">Open work</string>
+    <string name="download_again">Download again</string>
+    <string name="download_details">Details</string>
+    <string name="download_remove_task">Remove task</string>
+    <string name="download_undo">Undo</string>
+    <string name="download_log_url">URL</string>
+    <string name="download_log_filename">File name</string>
+    <string name="download_log_full_info">Full details</string>
+    <string name="download_export_failed">Couldn’t export download records</string>
+    <string name="download_import_failed">Couldn’t import download records</string>
+    <string name="download_page_title">%1$s · p%2$d</string>
+    <string name="download_status_queued">Queued</string>
+    <string name="download_status_paused">Paused · %1$d%%</string>
+    <string name="download_status_failed">Failed: %1$s</string>
+    <string name="download_status_failed_default">Download failed</string>
+    <string name="download_status_completed">Completed</string>
+    <string name="download_eta_seconds">%1$d s left</string>
+    <string name="download_eta_minutes_seconds">%1$d min %2$d s left</string>
+    <string name="download_eta_minutes">%1$d min left</string>
+    <string name="download_eta_hours_minutes">%1$d h %2$d min left</string>
+    <string name="download_eta_hours">%1$d h left</string>
+    <string name="download_action_pause">Pause</string>
+    <string name="download_action_resume">Resume</string>
+    <string name="download_action_retry">Retry</string>
+    <plurals name="download_removed_tasks">
+        <item quantity="one">Removed %d task</item>
+        <item quantity="other">Removed %d tasks</item>
+    </plurals>
+
+    <string name="download_files_folder">Folder</string>
+    <string name="download_files_change_folder">Change folder</string>
+    <string name="download_files_folder_unavailable">The selected folder is unavailable</string>
+    <string name="download_files_organize">Organize filenames</string>
+    <string name="download_files_name_format">Name format</string>
+    <string name="download_files_only_short_names">Only short filenames</string>
+    <string name="download_files_rename_without_review">Rename after scanning</string>
+    <string name="download_files_scan">Scan files</string>
+    <string name="download_files_close_review">Close rename preview</string>
+    <string name="download_files_select_changes">Select changes</string>
+    <string name="download_files_rename_count">Rename %1$d</string>
+    <string name="download_files_selected_count">Selected %1$d</string>
+    <string name="download_files_review_summary">Scanned %1$d · To rename %2$d · Already match %3$d</string>
+    <string name="download_files_scan_progress">Reading work details %1$d/%2$d</string>
+    <string name="download_files_renamed_count">Renamed %1$d</string>
+    <string name="download_files_scanning">Scanning</string>
+    <string name="download_files_format_summary">%1$s · Tag separator “%2$s”</string>
+</resources>

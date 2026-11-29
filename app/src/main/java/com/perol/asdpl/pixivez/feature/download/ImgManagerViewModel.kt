@@ -16,7 +16,6 @@
 package com.perol.asdpl.pixivez.feature.download
 
 import android.net.Uri
-import android.util.Log
 import android.util.LruCache
 import android.widget.Toast
 import androidx.lifecycle.viewModelScope
@@ -25,9 +24,6 @@ import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.storage.Entry
 import com.perol.asdpl.pixivez.data.storage.Storage
-import com.perol.asdpl.pixivez.feature.download.FileInfo
-import com.perol.asdpl.pixivez.feature.download.FileUtil
-import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -45,9 +41,16 @@ data class ImgManagerRow(
     val isDirectory: Boolean,
     val pid: Int?,
     val part: String,
+)
+
+data class RenameReviewRow(
+    val uri: Uri,
+    val oldName: String,
+    val newName: String,
+    val pid: Int,
+    val part: String,
     val time: String,
     val size: String,
-    val target: String?,
     val checked: Boolean,
 )
 
@@ -55,25 +58,39 @@ class ImgManagerViewModel : BaseViewModel() {
     private val _dir = MutableStateFlow<Uri?>(null)
     val dir = _dir.asStateFlow()
     private val sourceFiles = mutableListOf<FileInfo>()
-    private val selectedUris = mutableSetOf<Uri>()
     private val _files = MutableStateFlow<List<ImgManagerRow>>(emptyList())
     val files = _files.asStateFlow()
     private val _loading = MutableStateFlow(false)
     val loading = _loading.asStateFlow()
     private val _editing = MutableStateFlow(false)
     val editing = _editing.asStateFlow()
+    private val _renaming = MutableStateFlow(false)
+    val renaming = _renaming.asStateFlow()
+    private val _scanProgress = MutableStateFlow(0 to 0)
+    val scanProgress = _scanProgress.asStateFlow()
+    private val _review = MutableStateFlow<List<RenameReviewRow>>(emptyList())
+    val review = _review.asStateFlow()
+    private val _renamedCount = MutableStateFlow(0)
+    val renamedCount = _renamedCount.asStateFlow()
     private val parents = ArrayDeque<Uri>()
     private var listingJob: Job? = null
     private var infoJob: Job? = null
     private var operationGeneration = 0
-    var saveformat = appSettings.imageManagerSaveFormat
-    var TagSeparator = appSettings.imageManagerTagSeparator
-    var length_filter = false
-    var rename_once = false
+    val namingFormat get() = appSettings.imageManagerSaveFormat
+    val tagSeparator get() = appSettings.imageManagerTagSeparator
 
     fun browse(top: Uri) {
         parents.clear()
         navigate(top)
+    }
+
+    fun browseAt(
+        target: Uri,
+        ancestors: List<Uri>,
+    ) {
+        parents.clear()
+        parents.addAll(ancestors)
+        navigate(target)
     }
 
     fun open(child: Uri) {
@@ -89,17 +106,88 @@ class ImgManagerViewModel : BaseViewModel() {
         _dir.value?.let(::navigate)
     }
 
-    fun setChecked(
+    fun scanRename(filterLongNames: Boolean): Job? =
+        editFiles {
+            val format = namingFormat
+            val separator = tagSeparator
+            val candidates = sourceFiles.filter { !it.isDirectory && (!filterLongNames || it.name.length < 50) && it.pid != null }
+            _scanProgress.value = 0 to candidates.size
+            val rows = mutableListOf<Pair<FileInfo, String>>()
+            for ((index, file) in candidates.withIndex()) {
+                val pid = file.pid ?: continue
+                val illust =
+                    withContext(Dispatchers.IO) {
+                        ImgManagerIllustCache[pid] ?: try {
+                            retrofit.api
+                                .getIllust(pid)
+                                .illust
+                                .also { ImgManagerIllustCache.put(pid, it) }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            Timber.tag("ImgManager").e(e, "getIllust $pid failed")
+                            null
+                        }
+                    }
+                if (illust != null) {
+                    val part = file.part.toIntOrNull()?.takeIf { it in illust.meta.indices }
+                    val target = Works.parseSaveFormat(illust, part, format, separator)
+                    rows += file to target
+                }
+                _scanProgress.value = (index + 1) to candidates.size
+            }
+            val selection = buildRenameReview(rows.map { it.first.name to it.second })
+            _review.value =
+                rows.mapIndexed { index, (file, target) ->
+                    RenameReviewRow(
+                        uri = file.uri,
+                        oldName = file.name,
+                        newName = target,
+                        pid = file.pid!!,
+                        part = file.part,
+                        time = file.time,
+                        size = file.size,
+                        checked = selection[index].checked,
+                    )
+                }
+        }
+
+    fun setReviewChecked(
         uri: Uri,
         checked: Boolean,
     ) {
-        if (checked) selectedUris.add(uri) else selectedUris.remove(uri)
-        emitFiles()
+        _review.value = _review.value.map { if (it.uri == uri) it.copy(checked = checked) else it }
     }
 
-    fun clearSelection() {
-        selectedUris.clear()
-        emitFiles()
+    fun renameSelected(): Job? {
+        if (_editing.value || _loading.value || _dir.value == null) return null
+        _renamedCount.value = 0
+        _renaming.value = true
+        val job =
+            editFiles {
+                val selected = _review.value.filter { it.checked && it.newName != it.oldName }
+                var renamed = 0
+                for (row in selected) {
+                    if (sourceFiles.first { it.uri == row.uri }.let { rename(it, row.newName) }) renamed++
+                }
+                _renamedCount.value = renamed
+                _review.value = emptyList()
+            }
+        job?.invokeOnCompletion { _renaming.value = false }
+        return job
+    }
+
+    fun clearReview() {
+        if (_renaming.value) return
+        _review.value = emptyList()
+    }
+
+    fun cancelScan() {
+        if (_renaming.value || !_editing.value) return
+        operationGeneration++
+        infoJob?.cancel()
+        _editing.value = false
+        _review.value = emptyList()
     }
 
     private fun navigate(target: Uri) {
@@ -107,9 +195,9 @@ class ImgManagerViewModel : BaseViewModel() {
         val generation = ++operationGeneration
         infoJob?.cancel()
         listingJob?.cancel()
-        selectedUris.clear()
         sourceFiles.clear()
         emitFiles()
+        _review.value = emptyList()
         _editing.value = false
         listingJob =
             viewModelScope.launch {
@@ -141,45 +229,8 @@ class ImgManagerViewModel : BaseViewModel() {
             }
     }
 
-    fun getInfo() =
-        editFiles {
-            val autoRename = rename_once
-            val filterLongNames = length_filter
-            val format = saveformat
-            val separator = TagSeparator
-            for (file in sourceFiles.toList()) {
-                if (file.isDirectory || (filterLongNames && file.name.length >= 50)) continue
-                val pid = file.pid ?: continue
-                val illust =
-                    withContext(Dispatchers.IO) {
-                        ImgManagerIllustCache[pid] ?: try {
-                            retrofit.api
-                                .getIllust(pid)
-                                .illust
-                                .also { ImgManagerIllustCache.put(pid, it) }
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            Log.e("ImgManager", "getIllust $pid failed", e)
-                            null
-                        }
-                    } ?: continue
-                val part = file.part.toIntOrNull()?.takeIf { it in illust.meta.indices }
-                file.target = Works.parseSaveFormat(illust, part, format, separator)
-                if (file.target != file.name) {
-                    selectedUris.add(file.uri)
-                    if (autoRename) rename(file)
-                }
-            }
-        }
-
-    fun renameAll() =
-        editFiles {
-            for (file in sourceFiles.filter { it.uri in selectedUris }) rename(file)
-        }
-
-    private fun editFiles(edit: suspend () -> Unit) {
-        if (_loading.value || _editing.value || _dir.value == null) return
+    private fun editFiles(edit: suspend () -> Unit): Job? {
+        if (_loading.value || _editing.value || _dir.value == null) return null
         val generation = operationGeneration
         _editing.value = true
         infoJob =
@@ -199,11 +250,14 @@ class ImgManagerViewModel : BaseViewModel() {
                     }
                 }
             }
+        return infoJob
     }
 
-    private suspend fun rename(file: FileInfo) {
-        val target = file.target ?: return
-        if (target == file.name) return
+    private suspend fun rename(
+        file: FileInfo,
+        target: String,
+    ): Boolean {
+        if (target == file.name) return false
         val oldUri = file.uri
         try {
             val renamed =
@@ -211,14 +265,14 @@ class ImgManagerViewModel : BaseViewModel() {
                     ?: throw IOException("Provider did not rename ${file.name}")
             file.uri = renamed.uri
             file.name = renamed.name
-            file.target = null
-            selectedUris.remove(oldUri)
+            return true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             val message = "rename ${file.name} failed"
             Timber.tag("ImgManager").e(e, message)
             Toasty.show(message + (e.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
+            return false
         }
     }
 
@@ -231,10 +285,6 @@ class ImgManagerViewModel : BaseViewModel() {
                     isDirectory = file.isDirectory,
                     pid = file.pid,
                     part = file.part,
-                    time = file.time,
-                    size = file.size,
-                    target = file.target,
-                    checked = file.uri in selectedUris,
                 )
             }
     }

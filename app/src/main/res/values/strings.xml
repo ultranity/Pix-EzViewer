@@ -38,7 +38,6 @@
     <string name="nav_header_title" translatable="false">PxEz</string>
     <string name="nav_header_subtitle" translatable="false">Pix-Ez@outlook.com</string>
     <string name="nav_header_desc" translatable="false">Navigation header</string>
-    <string name="img_manager">图片管理</string>
     <string name="checkupdate">检查更新</string>
     <string name="_18">隐藏遮罩</string>
     <string name="pic_quality">图片质量</string>
@@ -147,7 +146,6 @@
     <string name="again_to_exit">再按一次返回键退出</string>
     <string name="dark_mode">深色主题</string>
     <string name="restart_now">立即生效</string>
-    <string name="restart">重启</string>
     <string name="account_management">账号管理</string>
     <string name="auto_check_update">自动检查更新</string>
     <string name="bookmark_private">悄悄收藏</string>
@@ -183,10 +181,7 @@
     <string name="block_user">屏蔽用户</string>
     <string name="block_face" translatable="false"><![CDATA[>_<]]></string>
     <string name="title_activity_manager_settings">设置</string>
-    <string name="all_resume">全部恢复</string>
     <string name="all_stop">全部暂停</string>
-    <string name="all_cancel">清空列队</string>
-    <string name="finished_cancel">移除已完成任务</string>
     <string name="unfinished_task">下载未完成的任务</string>
     <string name="show_download_toast">下载中显示Toast提醒</string>
     <string name="resume_unfinished_task_on">启动app时自动恢复未完成任务</string>
@@ -240,8 +235,6 @@
     <string name="jumpto">跳转至:</string>
     <string name="h_is_ok">H是可以的！ԅ(¯﹃¯ԅ)</string>
     <string name="h_not_ok">H是不行的！ (￣^￣)</string>
-    <string name="length_filter_desc">忽略长名称文件</string>
-    <string name="all_rename">不确认直接重命名</string>
     <string name="not_this_one">识别错了</string>
     <string name="I_know">我已知晓</string>
     <string name="read_it">请务必读完</string>

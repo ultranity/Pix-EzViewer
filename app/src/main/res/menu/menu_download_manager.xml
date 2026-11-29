@@ -2,31 +2,27 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
-        android:id="@+id/action_resume"
-        android:title="@string/all_resume"
-        app:showAsAction="never" />
+        android:id="@+id/download_toggle_all"
+        android:title="@string/download_pause_all"
+        app:showAsAction="always" />
     <item
-        android:id="@+id/action_finished_cancel"
-        android:title="@string/finished_cancel"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_stop"
-        android:title="@string/all_stop"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_cancel"
-        android:title="@string/all_cancel"
+        android:id="@+id/download_remove_finished"
+        android:title="@string/download_remove_finished"
         app:showAsAction="never" />
     <item
         android:id="@+id/action_export"
-        android:title="@string/action_export"
+        android:title="@string/download_export"
         app:showAsAction="never" />
     <item
         android:id="@+id/action_import"
-        android:title="@string/action_import"
+        android:title="@string/download_import"
         app:showAsAction="never" />
     <item
-        android:id="@+id/action_restart"
-        android:title="@string/restart"
+        android:id="@+id/download_settings"
+        android:title="@string/settings_downloads"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/download_clear_queue"
+        android:title="@string/download_clear_queue"
         app:showAsAction="never" />
 </menu>

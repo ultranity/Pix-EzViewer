@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloads_title">ダウンロード</string>
+    <string name="download_queue_tab">キュー</string>
+    <string name="download_files_tab">ファイル</string>
+    <string name="download_with_count">%1$s %2$d</string>
+    <string name="download_filter_all">すべて</string>
+    <string name="download_filter_downloading">ダウンロード中</string>
+    <string name="download_filter_failed">失敗</string>
+    <string name="download_filter_completed">完了</string>
+    <string name="download_pause_all">すべて一時停止</string>
+    <string name="download_resume_all">すべて再開</string>
+    <string name="download_retry_all">すべて再試行</string>
+    <string name="download_remove_finished">完了したタスクを取り除く</string>
+    <string name="download_export">記録をエクスポート</string>
+    <string name="download_import">記録をインポート</string>
+    <string name="download_clear_queue">キューを消去</string>
+    <string name="download_clear_confirmation">すべてのダウンロードタスクを消去しますか？保存済みのファイルは残ります。</string>
+    <string name="download_empty_queue">ダウンロードタスクはありません</string>
+    <string name="download_empty_filter">該当するタスクはありません</string>
+    <string name="download_open_work">作品を開く</string>
+    <string name="download_again">もう一度ダウンロード</string>
+    <string name="download_details">詳細</string>
+    <string name="download_remove_task">タスクを取り除く</string>
+    <string name="download_undo">元に戻す</string>
+    <string name="download_log_url">URL</string>
+    <string name="download_log_filename">ファイル名</string>
+    <string name="download_log_full_info">すべての情報</string>
+    <string name="download_export_failed">ダウンロード記録をエクスポートできませんでした</string>
+    <string name="download_import_failed">ダウンロード記録をインポートできませんでした</string>
+    <string name="download_page_title">%1$s · p%2$d</string>
+    <string name="download_status_queued">待機中</string>
+    <string name="download_status_paused">一時停止 · %1$d%%</string>
+    <string name="download_status_failed">失敗：%1$s</string>
+    <string name="download_status_failed_default">ダウンロードに失敗しました</string>
+    <string name="download_status_completed">完了</string>
+    <string name="download_eta_seconds">残り%1$d秒</string>
+    <string name="download_eta_minutes_seconds">残り%1$d分%2$d秒</string>
+    <string name="download_eta_minutes">残り%1$d分</string>
+    <string name="download_eta_hours_minutes">残り%1$d時間%2$d分</string>
+    <string name="download_eta_hours">残り%1$d時間</string>
+    <string name="download_action_pause">一時停止</string>
+    <string name="download_action_resume">再開</string>
+    <string name="download_action_retry">再試行</string>
+    <plurals name="download_removed_tasks">
+        <item quantity="other">%d 件のタスクを取り除きました</item>
+    </plurals>
+
+    <string name="download_files_folder">フォルダー</string>
+    <string name="download_files_change_folder">フォルダーを変更</string>
+    <string name="download_files_folder_unavailable">選択したフォルダーを利用できません</string>
+    <string name="download_files_organize">ファイル名を整理</string>
+    <string name="download_files_name_format">ファイル名の形式</string>
+    <string name="download_files_only_short_names">短いファイル名のみ</string>
+    <string name="download_files_rename_without_review">スキャン後に直接変更</string>
+    <string name="download_files_scan">ファイルをスキャン</string>
+    <string name="download_files_close_review">名前変更プレビューを閉じる</string>
+    <string name="download_files_select_changes">変更分を選択</string>
+    <string name="download_files_rename_count">%1$d 件を変更</string>
+    <string name="download_files_selected_count">%1$d 件を選択</string>
+    <string name="download_files_review_summary">%1$d 件中、%2$d 件に変更があり、%3$d 件は形式に一致しています</string>
+    <string name="download_files_scan_progress">作品情報を読み込み中 %1$d/%2$d</string>
+    <string name="download_files_renamed_count">%1$d 件のファイル名を変更しました</string>
+    <string name="download_files_scanning">スキャン中</string>
+    <string name="download_files_format_summary">%1$s · タグの区切り文字「%2$s」</string>
+</resources>

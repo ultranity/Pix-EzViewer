@@ -114,9 +114,6 @@
             android:name=".feature.novel.NovelActivity" />
         <activity android:name=".feature.download.DownloadManagerActivity" />
         <activity
-            android:name=".feature.download.ImgManagerActivity"
-            android:exported="true" />
-        <activity
             android:name=".feature.web.WebViewActivity"
             android:windowSoftInputMode="adjustResize" />
         <activity

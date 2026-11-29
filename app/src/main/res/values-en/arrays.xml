@@ -40,13 +40,6 @@
         <item>Save avatar</item>
         <item>Change avatar</item>
     </string-array>
-    <string-array name="download_task_choice">
-        <item>INFO</item>
-        <item>RETRY</item>
-        <item>PAUSE</item>
-        <item>RESUME</item>
-        <item>CANCEL</item>
-    </string-array>
     <string-array name="backup_list">
         <item>⚠Login Secret⚠</item>
         <item>App settings</item>

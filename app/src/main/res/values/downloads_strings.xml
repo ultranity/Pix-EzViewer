@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="zh-CN">
+    <string name="downloads_title">下载</string>
+    <string name="download_queue_tab">队列</string>
+    <string name="download_files_tab">文件</string>
+    <string name="download_with_count">%1$s %2$d</string>
+    <string name="download_filter_all">全部</string>
+    <string name="download_filter_downloading">下载中</string>
+    <string name="download_filter_failed">失败</string>
+    <string name="download_filter_completed">已完成</string>
+    <string name="download_pause_all">全部暂停</string>
+    <string name="download_resume_all">全部继续</string>
+    <string name="download_retry_all">全部重试</string>
+    <string name="download_remove_finished">移除已完成</string>
+    <string name="download_export">导出记录</string>
+    <string name="download_import">导入记录</string>
+    <string name="download_clear_queue">清空队列</string>
+    <string name="download_clear_confirmation">清空全部下载任务？已存入下载文件夹的文件会保留。</string>
+    <string name="download_empty_queue">没有下载任务</string>
+    <string name="download_empty_filter">没有符合条件的任务</string>
+    <string name="download_open_work">打开作品</string>
+    <string name="download_again">重新下载</string>
+    <string name="download_details">详细信息</string>
+    <string name="download_remove_task">移除任务</string>
+    <string name="download_undo">撤销</string>
+    <string name="download_log_url">网址</string>
+    <string name="download_log_filename">文件名</string>
+    <string name="download_log_full_info">完整信息</string>
+    <string name="download_export_failed">无法导出下载记录</string>
+    <string name="download_import_failed">无法导入下载记录</string>
+    <string name="download_page_title">%1$s · p%2$d</string>
+    <string name="download_status_queued">排队中</string>
+    <string name="download_status_paused">已暂停 · %1$d%%</string>
+    <string name="download_status_failed">失败：%1$s</string>
+    <string name="download_status_failed_default">下载失败</string>
+    <string name="download_status_completed">已完成</string>
+    <string name="download_eta_seconds">剩 %1$d 秒</string>
+    <string name="download_eta_minutes_seconds">剩 %1$d 分 %2$d 秒</string>
+    <string name="download_eta_minutes">剩 %1$d 分</string>
+    <string name="download_eta_hours_minutes">剩 %1$d 小时 %2$d 分</string>
+    <string name="download_eta_hours">剩 %1$d 小时</string>
+    <string name="download_action_pause">暂停</string>
+    <string name="download_action_resume">继续</string>
+    <string name="download_action_retry">重试</string>
+    <plurals name="download_removed_tasks">
+        <item quantity="other">已移除 %d 个任务</item>
+    </plurals>
+
+    <string name="download_files_folder">文件夹</string>
+    <string name="download_files_change_folder">更改文件夹</string>
+    <string name="download_files_folder_unavailable">所选文件夹不可用</string>
+    <string name="download_files_organize">整理文件名</string>
+    <string name="download_files_name_format">命名格式</string>
+    <string name="download_files_only_short_names">只处理短文件名</string>
+    <string name="download_files_rename_without_review">扫描后直接改名</string>
+    <string name="download_files_scan">扫描文件</string>
+    <string name="download_files_close_review">关闭改名预览</string>
+    <string name="download_files_select_changes">选择改动</string>
+    <string name="download_files_rename_count">改名 %1$d 个</string>
+    <string name="download_files_selected_count">已选 %1$d 个</string>
+    <string name="download_files_review_summary">共 %1$d 个文件，%2$d 个有改动，%3$d 个已符合格式</string>
+    <string name="download_files_scan_progress">读取作品信息 %1$d/%2$d</string>
+    <string name="download_files_renamed_count">已改名 %1$d 个文件</string>
+    <string name="download_files_scanning">正在扫描</string>
+    <string name="download_files_format_summary">%1$s · 标签分隔符「%2$s」</string>
+</resources>

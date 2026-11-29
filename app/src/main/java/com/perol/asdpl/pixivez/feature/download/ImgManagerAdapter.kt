@@ -12,16 +12,7 @@
  *
  * The above copyright notice and this permission notice shall be included in all
  * copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
- * SOFTWARE
  */
-
 package com.perol.asdpl.pixivez.feature.download
 
 import android.view.LayoutInflater
@@ -32,13 +23,12 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
+import com.google.android.material.color.MaterialColors
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.databinding.ViewImgmanagerItemBinding
-import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
 
 class ImgManagerAdapter(
     private val onClick: (ImgManagerRow, Int) -> Unit,
-    private val onCheckedChanged: (ImgManagerRow, Boolean) -> Unit,
 ) : ListAdapter<ImgManagerRow, ImgManagerAdapter.Holder>(DIFF) {
     class Holder(
         val binding: ViewImgmanagerItemBinding,
@@ -49,9 +39,7 @@ class ImgManagerAdapter(
     override fun onCreateViewHolder(
         parent: ViewGroup,
         viewType: Int,
-    ) = Holder(
-        ViewImgmanagerItemBinding.inflate(LayoutInflater.from(parent.context), parent, false),
-    ).also { holder ->
+    ) = Holder(ViewImgmanagerItemBinding.inflate(LayoutInflater.from(parent.context), parent, false)).also { holder ->
         holder.binding.root.setOnClickListener {
             val position = holder.bindingAdapterPosition
             if (position != RecyclerView.NO_POSITION) holder.item?.let { onClick(it, position) }
@@ -65,26 +53,24 @@ class ImgManagerAdapter(
         val item = getItem(position)
         holder.item = item
         val binding = holder.binding
+        binding.root.contentDescription = item.name.takeUnless { item.isDirectory }
+        val surface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurfaceContainerLow)
+        binding.itemImg.background = surface.toDrawable()
+        binding.itemImg.scaleType =
+            if (item.isDirectory) {
+                android.widget.ImageView.ScaleType.CENTER_INSIDE
+            } else {
+                android.widget.ImageView.ScaleType.CENTER_CROP
+            }
         Glide
             .with(binding.itemImg.context)
-            .load(if (item.isDirectory) R.drawable.ic_action_folder else item.uri)
-            .placeholder(ThemeUtil.HALF_TRANS.toDrawable())
+            .load(if (item.isDirectory) R.drawable.ic_folder_downloads else item.uri)
+            .placeholder(surface.toDrawable())
             .into(binding.itemImg)
-        binding.itemName.text = item.name
-        binding.itemPid.text = item.pid?.toString().orEmpty()
-        binding.itemPart.text = item.part
-        binding.itemTime.text = item.time
-        binding.itemSize.text = item.size
-        binding.itemTarget.text = item.target.orEmpty()
-        binding.itemCheck.setOnCheckedChangeListener(null)
-        binding.itemCheck.isEnabled = item.pid != null
-        binding.itemCheck.visibility = if (item.pid != null) View.VISIBLE else View.GONE
-        binding.itemCheck.isChecked = item.checked
-        binding.itemCheck.setOnCheckedChangeListener { _, checked ->
-            if (holder.bindingAdapterPosition != RecyclerView.NO_POSITION) {
-                holder.item?.let { onCheckedChanged(it, checked) }
-            }
-        }
+        binding.itemName.text = item.name.takeIf { item.isDirectory }
+        binding.itemName.visibility = if (item.isDirectory) View.VISIBLE else View.GONE
+        binding.itemPart.text = item.part.takeIf { it.isNotEmpty() }?.let { "p$it" }
+        binding.itemPart.visibility = if (!item.isDirectory && item.part.isNotEmpty()) View.VISIBLE else View.GONE
     }
 
     override fun onViewRecycled(holder: Holder) {
@@ -104,6 +90,78 @@ class ImgManagerAdapter(
                 override fun areContentsTheSame(
                     oldItem: ImgManagerRow,
                     newItem: ImgManagerRow,
+                ) = oldItem == newItem
+            }
+    }
+}
+
+class RenameReviewAdapter(
+    private val onCheckedChanged: (RenameReviewRow, Boolean) -> Unit,
+) : ListAdapter<RenameReviewRow, RenameReviewAdapter.Holder>(DIFF) {
+    class Holder(
+        val binding: com.perol.asdpl.pixivez.databinding.ItemRenameReviewBinding,
+    ) : RecyclerView.ViewHolder(binding.root) {
+        var item: RenameReviewRow? = null
+    }
+
+    override fun onCreateViewHolder(
+        parent: ViewGroup,
+        viewType: Int,
+    ) = Holder(
+        com.perol.asdpl.pixivez.databinding.ItemRenameReviewBinding
+            .inflate(LayoutInflater.from(parent.context), parent, false),
+    ).also { holder ->
+        holder.binding.root.setOnClickListener {
+            if (holder.item?.newName != holder.item?.oldName) holder.binding.reviewCheck.performClick()
+        }
+        holder.binding.reviewCheck.setOnClickListener {
+            holder.item?.let { onCheckedChanged(it, holder.binding.reviewCheck.isChecked) }
+        }
+    }
+
+    override fun onBindViewHolder(
+        holder: Holder,
+        position: Int,
+    ) {
+        val item = getItem(position)
+        holder.item = item
+        val thumbnail = holder.binding.reviewThumbnail
+        val placeholder = MaterialColors.getColor(thumbnail, com.google.android.material.R.attr.colorSurfaceContainerHigh).toDrawable()
+        Glide
+            .with(thumbnail)
+            .load(item.uri)
+            .placeholder(placeholder)
+            .centerCrop()
+            .into(thumbnail)
+        holder.binding.oldName.text = item.oldName
+        holder.binding.newName.text = item.newName
+        holder.binding.reviewMeta.text =
+            listOfNotNull("#${item.pid}", item.part.takeIf(String::isNotEmpty)?.let { "p$it" }, item.size, item.time).joinToString(" · ")
+        holder.binding.reviewCheck.isChecked = item.checked
+        holder.binding.reviewCheck.isEnabled = item.newName != item.oldName
+        holder.binding.reviewCheck.visibility = if (item.newName == item.oldName) View.GONE else View.VISIBLE
+        holder.binding.newName.visibility = if (item.newName == item.oldName) View.GONE else View.VISIBLE
+        holder.binding.oldName.paint.isStrikeThruText = item.newName != item.oldName
+    }
+
+    override fun onViewRecycled(holder: Holder) {
+        holder.item = null
+        val thumbnail = holder.binding.reviewThumbnail
+        Glide.with(thumbnail.context.applicationContext).clear(thumbnail)
+        super.onViewRecycled(holder)
+    }
+
+    companion object {
+        private val DIFF =
+            object : DiffUtil.ItemCallback<RenameReviewRow>() {
+                override fun areItemsTheSame(
+                    oldItem: RenameReviewRow,
+                    newItem: RenameReviewRow,
+                ) = oldItem.uri == newItem.uri
+
+                override fun areContentsTheSame(
+                    oldItem: RenameReviewRow,
+                    newItem: RenameReviewRow,
                 ) = oldItem == newItem
             }
     }

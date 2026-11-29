@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloads_title">下載</string>
+    <string name="download_queue_tab">佇列</string>
+    <string name="download_files_tab">檔案</string>
+    <string name="download_with_count">%1$s %2$d</string>
+    <string name="download_filter_all">全部</string>
+    <string name="download_filter_downloading">下載中</string>
+    <string name="download_filter_failed">失敗</string>
+    <string name="download_filter_completed">已完成</string>
+    <string name="download_pause_all">全部暫停</string>
+    <string name="download_resume_all">全部繼續</string>
+    <string name="download_retry_all">全部重試</string>
+    <string name="download_remove_finished">移除已完成</string>
+    <string name="download_export">匯出紀錄</string>
+    <string name="download_import">匯入紀錄</string>
+    <string name="download_clear_queue">清空佇列</string>
+    <string name="download_clear_confirmation">清空全部下載任務？已儲存到下載資料夾的檔案會保留。</string>
+    <string name="download_empty_queue">沒有下載任務</string>
+    <string name="download_empty_filter">沒有符合條件的任務</string>
+    <string name="download_open_work">開啟作品</string>
+    <string name="download_again">重新下載</string>
+    <string name="download_details">詳細資訊</string>
+    <string name="download_remove_task">移除任務</string>
+    <string name="download_undo">復原</string>
+    <string name="download_log_url">網址</string>
+    <string name="download_log_filename">檔名</string>
+    <string name="download_log_full_info">完整資訊</string>
+    <string name="download_export_failed">無法匯出下載紀錄</string>
+    <string name="download_import_failed">無法匯入下載紀錄</string>
+    <string name="download_page_title">%1$s · p%2$d</string>
+    <string name="download_status_queued">排隊中</string>
+    <string name="download_status_paused">已暫停 · %1$d%%</string>
+    <string name="download_status_failed">失敗：%1$s</string>
+    <string name="download_status_failed_default">下載失敗</string>
+    <string name="download_status_completed">已完成</string>
+    <string name="download_eta_seconds">剩 %1$d 秒</string>
+    <string name="download_eta_minutes_seconds">剩 %1$d 分 %2$d 秒</string>
+    <string name="download_eta_minutes">剩 %1$d 分</string>
+    <string name="download_eta_hours_minutes">剩 %1$d 小時 %2$d 分</string>
+    <string name="download_eta_hours">剩 %1$d 小時</string>
+    <string name="download_action_pause">暫停</string>
+    <string name="download_action_resume">繼續</string>
+    <string name="download_action_retry">重試</string>
+    <plurals name="download_removed_tasks">
+        <item quantity="other">已移除 %d 個任務</item>
+    </plurals>
+
+    <string name="download_files_folder">資料夾</string>
+    <string name="download_files_change_folder">變更資料夾</string>
+    <string name="download_files_folder_unavailable">無法使用所選的資料夾</string>
+    <string name="download_files_organize">整理檔名</string>
+    <string name="download_files_name_format">命名格式</string>
+    <string name="download_files_only_short_names">只處理短檔名</string>
+    <string name="download_files_rename_without_review">掃描後直接重新命名</string>
+    <string name="download_files_scan">掃描檔案</string>
+    <string name="download_files_close_review">關閉重新命名預覽</string>
+    <string name="download_files_select_changes">選取變更項目</string>
+    <string name="download_files_rename_count">重新命名 %1$d 個</string>
+    <string name="download_files_selected_count">已選取 %1$d 個</string>
+    <string name="download_files_review_summary">共 %1$d 個檔案，%2$d 個有變更，%3$d 個已符合格式</string>
+    <string name="download_files_scan_progress">正在讀取作品資訊 %1$d/%2$d</string>
+    <string name="download_files_renamed_count">已重新命名 %1$d 個檔案</string>
+    <string name="download_files_scanning">正在掃描</string>
+    <string name="download_files_format_summary">%1$s · 標籤分隔符號「%2$s」</string>
+</resources>

@@ -54,7 +54,6 @@ class FileInfo(
     val isDirectory: Boolean = entry.isDirectory
     val size: String = if (entry.isDirectory) "" else FileUtil.getSize(entry.size.toFloat())
     val time: String = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(Date(entry.lastModified))
-    var target: String? = null
 
     fun isPic() = listOf("jpg", "jpeg", "png", "gif").contains(ext.lowercase(Locale.ROOT))
 

@@ -2,231 +2,429 @@ package com.perol.asdpl.pixivez.feature.download
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import android.content.res.ColorStateList
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.view.View
-import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.core.view.MenuItemCompat
+import androidx.core.view.isVisible
+import androidx.fragment.app.commitNow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.chip.Chip
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.tabs.TabLayout
 import com.ketch.DownloadModel
 import com.ketch.Status
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.base.RinkActivity
+import com.perol.asdpl.pixivez.data.storage.Storage
 import com.perol.asdpl.pixivez.databinding.ActivityDownloadManagerBinding
-import com.perol.asdpl.pixivez.feature.download.IllustD
-import com.perol.asdpl.pixivez.feature.download.Works
-import com.perol.asdpl.pixivez.feature.download.parsePictureName
-import com.perol.asdpl.pixivez.feature.download.withDownloadRoot
+import com.perol.asdpl.pixivez.databinding.SheetDownloadTaskBinding
+import com.perol.asdpl.pixivez.feature.illust.PictureActivity
+import com.perol.asdpl.pixivez.feature.settings.SettingsActivity
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
-import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.encodeToString
-import timber.log.Timber
+import java.io.File
+import com.google.android.material.R as MaterialR
 
 class DownloadManagerActivity : RinkActivity() {
-    private lateinit var binding: ActivityDownloadManagerBinding
-    private lateinit var downloadTaskAdapter: DownloadTaskAdapter
-    private val ketch by lazy { PxEZApp.instance.ketch }
+    enum class Tab { QUEUE, FILES }
 
-    private val formats = listOf("URL", "FILE", "INFO")
-    private var exportFormat = 0
+    private lateinit var binding: ActivityDownloadManagerBinding
+    private lateinit var taskAdapter: DownloadTaskAdapter
+    private lateinit var chips: Map<DownloadQueueFilter, Chip>
+    private lateinit var queueTab: TabLayout.Tab
+    private lateinit var filesTab: TabLayout.Tab
+    private val removals: DownloadRemovals by viewModels()
+    private val app get() = PxEZApp.instance
+    private val ketch get() = app.ketch
+    private var tab = Tab.QUEUE
+    private var filter = DownloadQueueFilter.ALL
+    private var downloads: List<DownloadModel> = emptyList()
+    private var undoSnackbar: Snackbar? = null
+    private var exportFormat = DownloadLogFormat.URL
+
     private val exportLogLauncher =
         registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
-            uri?.let { exportLog(it, exportFormat) }
-        }
-    private val importLogLauncher =
-        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            uri?.let(::showImportDialog)
+            uri?.let { writeDownloadLog(it, exportFormat) }
         }
 
-    override fun applyContentInsets(content: View) {
-        applySafeContentInsets(content, binding.progressList)
-    }
+    private val importLogLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            uri?.let { showLogFormats { format -> readDownloadLog(it, format) } }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityDownloadManagerBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        binding.toolbar.setNavigationOnClickListener { finish() }
-        downloadTaskAdapter = DownloadTaskAdapter()
+
+        filter = savedInstanceState?.getString(STATE_FILTER)?.let(DownloadQueueFilter::valueOf) ?: DownloadQueueFilter.ALL
+        exportFormat = savedInstanceState?.getString(STATE_LOG_FORMAT)?.let(DownloadLogFormat::valueOf) ?: DownloadLogFormat.URL
+        taskAdapter = DownloadTaskAdapter(::openWork, ::showTaskSheet, ::toggleTask)
         binding.progressList.apply {
-            adapter = downloadTaskAdapter
+            adapter = taskAdapter
             layoutManager = LinearLayoutManager(context)
         }
-        binding.downloadlistrefreshlayout.setOnRefreshListener {
-            // refreshList() //TODO: fix list refresh
-            lifecycleScope.launch {
-                ketch.getDownloadModelByStatus(Status.FAILED).forEach {
-                    ketch.resume(it.id)
-                }
-                binding.downloadlistrefreshlayout.isRefreshing = false
-            }
+        binding.downloadRefresh.apply {
+            setOnChildScrollUpCallback { _, _ -> binding.progressList.canScrollVertically(-1) }
+            setColorSchemeColors(MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary))
+            setProgressBackgroundColorSchemeColor(MaterialColors.getColor(this, MaterialR.attr.colorSurfaceContainerHigh))
+            setOnRefreshListener { retryFailed(pullToRefresh = true) }
         }
+
+        setupFilters()
+        setupToolbar()
+        queueTab = binding.downloadTabs.newTab().setText(R.string.download_queue_tab)
+        filesTab = binding.downloadTabs.newTab().setText(R.string.download_files_tab)
+        binding.downloadTabs.addTab(queueTab)
+        binding.downloadTabs.addTab(filesTab)
+        binding.downloadTabs.addOnTabSelectedListener(
+            object : TabLayout.OnTabSelectedListener {
+                override fun onTabSelected(selected: TabLayout.Tab) = showTab(Tab.entries[selected.position])
+
+                override fun onTabUnselected(unselected: TabLayout.Tab) = Unit
+
+                override fun onTabReselected(reselected: TabLayout.Tab) = Unit
+            },
+        )
+        val initialTab = Tab.entries[(savedInstanceState ?: intent.extras)?.getInt(STATE_TAB) ?: Tab.QUEUE.ordinal]
+        binding.downloadTabs.selectTab(binding.downloadTabs.getTabAt(initialTab.ordinal))
+        showTab(initialTab)
+
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                ketch.observeDownloads().flowOn(Dispatchers.IO).collect {
-                    downloadTaskAdapter.submitList(it.asReversed())
-                    binding.progress.text =
-                        getString(
-                            R.string.fractional,
-                            it.count { it.status != Status.SUCCESS },
-                            it.size,
-                        )
+                combine(ketch.observeDownloads().flowOn(Dispatchers.IO), removals.hiddenIds) { records, hidden ->
+                    records.asReversed().filterNot { it.id in hidden }
+                }.collect {
+                    downloads = it
+                    renderQueue()
                 }
             }
         }
+        removals.pending?.let(::showUndo)
     }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.menu_download_manager, menu)
-        return true
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt(STATE_TAB, tab.ordinal)
+        outState.putString(STATE_FILTER, filter.name)
+        outState.putString(STATE_LOG_FORMAT, exportFormat.name)
+        super.onSaveInstanceState(outState)
     }
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            R.id.action_resume -> {
+    override fun onDestroy() {
+        val snackbar = undoSnackbar
+        undoSnackbar = null
+        snackbar?.dismiss()
+        super.onDestroy()
+    }
+
+    private fun showTab(selected: Tab) {
+        tab = selected
+        binding.downloadQueue.isVisible = selected == Tab.QUEUE
+        binding.downloadFilesHost.isVisible = selected == Tab.FILES
+        if (selected == Tab.FILES && supportFragmentManager.findFragmentById(R.id.download_files_host) == null) {
+            supportFragmentManager.commitNow {
+                add(R.id.download_files_host, DownloadsFilesFragment())
+            }
+        }
+        (supportFragmentManager.findFragmentById(R.id.download_files_host) as? DownloadsFilesFragment)
+            ?.onTabSelected(selected == Tab.FILES)
+        updateToolbar()
+    }
+
+    internal fun updateFilesCount(count: Int) {
+        filesTab.text = getString(R.string.download_with_count, getString(R.string.download_files_tab), count)
+    }
+
+    private fun setupFilters() {
+        chips =
+            filterLabels.mapValues { (_, label) ->
+                (layoutInflater.inflate(R.layout.item_download_filter, binding.downloadFilters, false) as Chip).apply {
+                    id = View.generateViewId()
+                    isCheckable = true
+                    text = getString(label)
+                    binding.downloadFilters.addView(this)
+                }
+            }
+        binding.downloadFilters.check(chips.getValue(filter).id)
+        binding.downloadFilters.setOnCheckedStateChangeListener { _, checkedIds ->
+            filter = chips.entries.single { it.value.id == checkedIds.single() }.key
+            renderQueue()
+            binding.progressList.scrollToPosition(0)
+        }
+    }
+
+    private fun setupToolbar() {
+        binding.toolbar.setNavigationContentDescription(androidx.appcompat.R.string.abc_action_bar_up_description)
+        binding.toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
+        binding.toolbar.inflateMenu(R.menu.menu_download_manager)
+        val clearItem = binding.toolbar.menu.findItem(R.id.download_clear_queue)
+        clearItem.title =
+            SpannableString(clearItem.title).apply {
+                val color = MaterialColors.getColor(binding.toolbar, androidx.appcompat.R.attr.colorError)
+                setSpan(ForegroundColorSpan(color), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        binding.toolbar.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                R.id.download_toggle_all -> toggleAll()
+                R.id.download_remove_finished -> removeFinished()
+                R.id.action_export ->
+                    showLogFormats { format ->
+                        exportFormat = format
+                        exportLogLauncher.launch("download.log")
+                    }
+                R.id.action_import -> importLogLauncher.launch(arrayOf("text/*", "application/octet-stream"))
+                R.id.download_settings ->
+                    startActivity(Intent(this, SettingsActivity::class.java).putExtra(SettingsActivity.EXTRA_GROUP, "downloads"))
+                R.id.download_clear_queue ->
+                    MaterialDialogs(this).show {
+                        setTitle(R.string.download_clear_queue)
+                        setMessage(R.string.download_clear_confirmation)
+                        cancelButton()
+                        confirmButton(R.string.download_clear_queue) { _, _ ->
+                            val pendingRemoval = removals.finish()
+                            undoSnackbar?.dismiss()
+                            app.applicationScope.launch {
+                                pendingRemoval?.join()
+                                app.clearAllDownloads()
+                            }
+                        }
+                    }
+                else -> return@setOnMenuItemClickListener false
+            }
+            true
+        }
+    }
+
+    private fun updateToolbar() {
+        val isQueue = tab == Tab.QUEUE
+        val running = downloads.any { it.status.canPause() }
+        val paused = downloads.any { it.status == Status.PAUSED }
+        val menu = binding.toolbar.menu
+        menu.findItem(R.id.download_toggle_all).apply {
+            isVisible = isQueue && (running || paused)
+            val label = getString(if (running) R.string.download_pause_all else R.string.download_resume_all)
+            if (title != label || icon == null) {
+                title = label
+                setIcon(if (running) R.drawable.ic_download_pause else R.drawable.ic_download_resume)
+                MenuItemCompat.setIconTintList(
+                    this,
+                    ColorStateList.valueOf(MaterialColors.getColor(binding.toolbar, MaterialR.attr.colorOnSurfaceVariant)),
+                )
+                MenuItemCompat.setContentDescription(this, title)
+            }
+        }
+        menu.findItem(R.id.download_remove_finished).isVisible = isQueue
+        menu.findItem(R.id.action_export).isVisible = isQueue
+        menu.findItem(R.id.action_import).isVisible = isQueue
+        menu.findItem(R.id.download_clear_queue).isVisible = isQueue
+    }
+
+    private fun renderQueue() {
+        val counts = queueCounts(downloads)
+        for ((filter, chip) in chips) {
+            val label = getString(R.string.download_with_count, getString(filterLabels.getValue(filter)), counts.getValue(filter))
+            if (chip.text != label) chip.text = label
+        }
+        val visible = downloads.filter(filter::matches)
+        taskAdapter.submitList(visible)
+        binding.queueEmpty.isVisible = visible.isEmpty()
+        binding.queueEmptyMessage.setText(
+            if (filter == DownloadQueueFilter.ALL) R.string.download_empty_queue else R.string.download_empty_filter,
+        )
+        val bulkAction = binding.downloadBulkAction
+        bulkAction.isVisible = visible.isNotEmpty() && filter in setOf(DownloadQueueFilter.FAILED, DownloadQueueFilter.COMPLETED)
+        if (bulkAction.isVisible) {
+            val failed = filter == DownloadQueueFilter.FAILED
+            bulkAction.setText(if (failed) R.string.download_retry_all else R.string.download_remove_finished)
+            bulkAction.setIconResource(if (failed) R.drawable.ic_download_retry else R.drawable.ic_action_del)
+            bulkAction.setOnClickListener { if (failed) retryFailed() else removeFinished() }
+        }
+        val unfinished = downloads.count { it.status != Status.SUCCESS }
+        queueTab.orCreateBadge.apply {
+            isVisible = unfinished > 0
+            backgroundColor = MaterialColors.getColor(binding.downloadTabs, androidx.appcompat.R.attr.colorPrimary)
+            badgeTextColor = MaterialColors.getColor(binding.downloadTabs, MaterialR.attr.colorOnPrimary)
+            number = unfinished
+        }
+        updateToolbar()
+    }
+
+    private fun retryFailed(pullToRefresh: Boolean = false) {
+        val failed = downloads.filter { it.status == Status.FAILED }
+        if (pullToRefresh) binding.downloadRefresh.isRefreshing = false
+        if (failed.isNotEmpty()) {
+            withDownloadRoot { failed.forEach { app.retryDownload(it) } }
+        }
+    }
+
+    private fun toggleAll() {
+        val running = downloads.filter { it.status.canPause() }
+        if (running.isNotEmpty()) {
+            app.applicationScope.launch { running.forEach { ketch.pauseX(it.id) } }
+        } else {
+            val paused = downloads.filter { it.status == Status.PAUSED }
+            withDownloadRoot { paused.forEach { app.resumeDownload(it) } }
+        }
+    }
+
+    private fun toggleTask(task: DownloadModel) {
+        val latest = downloads.firstOrNull { it.id == task.id } ?: return
+        when (latest.status) {
+            Status.QUEUED, Status.STARTED, Status.PROGRESS -> ketch.pause(latest.id)
+            Status.PAUSED -> withDownloadRoot { app.resumeDownload(latest) }
+            Status.FAILED, Status.CANCELLED, Status.DEFAULT -> withDownloadRoot { app.retryDownload(latest) }
+            Status.SUCCESS ->
                 withDownloadRoot {
-                    PxEZApp.instance.resumeAllDownloads()
+                    if (latest.hasStagedFile()) app.resumeDownload(latest) else app.enqueueRecorded(latest)
                 }
-            }
-
-            R.id.action_cancel -> {
-                MaterialDialogs(this).show {
-                    setMessage(R.string.all_cancel)
-                    confirmButton { _, _ ->
-                        PxEZApp.instance.applicationScope.launch {
-                            PxEZApp.instance.clearAllDownloads()
-                        }
-                    }
-                }
-            }
-
-            R.id.action_finished_cancel -> {
-                PxEZApp.instance.applicationScope.launch {
-                    PxEZApp.instance.clearCommittedDownloads()
-                }
-            }
-
-            R.id.action_stop -> {
-                ketch.pauseAll()
-            }
-
-            R.id.action_restart -> {
-                recreate()
-            }
-
-            R.id.action_export -> {
-                showExportDialog()
-            }
-
-            R.id.action_import -> {
-                importLogLauncher.launch(arrayOf("text/*", "application/octet-stream"))
-            }
-        }
-        return true
-    }
-
-    private fun showExportDialog() =
-        MaterialDialogs(this).show {
-            setItems(formats.toTypedArray()) { _, index ->
-                exportFormat = index
-                exportLogLauncher.launch("download.log")
-            }
-        }
-
-    private fun exportLog(
-        uri: Uri,
-        format: Int,
-    ) = CoroutineScope(Dispatchers.IO).launch {
-        contentResolver.openOutputStream(uri, "wt")!!.writer().use { writer ->
-            ketch.getAllDownloads().forEach {
-                when (format) {
-                    0 -> {
-                        writer.appendLine(it.fileName)
-                        writer.appendLine(it.url)
-                        writer.appendLine(it.metaData)
-                    }
-
-                    1 -> {
-                        writer.appendLine(it.url.substringAfterLast("/"))
-                    }
-
-                    2 -> {
-                        writer.appendLine(gson.encodeToString(it))
-                    }
-                }
-            }
         }
     }
 
-    private fun showImportDialog(uri: Uri) {
+    private fun openWork(task: DownloadModel) {
+        val id = task.workId() ?: return
+        PictureActivity.start(this, id)
+    }
+
+    private fun showTaskSheet(task: DownloadModel) {
+        val sheet = BottomSheetDialog(this)
+        val content = SheetDownloadTaskBinding.inflate(layoutInflater)
+        content.taskSheetTitle.text = task.taskTitle(this)
+        content.taskSheetStatus.text = task.taskStatusLine(this)
+        if (task.status == Status.FAILED) {
+            content.taskSheetStatus.setTextColor(MaterialColors.getColor(content.root, androidx.appcompat.R.attr.colorError))
+        }
+
+        fun addAction(
+            @StringRes text: Int,
+            @DrawableRes icon: Int,
+            action: () -> Unit,
+        ) {
+            val button = layoutInflater.inflate(R.layout.item_download_action, content.taskActions, false) as MaterialButton
+            button.setText(text)
+            button.setIconResource(icon)
+            button.setOnClickListener {
+                sheet.dismiss()
+                action()
+            }
+            content.taskActions.addView(button)
+        }
+
+        if (task.workId() != null) addAction(R.string.download_open_work, R.drawable.ic_gallery) { openWork(task) }
+        val (text, icon) =
+            when (task.status) {
+                Status.QUEUED, Status.STARTED, Status.PROGRESS -> R.string.download_action_pause to R.drawable.ic_download_pause
+                Status.PAUSED -> R.string.download_action_resume to R.drawable.ic_download_resume
+                Status.SUCCESS -> R.string.download_again to R.drawable.ic_download_retry
+                Status.FAILED, Status.CANCELLED, Status.DEFAULT -> R.string.download_action_retry to R.drawable.ic_download_retry
+            }
+        addAction(text, icon) { toggleTask(task) }
+        addAction(R.string.download_details, R.drawable.ic_settings_about) {
+            MaterialDialogs(this).show {
+                setTitle(R.string.download_details)
+                setMessage(
+                    listOf(task.fileName, task.url, task.failureReason, task.metaData).filter(String::isNotBlank).joinToString("\n\n"),
+                )
+                confirmButton()
+            }
+        }
+        addAction(R.string.download_remove_task, R.drawable.ic_action_del) { offerRemoval(listOf(task)) }
+        sheet.setContentView(content.root)
+        sheet.show()
+    }
+
+    private fun removeFinished() {
         lifecycleScope.launch {
-            val lines =
-                try {
-                    withContext(Dispatchers.IO) {
-                        contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readLines() }
-                    }
-                } catch (e: Exception) {
-                    val message = "read import failed"
-                    Timber.tag("DownloadManager").e(e, message)
-                    Toasty.show(message + (e.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
-                    return@launch
-                }
-            MaterialDialogs(this@DownloadManagerActivity).show {
-                setItems(formats.toTypedArray()) { _, index ->
-                    withDownloadRoot {
-                        when (index) {
-                            0 ->
-                                lines.chunked(3).forEach { record ->
-                                    val illust = gson.decodeFromString<IllustD>(record[2])
-                                    PxEZApp.instance.enqueueRecorded(
-                                        record[1],
-                                        record[0],
-                                        illust.id.toString(),
-                                        record[2],
-                                    )
-                                }
-
-                            1 ->
-                                lines.forEach { filename ->
-                                    val parsed = parsePictureName(filename) ?: return@forEach
-                                    Works.imgD(parsed.pid, parsed.part ?: 0)
-                                }
-
-                            2 ->
-                                lines.forEach { line ->
-                                    PxEZApp.instance.enqueueRecorded(
-                                        gson.decodeFromString<DownloadModel>(line),
-                                    )
-                                }
-                        }
-                    }
-                }
-            }
+            val committed = withContext(Dispatchers.IO) { app.committedDownloadRecords() }
+            offerRemoval(committed)
         }
     }
+
+    private fun offerRemoval(tasks: List<DownloadModel>) {
+        removals.stage(tasks)?.let(::showUndo)
+    }
+
+    private fun showUndo(tasks: List<DownloadModel>) {
+        val message = resources.getQuantityString(R.plurals.download_removed_tasks, tasks.size, tasks.size)
+        val snackbar = Snackbar.make(binding.root, message, Snackbar.LENGTH_LONG)
+        undoSnackbar = snackbar
+        snackbar
+            .setAction(R.string.download_undo) { removals.undo(tasks) }
+            .addCallback(
+                object : Snackbar.Callback() {
+                    override fun onDismissed(
+                        bar: Snackbar,
+                        event: Int,
+                    ) {
+                        if (undoSnackbar != bar) return
+                        undoSnackbar = null
+                        removals.finish(tasks)
+                    }
+                },
+            ).show()
+    }
+
+    private fun DownloadModel.workId(): Int? =
+        try {
+            gson.decodeFromString<IllustD>(metaData).id.takeIf { it > 0 }
+        } catch (_: IllegalArgumentException) {
+            null
+        } ?: tag.toIntOrNull()?.takeIf { it > 0 }
+
+    private fun showLogFormats(onSelected: (DownloadLogFormat) -> Unit) =
+        MaterialDialogs(this).show {
+            setItems(DownloadLogFormat.entries.map { getString(it.label) }.toTypedArray()) { _, index ->
+                onSelected(DownloadLogFormat.entries[index])
+            }
+        }
 
     companion object {
-        fun start(context: Context) {
-            context.startActivity(
-                Intent(
-                    context,
-                    DownloadManagerActivity::class.java,
-                ).setAction("DownMgr.start"),
+        private const val STATE_TAB = "download_tab"
+        private const val STATE_FILTER = "download_filter"
+        private const val STATE_LOG_FORMAT = "download_log_format"
+        private val filterLabels =
+            mapOf(
+                DownloadQueueFilter.ALL to R.string.download_filter_all,
+                DownloadQueueFilter.DOWNLOADING to R.string.download_filter_downloading,
+                DownloadQueueFilter.FAILED to R.string.download_filter_failed,
+                DownloadQueueFilter.COMPLETED to R.string.download_filter_completed,
             )
+
+        fun start(
+            context: Context,
+            tab: Tab,
+        ) {
+            context.startActivity(intentFor(context, tab))
         }
+
+        internal fun intentFor(
+            context: Context,
+            tab: Tab,
+        ): Intent = Intent(context, DownloadManagerActivity::class.java).putExtra(STATE_TAB, tab.ordinal)
     }
 }
+
+private fun Status.canPause(): Boolean = this == Status.QUEUED || this == Status.STARTED || this == Status.PROGRESS
+
+private fun DownloadModel.isStagedDownload(): Boolean = isInDownloadStaging(Storage.stagingRoot, path, fileName)
+
+private fun DownloadModel.hasStagedFile(): Boolean = isStagedDownload() && File(path, fileName).isFile

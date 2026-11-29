@@ -72,7 +72,6 @@ import com.perol.asdpl.pixivez.databinding.NavHeaderRailBinding
 import com.perol.asdpl.pixivez.feature.account.observeAccount
 import com.perol.asdpl.pixivez.feature.account.showAccountLoading
 import com.perol.asdpl.pixivez.feature.download.DownloadManagerActivity
-import com.perol.asdpl.pixivez.feature.download.ImgManagerActivity
 import com.perol.asdpl.pixivez.feature.illust.list.ListSource
 import com.perol.asdpl.pixivez.feature.novel.NovelMainViewPager
 import com.perol.asdpl.pixivez.feature.novel.NovelRankFragment
@@ -156,17 +155,8 @@ class MainActivity :
                 FragmentActivity.start(this, "Cache")
             }
 
-            R.id.nav_rename -> {
-                startActivity(
-                    Intent(
-                        this,
-                        ImgManagerActivity::class.java,
-                    ).setAction("ImgMgr.start"),
-                )
-            }
-
             R.id.nav_progress -> {
-                DownloadManagerActivity.start(this)
+                DownloadManagerActivity.start(this, DownloadManagerActivity.Tab.QUEUE)
             }
 
             R.id.nav_account -> {

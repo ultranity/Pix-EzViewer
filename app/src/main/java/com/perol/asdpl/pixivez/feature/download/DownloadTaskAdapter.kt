@@ -335,7 +335,8 @@ internal fun formatDownloadStatusLine(
             statusParts("$progress%", size, speed, remaining)
         }
         Status.PAUSED -> statusParts(paused, size)
-        Status.FAILED, Status.CANCELLED -> failed
+        // How far a failed download got tells whether retrying resumes it or starts over.
+        Status.FAILED, Status.CANCELLED -> statusParts(failed, if (total > 0 || progress > 0) "$progress%" else "", size)
         Status.SUCCESS -> statusParts(size, completed)
     }
 }

@@ -50,6 +50,11 @@ class DownloadQueuePresentationTest {
     }
 
     @Test
+    fun failedStatusBeforeAnyDataOmitsProgressAndSize() {
+        assertEquals("Failed: HTTP 403", formatStatus(Status.FAILED, progress = 0, total = 0, speed = 0f))
+    }
+
+    @Test
     fun queuedStatusOmitsUnknownSize() {
         assertEquals("Queued", formatStatus(Status.QUEUED, progress = 0, total = 0, speed = 0f))
     }
@@ -57,7 +62,7 @@ class DownloadQueuePresentationTest {
     @Test
     fun failedAndCompletedStatusLinesUseTheirOwnLabels() {
         assertEquals(
-            "Failed: HTTP 403",
+            "Failed: HTTP 403 · 21% · ${number(1)} KB",
             formatDownloadStatusLine(
                 status = Status.FAILED,
                 progress = 21,

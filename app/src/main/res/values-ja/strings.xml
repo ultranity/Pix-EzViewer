@@ -182,7 +182,6 @@
     <string name="username">ユーザー名</string>
     <string name="account_create_button">作成</string>
     <string name="account_create_recommed">アカウント作成は、公式サイトの利用をお勧めします</string>
-    <string name="pixivision_desc">pixivは、毎日に退屈したくない人のための創作系メディアです。</string>
     <string name="use_ssl">SSLを使用</string>
     <string name="attention">注意</string>
     <string name="customformat_token">トークン</string>

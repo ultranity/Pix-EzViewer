@@ -37,8 +37,8 @@ import com.perol.asdpl.pixivez.objects.InteractionUtil
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.services.Works
+import com.perol.asdpl.pixivez.view.PixelationTransformation
 import com.perol.asdpl.pixivez.view.ResizeTransformation
-import jp.wasabeef.glide.transformations.gpu.PixelationFilterTransformation
 
 
 /**
@@ -308,7 +308,7 @@ abstract class PicListAdapter(
                 .apply(listImageOptions)
                 .dontAnimate()
                 .placeholder(R.drawable.h)
-                .transform(ResizeTransformation(8), PixelationFilterTransformation(4F))
+                .transform(ResizeTransformation(8), PixelationTransformation())
                 .into(mainImage)
             return
         }

@@ -25,8 +25,6 @@
 
 package com.perol.asdpl.pixivez.ui.pic
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import com.perol.asdpl.pixivez.R
@@ -36,7 +34,6 @@ import com.perol.asdpl.pixivez.data.model.BookmarkDetailBean
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.UgoiraMetadataBean
 import com.perol.asdpl.pixivez.objects.CrashHandler
-import com.perol.asdpl.pixivez.objects.FileUtil
 import com.perol.asdpl.pixivez.objects.InteractionUtil
 import com.perol.asdpl.pixivez.objects.IllustCacheRepo
 import com.perol.asdpl.pixivez.objects.Storage
@@ -44,7 +41,6 @@ import com.perol.asdpl.pixivez.objects.ToastQ
 import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.services.Works
-import com.waynejo.androidndkgif.GifEncoder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,8 +52,6 @@ import net.lingala.zip4j.ZipFile
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.zip.ZipEntry
-import java.util.zip.ZipInputStream
 
 class PictureXViewModel : BaseViewModel() {
     val illustDetail = MutableLiveData<Illust?>()
@@ -128,7 +122,9 @@ class PictureXViewModel : BaseViewModel() {
         try {
             if (alreadySaved(gifTarget)) return
             prepareUgoiraZip()
-            encodeGIFfromZIP()
+            withContext(Dispatchers.Default) {
+                encodeUgoiraGif(fileCachedZIP, fileCachedGIF, ugoiraDetail.value!!.frames)
+            }
             Works.save(illust, gifTarget, fileCachedGIF)
             ToastQ.post(R.string.savegifsuccess)
         } catch (e: CancellationException) {
@@ -140,54 +136,6 @@ class PictureXViewModel : BaseViewModel() {
             fileCachedGIF.delete()
             encoding.set(false)
         }
-    }
-
-    // Load images from a zip file
-    fun loadImagesFromZip(zipFile: File): Sequence<Bitmap> {
-        val zipInputStream = ZipInputStream(zipFile.inputStream())
-        var entry: ZipEntry?
-        var bitmap: Bitmap? = null
-        return sequence {
-            while (zipInputStream.nextEntry.also { entry = it } != null) {
-                if (!entry!!.isDirectory) {
-                    // Decode the image from the zip stream and invoke the callback
-                    val opt = BitmapFactory.Options().apply {
-                        inMutable = true
-                        inBitmap = bitmap
-                    }
-                    bitmap = BitmapFactory.decodeStream(zipInputStream, null, opt)
-                    yield(bitmap!!)
-                }
-                zipInputStream.closeEntry()
-            }
-            zipInputStream.close()
-        }
-    }
-
-    private suspend fun encodeGIFfromZIP() = withContext(Dispatchers.Default) {
-        val file = fileCachedZIP
-        val gifEncoder =
-            GifEncoder().apply { setThreadCount(Runtime.getRuntime().availableProcessors()) }
-        var inited = false
-        var size = 0
-        loadImagesFromZip(file).forEach { bitmap ->
-            if (!inited) {
-                gifEncoder.init(
-                    bitmap.width,
-                    bitmap.height,
-                    fileCachedGIF.path,
-                    GifEncoder.EncodingType.ENCODING_TYPE_STABLE_HIGH_MEMORY
-                )
-                inited = true
-            }
-            gifEncoder.encodeFrame(bitmap, duration)
-            size++
-        }
-        gifEncoder.close()
-        CrashHandler.instance.d(
-            "gif done",
-            "${size}, ${FileUtil.getSize(fileCachedGIF.length().toFloat())}"
-        )
     }
 
     suspend fun loadUgoiraMetadata(id: Int) = withContext(Dispatchers.Main) {

@@ -164,7 +164,6 @@ dependencies {
     implementation(libs.markwon.core)
     implementation(libs.jsoup)
     implementation(libs.zip4j)
-    implementation(libs.androidndkgif)
 
     implementation(libs.subsampling.scale.image.view.androidx)
     implementation(libs.colorPicker)
@@ -177,9 +176,9 @@ dependencies {
     implementation(libs.glide)
     implementation(libs.glide.annotations)
     implementation(libs.glide.okhttp3.integration)
+    implementation(libs.glide.gifencoder.integration)
     ksp(libs.glide.ksp)
     implementation(libs.glide.transformations)
-    implementation(libs.gpuimage)
     implementation(libs.retrofit)
 
     implementation(libs.drag.select.recyclerview)
@@ -188,6 +187,7 @@ dependencies {
     implementation(libs.roaringBitmap)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.room.testing)

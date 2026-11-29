@@ -6,7 +6,6 @@ fastkvJava = "1.2.7"
 kotlin = "2.2.0"
 ksp = "2.2.0-2.0.2"
 aboutlibraries = "12.2.3"
-androidndkgif = "1.0.1"
 appcompat = "1.7.1"
 cardview = "1.0.0"
 colorPicker = "2.3"
@@ -17,7 +16,6 @@ dragSelectRecyclerview = "2.4.0"
 flexbox = "3.0.0"
 glide = "4.16.0"
 glideTransformations = "4.3.0"
-gpuimage = "2.1.0"
 jsoup = "1.21.1"
 kotlinxCoroutines = "1.10.2"
 kotlinxSerializationJson = "1.9.0"
@@ -40,6 +38,7 @@ webkit = "1.14.0"
 workRuntimeKtx = "2.10.2"
 zip4j = "2.11.5"
 junit-junit = "4.13.2"
+robolectric = "4.18"
 androidx-test-ext-junit = "1.2.1"
 androidx-test-runner = "1.6.2"
 espresso-core = "3.6.1"
@@ -48,7 +47,6 @@ kotlinter = "5.1.1"
 [libraries]
 aboutlibraries = { group = "com.mikepenz", name = "aboutlibraries", version.ref = "aboutlibraries" }
 aboutlibraries-core = { group = "com.mikepenz", name = "aboutlibraries-core", version.ref = "aboutlibraries" }
-androidndkgif = { group = "io.github.waynejo", name = "androidndkgif", version.ref = "androidndkgif" }
 androidx-annotation = { module = "androidx.annotation:annotation", version.ref = "annotation" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 androidx-cardview = { group = "androidx.cardview", name = "cardview", version.ref = "cardview" }
@@ -76,8 +74,8 @@ glide = { group = "com.github.bumptech.glide", name = "glide", version.ref = "gl
 glide-annotations = { group = "com.github.bumptech.glide", name = "annotations", version.ref = "glide" }
 glide-ksp = { group = "com.github.bumptech.glide", name = "ksp", version.ref = "glide" }
 glide-okhttp3-integration = { group = "com.github.bumptech.glide", name = "okhttp3-integration", version.ref = "glide" }
+glide-gifencoder-integration = { group = "com.github.bumptech.glide", name = "gifencoder-integration", version.ref = "glide" }
 glide-transformations = { group = "jp.wasabeef", name = "glide-transformations", version.ref = "glideTransformations" }
-gpuimage = { group = "jp.co.cyberagent.android", name = "gpuimage", version.ref = "gpuimage" }
 jsoup = { group = "org.jsoup", name = "jsoup", version.ref = "jsoup" }
 kotlin-stdlib = { group = "org.jetbrains.kotlin", name = "kotlin-stdlib", version.ref = "kotlin" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
@@ -98,6 +96,7 @@ room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "
 subsampling-scale-image-view-androidx = { group = "com.davemorrissey.labs", name = "subsampling-scale-image-view-androidx", version.ref = "subsamplingScaleImageViewAndroidx" }
 zip4j = { group = "net.lingala.zip4j", name = "zip4j", version.ref = "zip4j" }
 junit = { group = "junit", name = "junit", version.ref = "junit-junit" }
+robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidx-test-ext-junit" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidx-test-runner" }
 espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espresso-core" }

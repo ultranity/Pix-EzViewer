@@ -357,6 +357,7 @@ class MainActivity :
         toolbar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateBottomPadding() }
         toolbar.behavior.addOnScrollStateChangedListener { _, _ -> updateBottomPadding() }
         binding.contentView.clipToPadding = false
+        paintStatusBar(binding.appBarLayout)
         ViewCompat.setOnApplyWindowInsetsListener(content) { _, insets ->
             val safe =
                 insets.getInsets(

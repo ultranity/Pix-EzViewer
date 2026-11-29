@@ -33,7 +33,7 @@
                     android:layout_height="wrap_content"
                     app:tabIndicatorFullWidth="true"
                     app:tabIndicatorHeight="0dp"
-                    app:tabMode="fixed"
+                    app:tabMode="auto"
                     app:tabGravity="fill">
 
                     <com.google.android.material.tabs.TabItem

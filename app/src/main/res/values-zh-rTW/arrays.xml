@@ -59,6 +59,13 @@
         <item>恢復</item>
         <item>取消</item>
     </string-array>
+    <string-array name="backup_list">
+        <item>⚠登入資訊⚠</item>
+        <item>應用程式設定</item>
+        <item>搜尋紀錄</item>
+        <item>瀏覽紀錄</item>
+        <item>封鎖清單</item>
+    </string-array>
     <string-array name="dns_mode_entries">
         <item>Pixiv 源站 IP</item>
         <item>DoH</item>

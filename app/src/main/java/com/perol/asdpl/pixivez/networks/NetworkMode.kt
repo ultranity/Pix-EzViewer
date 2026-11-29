@@ -388,10 +388,19 @@ internal data class NetworkConfig(
     val sni: SniMode,
     val verify: Boolean,
 ) {
+    /*
+     * ECH only covers the API. Images go to pximg's own origin, which is not behind Cloudflare: where ECH
+     * is needed the system resolver returns poisoned addresses and a plain SNI gets reset. So in ECH mode
+     * images resolve through DoH (or the built-in origin list for DIRECT) and send an empty SNI; the
+     * origin certificate covers *.pximg.net, so verification stays on.
+     */
+    val imageDns: DnsMode
+        get() = if (sni == SniMode.ECH && dns == DnsMode.SYSTEM) DnsMode.DOH else dns
+
     val imageSni: SniMode
         get() =
             when (sni) {
-                SniMode.ECH -> if (dns == DnsMode.DIRECT) SniMode.EMPTY else SniMode.PLAIN
+                SniMode.ECH -> SniMode.EMPTY
                 SniMode.REPLACE -> SniMode.EMPTY // The API replacement hostname is not a pximg endpoint.
                 else -> sni
             }
@@ -446,14 +455,14 @@ fun OkHttpClient.Builder.applyApiNetwork(
 internal fun OkHttpClient.Builder.applyImageNetwork(config: NetworkConfig = NetworkConfig.current): OkHttpClient.Builder =
     apply {
         dns(
-            when (config.dns) {
+            when (config.imageDns) {
                 DnsMode.DIRECT -> DnsLookup { ImageHttpDns.lookupDirect(it) }
                 DnsMode.DOH -> DnsLookup { ImageHttpDns.lookup(it) }
                 DnsMode.SYSTEM -> Dns.SYSTEM
             },
         )
         applyLegacySni(config.imageSni, config.verifyLegacy, accepts = ImageDnsHosts::contains)
-        if (config.dns == DnsMode.DOH) {
+        if (config.imageDns == DnsMode.DOH) {
             addInterceptor { chain ->
                 val request = chain.request()
                 val host = request.url.host

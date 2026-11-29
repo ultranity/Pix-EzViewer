@@ -352,4 +352,7 @@
     </plurals>
     <string name="exit_work_selection">Exit selection</string>
     <string name="select_all_works">Select all</string>
+    <string name="language_system">Follow system</string>
+    <string name="multi_select">Select</string>
+    <string name="work_detail">Details</string>
 </resources>

@@ -92,7 +92,7 @@
     <string name="savesuccess">保存しました</string>
     <string name="alreadysaved">すでに保存されています</string>
     <string name="registerclose">アプリ内からの登録はできません。pixivの公式サイトからアカウントを作成してください。</string>
-    <string name="api_config">連接設定</string>
+    <string name="api_config">接続設定</string>
     <string name="encode_gif">GIFをエンコードしています…</string>
     <string name="save_zip">ZIPを保存</string>
     <string name="savefirst">最初のイラストをダウンロード</string>
@@ -350,4 +350,7 @@
     </plurals>
     <string name="exit_work_selection">選択を終了</string>
     <string name="select_all_works">すべて選択</string>
+    <string name="language_system">システムに従う</string>
+    <string name="multi_select">選択</string>
+    <string name="work_detail">詳細</string>
 </resources>

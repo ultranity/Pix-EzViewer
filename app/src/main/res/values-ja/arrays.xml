@@ -64,6 +64,13 @@
         <item>同時ブクマ: ダウンロード時に自動でブックマーク</item>
         <item>一括アクション: 1タップでブックマーク+ダウンロード＋作者フォロー、長押しで詳細ページ表示</item>
     </string-array>
+    <string-array name="backup_list">
+        <item>⚠ログイン情報⚠</item>
+        <item>アプリ設定</item>
+        <item>検索履歴</item>
+        <item>閲覧履歴</item>
+        <item>ブロックリスト</item>
+    </string-array>
     <string-array name="dns_mode_entries">
         <item>Pixiv オリジン IP</item>
         <item>DoH</item>

@@ -113,6 +113,20 @@ open class PicListViewModel(
     private val _selectedIds = MutableStateFlow<Set<Long>>(emptySet())
     val selectedIds = _selectedIds.asStateFlow()
 
+    private val _selecting = MutableStateFlow(false)
+
+    /** Multi-select is entered explicitly and stays on, even with nothing selected, until closed. */
+    val selecting = _selecting.asStateFlow()
+
+    fun startSelection() {
+        _selecting.value = true
+    }
+
+    fun endSelection() {
+        _selecting.value = false
+        _selectedIds.value = emptySet()
+    }
+
     fun replaceSelection(ids: Set<Long>) {
         _selectedIds.value = ids
     }

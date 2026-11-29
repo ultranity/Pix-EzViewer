@@ -24,6 +24,8 @@
  */
 package com.perol.asdpl.pixivez.feature.home.pixivision
 
+import android.animation.ObjectAnimator
+import android.animation.PropertyValuesHolder
 import android.graphics.Color
 import android.view.LayoutInflater
 import android.view.View
@@ -75,25 +77,18 @@ class PixiVisionAdapter(
         val position = holder.bindingAdapterPosition
         if (position > lastAnimatedPosition) {
             lastAnimatedPosition = position
-            holder.itemView.apply {
-                scaleX = 0.5f
-                scaleY = 0.5f
-                animate()
-                    .scaleX(1f)
-                    .scaleY(1f)
-                    .setDuration(300)
-                    .setInterpolator(entryInterpolator)
-                    .start()
-            }
+            holder.animateEntry()
         }
     }
 
+    // A detached or recycled card must never keep a half-finished entry scale.
+    override fun onViewDetachedFromWindow(holder: Holder) {
+        holder.finishEntry()
+        super.onViewDetachedFromWindow(holder)
+    }
+
     override fun onViewRecycled(holder: Holder) {
-        holder.itemView.apply {
-            animate().cancel()
-            scaleX = 1f
-            scaleY = 1f
-        }
+        holder.finishEntry()
         holder.recycle()
         super.onViewRecycled(holder)
     }
@@ -106,6 +101,25 @@ class PixiVisionAdapter(
     ) : RecyclerView.ViewHolder(root) {
         private var article: SpotlightArticlesBean? = null
         private val primaryColor = ThemeUtil.getColorPrimary(root.context)
+
+        // Owned by the holder: RecyclerView's item animator cancels View.animate(), which would
+        // leave the card stuck at a partial scale.
+        private val entry =
+            ObjectAnimator
+                .ofPropertyValuesHolder(
+                    root,
+                    PropertyValuesHolder.ofFloat(View.SCALE_X, 0.5f, 1f),
+                    PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.5f, 1f),
+                ).apply {
+                    duration = 300
+                    interpolator = entryInterpolator
+                }
+
+        fun animateEntry() = entry.start()
+
+        fun finishEntry() {
+            if (entry.isRunning) entry.end()
+        }
 
         init {
             (if (banner) root else image).setOnClickListener {

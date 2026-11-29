@@ -28,6 +28,7 @@ internal class StorageSettings(
 ) {
     private val pickStorageRoot =
         fragment.registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            Timber.tag("Storage").i("download folder picked: %s", uri)
             uri ?: return@registerForActivityResult
             fragment.lifecycleScope.launch(Dispatchers.IO) {
                 try {

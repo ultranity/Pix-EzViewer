@@ -45,6 +45,7 @@ import androidx.core.view.updatePadding
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.transition.platform.MaterialArcMotion
 import com.google.android.material.transition.platform.MaterialContainerTransform
 import com.google.android.material.transition.platform.MaterialContainerTransformSharedElementCallback
@@ -75,6 +76,7 @@ abstract class RinkActivity : AppCompatActivity() {
     private val pickDownloadRoot =
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             downloadRequests.picking = false
+            Timber.tag("Storage").i("download folder picked: %s", uri)
             if (uri == null) downloadRequests.actions.clear() else resolveDownloadRoot(uri)
         }
 
@@ -185,6 +187,7 @@ abstract class RinkActivity : AppCompatActivity() {
                 (it.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
             }
         scrollingContent?.clipToPadding = false
+        val appBar = content.findAppBar()?.also(::paintStatusBar)
         ViewCompat.setOnApplyWindowInsetsListener(content) { _, insets ->
             val safe =
                 insets.getInsets(
@@ -193,7 +196,7 @@ abstract class RinkActivity : AppCompatActivity() {
             val bottomInset = maxOf(safe.bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom)
             content.updatePadding(
                 left = left + safe.left,
-                top = top + safe.top,
+                top = top + if (appBar == null) safe.top else 0,
                 right = right + safe.right,
                 bottom = bottom + if (scrollingContent == null) bottomInset else 0,
             )
@@ -204,10 +207,27 @@ abstract class RinkActivity : AppCompatActivity() {
                     control.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = safeMargin }
                 }
             }
-            WindowInsetsCompat.CONSUMED
+            // The app bar takes the status bar inset itself; everything else is handled here.
+            if (appBar == null) WindowInsetsCompat.CONSUMED else insets.inset(safe.left, 0, safe.right, bottomInset)
         }
         ViewCompat.requestApplyInsets(content)
     }
+
+    /**
+     * Extends the app bar under the transparent status bar and fills that strip with the toolbar
+     * color, which is what the status bar showed before edge-to-edge.
+     */
+    protected fun paintStatusBar(appBar: AppBarLayout) {
+        appBar.fitsSystemWindows = true
+        appBar.setStatusBarForegroundColor(ThemeUtil.getColorPrimary(this))
+    }
+
+    private fun View.findAppBar(): AppBarLayout? =
+        when (this) {
+            is AppBarLayout -> this
+            is ViewGroup -> (0 until childCount).firstNotNullOfOrNull { getChildAt(it).findAppBar() }
+            else -> null
+        }
 
     protected fun buildContainerTransform(
         entering: Boolean,

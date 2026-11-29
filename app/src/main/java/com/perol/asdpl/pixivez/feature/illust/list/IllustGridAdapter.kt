@@ -49,6 +49,7 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.imageview.ShapeableImageView
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.InteractionUtil
@@ -133,6 +134,7 @@ internal class IllustGridAdapter(
     private val glide: RequestManager,
     private val onOpenWork: (View, Illust) -> Unit,
     private val onOpenAuthor: (View, User) -> Unit,
+    private val isSelecting: () -> Boolean,
     private val slideIn: Boolean,
 ) : ListAdapter<WorkRow, IllustGridAdapter.Holder>(IllustGridDiff) {
     private var submittedRows: List<WorkRow>? = null
@@ -233,21 +235,34 @@ internal class IllustGridAdapter(
     private fun clickWork(
         view: View,
         work: Illust,
-        position: Int,
     ) {
-        val tracker = selectionTracker
-        if (tracker?.hasSelection() == true) {
-            if (getItem(position).selectionId != null) {
-                val id = work.id.toLong()
-                if (tracker.isSelected(id)) tracker.deselect(id) else tracker.select(id)
-            }
-        } else if (appSettings.collectMode == 2) {
+        if (isSelecting()) return // The selection tracker owns taps in multi-select.
+        if (appSettings.collectMode == 2) {
             download(view, work)
             if (!work.is_bookmarked) InteractionUtil.like(work)
             if (!work.user.is_followed) InteractionUtil.follow(work)
         } else {
             onOpenWork(view, work)
         }
+    }
+
+    private fun longClickWork(
+        view: View,
+        work: Illust,
+    ): Boolean {
+        if (isSelecting()) return false
+        if (appSettings.collectMode == 2) {
+            onOpenWork(view, work)
+        } else {
+            MaterialAlertDialogBuilder(view.context)
+                .setTitle(R.string.work_detail)
+                .setMessage(work.toDetailString())
+                .setPositiveButton(R.string.save) { _, _ -> download(view, work) }
+                .setNeutralButton(R.string.bookmark) { _, _ -> InteractionUtil.like(work) }
+                .setNegativeButton(R.string.follow) { _, _ -> InteractionUtil.follow(work) }
+                .show()
+        }
+        return true
     }
 
     internal class Holder(
@@ -268,7 +283,13 @@ internal class IllustGridAdapter(
                 checkedIconGravity = MaterialCardView.CHECKED_ICON_GRAVITY_TOP_START
                 setStrokeColor(primary)
                 setOnClickListener { view ->
-                    withWork { (bindingAdapter as IllustGridAdapter).clickWork(view, it, bindingAdapterPosition) }
+                    withWork { (bindingAdapter as IllustGridAdapter).clickWork(view, it) }
+                }
+                setOnLongClickListener { view ->
+                    val item = work
+                    item != null &&
+                        bindingAdapterPosition != RecyclerView.NO_POSITION &&
+                        (bindingAdapter as IllustGridAdapter).longClickWork(view, item)
                 }
             }
             views.like?.setOnClickListener {

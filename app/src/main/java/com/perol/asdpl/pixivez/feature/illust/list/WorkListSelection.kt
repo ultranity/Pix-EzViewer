@@ -12,6 +12,7 @@ internal class WorkListSelection(
     private val recyclerView: RecyclerView,
     private val adapter: IllustGridAdapter,
     private val headerCount: Int,
+    private val isSelecting: () -> Boolean,
     private val onSelectionChanged: (Set<Long>, Int) -> Unit,
 ) {
     private val keyProvider =
@@ -24,9 +25,12 @@ internal class WorkListSelection(
             }
         }
 
+    // Outside multi-select the library sees no items, so taps and long-presses reach the cards.
+    // Inside it every tap toggles selection.
     private val detailsLookup =
         object : ItemDetailsLookup<Long>() {
             override fun getItemDetails(event: MotionEvent): ItemDetails<Long>? {
+                if (!isSelecting()) return null
                 val child = recyclerView.findChildViewUnder(event.x, event.y) ?: return null
                 val position = recyclerView.getChildAdapterPosition(child)
                 val key = keyProvider.getKey(position) ?: return null
@@ -34,6 +38,8 @@ internal class WorkListSelection(
                     override fun getPosition() = position
 
                     override fun getSelectionKey() = key
+
+                    override fun inSelectionHotspot(e: MotionEvent) = true
                 }
             }
         }

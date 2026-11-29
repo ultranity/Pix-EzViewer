@@ -388,4 +388,7 @@
     </plurals>
     <string name="exit_work_selection">退出多选</string>
     <string name="select_all_works">全选</string>
+    <string name="language_system">跟随系统</string>
+    <string name="multi_select">多选</string>
+    <string name="work_detail">详情</string>
 </resources>

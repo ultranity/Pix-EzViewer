@@ -31,12 +31,17 @@ class ApiNetworkTest {
         assertTrue(captureHello(client, "app-api.pixiv.net").contains(0))
     }
 
-    @Test fun echUsesVerifiedImageTlsWithTheSelectedDns() {
+    @Test fun echSendsImagesToTheVerifiedPximgOriginWithEmptySni() {
         val direct = NetworkConfig(DnsMode.DIRECT, SniMode.ECH, verify = false)
-        assertEquals(SniMode.EMPTY, direct.imageSni)
         assertTrue(direct.verifyLegacy)
-        assertEquals(SniMode.PLAIN, direct.copy(dns = DnsMode.SYSTEM).imageSni)
-        assertEquals(SniMode.PLAIN, direct.copy(dns = DnsMode.DOH).imageSni)
+        for (dns in DnsMode.entries) {
+            assertEquals(SniMode.EMPTY, direct.copy(dns = dns).imageSni)
+        }
+        assertEquals(DnsMode.DIRECT, direct.imageDns)
+        assertEquals(DnsMode.DOH, direct.copy(dns = DnsMode.DOH).imageDns)
+        // The system resolver is poisoned exactly where ECH is needed.
+        assertEquals(DnsMode.DOH, direct.copy(dns = DnsMode.SYSTEM).imageDns)
+        assertEquals(DnsMode.SYSTEM, NetworkConfig(DnsMode.SYSTEM, SniMode.PLAIN, verify = true).imageDns)
     }
 
     @Test fun imageSniAndVerificationAreScopedToPixivImageHosts() {

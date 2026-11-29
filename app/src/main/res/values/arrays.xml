@@ -62,11 +62,11 @@
         <item>XVIII_WeekG</item>
     </string-array>
     <string-array name="language">
-        <item>system</item>
-        <item>zh</item>
-        <item>en</item>
-        <item>zh-rTW</item>
-        <item>ja</item>
+        <item>@string/language_system</item>
+        <item>简体中文</item>
+        <item>English</item>
+        <item>繁體中文</item>
+        <item>日本語</item>
     </string-array>
     <string-array name="language_values" translatable="false">
         <item>""</item>

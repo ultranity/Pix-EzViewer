@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import timber.log.Timber
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -83,6 +84,7 @@ object Storage {
     private fun validatedRoot(): Entry? {
         val entry = grantedEntry(appSettings.storageRoot)
         if (entry == null && appSettings.storageRoot != null) {
+            Timber.tag("Storage").w("download folder dropped, grant or document missing: %s", appSettings.storageRoot)
             appSettings.saveStorageFolder(downloadRoot = true, uri = null)
         }
         return entry
@@ -107,6 +109,7 @@ object Storage {
                 stat(treeRoot(treeUri))?.takeIf { it.isDirectory }
                     ?: throw IOException("Selected storage folder is unavailable")
             grantLocked(treeUri, downloadRoot = true)
+            Timber.tag("Storage").i("download folder set: %s", entry.uri)
             val changed = mutableRoot.value != entry.uri
             if (changed) FileUtil.loadIndex(entry.uri)
             publishRoot(entry, refresh = changed)

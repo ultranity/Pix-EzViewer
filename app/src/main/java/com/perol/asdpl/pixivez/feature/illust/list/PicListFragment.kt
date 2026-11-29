@@ -197,6 +197,7 @@ open class PicListFragment : Fragment() {
                 onOpenAuthor = { authorView, user ->
                     UserMActivity.start(requireContext(), user, transitionOptions(authorView))
                 },
+                isSelecting = { viewModel.selecting.value },
                 slideIn = animateGridEntries,
             )
         val header =
@@ -209,7 +210,7 @@ open class PicListFragment : Fragment() {
         val footer = PagerFooterAdapter { viewModel.loadMore(manual = true) }
         grid.adapter = ConcatAdapter(header, gridAdapter, footer)
         selection =
-            WorkListSelection(grid, gridAdapter, header.itemCount) { ids, count ->
+            WorkListSelection(grid, gridAdapter, header.itemCount, { viewModel.selecting.value }) { ids, count ->
                 viewModel.replaceSelection(ids)
                 updateSelectionControls(count)
             }.also { gridAdapter.selectionTracker = it.tracker }
@@ -232,6 +233,10 @@ open class PicListFragment : Fragment() {
         }
         FlowEventBus.observe<Event.BlockUsersChanged>(viewLifecycleOwner) {
             filterModel.updateBlockUsers(it.blockUsers)
+        }
+        headerBinding.imgBtnSelect.setOnClickListener {
+            viewModel.startSelection()
+            updateSelectionControls()
         }
         headerBinding.imgBtnConfig.setOnLongClickListener {
             viewModel.toggleAutoLoad()
@@ -469,11 +474,6 @@ open class PicListFragment : Fragment() {
             when (item.itemId) {
                 R.id.selection_download -> downloadSelected()
                 R.id.selection_bookmark -> bookmarkSelected()
-                R.id.selection_view ->
-                    viewModel.selectedWorks().singleOrNull()?.let {
-                        clearSelection()
-                        openWork(null, it)
-                    }
                 R.id.selection_all -> {
                     viewModel.selectAll()
                     restoreSelection()
@@ -489,8 +489,8 @@ open class PicListFragment : Fragment() {
     }
 
     private fun clearSelection() {
+        viewModel.endSelection()
         selection?.tracker?.clearSelection()
-        viewModel.replaceSelection(emptySet())
         updateSelectionControls()
     }
 
@@ -500,13 +500,12 @@ open class PicListFragment : Fragment() {
     }
 
     private fun updateSelectionControls(count: Int = viewModel.selectedIds.value.size) {
-        val selecting = count > 0
+        val selecting = viewModel.selecting.value
         selectionBack.isEnabled = isResumed && selecting
         binding.swipeRefreshLayout.isEnabled = !selecting
         binding.workSelectionBar.apply {
             isVisible = selecting
             if (selecting) title = resources.getQuantityString(R.plurals.work_selection_count, count, count)
-            menu.findItem(R.id.selection_view).isVisible = count == 1 && appSettings.collectMode == 2
         }
     }
 

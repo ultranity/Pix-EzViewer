@@ -92,7 +92,7 @@
     <string name="savesuccess">儲存成功!</string>
     <string name="alreadysaved">圖像已存在</string>
     <string name="registerclose">軟體內註冊入口已關閉，請自行前往官網註冊</string>
-    <string name="api_config">連接設定</string>
+    <string name="api_config">連線設定</string>
     <string name="encode_gif">合成gif</string>
     <string name="save_zip">儲存zip</string>
     <string name="savefirst">下載首圖</string>
@@ -350,4 +350,7 @@
     </plurals>
     <string name="exit_work_selection">結束多選</string>
     <string name="select_all_works">全選</string>
+    <string name="language_system">跟隨系統</string>
+    <string name="multi_select">多選</string>
+    <string name="work_detail">詳情</string>
 </resources>

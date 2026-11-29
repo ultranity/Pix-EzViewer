@@ -14,10 +14,6 @@
         app:iconTint="?android:attr/colorControlNormal"
         app:showAsAction="always" />
     <item
-        android:id="@+id/selection_view"
-        android:title="@string/view"
-        app:showAsAction="never" />
-    <item
         android:id="@+id/selection_all"
         android:title="@string/select_all_works"
         app:showAsAction="never" />

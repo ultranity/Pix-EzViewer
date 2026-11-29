@@ -31,7 +31,6 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade
-import com.google.android.material.color.MaterialColors
 import com.perol.asdpl.pixivez.data.model.SpotlightArticlesBean
 import com.perol.asdpl.pixivez.databinding.ViewPixivisionItemBinding
 import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
@@ -40,11 +39,9 @@ import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
  * Pixivision article cards for the home carousel and the article list.
  *
  * [columns] is the column count the cards are laid out in; it sets the thumbnail request size.
- * [viewed] holds the article URLs opened in this session, shared by both screens.
  */
 class PixiVisionAdapter(
     private val columns: () -> Int,
-    private val viewed: MutableSet<String>,
     private val onArticleClick: (SpotlightArticlesBean) -> Unit,
 ) : ListAdapter<SpotlightArticlesBean, PixiVisionAdapter.Holder>(Diff) {
     override fun onCreateViewHolder(
@@ -57,46 +54,25 @@ class PixiVisionAdapter(
         position: Int,
     ) = holder.bind(getItem(position))
 
-    override fun onBindViewHolder(
-        holder: Holder,
-        position: Int,
-        payloads: List<Any>,
-    ) {
-        if (Viewed in payloads) {
-            holder.showViewed(getItem(position))
-        } else {
-            onBindViewHolder(holder, position)
-        }
-    }
-
     override fun onViewRecycled(holder: Holder) {
         holder.recycle()
         super.onViewRecycled(holder)
     }
 
-    /** Repaints the viewed markers after articles were opened from the other screen. */
-    fun refreshViewed() = notifyItemRangeChanged(0, itemCount, Viewed)
-
     inner class Holder(
         private val card: ViewPixivisionItemBinding,
     ) : RecyclerView.ViewHolder(card.root) {
         private var article: SpotlightArticlesBean? = null
-        private val primaryColor = MaterialColors.getColor(card.root, androidx.appcompat.R.attr.colorPrimary)
-        private val viewedColor = MaterialColors.getColor(card.root, com.google.android.material.R.attr.colorSecondary)
 
         init {
             card.root.setOnClickListener {
-                val item = article ?: return@setOnClickListener
-                val url = item.article_url ?: return@setOnClickListener
-                if (viewed.add(url)) showViewed(item)
-                onArticleClick(item)
+                article?.takeIf { it.article_url != null }?.let(onArticleClick)
             }
         }
 
         fun bind(item: SpotlightArticlesBean) {
             article = item
             card.textViewPixivisionTitle.text = item.title
-            showViewed(item)
             val image = card.imageViewPixivision
             Glide
                 .with(image)
@@ -106,18 +82,12 @@ class PixiVisionAdapter(
                 .into(image)
         }
 
-        fun showViewed(item: SpotlightArticlesBean) {
-            card.pixivisionViewed.setBackgroundColor(if (item.article_url in viewed) viewedColor else primaryColor)
-        }
-
         fun recycle() {
             article = null
             // The application manager: recycling can run while the activity is being destroyed.
             Glide.with(card.root.context.applicationContext).clear(card.imageViewPixivision)
         }
     }
-
-    private object Viewed
 
     private object Diff : DiffUtil.ItemCallback<SpotlightArticlesBean>() {
         override fun areItemsTheSame(

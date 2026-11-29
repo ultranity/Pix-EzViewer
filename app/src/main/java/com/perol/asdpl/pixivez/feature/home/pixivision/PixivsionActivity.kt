@@ -83,7 +83,7 @@ class PixivsionActivity : RinkActivity() {
     private fun initbind() {
         val columns = workGridColumns()
         pixiVisionAdapter =
-            PixiVisionAdapter({ columns }, viewmodel.viewed) { article ->
+            PixiVisionAdapter({ columns }) { article ->
                 startActivity(
                     Intent(this, WebViewActivity::class.java)
                         .setAction("your.custom.action")

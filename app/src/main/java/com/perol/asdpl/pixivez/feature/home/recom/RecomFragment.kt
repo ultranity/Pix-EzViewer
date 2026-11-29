@@ -91,12 +91,6 @@ class RecomFragment : PicListFragment() {
         spotlightView.requestLayout()
     }
 
-    override fun onResume() {
-        super.onResume()
-        // Articles opened from the article list are marked here too.
-        pixiVisionAdapter.refreshViewed()
-    }
-
     override fun onViewCreated(
         view: View,
         savedInstanceState: Bundle?,
@@ -112,7 +106,7 @@ class RecomFragment : PicListFragment() {
                 )
             }
         pixiVisionAdapter =
-            PixiVisionAdapter(::workGridSpanCount, pixivisionModel.viewed) { article ->
+            PixiVisionAdapter(::workGridSpanCount) { article ->
                 startActivity(
                     Intent(context, WebViewActivity::class.java)
                         .setAction("your.custom.action")

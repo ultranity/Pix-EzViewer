@@ -30,7 +30,8 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:ellipsize="end"
-            android:lines="2"
+            android:lines="1"
+            android:maxLines="1"
             android:paddingHorizontal="8dp"
             android:paddingVertical="6dp"
             android:textAppearance="?attr/textAppearanceTitleSmall"
@@ -39,14 +40,5 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/imageView_pixivision"
             tools:text="膝枕を描いたイラスト特集" />
-
-        <View
-            android:id="@+id/pixivision_viewed"
-            android:layout_width="0dp"
-            android:layout_height="4dp"
-            android:background="?attr/colorPrimary"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/textView_pixivision_title" />
     </androidx.constraintlayout.widget.ConstraintLayout>
 </com.google.android.material.card.MaterialCardView>

@@ -81,11 +81,10 @@ internal class PixivisionLogoAdapter(
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         }
         card.textViewPixivisionTitle.apply {
-            setText(R.string.pixivision_desc2)
+            setText(R.string.pixivision_desc)
             setTextColor(context.getColor(R.color.pixivision_logo_text))
             textAlignment = View.TEXT_ALIGNMENT_CENTER
         }
-        card.pixivisionViewed.visibility = View.INVISIBLE
         return object : RecyclerView.ViewHolder(card.root) {}
     }
 

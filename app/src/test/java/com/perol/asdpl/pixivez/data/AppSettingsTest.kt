@@ -34,7 +34,7 @@ class AppSettingsTest {
         assertEquals("xRestrict/", settings.restrictFolderPath)
         assertEquals(8, settings.restrictSanity)
         assertEquals("#", settings.tagSeparator)
-        assertEquals("{illustid}({userid})_{title}_{part}{type}", settings.saveFormat)
+        assertEquals("{illustid}({userid}_{name})_{title}_[{tags}]_{part}{type}", settings.saveFormat)
         assertEquals(-1, settings.nightMode)
         assertTrue(settings.crashReport)
         assertTrue(settings.resumeUnfinishedTask)

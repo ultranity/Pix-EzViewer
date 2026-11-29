@@ -23,12 +23,16 @@
         app:summary="@string/settings_appearance_summary"
         app:title="@string/settings_appearance" />
     <Preference
-        app:key="network_account"
-        app:fragment="com.perol.asdpl.pixivez.feature.settings.NetworkAccountSettingsFragment"
+        app:key="APIConfig"
         app:icon="@drawable/ic_settings_network"
         app:persistent="false"
-        app:summary="@string/settings_network_account_summary"
-        app:title="@string/settings_network_account" />
+        app:title="@string/api_config" />
+    <Preference
+        app:key="backup"
+        app:icon="@drawable/ic_settings_backup"
+        app:persistent="false"
+        app:summary="@string/settings_backup_summary"
+        app:title="@string/settings_backup_restore" />
     <Preference
         app:key="about"
         app:fragment="com.perol.asdpl.pixivez.feature.settings.AboutXFragment"

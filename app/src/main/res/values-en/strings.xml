@@ -89,7 +89,7 @@
     <string name="savesuccess">saved!</string>
     <string name="alreadysaved">already saved</string>
     <string name="registerclose">In-app registration has been disabled, please register at pixiv.net</string>
-    <string name="api_config">API Config</string>
+    <string name="api_config">Connection</string>
     <string name="encode_gif">Encode as gif</string>
     <string name="save_zip">Save as zip</string>
     <string name="savefirst">Save preview</string>
@@ -258,7 +258,7 @@
     <string name="params_desc">Original parameters, same to {time}/{illustid}_p{part}{type}</string>
     <string name="api_mirror">API Mirror</string>
     <string name="icon_draw_by">Drawing by:你主人(探姬);HK流星(MD) </string>
-    <string name="set_mirror">Click to set the mirror website</string>
+    <string name="settings_connection_summary">DNS, SNI, image mirror</string>
     <string name="login_expired">Login expired, please login again</string>
     <string name="login_help_new">Due to Pixiv verification restriction, login from China\'s mainland is required to prepare VPN in advance by yourself</string>
     <string name="open_in_external_browser">Click here to open in browser (may fix error)</string>
@@ -357,14 +357,13 @@
     <string name="work_detail">Details</string>
     <string name="play_ugoira">Play animation</string>
     <string name="settings_browsing">Browsing</string>
-    <string name="settings_browsing_summary">Start page, image quality, adult content</string>
+    <string name="settings_browsing_summary">Tap and long-press actions, start page, quality</string>
     <string name="settings_downloads">Downloads &amp; storage</string>
     <string name="settings_downloads_summary">Save location, file naming, download quality</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_appearance_summary">Colors, card style, language</string>
-    <string name="settings_network_account">Network &amp; account</string>
-    <string name="settings_network_account_summary">Connection settings, backup, restore</string>
     <string name="settings_about_summary">Updates, contributors, diagnostics</string>
+    <string name="settings_backup_summary">Settings, search and browsing history, block list</string>
     <string name="settings_backup_restore">Backup &amp; restore</string>
     <string name="settings_language">Language</string>
     <string name="about_version">Version %1$s</string>

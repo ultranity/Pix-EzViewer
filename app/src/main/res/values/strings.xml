@@ -282,7 +282,7 @@
     <string name="api_mirror">API镜像</string>
     <string name="i_pximg_net" translatable="false">i.pximg.net</string>
     <string name="icon_draw_by">你主人(探姬);HK流星(MD)绘制</string>
-    <string name="set_mirror">点击可设置镜像站</string>
+    <string name="settings_connection_summary">DNS、SNI、图片镜像</string>
     <string name="login_expired">登录过期，请重新登录</string>
     <string name="login_help_new">受pixiv验证限制，中国大陆地区登录需要提前开启代理，请自行准备</string>
     <string name="open_in_external_browser">若出现错误点击此处选择浏览器登录</string>
@@ -392,14 +392,13 @@
     <string name="work_detail">详情</string>
     <string name="play_ugoira">播放动图</string>
     <string name="settings_browsing">浏览</string>
-    <string name="settings_browsing_summary">起始页、画质、成人内容</string>
+    <string name="settings_browsing_summary">点按与长按、起始页、画质</string>
     <string name="settings_downloads">下载与存储</string>
     <string name="settings_downloads_summary">保存位置、文件命名、下载画质</string>
     <string name="settings_appearance">外观</string>
     <string name="settings_appearance_summary">配色、卡片样式、语言</string>
-    <string name="settings_network_account">网络与账号</string>
-    <string name="settings_network_account_summary">连接配置、备份与恢复</string>
     <string name="settings_about_summary">应用更新、贡献者、诊断</string>
+    <string name="settings_backup_summary">设置、搜索与浏览历史、屏蔽列表</string>
     <string name="settings_backup_restore">备份与恢复</string>
     <string name="settings_language">语言</string>
     <string name="about_version">版本 %1$s</string>

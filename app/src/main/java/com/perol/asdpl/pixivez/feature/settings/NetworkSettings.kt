@@ -41,7 +41,7 @@ internal class NetworkSettings(
             if (appSettings.imageMirrorEnabled) {
                 "${app.getString(R.string.mirror)}: ${appSettings.imageMirrorHost}"
             } else {
-                app.getString(R.string.set_mirror)
+                app.getString(R.string.settings_connection_summary)
             }
     }
 

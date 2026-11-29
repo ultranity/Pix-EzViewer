@@ -28,11 +28,25 @@ package com.perol.asdpl.pixivez.feature.settings
 import android.os.Bundle
 import androidx.preference.PreferenceFragmentCompat
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.snackbar.Snackbar
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.appSettings
 import com.google.android.material.R as MaterialR
 
 class SettingsFragment : PreferenceFragmentCompat() {
+    private val backup = BackupSettings(this) { promptProcessRestart(Snackbar.LENGTH_INDEFINITE) }
+    private val network = NetworkSettings(this)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        backup.restoreState(savedInstanceState)
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        backup.saveState(outState)
+    }
+
     override fun onCreatePreferences(
         savedInstanceState: Bundle?,
         rootKey: String?,
@@ -45,5 +59,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
             val header = preferenceScreen.getPreference(index)
             header.icon = header.icon!!.mutate().apply { setTint(iconColor) }
         }
+        network.bind()
+        backup.bind()
     }
 }

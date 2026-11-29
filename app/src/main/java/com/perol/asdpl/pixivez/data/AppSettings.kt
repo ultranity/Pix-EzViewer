@@ -51,7 +51,7 @@ internal class AppSettings(
     var restrictFolderPath by text(RESTRICT_FOLDER_PATH, DEFAULT_RESTRICT_FOLDER_PATH)
     var restrictSanity by integer(RESTRICT_SANITY, 8)
     var tagSeparator by text(TAG_SEPARATOR, "#")
-    var saveFormat by text(SAVE_FORMAT, "{illustid}({userid})_{title}_{part}{type}")
+    var saveFormat by text(SAVE_FORMAT, "{illustid}({userid}_{name})_{title}_[{tags}]_{part}{type}")
     var nightMode by listInt(NIGHT_MODE, -1)
     var crashReport by boolean(CRASH_REPORT, true)
     var resumeUnfinishedTask by boolean(RESUME_TASKS, true)

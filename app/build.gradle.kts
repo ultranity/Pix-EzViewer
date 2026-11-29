@@ -128,6 +128,8 @@ kotlin {
 
 dependencies {
     implementation(project(":ketch"))
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.concurrent.futures.ktx)
     implementation(libs.kotlin.stdlib)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.timber)

@@ -164,6 +164,7 @@
     <string name="title_activity_manager_settings">Settings</string>
     <string name="all_stop">Stop all</string>
     <string name="unfinished_task">Resume unfinished tasks</string>
+    <string name="simultaneous_downloads">Simultaneous downloads</string>
     <string name="resume_unfinished_task_on">Resume on startup</string>
     <string name="resume_unfinished_task_off">Keep, but do not resume</string>
     <string name="already_encoding">Already in progress</string>

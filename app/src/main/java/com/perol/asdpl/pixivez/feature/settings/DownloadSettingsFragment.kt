@@ -3,6 +3,7 @@ package com.perol.asdpl.pixivez.feature.settings
 import android.os.Bundle
 import android.view.View
 import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.SeekBarPreference
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.AppSettings
 import com.perol.asdpl.pixivez.data.appSettings
@@ -22,6 +23,11 @@ class DownloadSettingsFragment : PreferenceFragmentCompat() {
         listValue(AppSettings.DOWNLOAD_FOLDER_SPLIT, appSettings.downloadFolderSplit)
         switchValue(AppSettings.RESTRICT_FOLDER, appSettings.restrictFolder)
         switchValue(AppSettings.DOWNLOAD_PROGRESS_NOTIFICATION, appSettings.showDownloadProgressNotification)
+        findPreference<SeekBarPreference>(AppSettings.SIMULTANEOUS_DOWNLOADS)!!.apply {
+            min = AppSettings.SIMULTANEOUS_DOWNLOADS_RANGE.first
+            max = AppSettings.SIMULTANEOUS_DOWNLOADS_RANGE.last
+            value = appSettings.simultaneousDownloads
+        }
         switchValue(AppSettings.RESUME_TASKS, appSettings.resumeUnfinishedTask).setOnPreferenceChangeListener { _, _ ->
             Toasty.show(R.string.needtorestart, context = requireContext())
             true

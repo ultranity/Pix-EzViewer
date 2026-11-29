@@ -21,16 +21,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
 import timber.log.Timber
 import java.io.File
-import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 /** One save of an ugoira to [target] in the download folder: a ZIP, or a GIF with [gif], of [resolution]. */
@@ -59,9 +53,6 @@ internal data class UgoiraSaveRequest(
  */
 internal object UgoiraDownloads : DownloadQueue {
     private const val TAG = "UgoiraDownloads"
-
-    /** Saves that fetch at once; the rest wait as queued. */
-    private const val MAX_RUNNING = 2
 
     @Serializable
     private data class Row(
@@ -105,11 +96,9 @@ internal object UgoiraDownloads : DownloadQueue {
     }
 
     private val app get() = PxEZApp.instance
-    private val file: File get() = File(app.filesDir, "ugoira_downloads.json")
+    private val saved = SavedList("ugoira_downloads.json", Row.serializer())
     private val rows = MutableStateFlow<List<Row>>(emptyList())
     private val jobs = ConcurrentHashMap<Int, Job>()
-    private val permits = Semaphore(MAX_RUNNING)
-    private val writes = Mutex()
 
     override val tasks: Flow<List<DownloadModel>> = rows.map { list -> list.map(Row::toModel) }
 
@@ -163,31 +152,20 @@ internal object UgoiraDownloads : DownloadQueue {
         return added
     }
 
-    /** A negative ID that no Ketch task or other row has; Ketch's IDs are signed hashes, so its own range is not free. */
+    /** A negative ID that no Ketch download or other row has; Ketch's IDs are signed hashes, so its own range is not free. */
     private suspend fun newRowId(saveKey: String): Int {
         var id = -(saveKey.hashCode() and Int.MAX_VALUE) - 1
-        while (row(id) != null || app.ketch.getDownloadModelById(id) != null) id = if (id == -1) Int.MIN_VALUE else id + 1
+        while (row(id) != null || KetchQueue.has(id)) id = if (id == -1) Int.MIN_VALUE else id + 1
         return id
     }
 
     /** Restores the unfinished saves of the last run; paused and failed ones start again with [resumeStopped]. */
     suspend fun restore(resumeStopped: Boolean) {
-        val saved =
-            withContext(Dispatchers.IO) {
-                try {
-                    if (file.isFile) gson.decodeFromString<List<Row>>(file.readText()) else emptyList()
-                } catch (e: IOException) {
-                    Timber.tag(TAG).w(e, "Cannot read unfinished ugoira saves")
-                    emptyList()
-                } catch (e: SerializationException) {
-                    Timber.tag(TAG).w(e, "Cannot read unfinished ugoira saves")
-                    emptyList()
-                }
-            }
+        val last = saved.read()
         val restored = mutableListOf<Row>()
         rows.update { current ->
             restored.clear()
-            restored += saved.filter { item -> current.none { it.rowId == item.rowId || it.request.saveKey == item.request.saveKey } }
+            restored += last.filter { item -> current.none { it.rowId == item.rowId || it.request.saveKey == item.request.saveKey } }
             restored + current
         }
         for (item in restored) {
@@ -230,7 +208,8 @@ internal object UgoiraDownloads : DownloadQueue {
         val job = currentCoroutineContext()[Job]!!
         UgoiraStore.hold(request.key, foreground = false)
         try {
-            val size = permits.withPermit { save(id, job, request) }
+            // Waits as queued for one of the download slots it shares with Ketch's tasks.
+            val size = app.downloadSlots.withSlot(request.timeQueued) { save(id, job, request) }
             report(id, job) { it.copy(status = Status.SUCCESS, progress = 100, total = size, lastModified = System.currentTimeMillis()) }
             persist()
             FeedbackKind.DownloadSaved.show {
@@ -302,21 +281,10 @@ internal object UgoiraDownloads : DownloadQueue {
             }
         }
 
-    private fun persist() {
-        app.applicationScope.launch {
-            writes.withLock {
-                val snapshot =
-                    rows.value
-                        .filter { it.status != Status.SUCCESS }
-                        .map { if (it.status.isActive) it.copy(status = Status.QUEUED, progress = 0) else it }
-                try {
-                    val temp = File(file.path + ".tmp")
-                    temp.writeText(gson.encodeToString(snapshot))
-                    if (!temp.renameTo(file)) throw IOException("Cannot replace ${file.name}")
-                } catch (e: IOException) {
-                    Timber.tag(TAG).w(e, "Cannot keep unfinished ugoira saves")
-                }
-            }
+    private fun persist() =
+        saved.write {
+            rows.value
+                .filter { it.status != Status.SUCCESS }
+                .map { if (it.status.isActive) it.copy(status = Status.QUEUED, progress = 0) else it }
         }
-    }
 }

@@ -163,6 +163,7 @@
     <string name="title_activity_manager_settings">設置</string>
     <string name="all_stop">全部暂停</string>
     <string name="unfinished_task">下載未完成的任務</string>
+    <string name="simultaneous_downloads">同時下載數</string>
     <string name="resume_unfinished_task_on">載入app时自动恢复未完成任務</string>
     <string name="resume_unfinished_task_off">載入app时仅保留下載未完成任務</string>
     <string name="already_encoding">已在進行</string>

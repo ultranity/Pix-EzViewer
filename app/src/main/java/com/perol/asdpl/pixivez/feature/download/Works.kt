@@ -135,8 +135,6 @@ fun byteLimit(
 }
 
 object Works {
-    private val ketch by lazy { PxEZApp.instance.ketch }
-
     fun parseSaveFormat(
         illust: Illust,
         part: Int? = null,
@@ -531,7 +529,7 @@ object Works {
                 return@withContext PageRequest.SAVED
             }
             if (checkHistory && DownloadHistory.has(illust.id, page ?: 0)) return@withContext PageRequest.DOWNLOADED_BEFORE
-            ketch.downloadSync(
+            KetchQueue.enqueue(
                 url,
                 stagingDir(target.dropLast(1)).path,
                 target.last(),

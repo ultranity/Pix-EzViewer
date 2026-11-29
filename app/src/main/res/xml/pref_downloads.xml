@@ -28,6 +28,10 @@
         app:key="qualityDownload"
         app:title="@string/pic_quality_download"
         app:useSimpleSummaryProvider="true" />
+    <SeekBarPreference
+        app:key="simultaneous_downloads"
+        app:showSeekBarValue="true"
+        app:title="@string/simultaneous_downloads" />
     <SwitchPreferenceCompat
         app:key="resume_unfinished_task"
         app:summaryOff="@string/resume_unfinished_task_off"

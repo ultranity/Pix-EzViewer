@@ -32,6 +32,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.preference.PreferenceManager
+import androidx.work.Configuration
 import com.ketch.DownloadConfig
 import com.ketch.Ketch
 import com.ketch.Status
@@ -49,12 +50,13 @@ import com.perol.asdpl.pixivez.feature.account.openLogin
 import com.perol.asdpl.pixivez.feature.download.DownloadHistory
 import com.perol.asdpl.pixivez.feature.download.DownloadProgressNotification
 import com.perol.asdpl.pixivez.feature.download.DownloadQueues
+import com.perol.asdpl.pixivez.feature.download.DownloadSlots
 import com.perol.asdpl.pixivez.feature.download.IllustD
+import com.perol.asdpl.pixivez.feature.download.KetchQueue
 import com.perol.asdpl.pixivez.feature.download.UgoiraDownloads
 import com.perol.asdpl.pixivez.feature.download.WorkDownloadStates
 import com.perol.asdpl.pixivez.feature.download.Works
-import com.perol.asdpl.pixivez.feature.download.downloadStagingSegments
-import com.perol.asdpl.pixivez.feature.download.isInDownloadStaging
+import com.perol.asdpl.pixivez.feature.download.isStaged
 import com.perol.asdpl.pixivez.networks.NetworkRecovery
 import com.perol.asdpl.pixivez.networks.RefreshToken
 import com.perol.asdpl.pixivez.networks.RestClient
@@ -74,9 +76,10 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import java.io.File
 
-class PxEZApp : Application() {
+class PxEZApp :
+    Application(),
+    Configuration.Provider {
     internal lateinit var settings: AppSettings
         private set
     private val exceptionHandler =
@@ -89,8 +92,17 @@ class PxEZApp : Application() {
         private set
     private var pendingLogin = false
     lateinit var ketch: Ketch
+        private set
+    internal lateinit var downloadSlots: DownloadSlots
+        private set
     private val downloadInitialization = CompletableDeferred<Unit>()
     private val successMutex = Mutex()
+
+    // Ketch's download worker reads the network with blocking calls on the worker's coroutine context. WorkManager's
+    // default context is Dispatchers.Default, which has one thread per CPU core and would cap simultaneous downloads
+    // below the setting on smaller devices, so workers run on Dispatchers.IO.
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setWorkerCoroutineContext(Dispatchers.IO).build()
 
     override fun onCreate() {
         super.onCreate()
@@ -102,6 +114,8 @@ class PxEZApp : Application() {
         AppCompatDelegate.setDefaultNightMode(settings.nightMode)
         loadLocalUser()
 
+        downloadSlots = DownloadSlots(settings.simultaneousDownloads)
+        applicationScope.launch { settings.simultaneousDownloadsChanges.collect(downloadSlots::setLimit) }
         ketch =
             Ketch
                 .builder()
@@ -204,141 +218,17 @@ class PxEZApp : Application() {
             Timber.e(e, "Cannot initialize the download folder")
         }
         val resumePaused = settings.resumeUnfinishedTask
-        for (download in ketch.getAllDownloads()) {
-            try {
-                when {
-                    download.status == Status.CANCELLED -> ketch.clearDbX(download.id, false)
-                    download.status == Status.SUCCESS -> {
-                        if (!isStaged(download)) ketch.clearDbX(download.id, false)
-                    }
-                    !isStaged(download) -> migrateLegacyDownload(download, resumePaused)
-                    resumePaused && download.status in setOf(Status.FAILED, Status.PAUSED) ->
-                        ketch.resumeX(download.id)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Timber.e(e, "Cannot restore download %s", download.id)
-            }
-        }
-        cleanupStaging(ketch.getAllDownloads())
+        KetchQueue.restore(resumePaused)
         if (Storage.root.value != null) commitFinishedDownloads(clearCommittedRecords = true)
         UgoiraDownloads.restore(resumePaused)
     }
 
-    /** Downloads a finished task again: commits a staged file, or fetches it once more. */
-    suspend fun downloadAgain(download: com.ketch.DownloadModel) {
-        when {
-            isStaged(download) && File(download.path, download.fileName).isFile -> resumeDownload(download)
-            else -> enqueueRecorded(download)
-        }
-    }
-
-    suspend fun enqueueRecorded(download: com.ketch.DownloadModel): Int =
-        enqueueRecorded(
-            download.url,
-            download.fileName,
-            download.tag,
-            download.metaData,
-            download.headers,
-            download.path,
-        )
-
-    suspend fun enqueueRecorded(
-        url: String,
-        fileName: String,
-        tag: String,
-        metadataJson: String,
-        headers: HashMap<String, String> = hashMapOf(),
-        sourcePath: String? = null,
-    ): Int {
-        require(fileName.isNotBlank() && !fileName.startsWith('/') && !fileName.startsWith('\\')) {
-            "Invalid download filename"
-        }
-        val metadata = gson.decodeFromString<IllustD>(metadataJson)
-        val relativeDirectory =
-            if (
-                metadata.restricted && settings.restrictFolder
-            ) {
-                settings.restrictFolderPath
-            } else {
-                ""
-            }
-        val segments =
-            downloadStagingSegments(
-                Storage.stagingRoot,
-                sourcePath,
-                fileName,
-                relativeDirectory,
-            )
-        val staging = segments.fold(Storage.stagingRoot, ::File)
-        return ketch.downloadSync(
-            url = url,
-            path = staging.parentFile!!.absolutePath,
-            fileName = staging.name,
-            tag = tag,
-            metaData = metadataJson,
-            headers = headers,
-        )
-    }
-
-    suspend fun resumeDownload(download: com.ketch.DownloadModel) {
-        awaitDownloadInitialization()
-        if (download.status == Status.SUCCESS) {
-            commitFinishedDownloads()
-        } else if (isStaged(download)) {
-            ketch.resumeX(download.id)
-        } else {
-            migrateLegacyDownload(download, resumePaused = true)
-        }
-    }
-
-    suspend fun retryDownload(download: com.ketch.DownloadModel) {
-        awaitDownloadInitialization()
-        when {
-            download.status == Status.SUCCESS -> commitFinishedDownloads()
-            isStaged(download) -> ketch.retryX(download.id)
-            else -> migrateLegacyDownload(download, resumePaused = true)
-        }
-    }
-
-    suspend fun clearDownload(download: com.ketch.DownloadModel) {
-        awaitDownloadInitialization()
-        ketch.clearDbX(download.id, isStaged(download))
-    }
-
-    internal suspend fun committedDownloadRecords(): List<com.ketch.DownloadModel> {
-        awaitDownloadInitialization()
-        return ketch
-            .getDownloadModelByStatus(Status.SUCCESS)
-            .filter { isStaged(it) && !File(it.path, it.fileName).isFile }
-    }
-
-    private suspend fun migrateLegacyDownload(
-        download: com.ketch.DownloadModel,
-        resumePaused: Boolean,
-    ) {
-        if (download.status == Status.QUEUED ||
-            download.status == Status.STARTED ||
-            download.status == Status.PROGRESS
-        ) {
-            ketch.pauseX(download.id)
-        }
-        val newId = enqueueRecorded(download)
-        ketch.clearDbX(download.id, false)
-        if (!resumePaused &&
-            (download.status == Status.FAILED || download.status == Status.PAUSED)
-        ) {
-            ketch.pauseX(newId)
-        }
-    }
-
-    private suspend fun commitFinishedDownloads(clearCommittedRecords: Boolean = false) {
+    internal suspend fun commitFinishedDownloads(clearCommittedRecords: Boolean = false) {
         var rootNeedsValidation = false
         var lastFailure: Exception? = null
         successMutex.withLock {
             if (Storage.root.value == null) return
-            for (download in ketch.getDownloadModelByStatus(Status.SUCCESS).filter(::isStaged)) {
+            for (download in ketch.getDownloadModelByStatus(Status.SUCCESS).filter { it.isStaged() }) {
                 try {
                     val committed = Works.commitDownload(download)
                     if (committed != null) {
@@ -349,7 +239,8 @@ class PxEZApp : Application() {
                             Toasty.show("${illust.title} ${illust.pString()}$saved")
                         }
                     }
-                    if (clearCommittedRecords) ketch.clearDbX(download.id, false)
+                    // A finished task queued to download again keeps its row; clearing it would cancel the new download.
+                    if (clearCommittedRecords && !KetchQueue.handles(download.id)) ketch.clearDbX(download.id, false)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -368,45 +259,6 @@ class PxEZApp : Application() {
             }
         }
     }
-
-    private fun cleanupStaging(downloads: List<com.ketch.DownloadModel>) {
-        val retained =
-            downloads
-                .filter {
-                    isStaged(it) &&
-                        it.status != Status.CANCELLED
-                }.flatMap {
-                    val relative =
-                        File(it.path, it.fileName)
-                            .canonicalFile
-                            .relativeTo(Storage.stagingRoot.canonicalFile)
-                            .invariantSeparatorsPath
-                    listOf(relative, "$relative.temp")
-                }.toSet()
-
-        fun removeOrphans(directory: File) {
-            directory.listFiles()?.forEach { file ->
-                val filePath = file.canonicalPath
-                if (!filePath.startsWith(Storage.stagingRoot.canonicalPath + File.separator)) {
-                    return@forEach
-                }
-                if (file.isDirectory) {
-                    removeOrphans(file)
-                    if (file.listFiles()?.isEmpty() == true) file.delete()
-                } else if (
-                    file.canonicalFile
-                        .relativeTo(Storage.stagingRoot.canonicalFile)
-                        .invariantSeparatorsPath !in retained
-                ) {
-                    file.delete()
-                }
-            }
-        }
-        removeOrphans(Storage.stagingRoot)
-    }
-
-    private fun isStaged(download: com.ketch.DownloadModel): Boolean =
-        isInDownloadStaging(Storage.stagingRoot, download.path, download.fileName)
 
     private fun showLoginIfRequired(activity: Activity) {
         if (!pendingLogin || activity.isFinishing) return

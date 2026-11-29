@@ -5,7 +5,6 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.lifecycleScope
 import com.ketch.DownloadModel
 import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
 import kotlinx.coroutines.CancellationException
@@ -117,15 +116,14 @@ internal fun DownloadManagerActivity.readDownloadLog(
 private fun prepareDownloadImport(
     lines: List<String>,
     format: DownloadLogFormat,
-): suspend () -> Unit {
-    val app = PxEZApp.instance
-    return when (format) {
+): suspend () -> Unit =
+    when (format) {
         DownloadLogFormat.URL -> {
             val records = parseUrlDownloadLog(lines)
             val (ugoira, files) = records.partition { isUgoiraSaveUrl(it.url) }
             suspend {
                 importWorks(ugoira.map { it.workId to null })
-                files.forEach { app.enqueueRecorded(it.url, it.fileName, it.workId.toString(), it.metadata) }
+                files.forEach { KetchQueue.enqueueRecorded(it.url, it.fileName, it.workId.toString(), it.metadata) }
             }
         }
         // One request per work, however many pages or old ugoira frames the log lists.
@@ -138,11 +136,10 @@ private fun prepareDownloadImport(
             val (ugoira, files) = records.partition { isUgoiraSaveUrl(it.url) }
             suspend {
                 importWorks(ugoira.mapNotNull { record -> record.tag.toIntOrNull()?.let { it to null } })
-                files.forEach { app.enqueueRecorded(it.url, it.fileName, it.tag, it.metaData, it.headers, it.path) }
+                files.forEach { KetchQueue.enqueueRecorded(it.url, it.fileName, it.tag, it.metaData, it.headers, it.path) }
             }
         }
     }
-}
 
 /** Queues logged pages, fetching each work once. */
 private suspend fun importWorks(pages: List<Pair<Int, Int?>>) {

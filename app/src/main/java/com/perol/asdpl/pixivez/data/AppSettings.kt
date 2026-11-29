@@ -62,6 +62,11 @@ internal class AppSettings(
     var nightMode by listInt(NIGHT_MODE, -1)
     var crashReport by boolean(CRASH_REPORT, true)
     var resumeUnfinishedTask by boolean(RESUME_TASKS, true)
+    var simultaneousDownloads by binding(
+        // Clamped so an imported value cannot stop every download.
+        read = { preferences.getInt(SIMULTANEOUS_DOWNLOADS, 3).coerceIn(SIMULTANEOUS_DOWNLOADS_RANGE) },
+        write = { preferences.edit { putInt(SIMULTANEOUS_DOWNLOADS, it) } },
+    )
     var downloadFolderSplit by listInt(DOWNLOAD_FOLDER_SPLIT, DownloadFolderSplit.NONE)
     var downloadQuality by listInt(DOWNLOAD_QUALITY, 2)
     var imageQuality by listInt(IMAGE_QUALITY, 0)
@@ -174,6 +179,7 @@ internal class AppSettings(
     }
 
     val downloadProgressNotificationChanges = changes(DOWNLOAD_PROGRESS_NOTIFICATION) { showDownloadProgressNotification }
+    val simultaneousDownloadsChanges: Flow<Int> = changes(SIMULTANEOUS_DOWNLOADS) { simultaneousDownloads }
     val restrictSanityChanges: Flow<Int> = changes(RESTRICT_SANITY) { restrictSanity }
     val restrictFolderPathChanges: Flow<String> = changes(RESTRICT_FOLDER_PATH) { restrictFolderPath }
     val saveFormatChanges: Flow<String> = changes(SAVE_FORMAT) { saveFormat }
@@ -373,6 +379,8 @@ internal class AppSettings(
         const val ADULT_CONTENT = "r18on"
         const val NIGHT_MODE = "dark_mode"
         const val RESUME_TASKS = "resume_unfinished_task"
+        const val SIMULTANEOUS_DOWNLOADS = "simultaneous_downloads"
+        val SIMULTANEOUS_DOWNLOADS_RANGE = 1..8
         const val CHECK_CLIPBOARD = "check_clipboard"
         const val DOWNLOAD_PROGRESS_NOTIFICATION = "download_progress_notification"
         private const val CARD_STYLE = "card_style"

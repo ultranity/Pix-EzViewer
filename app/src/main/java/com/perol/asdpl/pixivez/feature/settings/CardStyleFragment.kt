@@ -2,24 +2,31 @@ package com.perol.asdpl.pixivez.feature.settings
 
 import android.annotation.SuppressLint
 import android.content.res.Configuration
+import android.graphics.Paint
+import android.graphics.Rect
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewTreeObserver
 import android.widget.LinearLayout
+import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
+import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.shape.MaterialShapeDrawable
+import com.google.android.material.shape.ShapeAppearanceModel
 import com.google.android.material.slider.Slider
 import com.perol.asdpl.pixivez.R
+import com.perol.asdpl.pixivez.base.systemAnimationsEnabled
 import com.perol.asdpl.pixivez.data.CardPosition
 import com.perol.asdpl.pixivez.data.CardSize
 import com.perol.asdpl.pixivez.data.CardStyle
+import com.perol.asdpl.pixivez.data.CardStylePreset
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.FragmentCardStyleBinding
 import com.perol.asdpl.pixivez.databinding.ViewIllustCardBinding
@@ -29,16 +36,19 @@ import com.perol.asdpl.pixivez.feature.illust.list.CardDockTarget
 import com.perol.asdpl.pixivez.feature.illust.list.WorkCard
 import com.perol.asdpl.pixivez.feature.illust.list.cardPositionOf
 import com.perol.asdpl.pixivez.feature.illust.list.snapCenter
+import com.perol.asdpl.pixivez.feature.illust.springForce
 import com.perol.asdpl.pixivez.ui.common.dp
-import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import kotlin.math.roundToInt
+import com.google.android.material.R as MaterialR
 
 class CardStyleFragment : Fragment(R.layout.fragment_card_style) {
     private var _binding: FragmentCardStyleBinding? = null
     private val binding get() = _binding!!
     private var previewCard: WorkCard? = null
     private var rendering = false
+    private var panelAnimation: SpringAnimation? = null
+    private var selectionOutlineListener: ViewTreeObserver.OnPreDrawListener? = null
 
     override fun onViewCreated(
         view: View,
@@ -48,65 +58,179 @@ class CardStyleFragment : Fragment(R.layout.fragment_card_style) {
         _binding = FragmentCardStyleBinding.bind(view)
         if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
             binding.root.orientation = LinearLayout.HORIZONTAL
-            binding.previewPanel.updateLayoutParams<LinearLayout.LayoutParams> {
-                width = LinearLayout.LayoutParams.WRAP_CONTENT
-            }
             binding.controlsScroll.updateLayoutParams<LinearLayout.LayoutParams> {
                 width = 0
                 height = LinearLayout.LayoutParams.MATCH_PARENT
             }
         }
         binding.controls.isSaveFromParentEnabled = false
+        binding.previewPanel.isSaveFromParentEnabled = false
+        binding.elements.check(savedInstanceState?.getInt(SELECTED_ELEMENT, R.id.edit_avatar) ?: R.id.edit_avatar)
         setupPreview()
         setupControls()
+        binding.elements.doOnLayout { revealSelectedElement() }
         render(appSettings.cardStyle.value)
+    }
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                appSettings.cardStyle.collect(::render)
-            }
-        }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        _binding?.let { outState.putInt(SELECTED_ELEMENT, it.elements.checkedButtonId) }
     }
 
     override fun onDestroyView() {
+        panelAnimation?.cancel()
+        panelAnimation = null
+        selectionOutlineListener?.let(binding.previewCard.content.viewTreeObserver::removeOnPreDrawListener)
+        selectionOutlineListener = null
         previewCard = null
         _binding = null
         super.onDestroyView()
     }
 
     private fun setupPreview() {
-        previewCard = binding.previewCard.createWorkCardPreview()
-        bindDrag(binding.previewCard.avatar, Overlay.AVATAR)
-        bindDrag(binding.previewCard.bookmarkSlot, Overlay.BOOKMARK)
-        bindDrag(binding.previewCard.count, Overlay.BADGE)
+        val preview = binding.previewCard
+        previewCard = preview.createWorkCardPreview()
+        bindDrag(preview.avatar, Overlay.AVATAR, R.id.edit_avatar, R.string.card_style_avatar)
+        bindDrag(preview.bookmarkSlot, Overlay.BOOKMARK, R.id.edit_bookmark, R.string.card_style_bookmark)
+        bindDrag(preview.count, Overlay.BADGE, R.id.edit_badge, R.string.card_style_badge)
+        preview.textBar.setOnClickListener { binding.elements.check(R.id.edit_text) }
+        preview.textBar.isFocusable = true
+
+        val context = preview.root.context
+        val shapeStyle = TypedValue()
+        check(context.theme.resolveAttribute(MaterialR.attr.shapeAppearanceCornerExtraSmall, shapeStyle, true)) {
+            "Missing shapeAppearanceCornerExtraSmall in the card editor theme"
+        }
+        val shape = ShapeAppearanceModel.builder(context, shapeStyle.resourceId, 0).build()
+        val outline =
+            MaterialShapeDrawable(shape).apply {
+                alpha = 0
+                setPaintStyle(Paint.Style.STROKE)
+                setStroke(2.dp.toFloat(), MaterialColors.getColor(preview.root, androidx.appcompat.R.attr.colorPrimary))
+            }
+        preview.content.overlay.add(outline)
+        val origin = IntArray(2)
+        val location = IntArray(2)
+        val bounds = Rect()
+        selectionOutlineListener =
+            ViewTreeObserver
+                .OnPreDrawListener {
+                    val selected =
+                        when (binding.elements.checkedButtonId) {
+                            R.id.edit_avatar -> preview.avatar
+                            R.id.edit_bookmark -> preview.bookmarkSlot.takeIf { preview.bookmark.isVisible }
+                            R.id.edit_badge -> preview.count
+                            else -> preview.textBar
+                        }
+                    if (selected?.isShown == true && selected.alpha > 0f) {
+                        preview.content.getLocationInWindow(origin)
+                        selected.getLocationInWindow(location)
+                        val left = location[0] - origin[0]
+                        val top = location[1] - origin[1]
+                        bounds.set(left, top, left + selected.width, top + selected.height)
+                    } else {
+                        bounds.setEmpty()
+                    }
+                    if (outline.bounds != bounds) {
+                        outline.bounds = bounds
+                        outline.alpha = if (bounds.isEmpty) 0 else 255
+                        outline.invalidateSelf()
+                    }
+                    true
+                }.also(preview.content.viewTreeObserver::addOnPreDrawListener)
     }
 
-    private fun setupControls() {
-        binding.avatarVisible.setOnCheckedChangeListener { _, checked -> updateStyle { copy(avatarVisible = checked) } }
-        binding.bookmarkVisible.setOnCheckedChangeListener { _, checked -> updateStyle { copy(bookmarkVisible = checked) } }
-        binding.authorVisible.setOnCheckedChangeListener { _, checked -> updateStyle { copy(authorVisible = checked) } }
-        binding.titleVisible.setOnCheckedChangeListener { _, checked -> updateStyle { copy(titleVisible = checked) } }
-        binding.badgeVisible.setOnCheckedChangeListener { _, checked -> updateStyle { copy(badgeVisible = checked) } }
-
-        bindOpacity(binding.avatarOpacity, R.string.card_style_avatar_opacity) { copy(avatarOpacity = it) }
-        bindOpacity(binding.bookmarkOpacity, R.string.card_style_bookmark_opacity) { copy(bookmarkOpacity = it) }
-        bindOpacity(binding.badgeOpacity, R.string.card_style_badge_opacity) { copy(badgeOpacity = it) }
-        bindRadius(binding.avatarRadius) { copy(avatarRadius = it) }
-        bindRadius(binding.bookmarkRadius) { copy(bookmarkRadius = it) }
-        bindRadius(binding.badgeRadius) { copy(badgeRadius = it) }
-        bindSize(binding.avatarSize) { size -> updateStyle { copy(avatarSize = size) } }
-        bindSize(binding.bookmarkSize) { size -> updateStyle { copy(bookmarkSize = size) } }
-        bindSize(binding.badgeSize) { size -> updateStyle { copy(badgeSize = size) } }
-        binding.resetPositions.setOnClickListener {
-            updateStyle {
-                copy(
-                    avatarPosition = null,
-                    avatarDocked = false,
-                    bookmarkPosition = null,
-                    bookmarkDocked = false,
-                    badgePosition = null,
-                )
+    private fun setupControls() =
+        with(binding) {
+            presetDefault.setOnClickListener { applyStyle(CardStylePreset.DEFAULT.style) }
+            presetMinimal.setOnClickListener { applyStyle(CardStylePreset.MINIMAL.style) }
+            presetInfo.setOnClickListener { applyStyle(CardStylePreset.INFO_BAR.style) }
+            elements.addOnButtonCheckedListener { _, _, checked ->
+                if (checked) {
+                    renderControls(appSettings.cardStyle.value)
+                    revealSelectedElement()
+                    animatePanel()
+                }
             }
+            overlayVisible.setOnCheckedChangeListener { _, checked ->
+                updateStyle {
+                    when (elements.checkedButtonId) {
+                        R.id.edit_avatar -> copy(avatarVisible = checked)
+                        R.id.edit_bookmark -> copy(bookmarkVisible = checked)
+                        R.id.edit_badge -> copy(badgeVisible = checked)
+                        else -> this
+                    }
+                }
+            }
+            overlaySize.addOnButtonCheckedListener { _, id, checked ->
+                if (checked) {
+                    val size =
+                        when (id) {
+                            R.id.size_small -> CardSize.SMALL
+                            R.id.size_large -> CardSize.LARGE
+                            else -> CardSize.MEDIUM
+                        }
+                    updateStyle {
+                        when (elements.checkedButtonId) {
+                            R.id.edit_avatar -> copy(avatarSize = size)
+                            R.id.edit_bookmark -> copy(bookmarkSize = size)
+                            R.id.edit_badge -> copy(badgeSize = size)
+                            else -> this
+                        }
+                    }
+                }
+            }
+            bindSlider(overlayOpacity, R.string.card_style_opacity) { value ->
+                val opacity = value.roundToInt()
+                when (elements.checkedButtonId) {
+                    R.id.edit_avatar -> copy(avatarOpacity = opacity)
+                    R.id.edit_bookmark -> copy(bookmarkOpacity = opacity)
+                    R.id.edit_badge -> copy(badgeOpacity = opacity)
+                    else -> this
+                }
+            }
+            bindSlider(overlayRadius, R.string.card_style_corner_radius) { value ->
+                val radius = value / 100f
+                when (elements.checkedButtonId) {
+                    R.id.edit_avatar -> copy(avatarRadius = radius)
+                    R.id.edit_bookmark -> copy(bookmarkRadius = radius)
+                    R.id.edit_badge -> copy(badgeRadius = radius)
+                    else -> this
+                }
+            }
+            resetPosition.setOnClickListener {
+                updateStyle {
+                    when (elements.checkedButtonId) {
+                        R.id.edit_avatar -> copy(avatarPosition = null, avatarDocked = false)
+                        R.id.edit_bookmark -> copy(bookmarkPosition = null, bookmarkDocked = false)
+                        R.id.edit_badge -> copy(badgePosition = null)
+                        else -> this
+                    }
+                }
+            }
+            authorVisible.setOnCheckedChangeListener { _, checked -> updateStyle { copy(authorVisible = checked) } }
+            titleVisible.setOnCheckedChangeListener { _, checked -> updateStyle { copy(titleVisible = checked) } }
+        }
+
+    private fun revealSelectedElement() =
+        with(binding) {
+            val button = elements.findViewById<View>(elements.checkedButtonId)
+            val bounds = Rect(button.left, button.top, button.right, button.bottom)
+            elementsScroll.requestChildRectangleOnScreen(elements, bounds, true)
+        }
+
+    private fun animatePanel() {
+        panelAnimation?.cancel()
+        val panel = binding.elementPanel
+        if (panel.context.systemAnimationsEnabled()) {
+            panel.alpha = 0f
+            panelAnimation =
+                SpringAnimation(panel, SpringAnimation.ALPHA).apply {
+                    spring = panel.context.springForce(MaterialR.attr.motionSpringFastEffects).apply { finalPosition = 1f }
+                    start()
+                }
+        } else {
+            panel.alpha = 1f
         }
     }
 
@@ -114,7 +238,12 @@ class CardStyleFragment : Fragment(R.layout.fragment_card_style) {
     private fun bindDrag(
         overlay: View,
         target: Overlay,
+        elementId: Int,
+        label: Int,
     ) {
+        overlay.contentDescription = getString(label)
+        overlay.setOnClickListener { binding.elements.check(elementId) }
+        overlay.isFocusable = true
         val image = binding.previewCard.image
         val slop = ViewConfiguration.get(overlay.context).scaledTouchSlop
         val snapDistance = 8.dp
@@ -130,6 +259,7 @@ class CardStyleFragment : Fragment(R.layout.fragment_card_style) {
         overlay.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    if (!view.isClickable) return@setOnTouchListener false
                     pointer = event.getPointerId(0)
                     val screenPosition = IntArray(2)
                     view.getLocationOnScreen(screenPosition)
@@ -154,6 +284,7 @@ class CardStyleFragment : Fragment(R.layout.fragment_card_style) {
                     val dx = x - startX
                     val dy = y - startY
                     if (position != null || dx * dx + dy * dy > slop * slop) {
+                        if (position == null) binding.elements.check(elementId)
                         val imagePosition = IntArray(2)
                         image.getLocationOnScreen(imagePosition)
                         val requested =
@@ -181,20 +312,21 @@ class CardStyleFragment : Fragment(R.layout.fragment_card_style) {
                         anchor = snap.anchor
                         dock = snap.dock
                         position = snap.position
-                        requireNotNull(previewCard).applyStyle(current.withOverlay(target, snap.position, snap.dock))
+                        renderPreview(current.withOverlay(target, snap.position, snap.dock))
                     }
                 }
 
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP ->
                     if (event.getPointerId(event.actionIndex) == pointer) {
-                        position?.let { next -> updateStyle { withOverlay(target, next, dock) } }
+                        val next = position
+                        if (next == null) view.performClick() else updateStyle { withOverlay(target, next, dock) }
                         pointer = MotionEvent.INVALID_POINTER_ID
                         view.parent.requestDisallowInterceptTouchEvent(false)
                     }
 
                 MotionEvent.ACTION_CANCEL -> {
                     pointer = MotionEvent.INVALID_POINTER_ID
-                    requireNotNull(previewCard).applyStyle(appSettings.cardStyle.value)
+                    renderPreview(appSettings.cardStyle.value)
                     view.parent.requestDisallowInterceptTouchEvent(false)
                 }
             }
@@ -288,36 +420,19 @@ class CardStyleFragment : Fragment(R.layout.fragment_card_style) {
 
     private enum class Overlay { AVATAR, BOOKMARK, BADGE }
 
-    private fun bindOpacity(
-        slider: Slider,
-        label: Int,
-        update: CardStyle.(Int) -> CardStyle,
-    ) {
-        val percent = NumberFormat.getPercentInstance()
-        bindSlider(slider, getString(label), percent) { update(it.roundToInt()) }
-    }
-
-    private fun bindRadius(
-        slider: Slider,
-        update: CardStyle.(Float) -> CardStyle,
-    ) {
-        val percent = NumberFormat.getPercentInstance()
-        bindSlider(slider, getString(R.string.card_style_corner_radius), percent) { update(it / 100f) }
-    }
-
     private fun bindSlider(
         slider: Slider,
-        description: String,
-        formatter: NumberFormat,
+        label: Int,
         update: CardStyle.(Float) -> CardStyle,
     ) {
+        val formatter = NumberFormat.getPercentInstance()
         var tracking = false
-        slider.contentDescription = description
+        slider.contentDescription = getString(label)
         slider.setLabelFormatter { formatter.format(it / 100.0) }
         slider.addOnChangeListener { _, value, fromUser ->
             if (!fromUser) return@addOnChangeListener
             if (tracking) {
-                requireNotNull(previewCard).applyStyle(appSettings.cardStyle.value.update(value))
+                renderPreview(appSettings.cardStyle.value.update(value))
             } else {
                 updateStyle { update(value) }
             }
@@ -336,82 +451,74 @@ class CardStyleFragment : Fragment(R.layout.fragment_card_style) {
         )
     }
 
-    private fun bindSize(
-        group: MaterialButtonToggleGroup,
-        update: (CardSize) -> Unit,
-    ) {
-        group.addOnButtonCheckedListener { _, checkedId, isChecked ->
-            if (!rendering && isChecked) update(checkedId.cardSize())
-        }
+    private fun updateStyle(update: CardStyle.() -> CardStyle) {
+        if (!rendering) applyStyle(appSettings.cardStyle.value.update())
     }
 
-    private fun Int.cardSize(): CardSize =
-        when (this) {
-            R.id.avatar_size_small, R.id.bookmark_size_small, R.id.badge_size_small -> CardSize.SMALL
-            R.id.avatar_size_large, R.id.bookmark_size_large, R.id.badge_size_large -> CardSize.LARGE
-            else -> CardSize.MEDIUM
-        }
-
-    private fun updateStyle(update: CardStyle.() -> CardStyle) {
-        if (!rendering) appSettings.setCardStyle(appSettings.cardStyle.value.update())
+    private fun applyStyle(style: CardStyle) {
+        appSettings.setCardStyle(style)
+        render(style)
     }
 
     private fun render(style: CardStyle) {
-        rendering = true
-        binding.avatarVisible.isChecked = style.avatarVisible
-        binding.bookmarkVisible.isChecked = style.bookmarkVisible
-        binding.authorVisible.isChecked = style.authorVisible
-        binding.titleVisible.isChecked = style.titleVisible
-        binding.badgeVisible.isChecked = style.badgeVisible
-        binding.avatarOpacity.value = style.avatarOpacity.toFloat()
-        binding.bookmarkOpacity.value = style.bookmarkOpacity.toFloat()
-        binding.badgeOpacity.value = style.badgeOpacity.toFloat()
-        binding.avatarRadius.value = style.avatarRadius * 100f
-        binding.bookmarkRadius.value = style.bookmarkRadius * 100f
-        binding.badgeRadius.value = style.badgeRadius * 100f
-        binding.avatarSize.check(style.avatarSize.buttonId(Overlay.AVATAR))
-        binding.bookmarkSize.check(style.bookmarkSize.buttonId(Overlay.BOOKMARK))
-        binding.badgeSize.check(style.badgeSize.buttonId(Overlay.BADGE))
-        binding.avatarOpacityLabel.isVisible = style.avatarVisible
-        binding.avatarOpacity.isVisible = style.avatarVisible
-        binding.avatarRadiusLabel.isVisible = style.avatarVisible
-        binding.avatarRadius.isVisible = style.avatarVisible
-        binding.avatarSize.isVisible = style.avatarVisible
-        binding.bookmarkOpacityLabel.isVisible = style.bookmarkVisible
-        binding.bookmarkOpacity.isVisible = style.bookmarkVisible
-        binding.bookmarkRadiusLabel.isVisible = style.bookmarkVisible
-        binding.bookmarkRadius.isVisible = style.bookmarkVisible
-        binding.bookmarkSize.isVisible = style.bookmarkVisible
-        binding.badgeOpacityLabel.isVisible = style.badgeVisible
-        binding.badgeOpacity.isVisible = style.badgeVisible
-        binding.badgeRadiusLabel.isVisible = style.badgeVisible
-        binding.badgeRadius.isVisible = style.badgeVisible
-        binding.badgeSize.isVisible = style.badgeVisible
-        requireNotNull(previewCard).applyStyle(style)
-        rendering = false
+        renderPreview(style)
+        renderControls(style)
     }
 
-    private fun CardSize.buttonId(overlay: Overlay): Int =
-        when (this) {
-            CardSize.SMALL ->
-                when (overlay) {
-                    Overlay.AVATAR -> R.id.avatar_size_small
-                    Overlay.BOOKMARK -> R.id.bookmark_size_small
-                    Overlay.BADGE -> R.id.badge_size_small
-                }
-            CardSize.MEDIUM ->
-                when (overlay) {
-                    Overlay.AVATAR -> R.id.avatar_size_medium
-                    Overlay.BOOKMARK -> R.id.bookmark_size_medium
-                    Overlay.BADGE -> R.id.badge_size_medium
-                }
-            CardSize.LARGE ->
-                when (overlay) {
-                    Overlay.AVATAR -> R.id.avatar_size_large
-                    Overlay.BOOKMARK -> R.id.bookmark_size_large
-                    Overlay.BADGE -> R.id.badge_size_large
-                }
+    private fun renderPreview(style: CardStyle) =
+        with(binding) {
+            requireNotNull(this@CardStyleFragment.previewCard).applyStyle(style)
+            // The download ring can still be visible when the bookmark button is hidden.
+            previewCard.bookmarkSlot.isClickable = style.bookmarkVisible
+            previewCard.bookmarkSlot.isFocusable = style.bookmarkVisible
+            when (CardStylePreset.matching(style)) {
+                CardStylePreset.DEFAULT -> presets.check(R.id.preset_default)
+                CardStylePreset.MINIMAL -> presets.check(R.id.preset_minimal)
+                CardStylePreset.INFO_BAR -> presets.check(R.id.preset_info)
+                null -> presets.clearCheck()
+            }
         }
+
+    private fun renderControls(style: CardStyle) =
+        with(binding) {
+            rendering = true
+            textControls.isVisible = elements.checkedButtonId == R.id.edit_text
+            overlayControls.isVisible = !textControls.isVisible
+            when (elements.checkedButtonId) {
+                R.id.edit_avatar -> renderOverlayControls(style.avatarVisible, style.avatarSize, style.avatarOpacity, style.avatarRadius)
+                R.id.edit_bookmark ->
+                    renderOverlayControls(style.bookmarkVisible, style.bookmarkSize, style.bookmarkOpacity, style.bookmarkRadius)
+                R.id.edit_badge -> renderOverlayControls(style.badgeVisible, style.badgeSize, style.badgeOpacity, style.badgeRadius)
+                R.id.edit_text -> {
+                    authorVisible.isChecked = style.authorVisible
+                    titleVisible.isChecked = style.titleVisible
+                }
+            }
+            rendering = false
+        }
+
+    private fun renderOverlayControls(
+        visible: Boolean,
+        size: CardSize,
+        opacity: Int,
+        radius: Float,
+    ) = with(binding) {
+        overlayVisible.isChecked = visible
+        overlayAdjustments.isVisible = visible
+        overlaySize.check(
+            when (size) {
+                CardSize.SMALL -> R.id.size_small
+                CardSize.MEDIUM -> R.id.size_medium
+                CardSize.LARGE -> R.id.size_large
+            },
+        )
+        overlayOpacity.value = opacity.toFloat()
+        overlayRadius.value = radius * 100f
+    }
+
+    private companion object {
+        const val SELECTED_ELEMENT = "selected_element"
+    }
 }
 
 internal fun ViewIllustCardBinding.createWorkCardPreview(): WorkCard {

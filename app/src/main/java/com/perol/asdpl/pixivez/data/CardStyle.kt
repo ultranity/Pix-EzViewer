@@ -41,3 +41,16 @@ internal data class CardStyle(
         const val DEFAULT_BADGE_OPACITY = 40
     }
 }
+
+internal enum class CardStylePreset(
+    val style: CardStyle,
+) {
+    DEFAULT(CardStyle()),
+    MINIMAL(CardStyle(avatarVisible = false, badgeVisible = false, bookmarkSize = CardSize.SMALL)),
+    INFO_BAR(CardStyle(authorVisible = true, titleVisible = true, avatarDocked = true, bookmarkDocked = true)),
+    ;
+
+    companion object {
+        fun matching(style: CardStyle): CardStylePreset? = entries.firstOrNull { it.style == style }
+    }
+}

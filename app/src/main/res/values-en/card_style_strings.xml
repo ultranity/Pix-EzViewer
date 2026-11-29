@@ -1,7 +1,14 @@
 <resources>
     <string name="card_style">Card style</string>
-    <string name="card_style_avatar">Author avatar</string>
-    <string name="card_style_bookmark">Bookmark button</string>
+    <string name="card_style_avatar">Avatar</string>
+    <string name="card_style_bookmark">Bookmark</string>
+    <string name="card_style_badge">Badge</string>
+    <string name="card_style_text">Text bar</string>
+    <string name="card_style_visible">Show</string>
+    <string name="card_style_reset_position">Reset position</string>
+    <string name="card_style_preset_default">Default</string>
+    <string name="card_style_preset_minimal">Minimal</string>
+    <string name="card_style_preset_info">Info bar</string>
     <string name="card_style_show_author">Show author name</string>
     <string name="card_style_show_title">Show work title</string>
     <string name="card_size_small">Small</string>
@@ -9,13 +16,6 @@
     <string name="card_size_large">Large</string>
     <string name="card_preview_title">Pink bow</string>
     <string name="card_preview_author">Aoki</string>
-    <string name="card_style_drag">Drag the avatar, bookmark button, or badge</string>
-    <string name="card_style_reset_positions">Reset positions</string>
     <string name="card_style_opacity">Opacity</string>
-    <string name="card_style_avatar_opacity">Avatar opacity</string>
-    <string name="card_style_bookmark_opacity">Bookmark button opacity</string>
     <string name="card_style_corner_radius">Corner radius</string>
-    <string name="card_style_badge">Page and type badge</string>
-    <string name="card_style_badge_opacity">Badge opacity</string>
-    <string name="card_style_badge_radius">Badge corner radius</string>
 </resources>

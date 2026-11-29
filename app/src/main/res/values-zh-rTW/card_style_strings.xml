@@ -1,7 +1,14 @@
 <resources>
     <string name="card_style">卡片樣式</string>
-    <string name="card_style_avatar">作者頭像</string>
-    <string name="card_style_bookmark">收藏按鈕</string>
+    <string name="card_style_avatar">頭像</string>
+    <string name="card_style_bookmark">收藏</string>
+    <string name="card_style_badge">角標</string>
+    <string name="card_style_text">文字欄</string>
+    <string name="card_style_visible">顯示</string>
+    <string name="card_style_reset_position">重設位置</string>
+    <string name="card_style_preset_default">預設</string>
+    <string name="card_style_preset_minimal">極簡</string>
+    <string name="card_style_preset_info">資訊欄</string>
     <string name="card_style_show_author">顯示作者名稱</string>
     <string name="card_style_show_title">顯示作品標題</string>
     <string name="card_size_small">小</string>
@@ -9,13 +16,6 @@
     <string name="card_size_large">大</string>
     <string name="card_preview_title">粉色蝴蝶結</string>
     <string name="card_preview_author">青木</string>
-    <string name="card_style_drag">拖曳頭像、收藏按鈕或標記</string>
-    <string name="card_style_reset_positions">重設位置</string>
     <string name="card_style_opacity">不透明度</string>
-    <string name="card_style_avatar_opacity">頭像不透明度</string>
-    <string name="card_style_bookmark_opacity">收藏按鈕不透明度</string>
     <string name="card_style_corner_radius">圓角</string>
-    <string name="card_style_badge">頁數與類型標記</string>
-    <string name="card_style_badge_opacity">標記不透明度</string>
-    <string name="card_style_badge_radius">標記圓角</string>
 </resources>

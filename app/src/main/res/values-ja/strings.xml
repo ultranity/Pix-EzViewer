@@ -259,8 +259,11 @@
     <string name="open_in_external_browser">エラーが発生した場合は、ここをクリックしてブラウザでログインを選択してください</string>
     <string name="needactionbar">詳細ページにツールバーを表示</string>
     <string name="needactionbar_subtext">戻るボタンと共有ボタンが上部に表示されます</string>
-    <string name="use_bottom_appbar">下部配置のナビバーを使用</string>
-    <string name="use_bottom_appbar_subtext">上下さかさま～</string>
+    <string name="main_destination_home">ホーム</string>
+    <string name="main_destination_ranking">ランキング</string>
+    <string name="main_destination_following">フォロー</string>
+    <string name="main_search_hint">pixivを検索</string>
+    <string name="main_profile">マイページ</string>
     <string name="use_picX_layout_main">ホーム画面に新しいカードレイアウトを使用</string>
     <string name="use_picX_layout_subtext">イラスト鑑賞に集中できる、シンプルで快適な表示</string>
     <string name="dynamicColorAPIAlert">Material3 カラーチェンジ機能 Android 12/S+ (API31+)</string>

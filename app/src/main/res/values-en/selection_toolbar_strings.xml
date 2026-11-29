@@ -1,0 +1,4 @@
+<resources>
+    <string name="filter_settings">Filter settings</string>
+    <string name="filter_settings_count">Filter settings, showing %1$d of %2$d works</string>
+</resources>

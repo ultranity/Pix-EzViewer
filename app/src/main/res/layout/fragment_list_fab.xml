@@ -5,17 +5,6 @@
     android:layout_height="match_parent"
     android:orientation="vertical">
 
-    <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/work_selection_bar"
-        android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:background="?attr/colorSurface"
-        android:visibility="gone"
-        app:menu="@menu/menu_work_selection"
-        app:navigationContentDescription="@string/exit_work_selection"
-        app:navigationIcon="@drawable/ic_close_black_24dp"
-        app:navigationIconTint="?android:attr/colorControlNormal" />
-
     <androidx.coordinatorlayout.widget.CoordinatorLayout
         android:id="@+id/coordinatorlayout"
         android:layout_width="match_parent"
@@ -40,6 +29,88 @@
         </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
         <include layout="@layout/view_list_state" />
+
+        <com.google.android.material.floatingtoolbar.FloatingToolbarLayout
+            android:id="@+id/work_selection_toolbar"
+            style="?attr/floatingToolbarStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal|bottom"
+            android:layout_marginHorizontal="8dp"
+            android:layout_marginBottom="8dp"
+            app:marginLeftSystemWindowInsets="false"
+            app:marginTopSystemWindowInsets="false"
+            app:marginRightSystemWindowInsets="false"
+            app:marginBottomSystemWindowInsets="false"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/selection_close"
+                    style="@style/Widget.Material3.FloatingToolbar.IconButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:contentDescription="@string/exit_work_selection"
+                    app:icon="@drawable/ic_close_black_24dp" />
+
+                <TextView
+                    android:id="@+id/selection_count"
+                    style="?attr/textAppearanceLabelLarge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <com.google.android.material.overflow.OverflowLinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="end"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/selection_download"
+                        style="@style/Widget.Material3.FloatingToolbar.IconButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/download"
+                        app:icon="@drawable/ic_action_download"
+                        app:layout_overflowText="@string/download" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/selection_bookmark"
+                        style="@style/Widget.Material3.FloatingToolbar.IconButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/bookmark"
+                        app:icon="@drawable/ic_love_mono"
+                        app:layout_overflowText="@string/bookmark" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/selection_all"
+                        style="@style/Widget.Material3.FloatingToolbar.IconButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/select_all_works"
+                        app:icon="@drawable/ic_select_all"
+                        app:layout_overflowText="@string/select_all_works" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/selection_invert"
+                        style="@style/Widget.Material3.FloatingToolbar.IconButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="@string/select_reverse"
+                        app:icon="@drawable/ic_select_inverse"
+                        app:layout_overflowText="@string/select_reverse" />
+
+                </com.google.android.material.overflow.OverflowLinearLayout>
+            </LinearLayout>
+        </com.google.android.material.floatingtoolbar.FloatingToolbarLayout>
 
         <LinearLayout
             android:id="@+id/list_floating_buttons"

@@ -28,10 +28,6 @@
     </PreferenceCategory>
     <PreferenceCategory app:title="UI">
         <SwitchPreferenceCompat
-            android:summary="@string/use_bottom_appbar_subtext"
-            app:key="bottomAppbar"
-            app:title="@string/use_bottom_appbar" />
-        <SwitchPreferenceCompat
             android:summary="@string/needstatusbar_subtext"
             app:key="needstatusbar"
             app:title="@string/needstatusbar" />

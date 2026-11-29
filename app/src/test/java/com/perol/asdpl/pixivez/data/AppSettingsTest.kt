@@ -49,7 +49,6 @@ class AppSettingsTest {
         assertTrue(settings.harmonizeColor)
         assertEquals(-16738310, settings.seedColor)
         assertEquals("1", settings.colorTheme)
-        assertTrue(settings.bottomAppBar)
         assertFalse(settings.refreshTab)
         assertEquals(0, settings.firstPage)
         assertTrue(settings.bannerAutoLoop)

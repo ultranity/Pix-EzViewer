@@ -2,6 +2,7 @@ package com.perol.asdpl.pixivez.feature.novel
 
 import android.os.Bundle
 import android.view.View
+import androidx.core.view.isVisible
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -16,6 +17,7 @@ import com.perol.asdpl.pixivez.ui.common.argumentNullable
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
 import com.perol.asdpl.pixivez.ui.common.paging.LoadState
 import com.perol.asdpl.pixivez.ui.common.paging.PagerFooterAdapter
+import com.perol.asdpl.pixivez.ui.common.paging.PagerState
 import com.perol.asdpl.pixivez.ui.common.paging.loadMoreNearEnd
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -110,6 +112,7 @@ class NovelListFragment : BaseVBFragment<FragmentNovelListBinding>() {
                     binding.swipeRefreshLayout.isRefreshing = state.loadState == LoadState.LoadingFirst && state.items.isNotEmpty()
                     binding.initialLoading.visibility =
                         if (state.loadState == LoadState.LoadingFirst && state.items.isEmpty()) View.VISIBLE else View.GONE
+                    binding.emptyFollow.isVisible = state.isEmptyFollowPage(viewModel.tag)
                     footerAdapter.render(
                         state,
                         hasItems = state.items.isNotEmpty() || state.loadState is LoadState.Error,
@@ -130,3 +133,6 @@ class NovelListFragment : BaseVBFragment<FragmentNovelListBinding>() {
         }
     }
 }
+
+internal fun PagerState<*>.isEmptyFollowPage(tag: NOVEL_TAG): Boolean =
+    tag == NOVEL_TAG.Follow && loadState == LoadState.End && items.isEmpty()

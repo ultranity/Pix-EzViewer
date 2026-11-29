@@ -7,18 +7,14 @@
         <item
             android:id="@+id/nav_main"
             android:icon="@drawable/ic_action_home"
-            android:title="HOME" />
+            android:title="@string/main_destination_home" />
         <item
             android:id="@+id/nav_trend"
             android:icon="@drawable/ic_action_rank"
-            android:title="trending" />
+            android:title="@string/main_destination_ranking" />
         <item
             android:id="@+id/nav_follow"
             android:icon="@drawable/ic_action_user"
-            android:title="@string/follow" />
-        <item
-            android:id="@+id/action_search"
-            android:icon="@drawable/ic_search"
-            android:title="@string/search" />
+            android:title="@string/main_destination_following" />
     </group>
 </menu>

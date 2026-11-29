@@ -2,13 +2,36 @@ package com.perol.asdpl.pixivez.feature.illust
 
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
+import android.animation.ValueAnimator
+import android.content.Context
 import android.content.res.ColorStateList
+import android.os.Build
+import android.provider.Settings
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
+import android.view.ViewTreeObserver
+import android.widget.FrameLayout
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.OnBackPressedDispatcher
+import androidx.core.view.children
+import androidx.core.view.updateLayoutParams
+import androidx.dynamicanimation.animation.DynamicAnimation
+import androidx.dynamicanimation.animation.DynamicAnimation.ViewProperty
+import androidx.dynamicanimation.animation.SpringAnimation
+import androidx.dynamicanimation.animation.SpringForce
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
+import androidx.lifecycle.LifecycleOwner
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.floatingactionbutton.FloatingActionButton
+import com.google.android.material.motion.MotionUtils
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.WorkAction
+import com.perol.asdpl.pixivez.data.appSettings
+import com.perol.asdpl.pixivez.databinding.ViewWorkActionMenuBinding
+import com.perol.asdpl.pixivez.databinding.ViewWorkActionMenuButtonBinding
+import com.perol.asdpl.pixivez.ui.common.dp
+import com.google.android.material.R as MaterialR
 
 internal const val WORK_ACTION_TRANSITION = "work_action_fab"
 
@@ -35,9 +58,6 @@ internal fun WorkAction.icon(bookmarked: Boolean = false): Int =
         WorkAction.Select -> R.drawable.ic_done_black
         WorkAction.Details -> R.drawable.ic_action_tag
     }
-
-internal fun View.workActionIconTint(): ColorStateList =
-    ColorStateList.valueOf(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface))
 
 internal class ActionFeedback(
     private val view: View,
@@ -73,7 +93,7 @@ internal class WorkActionFab(
     private val view: FloatingActionButton,
 ) {
     private val feedback = ActionFeedback(view)
-    private val iconTint = view.workActionIconTint()
+    private val iconTint = ColorStateList.valueOf(MaterialColors.getColor(view, MaterialR.attr.colorOnPrimaryContainer))
     private var icon = 0
 
     fun render(
@@ -88,3 +108,157 @@ internal class WorkActionFab(
         view.setImageResource(nextIcon)
     }
 }
+
+internal class WorkActionFabMenu(
+    private val fab: FloatingActionButton,
+    private val parent: ViewGroup,
+    private val actions: List<WorkAction>,
+    private val lifecycleOwner: LifecycleOwner,
+    private val backPressedDispatcher: OnBackPressedDispatcher,
+    private val onActionSelected: (WorkAction) -> Unit,
+) {
+    private var overlay: ViewWorkActionMenuBinding? = null
+    private var backCallback: OnBackPressedCallback? = null
+    private var dismissing = false
+    private val runningAnimations = mutableMapOf<Pair<View, ViewProperty>, SpringAnimation>()
+    private var stopWatchingVisibility: (() -> Unit)? = null
+
+    fun toggle(selectedAction: WorkAction) {
+        if (overlay == null) {
+            show(selectedAction)
+        } else {
+            dismiss()
+        }
+    }
+
+    fun dismiss() {
+        val menuOverlay = overlay ?: return
+        if (dismissing) return
+        if (!parent.context.workActionAnimationsEnabled()) {
+            removeOverlay(menuOverlay)
+            return
+        }
+        dismissing = true
+        val motions =
+            menuOverlay.actionList.children
+                .flatMap { button ->
+                    sequenceOf(
+                        button.animateSpring(DynamicAnimation.TRANSLATION_Y, 24.dp.toFloat(), MaterialR.attr.motionSpringFastSpatial),
+                        button.animateSpring(DynamicAnimation.ALPHA, 0f, MaterialR.attr.motionSpringFastEffects),
+                    )
+                }.toMutableList()
+        motions += menuOverlay.scrim.animateSpring(DynamicAnimation.ALPHA, 0f, MaterialR.attr.motionSpringFastEffects)
+        var endedMotions = 0
+        motions.forEach { animation ->
+            animation.addEndListener { _, canceled, _, _ ->
+                if (!canceled && ++endedMotions == motions.size) removeOverlay(menuOverlay)
+            }
+            animation.start()
+        }
+    }
+
+    private fun show(selectedAction: WorkAction) {
+        val inflater = LayoutInflater.from(parent.context)
+        val menuOverlay = ViewWorkActionMenuBinding.inflate(inflater, parent, false)
+        menuOverlay.scrim.setOnClickListener { dismiss() }
+
+        actions.forEach { action ->
+            val button = ViewWorkActionMenuButtonBinding.inflate(inflater, menuOverlay.actionList, true).root
+            button.text = parent.context.getString(action.actionLabel)
+            button.setIconResource(action.icon())
+            button.isChecked = action == selectedAction
+            button.setOnClickListener {
+                if (!dismissing) {
+                    dismiss()
+                    onActionSelected(action)
+                }
+            }
+        }
+        val fabLocation = IntArray(2)
+        val parentLocation = IntArray(2)
+        fab.getLocationOnScreen(fabLocation)
+        parent.getLocationOnScreen(parentLocation)
+        val fabLeft = fabLocation[0] - parentLocation[0]
+        val fabTop = fabLocation[1] - parentLocation[1]
+        menuOverlay.actionScroll.updateLayoutParams<FrameLayout.LayoutParams> {
+            marginEnd = if (parent.layoutDirection == View.LAYOUT_DIRECTION_RTL) fabLeft else parent.width - fabLeft - fab.width
+            bottomMargin = parent.height - fabTop + 8.dp
+        }
+        parent.addView(menuOverlay.root)
+        overlay = menuOverlay
+        val observer = parent.viewTreeObserver
+        val visibilityListener =
+            ViewTreeObserver.OnPreDrawListener {
+                if (!fab.isShown) removeOverlay(menuOverlay)
+                true
+            }
+        observer.addOnPreDrawListener(visibilityListener)
+        stopWatchingVisibility = {
+            if (observer.isAlive) observer.removeOnPreDrawListener(visibilityListener)
+        }
+
+        val callback =
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    dismiss()
+                }
+            }
+        backCallback = callback
+        backPressedDispatcher.addCallback(lifecycleOwner, callback)
+
+        if (parent.context.workActionAnimationsEnabled()) {
+            menuOverlay.scrim.animateSpring(DynamicAnimation.ALPHA, 1f, MaterialR.attr.motionSpringFastEffects).start()
+            menuOverlay.actionList.children.forEach { button ->
+                button.alpha = 0f
+                button.translationY = 24.dp.toFloat()
+                button.animateSpring(DynamicAnimation.TRANSLATION_Y, 0f, MaterialR.attr.motionSpringFastSpatial).start()
+                button.animateSpring(DynamicAnimation.ALPHA, 1f, MaterialR.attr.motionSpringFastEffects).start()
+            }
+        } else {
+            menuOverlay.scrim.alpha = 1f
+        }
+    }
+
+    private fun removeOverlay(menuOverlay: ViewWorkActionMenuBinding) {
+        if (overlay !== menuOverlay) return
+        parent.removeView(menuOverlay.root)
+        overlay = null
+        dismissing = false
+        stopWatchingVisibility?.invoke()
+        stopWatchingVisibility = null
+        runningAnimations.values.toList().forEach { it.cancel() }
+        backCallback?.remove()
+        backCallback = null
+    }
+
+    private fun View.animateSpring(
+        property: ViewProperty,
+        finalValue: Float,
+        springAttribute: Int,
+    ): SpringAnimation {
+        val key = this to property
+        runningAnimations.remove(key)?.cancel()
+        return SpringAnimation(this, property).apply {
+            spring = context.springForce(springAttribute).apply { this.finalPosition = finalValue }
+            addEndListener { animation, _, _, _ ->
+                if (runningAnimations[key] === animation) runningAnimations.remove(key)
+            }
+            runningAnimations[key] = this
+        }
+    }
+}
+
+internal fun Context.springForce(motionToken: Int): SpringForce =
+    MotionUtils.resolveThemeSpringForce(
+        this,
+        motionToken,
+        MaterialR.style.Motion_Material3_Spring_Expressive_Fast_Spatial,
+    )
+
+internal fun Context.workActionAnimationsEnabled(): Boolean =
+    appSettings.animation &&
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            ValueAnimator.areAnimatorsEnabled()
+        } else {
+            Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+        }

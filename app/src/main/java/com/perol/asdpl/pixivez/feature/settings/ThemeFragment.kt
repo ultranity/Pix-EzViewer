@@ -49,7 +49,6 @@ class ThemeFragment : PreferenceFragmentCompat() {
         updateColorControls()
 
         listOf(
-            switchValue(AppSettings.BOTTOM_APP_BAR, appSettings.bottomAppBar),
             switchValue(AppSettings.REFRESH_TAB, appSettings.refreshTab),
             switchValue(AppSettings.BANNER_AUTO_LOOP, appSettings.bannerAutoLoop),
         ).forEach {

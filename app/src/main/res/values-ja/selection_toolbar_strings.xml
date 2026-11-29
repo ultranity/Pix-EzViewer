@@ -1,0 +1,4 @@
+<resources>
+    <string name="filter_settings">フィルター設定</string>
+    <string name="filter_settings_count">フィルター設定、%2$d件中%1$d件を表示</string>
+</resources>

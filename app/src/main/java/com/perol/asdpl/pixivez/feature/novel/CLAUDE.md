@@ -9,9 +9,9 @@
 ## 模式装配(入口在 feature/home/MainActivity.kt)
 
 `MainActivity` 同时持有 `HelloMainViewPager` 和 `NovelMainViewPager`。
-`appSettings.novelMode` 决定可见 pager 和共享标签栏的绑定对象。
+`appSettings.novelMode` 决定可见 pager。底部导航栏和导航轨道通过目的地 ID 驱动当前 pager。
 小说页使用独立的 Fragment ID，模式切换保留两个 pager 的标签、列表和滚动位置。
-三个 tab 图标（home/rank/user）两模式共用，小说模式分别对应推荐、排行和关注动态。
+两个 pager 共用首页、排行、关注三个目的地。小说模式分别显示推荐、排行和关注动态。
 所有按词搜索统一走 `feature/search/SearchRouter.startWordSearch` 按 `main_mode` 分派:
 novel 模式落地 `NovelSearchResultActivity`,illust 模式落地
 `SearchResultActivity`(带 775 回传契约);新增搜索入口必须走它。

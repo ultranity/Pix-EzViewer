@@ -1,0 +1,4 @@
+<resources>
+    <string name="filter_settings">篩選設定</string>
+    <string name="filter_settings_count">篩選設定，目前顯示 %1$d / %2$d 個項目</string>
+</resources>

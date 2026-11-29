@@ -35,12 +35,12 @@ import com.perol.asdpl.pixivez.feature.home.trend.HelloTrendingFragment
 class HelloMainViewPager(
     activity: FragmentActivity,
 ) : FragmentStateAdapter(activity) {
-    override fun getItemCount(): Int = 3
+    override fun getItemCount(): Int = MainDestination.entries.size
 
     override fun createFragment(position: Int): Fragment =
-        when (position) {
-            0 -> HelloMRecomFragment.newInstance("r")
-            1 -> HelloTrendingFragment.newInstance("t")
-            else -> HelloMThFragment.newInstance("d")
+        when (MainDestination.entries[position]) {
+            MainDestination.Home -> HelloMRecomFragment.newInstance("r")
+            MainDestination.Ranking -> HelloTrendingFragment.newInstance("t")
+            MainDestination.Following -> HelloMThFragment.newInstance("d")
         }
 }

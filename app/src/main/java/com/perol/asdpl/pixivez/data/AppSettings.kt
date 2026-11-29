@@ -67,7 +67,6 @@ internal class AppSettings(
     var harmonizeColor by boolean(HARMONIZE_COLOR, true)
     var seedColor by integer(SEED_COLOR, -16738310)
     var colorTheme by text(COLOR_THEME, "1")
-    var bottomAppBar by boolean(BOTTOM_APP_BAR, true)
     var refreshTab by boolean(REFRESH_TAB, false)
     var firstPage by listInt(FIRST_PAGE, 0)
     var bannerAutoLoop by boolean(BANNER_AUTO_LOOP, true)
@@ -365,7 +364,6 @@ internal class AppSettings(
         const val MATERIAL3 = "material3"
         const val DYNAMIC_COLOR = "dynamicColor"
         const val HARMONIZE_COLOR = "harmonizeColor"
-        const val BOTTOM_APP_BAR = "bottomAppbar"
         const val PICTURE_STATUS_BAR = "needstatusbar"
         const val PICTURE_ACTION_BAR = "needactionbar"
         const val REFRESH_TAB = "refreshTab"

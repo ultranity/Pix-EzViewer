@@ -265,8 +265,11 @@
     <string name="open_in_external_browser">Click here to open in browser (may fix error)</string>
     <string name="needactionbar">Show ActionBar</string>
     <string name="needactionbar_subtext">Back and share buttons</string>
-    <string name="use_bottom_appbar">Use bottom AppBar layout</string>
-    <string name="use_bottom_appbar_subtext">up side down~</string>
+    <string name="main_destination_home">Home</string>
+    <string name="main_destination_ranking">Ranking</string>
+    <string name="main_destination_following">Following</string>
+    <string name="main_search_hint">Search Pixiv</string>
+    <string name="main_profile">My profile</string>
     <string name="use_picX_layout_main">Use new Card UI in main page</string>
     <string name="use_picX_layout_subtext">modern view UX</string>
     <string name="dynamicColorAPIAlert">Material3 DynamicColors needs Android 12/S+ (API 31+)</string>

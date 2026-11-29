@@ -188,7 +188,7 @@ abstract class RinkActivity : AppCompatActivity() {
                 (it.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
             }
         scrollingContent?.clipToPadding = false
-        val appBar = content.findAppBar()?.also(::paintStatusBar)
+        val appBar = content.findAppBar()?.also { paintStatusBar(it) }
         ViewCompat.setOnApplyWindowInsetsListener(content) { _, insets ->
             val safe =
                 insets.getInsets(
@@ -215,12 +215,14 @@ abstract class RinkActivity : AppCompatActivity() {
     }
 
     /**
-     * Extends the app bar under the transparent status bar and fills that strip with the toolbar
-     * color, which is what the status bar showed before edge-to-edge.
+     * Extends the app bar under the transparent status bar and fills that strip with its color.
      */
-    protected fun paintStatusBar(appBar: AppBarLayout) {
+    protected fun paintStatusBar(
+        appBar: AppBarLayout,
+        color: Int = ThemeUtil.getColorPrimary(this),
+    ) {
         appBar.fitsSystemWindows = true
-        appBar.setStatusBarForegroundColor(ThemeUtil.getColorPrimary(this))
+        appBar.setStatusBarForegroundColor(color)
     }
 
     private fun View.findAppBar(): AppBarLayout? =

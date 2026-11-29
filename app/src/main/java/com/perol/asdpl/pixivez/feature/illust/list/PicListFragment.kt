@@ -38,12 +38,13 @@ import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.addCallback
 import androidx.appcompat.content.res.AppCompatResources
-import androidx.appcompat.widget.PopupMenu
-import androidx.core.view.MenuItemCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnLayout
 import androidx.core.view.get
 import androidx.core.view.isVisible
+import androidx.dynamicanimation.animation.DynamicAnimation
+import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -68,10 +69,11 @@ import com.perol.asdpl.pixivez.feature.home.trend.CalendarViewModel
 import com.perol.asdpl.pixivez.feature.illust.PictureActivity
 import com.perol.asdpl.pixivez.feature.illust.WORK_ACTION_TRANSITION
 import com.perol.asdpl.pixivez.feature.illust.WorkActionFab
+import com.perol.asdpl.pixivez.feature.illust.WorkActionFabMenu
 import com.perol.asdpl.pixivez.feature.illust.WorkActions
 import com.perol.asdpl.pixivez.feature.illust.actionLabel
-import com.perol.asdpl.pixivez.feature.illust.icon
-import com.perol.asdpl.pixivez.feature.illust.workActionIconTint
+import com.perol.asdpl.pixivez.feature.illust.springForce
+import com.perol.asdpl.pixivez.feature.illust.workActionAnimationsEnabled
 import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
 import com.perol.asdpl.pixivez.feature.user.TagsShowDialog
 import com.perol.asdpl.pixivez.feature.user.UserMActivity
@@ -125,6 +127,9 @@ open class PicListFragment : Fragment() {
     protected val workGrid: RecyclerView get() = binding.workGridContainer.findViewById(R.id.recyclerview)
     private var selection: WorkListSelection? = null
     private lateinit var selectionBack: OnBackPressedCallback
+    private var selectionToolbarShowing = false
+    private var selectionToolbarAnimation: SpringAnimation? = null
+    private var workGridBottomPadding = 0
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -133,10 +138,15 @@ open class PicListFragment : Fragment() {
     ): View {
         _binding = FragmentListFabBinding.inflate(inflater, container, false)
         _headerBinding = HeaderFilterBinding.inflate(inflater)
+        selectionToolbarShowing = false
+        selectionToolbarAnimation = null
         return binding.root
     }
 
     override fun onDestroyView() {
+        selectionToolbarShowing = false
+        selectionToolbarAnimation?.cancel()
+        selectionToolbarAnimation = null
         selection?.close()
         selection = null
         gridAdapter.selectionTracker = null
@@ -144,6 +154,7 @@ open class PicListFragment : Fragment() {
         super.onDestroyView()
         _binding = null
         _headerBinding = null
+        workGridBottomPadding = 0
     }
 
     override fun onPause() {
@@ -178,6 +189,7 @@ open class PicListFragment : Fragment() {
         setupQuickAction()
         pinFloatingButtonsToViewport()
         val grid = workGrid
+        workGridBottomPadding = grid.paddingBottom
         val glide = Glide.with(this)
         grid.apply {
             layoutManager =
@@ -364,6 +376,8 @@ open class PicListFragment : Fragment() {
         rows: List<WorkRow>,
     ) {
         headerBinding.imgBtnConfig.text = "${rows.size}/${page.items.size}"
+        headerBinding.imgBtnConfig.contentDescription =
+            getString(R.string.filter_settings_count, rows.size, page.items.size)
     }
 
     protected open fun configSourceControls() {
@@ -510,26 +524,19 @@ open class PicListFragment : Fragment() {
     private fun setupQuickAction() {
         val fab = binding.workActionFab.root
         val renderer = WorkActionFab(fab)
+        val actionMenu =
+            WorkActionFabMenu(
+                fab,
+                binding.coordinatorlayout,
+                WorkAction.tapActions,
+                viewLifecycleOwner,
+                requireActivity().onBackPressedDispatcher,
+            ) { action ->
+                appSettings.listTapAction = action
+                if (action == WorkAction.Select) startSelection()
+            }
         fab.transitionName = WORK_ACTION_TRANSITION
-        fab.setOnClickListener {
-            val iconTint = fab.workActionIconTint()
-            PopupMenu(fab.context, fab)
-                .apply {
-                    setForceShowIcon(true)
-                    WorkAction.tapActions.forEachIndexed { index, action ->
-                        val item = menu.add(0, index, index, action.actionLabel).setIcon(action.icon())
-                        MenuItemCompat.setIconTintList(item, iconTint)
-                    }
-                    menu.setGroupCheckable(0, true, true)
-                    menu[WorkAction.tapActions.indexOf(appSettings.listTapAction)].isChecked = true
-                    setOnMenuItemClickListener { item ->
-                        val action = WorkAction.tapActions[item.itemId]
-                        appSettings.listTapAction = action
-                        if (action == WorkAction.Select) startSelection()
-                        true
-                    }
-                }.show()
-        }
+        fab.setOnClickListener { actionMenu.toggle(appSettings.listTapAction) }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(appSettings.listTapActionState, appSettings.showQuickActionState) { action, enabled ->
@@ -547,7 +554,7 @@ open class PicListFragment : Fragment() {
         val viewport = binding.coordinatorlayout
         val buttons = binding.listFloatingButtons
         val fab = binding.workActionFab.root
-        val bottomBar = requireActivity().findViewById<View>(R.id.bottom_toolbar)
+        val bottomBar = requireActivity().findViewById<View>(R.id.bottom_navigation)
         val visible = Rect()
         val location = IntArray(2)
         // Use the visible viewport, including when a collapsing header clips the pager.
@@ -598,22 +605,16 @@ open class PicListFragment : Fragment() {
             requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, false) {
                 clearSelection()
             }
-        binding.workSelectionBar.setNavigationOnClickListener { clearSelection() }
-        binding.workSelectionBar.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                R.id.selection_download -> downloadSelected()
-                R.id.selection_bookmark -> bookmarkSelected()
-                R.id.selection_all -> {
-                    viewModel.selectAll()
-                    restoreSelection()
-                }
-                R.id.selection_invert -> {
-                    viewModel.invertSelection()
-                    restoreSelection()
-                }
-                else -> return@setOnMenuItemClickListener false
-            }
-            true
+        binding.selectionClose.setOnClickListener { clearSelection() }
+        binding.selectionDownload.setOnClickListener { downloadSelected() }
+        binding.selectionBookmark.setOnClickListener { bookmarkSelected() }
+        binding.selectionAll.setOnClickListener {
+            viewModel.selectAll()
+            restoreSelection()
+        }
+        binding.selectionInvert.setOnClickListener {
+            viewModel.invertSelection()
+            restoreSelection()
         }
     }
 
@@ -633,10 +634,90 @@ open class PicListFragment : Fragment() {
         selectionBack.isEnabled = isResumed && selecting
         binding.swipeRefreshLayout.isEnabled = !selecting
         binding.workActionFab.root.isVisible = appSettings.showQuickAction && !selecting
-        binding.workSelectionBar.apply {
-            isVisible = selecting
-            if (selecting) title = resources.getQuantityString(R.plurals.work_selection_count, count, count)
+        binding.selectionCount.text = resources.getQuantityString(R.plurals.work_selection_count, count, count)
+        if (selectionToolbarShowing != selecting) {
+            selectionToolbarShowing = selecting
+            animateSelectionToolbar(selecting)
         }
+    }
+
+    private fun animateSelectionToolbar(show: Boolean) {
+        val toolbar = binding.workSelectionToolbar
+        selectionToolbarAnimation?.cancel()
+        selectionToolbarAnimation = null
+
+        if (!requireContext().workActionAnimationsEnabled()) {
+            toolbar.isVisible = show
+            toolbar.translationY = 0f
+            if (show) {
+                toolbar.doOnLayout {
+                    if (selectionToolbarShowing) updateWorkGridBottomPadding(it)
+                }
+            } else {
+                restoreWorkGridBottomPadding()
+            }
+            return
+        }
+
+        if (show) {
+            toolbar.isVisible = true
+            toolbar.doOnLayout {
+                if (selectionToolbarShowing) {
+                    updateWorkGridBottomPadding(it)
+                    startSelectionToolbarAnimation(it, show = true)
+                }
+            }
+            return
+        }
+        if (toolbar.height == 0) {
+            toolbar.isVisible = false
+            restoreWorkGridBottomPadding()
+            return
+        }
+        startSelectionToolbarAnimation(toolbar, show = false)
+    }
+
+    private fun startSelectionToolbarAnimation(
+        toolbar: View,
+        show: Boolean,
+    ) {
+        if (show && toolbar.translationY == 0f) toolbar.translationY = toolbar.height.toFloat()
+        val finalPosition = if (show) 0f else toolbar.height.toFloat()
+        val animation =
+            SpringAnimation(toolbar, DynamicAnimation.TRANSLATION_Y).apply {
+                spring =
+                    requireContext().springForce(com.google.android.material.R.attr.motionSpringDefaultSpatial).apply {
+                        this.finalPosition = finalPosition
+                    }
+                addEndListener { _, canceled, _, _ ->
+                    if (!canceled && !show) {
+                        toolbar.isVisible = false
+                        toolbar.translationY = 0f
+                        restoreWorkGridBottomPadding()
+                    }
+                }
+            }
+        selectionToolbarAnimation = animation
+        animation.start()
+    }
+
+    private fun updateWorkGridBottomPadding(toolbar: View) {
+        val marginBottom = (toolbar.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
+        workGrid.setPadding(
+            workGrid.paddingLeft,
+            workGrid.paddingTop,
+            workGrid.paddingRight,
+            workGridBottomPadding + toolbar.height + marginBottom,
+        )
+    }
+
+    private fun restoreWorkGridBottomPadding() {
+        workGrid.setPadding(
+            workGrid.paddingLeft,
+            workGrid.paddingTop,
+            workGrid.paddingRight,
+            workGridBottomPadding,
+        )
     }
 
     private fun downloadSelected() {

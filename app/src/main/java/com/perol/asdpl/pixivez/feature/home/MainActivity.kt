@@ -30,34 +30,26 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.os.SystemClock
 import android.text.InputType
-import android.view.Menu
 import android.view.MenuItem
 import android.view.View
-import android.widget.ImageView
+import android.view.animation.LinearInterpolator
 import android.widget.Toast
 import androidx.activity.addCallback
-import androidx.appcompat.app.ActionBarDrawerToggle
 import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.get
 import androidx.core.view.isVisible
-import androidx.core.view.postDelayed
-import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
-import androidx.drawerlayout.widget.DrawerLayout
-import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import com.bumptech.glide.Glide
-import com.google.android.material.appbar.AppBarLayout
+import com.google.android.material.behavior.HideViewOnScrollBehavior
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.motion.MotionUtils
+import com.google.android.material.navigation.NavigationBarView
 import com.google.android.material.navigation.NavigationView
-import com.google.android.material.tabs.TabLayout
-import com.google.android.material.tabs.TabLayoutMediator
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.app.AppUpdater
 import com.perol.asdpl.pixivez.app.CacheCleaner
@@ -73,110 +65,30 @@ import com.perol.asdpl.pixivez.feature.account.observeAccount
 import com.perol.asdpl.pixivez.feature.account.showAccountLoading
 import com.perol.asdpl.pixivez.feature.download.DownloadManagerActivity
 import com.perol.asdpl.pixivez.feature.download.ImgManagerActivity
-import com.perol.asdpl.pixivez.feature.home.HelloMainViewPager
 import com.perol.asdpl.pixivez.feature.illust.PictureActivity
 import com.perol.asdpl.pixivez.feature.illust.list.ListSource
 import com.perol.asdpl.pixivez.feature.novel.NovelMainViewPager
+import com.perol.asdpl.pixivez.feature.novel.NovelRankFragment
 import com.perol.asdpl.pixivez.feature.search.SaucenaoActivity
 import com.perol.asdpl.pixivez.feature.search.SearchActivity
 import com.perol.asdpl.pixivez.feature.search.SearchRouter
 import com.perol.asdpl.pixivez.feature.settings.SettingsActivity
-import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
 import com.perol.asdpl.pixivez.feature.user.UserMActivity
 import com.perol.asdpl.pixivez.feature.web.WebViewActivity
 import com.perol.asdpl.pixivez.ui.common.FragmentActivity
-import com.perol.asdpl.pixivez.ui.common.LARGE_SCREEN_WIDTH_SIZE
 import com.perol.asdpl.pixivez.ui.common.MEDIUM_SCREEN_WIDTH_SIZE
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.UpToTopFragment
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
 import com.perol.asdpl.pixivez.ui.common.dialog.getInputField
 import com.perol.asdpl.pixivez.ui.common.dialog.setInput
-import com.perol.asdpl.pixivez.ui.common.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import com.google.android.material.R as MaterialR
 
 class MainActivity :
     RinkActivity(),
     NavigationView.OnNavigationItemSelectedListener {
-    /** ref: AdaptiveUtil in Material catalog
-     * Updates the visibility of the main navigation view components according to screen size.
-     *
-     *
-     * The small screen layout should have a bottom navigation and optionally a fab. The medium
-     * layout should have a navigation rail with a fab, and the large layout should have a navigation
-     * drawer with an extended fab.
-     */
-    private fun updateNavigationViewLayout() {
-        // val fab: FloatingActionButton? = null
-        // val navFab: ExtendedFloatingActionButton? = null
-        val screenWidthDp = resources.configuration.screenWidthDp
-        if (screenWidthDp < MEDIUM_SCREEN_WIDTH_SIZE) {
-            // Small screen
-            binding.navToolbar.visibility = View.VISIBLE
-            binding.navRail.visibility = View.GONE
-            binding.navDrawer.visibility = View.GONE
-            val useBottomBar = appSettings.bottomAppBar
-            if (useBottomBar) {
-                hideTopToolbar()
-                binding.navToolbar.removeAllViews()
-                binding.bottomToolbar.addView(binding.tablayout)
-                binding.bottomToolbar.visibility = View.VISIBLE
-                setSupportActionBar(binding.bottomToolbar)
-            } else {
-                setSupportActionBar(binding.navToolbar)
-            }
-            binding.drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED)
-            ActionBarDrawerToggle(
-                this,
-                binding.drawerLayout,
-                if (useBottomBar) binding.bottomToolbar else binding.navToolbar,
-                R.string.menu,
-                R.string.menu,
-            ).apply {
-                setHomeAsUpIndicator(R.drawable.ic_action_logo)
-                isDrawerIndicatorEnabled = true
-                setToolbarNavigationClickListener {
-                    binding.drawerLayout.openDrawer(GravityCompat.START)
-                }
-                binding.drawerLayout.addDrawerListener(this)
-                syncState()
-            }
-        } else { // if (screenWidth < LARGE_SCREEN_WIDTH_SIZE) {
-            // Medium screen
-            // fab?.visibility = View.GONE
-            // navFab?.shrink()
-            hideTopToolbar()
-            binding.navRail.visibility = View.VISIBLE
-            binding.navDrawer.visibility = View.GONE
-            // binding.navRail.setOnItemReselectedListener {
-            // }
-            binding.navRail.setOnItemSelectedListener {
-                onOptionsItemSelected(it)
-            }
-            // Set navigation menu button to show modal navigation drawer.
-            binding.drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED)
-            binding.navRail.headerView!!
-                .findViewById<ImageView>(R.id.nav_button)
-                .setOnClickListener { binding.drawerLayout.openDrawer(binding.navView) }
-
-            val navRailWidth = 64.dp
-            if (screenWidthDp < LARGE_SCREEN_WIDTH_SIZE) {
-                binding.navRail.layoutParams.width = navRailWidth
-            }
-        }
-    }
-
-    private fun hideTopToolbar() {
-        // AppBarLayout still measures and paints the status bar inset with a zero-height child.
-        binding.navToolbar.visibility = View.INVISIBLE
-        binding.navToolbar.minimumHeight = 0
-        binding.navToolbar.updateLayoutParams<AppBarLayout.LayoutParams> {
-            height = 0
-            scrollFlags = 0
-        }
-    }
-
     override fun onNavigationItemSelected(item: MenuItem): Boolean {
         // Handle navigation view item clicks here.
         when (item.itemId) {
@@ -249,18 +161,15 @@ class MainActivity :
                 FragmentActivity.start(this, "Block")
             }
         }
-        findViewById<DrawerLayout>(R.id.drawer_layout).close()
-        // binding.drawerLayout.closeDrawer(GravityCompat.START)
+        binding.drawerLayout.closeDrawer(GravityCompat.START)
         return true
     }
 
-    private var tabTime = 0L
     private var exitTime = 0L
 
     private lateinit var binding: AppMainBinding
     private var displayedUser: UserEntity? = null
-    private lateinit var illustTabs: TabLayoutMediator
-    private lateinit var novelTabs: TabLayoutMediator
+    private lateinit var navigation: NavigationBarView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Restore the home fragments only after the account is available.
@@ -278,6 +187,12 @@ class MainActivity :
         }
         if (displayedUser !== user) {
             initNavDrawerHeader(NavHeaderMainBinding.bind(binding.navView.getHeaderView(0)), user)
+            Glide
+                .with(this)
+                .load(user.userimage)
+                .circleCrop()
+                .placeholder(R.mipmap.ic_noimage_foreground)
+                .into(binding.accountAvatar)
             displayedUser = user
         }
     }
@@ -296,9 +211,14 @@ class MainActivity :
                 finish()
             }
         }
-        updateNavigationViewLayout()
-        ViewCompat.requestApplyInsets(binding.drawerLayout)
-        supportActionBar?.setDisplayShowTitleEnabled(false)
+        val useRail = resources.configuration.screenWidthDp >= MEDIUM_SCREEN_WIDTH_SIZE
+        binding.navRail.isVisible = useRail
+        binding.bottomNavigation.isVisible = !useRail
+        navigation = if (useRail) binding.navRail else binding.bottomNavigation
+        configureMainInsets()
+        binding.openDrawer.setOnClickListener { binding.drawerLayout.openDrawer(GravityCompat.START) }
+        binding.mainSearchBar.setOnClickListener { SearchActivity.start(this) }
+        binding.accountAvatar.setOnClickListener { UserMActivity.start(this) }
         binding.navView.setNavigationItemSelectedListener(this)
         val novelMode = appSettings.novelMode
         binding.navView.menu.findItem(R.id.nav_novel_mode)?.setTitle(
@@ -310,87 +230,89 @@ class MainActivity :
             if (appSettings.refreshTab) ViewPager2.OFFSCREEN_PAGE_LIMIT_DEFAULT else 3
         binding.contentView.offscreenPageLimit = offscreenPageLimit
         binding.novelContentView.offscreenPageLimit = offscreenPageLimit
-        illustTabs = tabMediator(binding.contentView)
-        novelTabs = tabMediator(binding.novelContentView)
         binding.contentView.setCurrentItem(appSettings.firstPage, false)
         binding.novelContentView.setCurrentItem(appSettings.firstPage, false)
         binding.contentView.isVisible = !novelMode
         binding.novelContentView.isVisible = novelMode
-        (if (novelMode) novelTabs else illustTabs).attach()
-        if (binding.navRail.isVisible) {
-            binding.navRail.menu[activePager().currentItem].isChecked = true
+        navigation.setOnItemSelectedListener { item ->
+            activePager().setCurrentItem(MainDestination.fromMenuItem(item.itemId).ordinal, animationsEnabled())
+            true
         }
-        binding.tablayout.addOnTabSelectedListener(
-            object :
-                TabLayout.OnTabSelectedListener {
-                override fun onTabReselected(tab: TabLayout.Tab?) {
-                    if (tab == null) return
-                    val now = SystemClock.elapsedRealtime()
-                    if (tabTime == 0L || now - tabTime > 3000) {
-                        Toasty.show(R.string.back_to_the_top, context = this@MainActivity)
-                        tabTime = now
-                    } else {
-                        tabTime = 0L
-                        val itemId = activePager().adapter!!.getItemId(tab.position)
-                        // FragmentStateAdapter adds page fragments with an f-prefixed stable item ID.
-                        when (val f = supportFragmentManager.findFragmentByTag("f$itemId")) {
-                            is UpToTopFragment -> f.upToTop()
-                            else ->
-                                f
-                                    ?.view
-                                    ?.findViewById<RecyclerView>(R.id.recyclerview)
-                                    ?.scrollToPosition(0)
+        navigation.setOnItemReselectedListener { scrollActivePageToTop() }
+        listOf(binding.contentView, binding.novelContentView).forEach { pager ->
+            pager.registerOnPageChangeCallback(
+                object : ViewPager2.OnPageChangeCallback() {
+                    override fun onPageSelected(position: Int) {
+                        if (pager === activePager()) {
+                            checkDestination(position)
+                            showBottomNavigation()
                         }
                     }
-                }
+                },
+            )
+        }
+        checkDestination(activePager().currentItem)
+    }
 
-                override fun onTabUnselected(tab: TabLayout.Tab?) {}
+    override fun onRestoreInstanceState(savedInstanceState: Bundle) {
+        super.onRestoreInstanceState(savedInstanceState)
+        if (::navigation.isInitialized) checkDestination(activePager().currentItem)
+    }
 
-                override fun onTabSelected(tab: TabLayout.Tab) {
-                    tabTime = 0L
-                    if (binding.navRail.isVisible) {
-                        binding.navRail.menu[tab.position].isChecked = true
-                    }
-                }
-            },
-        )
+    private fun checkDestination(position: Int) {
+        // Check the item through the menu so a pager callback never starts another page change.
+        navigation.menu.findItem(MainDestination.entries[position].menuId).isChecked = true
+    }
+
+    private fun scrollActivePageToTop() {
+        val pager = activePager()
+        val itemId = requireNotNull(pager.adapter).getItemId(pager.currentItem)
+        // FragmentStateAdapter uses the stable item ID as the page fragment's tag.
+        when (val page = supportFragmentManager.findFragmentByTag("f$itemId")) {
+            is UpToTopFragment -> page.upToTop()
+            is NovelRankFragment -> page.scrollToTop()
+            else -> page?.view?.findViewById<RecyclerView>(R.id.recyclerview)?.scrollToPosition(0)
+        }
+    }
+
+    private fun showBottomNavigation() {
+        val bottom = binding.bottomNavigation
+        if (bottom.visibility != View.GONE && bottom.isLaidOut) {
+            HideViewOnScrollBehavior.from(bottom).slideIn(bottom)
+        }
     }
 
     override fun applyContentInsets(content: View) {
-        if (!::binding.isInitialized) {
+        if (::binding.isInitialized && content === binding.root) {
+            ViewCompat.requestApplyInsets(content)
+        } else {
             super.applyContentInsets(content)
-            return
         }
+    }
+
+    private fun configureMainInsets() {
+        val bottomNav = binding.bottomNavigation
+        val behavior = HideViewOnScrollBehavior.from(bottomNav)
         var systemBottom = 0
-        val toolbar = binding.bottomToolbar
         val updateBottomPadding = {
-            val toolbarHeight = if (toolbar.isVisible && toolbar.behavior.isScrolledUp) toolbar.height else 0
-            binding.contentView.updatePadding(bottom = maxOf(systemBottom, toolbarHeight))
-            binding.novelContentView.updatePadding(bottom = maxOf(systemBottom, toolbarHeight))
+            // BottomNavigationView includes the system inset in its measured height.
+            val visibleNavHeight = if (bottomNav.isVisible && behavior.isScrolledIn) bottomNav.height else 0
+            binding.mainPages.updatePadding(bottom = maxOf(systemBottom, visibleNavHeight))
+            binding.navRail.updatePadding(bottom = systemBottom)
         }
-        toolbar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateBottomPadding() }
-        toolbar.behavior.addOnScrollStateChangedListener { _, _ -> updateBottomPadding() }
-        binding.contentView.clipToPadding = false
-        binding.novelContentView.clipToPadding = false
-        paintStatusBar(binding.appBarLayout)
-        WindowCompat.getInsetsController(window, content).isAppearanceLightStatusBars =
-            MaterialColors.isColorLight(ThemeUtil.getColorPrimary(this))
-        ViewCompat.setOnApplyWindowInsetsListener(content) { _, insets ->
-            val safe =
-                insets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
-                )
+        bottomNav.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateBottomPadding() }
+        behavior.addOnScrollStateChangedListener { _, _ -> updateBottomPadding() }
+        val surface = MaterialColors.getColor(binding.appBarLayout, MaterialR.attr.colorSurface)
+        paintStatusBar(binding.appBarLayout, surface)
+        WindowCompat.getInsetsController(window, binding.root).isAppearanceLightStatusBars = MaterialColors.isColorLight(surface)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.mainChrome) { view, insets ->
+            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
             systemBottom = safe.bottom
-            binding.navContainer.updatePadding(
-                left = safe.left,
-                right = safe.right,
-            )
-            binding.appBarLayout.updatePadding(left = safe.left, right = safe.right)
-            binding.navView.updatePadding(left = safe.left, right = safe.right)
+            view.updatePadding(left = safe.left, right = safe.right)
             updateBottomPadding()
-            insets
+            insets.inset(safe.left, 0, safe.right, 0)
         }
-        ViewCompat.requestApplyInsets(content)
+        ViewCompat.requestApplyInsets(binding.root)
     }
 
     override fun onResume() {
@@ -474,43 +396,6 @@ class MainActivity :
         header.textView.text = user.useremail
     }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        menuInflater.inflate(R.menu.menu_search, menu)
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean =
-        when (item.itemId) {
-            R.id.nav_main -> {
-                binding.tablayout.selectTab(binding.tablayout.getTabAt(0)!!)
-                true
-            }
-
-            R.id.nav_trend -> {
-                binding.tablayout.selectTab(binding.tablayout.getTabAt(1)!!)
-                true
-            }
-
-            R.id.nav_follow -> {
-                binding.tablayout.selectTab(binding.tablayout.getTabAt(2)!!)
-                true
-            }
-
-            R.id.action_search -> {
-                if (binding.navRail.isVisible) {
-                    // action_search selection in navRail should be reset
-                    binding.navRail.postDelayed(500) {
-                        // after onOptionsItemSelected
-                        binding.navRail.menu[binding.tablayout.selectedTabPosition].isChecked = true
-                    }
-                }
-                SearchActivity.start(this)
-                true
-            }
-
-            else -> super.onOptionsItemSelected(item)
-        }
-
     private fun clean() {
         MaterialDialogs(this).show {
             setMessage(getString(R.string.cache_clear_message))
@@ -523,44 +408,28 @@ class MainActivity :
         }
     }
 
-    private fun tabMediator(pager: ViewPager2) =
-        TabLayoutMediator(binding.tablayout, pager) { tab, position ->
-            tab.setIcon(
-                when (position) {
-                    0 -> R.drawable.ic_action_home
-                    1 -> R.drawable.ic_action_rank
-                    else -> R.drawable.ic_action_user
-                },
-            )
-        }
-
     private fun activePager() = if (appSettings.novelMode) binding.novelContentView else binding.contentView
 
     private fun switchMainMode() {
         val targetIsNovel = appSettings.novelMode
         val oldPager = if (targetIsNovel) binding.contentView else binding.novelContentView
         val newPager = if (targetIsNovel) binding.novelContentView else binding.contentView
-        val oldTabs = if (targetIsNovel) illustTabs else novelTabs
-        val newTabs = if (targetIsNovel) novelTabs else illustTabs
-        oldTabs.detach()
-        newTabs.attach()
         oldPager.animate().cancel()
         newPager.animate().cancel()
         newPager.isVisible = true
         newPager.bringToFront()
-        val animationsEnabled =
-            appSettings.animation && (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled())
-        if (animationsEnabled) {
-            val easing = FastOutSlowInInterpolator()
+        if (animationsEnabled()) {
+            val duration = MotionUtils.resolveThemeDuration(this, MaterialR.attr.motionDurationShort4, 200).toLong()
+            val easing = MotionUtils.resolveThemeInterpolator(this, MaterialR.attr.motionEasingStandardInterpolator, LinearInterpolator())
             newPager.alpha = 0f
-            oldPager.animate().alpha(0f).setDuration(180).setInterpolator(easing).withEndAction {
+            oldPager.animate().alpha(0f).setDuration(duration).setInterpolator(easing).withEndAction {
                 oldPager.isVisible = false
                 oldPager.alpha = 1f
             }
             newPager
                 .animate()
                 .alpha(1f)
-                .setDuration(180)
+                .setDuration(duration)
                 .setInterpolator(easing)
                 .start()
         } else {
@@ -571,8 +440,10 @@ class MainActivity :
         binding.navView.menu.findItem(R.id.nav_novel_mode).setTitle(
             if (targetIsNovel) R.string.switch_to_illust else R.string.switch_to_novel,
         )
-        if (binding.navRail.isVisible) {
-            binding.navRail.menu[activePager().currentItem].isChecked = true
-        }
+        checkDestination(newPager.currentItem)
+        showBottomNavigation()
     }
+
+    private fun animationsEnabled() =
+        appSettings.animation && (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled())
 }

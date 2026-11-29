@@ -3,7 +3,7 @@ package com.perol.asdpl.pixivez.ui.common.view
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
-import com.google.android.material.R
+import androidx.appcompat.R
 import com.google.android.material.color.ColorResourcesOverride
 import com.google.android.material.color.MaterialColorUtilitiesHelper
 import com.google.android.material.color.utilities.DislikeAnalyzer

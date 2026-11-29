@@ -13,7 +13,10 @@
     <string name="detail_follow_private">非公開でフォロー</string>
     <string name="detail_follow_privacy_failed">フォローの公開設定を取得できませんでした</string>
     <string name="detail_no_related">関連作品はありません</string>
-    <string name="detail_author_time">%1$s · %2$s</string>
+    <string name="detail_work_id">作品ID %1$s</string>
+    <string name="detail_copy_work_id">作品IDをコピー</string>
+    <string name="detail_sanity_description">SAN値 %1$d</string>
+    <string name="detail_ai_description">AI生成</string>
     <string name="detail_resolution">%1$d × %2$d</string>
     <string name="detail_comments_count">%1$s (%2$s)</string>
     <string name="detail_followed">%1$s をフォローしました</string>

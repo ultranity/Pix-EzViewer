@@ -7,10 +7,12 @@ import android.text.format.DateUtils
 import android.text.method.LinkMovementMethod
 import android.text.util.Linkify
 import android.view.LayoutInflater
-import android.view.TouchDelegate
 import android.view.View
 import androidx.core.text.HtmlCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.core.view.isVisible
+import androidx.core.widget.TextViewCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.GridLayoutManager
@@ -36,6 +38,9 @@ import com.perol.asdpl.pixivez.ui.common.paging.LoadState
 import com.perol.asdpl.pixivez.ui.common.paging.PagerState
 import com.perol.asdpl.pixivez.ui.common.paging.SingleViewAdapter
 import com.perol.asdpl.pixivez.ui.common.paging.loadMoreNearEnd
+import com.perol.asdpl.pixivez.ui.common.view.MultiTouchDelegate
+import com.perol.asdpl.pixivez.ui.common.view.TouchBox
+import com.perol.asdpl.pixivez.ui.common.view.expandTouchTargets
 import com.perol.asdpl.pixivez.ui.common.view.loadUserImage
 import com.perol.asdpl.pixivez.util.ClipBoardUtil
 import com.perol.asdpl.pixivez.util.UtilFunc.firstCommonTags
@@ -93,21 +98,16 @@ internal class PictureInfoSheet(
 
     private fun bindHeader() {
         with(binding) {
-            authorName.text = createdAt?.let {
-                context.getString(
-                    R.string.detail_author_time,
-                    work.user.name,
-                    DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS),
-                )
-            } ?: work.user.name
+            authorName.text = work.user.name
             bookmarks.text = numberFormat.format(work.total_bookmarks)
             bookmarks.contentDescription = context.getString(R.string.detail_bookmarks, bookmarks.text)
             bookmarks.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_detail_bookmark_count, 0, 0, 0)
             bookmarks.setOnClickListener { UsersFragment.start(context, work.id) }
-            (bookmarks.parent as View).addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> expandBookmarksTarget() }
+            (bookmarks.parent as View).addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> expandMetadataTargets() }
             views.text = numberFormat.format(work.total_view)
             views.contentDescription = context.getString(R.string.detail_views, views.text)
             views.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_detail_visibility, 0, 0, 0)
+            bindMetadata()
             date.text = createdAt?.let {
                 DateUtils.formatDateTime(
                     context,
@@ -172,19 +172,55 @@ internal class PictureInfoSheet(
         }
     }
 
+    private fun bindMetadata() {
+        with(binding) {
+            aiGenerated.isVisible = work.illust_ai_type == AI_GENERATED
+            aiGenerated.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_detail_ai, 0, 0, 0)
+            // The app's sanity scale (sanity level + R-18 level) is the one its SAN protection setting filters by.
+            sanity.text = context.getString(R.string.detail_sanity, work.sanity)
+            sanity.contentDescription = context.getString(R.string.detail_sanity_description, work.sanity)
+            sanity.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_detail_sanity, 0, 0, 0)
+            if (work.isR18) {
+                val error = ColorStateList.valueOf(MaterialColors.getColor(sanity, androidx.appcompat.R.attr.colorError))
+                sanity.setTextColor(error)
+                TextViewCompat.setCompoundDrawableTintList(sanity, error)
+            }
+            val id = work.id.toString()
+            workId.text = id
+            workId.contentDescription = context.getString(R.string.detail_work_id, id)
+            workId.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_detail_id, 0, 0, 0)
+            workId.setOnClickListener {
+                MaterialDialogs(context).show {
+                    setTitle(R.string.work_detail)
+                    setMessage(work.toDetailString())
+                    confirmButton()
+                }
+            }
+            workId.setOnLongClickListener {
+                ClipBoardUtil.putTextIntoClipboard(context, id)
+                true
+            }
+            ViewCompat.replaceAccessibilityAction(
+                workId,
+                AccessibilityActionCompat.ACTION_LONG_CLICK,
+                context.getString(R.string.detail_copy_work_id),
+            ) { _, _ -> workId.performLongClick() }
+        }
+    }
+
     /**
-     * Gives the bookmark count a full touch target through the action row without making the metadata row taller.
-     * The target stays inside the metadata area, so it never reaches the action buttons.
+     * Gives the tappable metadata entries full touch targets through the action row without making the metadata row
+     * taller. The targets stay inside the metadata area, so they never reach the action buttons, and never overlap.
      */
-    private fun expandBookmarksTarget() {
+    private fun expandMetadataTargets() {
         val row = binding.actionRow
         val meta = binding.bookmarks.parent as View
-        val count = binding.bookmarks
+        val targets = listOf(binding.bookmarks, binding.workId)
         val size = context.resources.getDimensionPixelSize(MaterialR.dimen.mtrl_min_touch_target_size)
-        val horizontal = touchTargetSpan(meta.left + count.left, meta.left + count.right, size, meta.left, meta.right)
-        val vertical = touchTargetSpan(meta.top + count.top, meta.top + count.bottom, size, 0, row.height)
-        val bounds = Rect(horizontal.first, vertical.first, horizontal.last, vertical.last)
-        row.touchDelegate = TouchDelegate(bounds, count)
+        val boxes = targets.map { TouchBox(meta.left + it.left, meta.top + it.top, meta.left + it.right, meta.top + it.bottom) }
+        val grown = expandTouchTargets(boxes, size, TouchBox(meta.left, 0, meta.right, row.height))
+        row.touchDelegate =
+            MultiTouchDelegate(row, grown.zip(targets) { box, view -> Rect(box.left, box.top, box.right, box.bottom) to view })
     }
 
     private fun bindCaption() {
@@ -292,27 +328,5 @@ internal class PictureInfoSheet(
 internal val Illust.detailLink: String
     get() = "https://www.pixiv.net/artworks/$id"
 
-/**
- * Grows the span from edge [start] to edge [end] to at least [size], centred and kept within [min, max] when there is
- * room. Returns the new edges as `first..last`.
- */
-internal fun touchTargetSpan(
-    start: Int,
-    end: Int,
-    size: Int,
-    min: Int,
-    max: Int,
-): IntRange {
-    if (end - start >= size) return start..end
-    var from = start - (size - (end - start)) / 2
-    var to = from + size
-    if (from < min) {
-        from = min
-        to = min + size
-    }
-    if (to > max) {
-        to = max
-        from = maxOf(min, max - size)
-    }
-    return from..to
-}
+// pixiv's illust_ai_type: 0 not stated, 1 not AI-generated, 2 AI-generated.
+private const val AI_GENERATED = 2

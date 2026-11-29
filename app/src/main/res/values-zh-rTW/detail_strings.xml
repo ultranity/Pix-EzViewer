@@ -13,7 +13,10 @@
     <string name="detail_follow_private">私人追蹤</string>
     <string name="detail_follow_privacy_failed">無法取得追蹤的隱私狀態</string>
     <string name="detail_no_related">目前沒有相關作品</string>
-    <string name="detail_author_time">%1$s · %2$s</string>
+    <string name="detail_work_id">作品 ID %1$s</string>
+    <string name="detail_copy_work_id">複製作品 ID</string>
+    <string name="detail_sanity_description">SAN 值 %1$d</string>
+    <string name="detail_ai_description">AI 生成</string>
     <string name="detail_resolution">%1$d × %2$d</string>
     <string name="detail_comments_count">%1$s (%2$s)</string>
     <string name="detail_followed">已追蹤 %1$s</string>

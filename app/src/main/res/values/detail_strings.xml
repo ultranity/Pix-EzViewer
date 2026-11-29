@@ -12,7 +12,12 @@
     <string name="detail_related_action">相关</string>
     <string name="detail_follow_public">公开关注</string>
     <string name="detail_follow_private">私密关注</string>
-    <string name="detail_author_time">%1$s · %2$s</string>
+    <string name="detail_sanity" translatable="false">SAN %1$d</string>
+    <string name="detail_ai" translatable="false">AI</string>
+    <string name="detail_work_id">作品 ID %1$s</string>
+    <string name="detail_copy_work_id">复制作品 ID</string>
+    <string name="detail_sanity_description">SAN 值 %1$d</string>
+    <string name="detail_ai_description">AI 生成</string>
     <string name="detail_resolution">%1$d × %2$d</string>
     <string name="detail_comments_count">%1$s (%2$s)</string>
     <string name="detail_follow_privacy_failed">无法获取关注的隐私状态</string>

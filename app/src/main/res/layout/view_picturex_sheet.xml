@@ -94,6 +94,22 @@
                         style="@style/Widget.PixEz.DetailMeta" />
 
                     <TextView
+                        android:id="@+id/ai_generated"
+                        style="@style/Widget.PixEz.DetailMeta"
+                        android:contentDescription="@string/detail_ai_description"
+                        android:text="@string/detail_ai"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/sanity"
+                        style="@style/Widget.PixEz.DetailMeta" />
+
+                    <TextView
+                        android:id="@+id/work_id"
+                        style="@style/Widget.PixEz.DetailMeta"
+                        android:background="?attr/selectableItemBackground" />
+
+                    <TextView
                         android:id="@+id/date"
                         style="@style/Widget.PixEz.DetailMeta" />
 

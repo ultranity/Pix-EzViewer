@@ -310,17 +310,11 @@ open class PicListFragment : Fragment() {
         }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(
-                    viewModel.pageState,
-                    viewModel.visibleItems,
-                    viewModel.autoLoad,
-                ) { page, rows, _ ->
-                    page to rows
-                }.collect { (page, rows) ->
+                combine(viewModel.listState, viewModel.autoLoad) { state, _ -> state }.collect { (page, rows) ->
                     render(page, rows)
-                    footer.render(page, hasItems = rows.isNotEmpty())
                     gridAdapter.submitRows(rows) {
                         if (grid.adapter != null) {
+                            footer.render(page, hasItems = rows.isNotEmpty())
                             val selected = viewModel.selectedIds.value
                             if (selected.isNotEmpty()) {
                                 val current = rows.mapNotNullTo(HashSet(), WorkRow::selectionId)

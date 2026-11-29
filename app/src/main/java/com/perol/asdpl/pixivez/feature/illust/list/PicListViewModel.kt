@@ -12,14 +12,17 @@ import com.perol.asdpl.pixivez.ui.common.paging.LoadState
 import com.perol.asdpl.pixivez.ui.common.paging.NextUrlPager
 import com.perol.asdpl.pixivez.ui.common.paging.Page
 import com.perol.asdpl.pixivez.ui.common.paging.PagerSessionRegistry
+import com.perol.asdpl.pixivez.ui.common.paging.PagerState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -38,6 +41,14 @@ data class WorkRow(
     val selectionId: Long?
         get() = if (visibility == WorkVisibility.Blocked) null else illust.id.toLong()
 }
+
+/**
+ * Pairs each page with the rows derived from that page's own item list. The rows come through a separate flow and can
+ * trail a new page by one emission; that page is held back until its rows arrive, so a page is never shown with the
+ * rows of an earlier one.
+ */
+internal fun <T, R> Flow<PagerState<T>>.withDerivedRows(rows: Flow<Pair<List<T>, R>>): Flow<Pair<PagerState<T>, R>> =
+    combine(this, rows) { page, (items, derived) -> if (items === page.items) page to derived else null }.filterNotNull()
 
 open class PicListViewModel(
     initialSource: ListSource,
@@ -73,7 +84,7 @@ open class PicListViewModel(
 
     private val filterRefresh = MutableStateFlow(0)
     private val sortState = MutableStateFlow<LocalSort?>(null)
-    private val loadedItems = pageState.map { it.items }.distinctUntilChanged()
+    private val loadedItems = pageState.map { it.items }.distinctUntilChanged { old, new -> old === new }
 
     // The "hide downloaded" filter follows download history (load, new downloads, imports, clearing); lists that do not
     // filter by download ignore history changes.
@@ -83,10 +94,17 @@ open class PicListViewModel(
             .map { it.filterDownloads }
             .distinctUntilChanged()
             .flatMapLatest { if (it) DownloadHistory.version else flowOf(0L) }
-    val visibleItems =
+    private val loadedRows =
         combine(loadedItems, filters.filterState, sortState, filterRefresh, historyForFilter) { items, filter, sort, _, _ ->
-            visibleRows(items, filter, sort)
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+            items to visibleRows(items, filter, sort)
+        }
+
+    /** The current page and the rows shown for its items. */
+    val listState =
+        pageState
+            .withDerivedRows(loadedRows)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, pageState.value to emptyList())
+    private val shownRows get() = listState.value.second
 
     init {
         viewModelScope.launch {
@@ -155,13 +173,13 @@ open class PicListViewModel(
     fun invertSelection() = updateVisibleSelection(SelectionChange.Invert)
 
     private fun updateVisibleSelection(change: SelectionChange) {
-        val visibleIds = visibleItems.value.mapNotNullTo(HashSet(), WorkRow::selectionId)
+        val visibleIds = shownRows.mapNotNullTo(HashSet(), WorkRow::selectionId)
         _selectedIds.update { it.changeSelection(visibleIds, change) }
     }
 
     fun selectedWorks(): List<Illust> {
         val selected = selectedIds.value
-        return visibleItems.value.filter { it.selectionId in selected }.map { it.illust }
+        return shownRows.filter { it.selectionId in selected }.map { it.illust }
     }
 
     private val emptyPageGuard = MutableStateFlow(EmptyPageGuard())

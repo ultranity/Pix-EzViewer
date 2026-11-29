@@ -123,7 +123,6 @@ internal class IllustGridAdapter(
     private val slideIn: Boolean,
     private val singleAuthor: Boolean,
 ) : ListAdapter<WorkRow, IllustGridAdapter.Holder>(IllustGridDiff) {
-    private var submittedRows: List<WorkRow>? = null
     var hasPendingRows = false
         private set
     private var recyclerView: RecyclerView? = null
@@ -161,12 +160,11 @@ internal class IllustGridAdapter(
         stateRestorationPolicy = StateRestorationPolicy.PREVENT_WHEN_EMPTY
     }
 
+    /** Runs [onCommitted] once [rows] is the current list, right away when it already is. */
     fun submitRows(
         rows: List<WorkRow>,
         onCommitted: () -> Unit,
     ) {
-        if (submittedRows === rows) return
-        submittedRows = rows
         hasPendingRows = true
         submitList(rows) {
             hasPendingRows = false

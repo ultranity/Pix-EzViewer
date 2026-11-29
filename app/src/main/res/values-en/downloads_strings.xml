@@ -20,7 +20,7 @@
     <string name="download_empty_filter">No matching tasks</string>
     <string name="download_open_work">Open work</string>
     <string name="download_again">Download again</string>
-    <string name="download_details">Details</string>
+    <string name="download_queued_at">Added %1$s</string>
     <string name="download_remove_task">Remove task</string>
     <string name="download_log_url">URL</string>
     <string name="download_log_filename">File name</string>

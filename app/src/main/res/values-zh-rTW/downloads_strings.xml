@@ -20,7 +20,7 @@
     <string name="download_empty_filter">沒有符合條件的任務</string>
     <string name="download_open_work">開啟作品</string>
     <string name="download_again">重新下載</string>
-    <string name="download_details">詳細資訊</string>
+    <string name="download_queued_at">加入於 %1$s</string>
     <string name="download_remove_task">移除任務</string>
     <string name="download_log_url">網址</string>
     <string name="download_log_filename">檔名</string>

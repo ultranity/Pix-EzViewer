@@ -20,7 +20,7 @@
     <string name="download_empty_filter">該当するタスクはありません</string>
     <string name="download_open_work">作品を開く</string>
     <string name="download_again">もう一度ダウンロード</string>
-    <string name="download_details">詳細</string>
+    <string name="download_queued_at">%1$s に追加</string>
     <string name="download_remove_task">タスクを取り除く</string>
     <string name="download_log_url">URL</string>
     <string name="download_log_filename">ファイル名</string>

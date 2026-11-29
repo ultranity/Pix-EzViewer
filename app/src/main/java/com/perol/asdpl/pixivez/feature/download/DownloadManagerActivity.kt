@@ -6,12 +6,14 @@ import android.content.res.ColorStateList
 import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
+import android.text.format.DateUtils
 import android.text.style.ForegroundColorSpan
 import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.core.net.toUri
 import androidx.core.view.MenuItemCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.commitNow
@@ -37,6 +39,7 @@ import com.perol.asdpl.pixivez.feature.illust.PictureActivity
 import com.perol.asdpl.pixivez.feature.settings.SettingsActivity
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
+import com.perol.asdpl.pixivez.util.ClipBoardUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
@@ -313,6 +316,7 @@ class DownloadManagerActivity : RinkActivity() {
         if (task.status == Status.FAILED) {
             content.taskSheetStatus.setTextColor(MaterialColors.getColor(content.root, androidx.appcompat.R.attr.colorError))
         }
+        content.taskSheetDetails.text = task.detailLines().joinToString("\n")
 
         fun addAction(
             @StringRes text: Int,
@@ -338,14 +342,8 @@ class DownloadManagerActivity : RinkActivity() {
                 Status.FAILED, Status.CANCELLED, Status.DEFAULT -> R.string.download_action_retry to R.drawable.ic_download_retry
             }
         addAction(text, icon) { toggleTask(task) }
-        addAction(R.string.download_details, R.drawable.ic_settings_about) {
-            MaterialDialogs(this).show {
-                setTitle(R.string.download_details)
-                setMessage(
-                    listOf(task.fileName, task.url, task.failureReason, task.metaData).filter(String::isNotBlank).joinToString("\n\n"),
-                )
-                confirmButton()
-            }
+        addAction(R.string.copy_link, R.drawable.ic_content_copy) {
+            ClipBoardUtil.putTextIntoClipboard(this, task.url, label = getString(R.string.copy_link))
         }
         addAction(R.string.download_remove_task, R.drawable.ic_action_del) { offerRemoval(listOf(task)) }
         sheet.setContentView(content.root)
@@ -381,6 +379,32 @@ class DownloadManagerActivity : RinkActivity() {
                     }
                 },
             ).show()
+    }
+
+    /**
+     * Lines under the status: work ID and image host, file name, folder below the download folder, and when the task
+     * was added. Title with page, progress, size, error and finish time are in the title and status lines.
+     */
+    private fun DownloadModel.detailLines(): List<String> {
+        val folder =
+            if (isStagedDownload()) {
+                val below = File(path).relativeTo(Storage.stagingRoot).invariantSeparatorsPath
+                listOfNotNull(Storage.displayPath, below.takeIf(String::isNotEmpty)).joinToString("/")
+            } else {
+                path
+            }
+        val added =
+            DateUtils.formatDateTime(
+                this@DownloadManagerActivity,
+                timeQueued,
+                DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH,
+            )
+        return listOf(
+            listOfNotNull(workId()?.let { "#$it" }, url.toUri().host).joinToString(" · "),
+            fileName,
+            folder,
+            if (timeQueued > 0) getString(R.string.download_queued_at, added) else "",
+        ).filter(String::isNotBlank)
     }
 
     private fun DownloadModel.workId(): Int? =

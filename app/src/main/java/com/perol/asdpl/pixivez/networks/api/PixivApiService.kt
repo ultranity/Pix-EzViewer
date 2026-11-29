@@ -464,12 +464,16 @@ interface PixivApiService { // TODO: check filter=for_android
 
 /** Image files on pixiv's image host, through the image client (mirror, Referer). */
 interface PixivFileService {
-    /** [range] continues a partial file, such as `bytes=1024-`; null fetches all of it. */
+    /**
+     * [range] continues a partial file, such as `bytes=1024-`; null fetches all of it. With [ifRange] (the partial
+     * file's ETag or Last-Modified) the server sends the whole file instead when it changed.
+     */
     @Streaming
     @GET
     suspend fun getFile(
         @Url fileUrl: String,
         @Header("Range") range: String?,
+        @Header("If-Range") ifRange: String?,
     ): Response<ResponseBody>
 
     @HEAD

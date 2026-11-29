@@ -44,9 +44,11 @@ class UgoiraArchiveTest {
     fun playbackPlaysCachedSourcesAndFetchesOnlyWhatIsMissing() {
         assertEquals(UgoiraPlaybackPlan(null, Large), planUgoiraPlayback(Large, emptySet()))
         assertEquals(UgoiraPlaybackPlan(Large, null), planUgoiraPlayback(Large, setOf(Large, Medium)))
-        // A better cached source plays without a fetch.
-        assertEquals(UgoiraPlaybackPlan(Original, null), planUgoiraPlayback(Large, setOf(Original)))
+        // A better cached source plays without a fetch, except original frames, which play only when chosen.
         assertEquals(UgoiraPlaybackPlan(Large, null), planUgoiraPlayback(Medium, setOf(Large)))
+        assertEquals(UgoiraPlaybackPlan(null, Large), planUgoiraPlayback(Large, setOf(Original)))
+        assertEquals(UgoiraPlaybackPlan(Medium, Large), planUgoiraPlayback(Large, setOf(Medium, Original)))
+        assertEquals(UgoiraPlaybackPlan(Original, null), planUgoiraPlayback(Original, setOf(Original, Large)))
         // A smaller one plays while the requested one loads.
         assertEquals(UgoiraPlaybackPlan(Medium, Large), planUgoiraPlayback(Large, setOf(Medium)))
         assertEquals(UgoiraPlaybackPlan(Large, Original), planUgoiraPlayback(Original, setOf(Medium, Large)))
@@ -66,6 +68,35 @@ class UgoiraArchiveTest {
             "https://i.pximg.net/img-original/img/2026/11/28/20/04/27/152594195_ugoira12.png",
             ugoiraFrameUrl(first, 12),
         )
+    }
+
+    @Test
+    fun sourceUrlsAreThePixivZipsOrTheWorkPage() {
+        val first = "https://i.pximg.net/img-original/img/2014/11/04/02/25/15/46907945_ugoira0.jpg"
+        assertEquals(
+            "https://i.pximg.net/img-zip-ugoira/img/2014/11/04/02/25/15/46907945_ugoira1920x1080.zip",
+            ugoiraSourceUrl(46907945, first, Large),
+        )
+        assertEquals(
+            "https://i.pximg.net/img-zip-ugoira/img/2014/11/04/02/25/15/46907945_ugoira600x600.zip",
+            ugoiraSourceUrl(46907945, first, Medium),
+        )
+        assertEquals("https://www.pixiv.net/artworks/46907945", ugoiraSourceUrl(46907945, first, Original))
+        assertEquals(true, isUgoiraSaveUrl(ugoiraSourceUrl(46907945, first, Large)))
+        assertEquals(true, isUgoiraSaveUrl(ugoiraSourceUrl(46907945, first, Original)))
+        assertEquals(false, isUgoiraSaveUrl("https://i.pximg.net/img-original/img/2014/11/04/02/25/15/46907945_p0.jpg"))
+    }
+
+    @Test
+    fun partialZipsContinueOnlyFromTheSameUrlWithAValidator() {
+        val url = "https://i.pximg.net/img-zip-ugoira/img/x/1_ugoira600x600.zip"
+        val info = UgoiraPartInfo(url, "Mon, 03 Nov 2014 17:22:47 GMT")
+        assertEquals(info, decodeUgoiraPartInfo(encodeUgoiraPartInfo(info)))
+        assertEquals("Mon, 03 Nov 2014 17:22:47 GMT", ugoiraIfRange(info, url))
+        assertNull(ugoiraIfRange(info, url.replace("600x600", "1920x1080")))
+        assertNull(ugoiraIfRange(UgoiraPartInfo(url, null), url))
+        assertNull(ugoiraIfRange(null, url))
+        assertNull(decodeUgoiraPartInfo("broken"))
     }
 
     @Test

@@ -5,6 +5,7 @@ import com.ketch.DownloadModel
 import com.ketch.Status
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.app.PxEZApp
+import com.perol.asdpl.pixivez.data.storage.Storage
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
 import com.perol.asdpl.pixivez.ui.common.FeedbackKind
 import com.perol.asdpl.pixivez.ui.common.Toasty
@@ -13,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -48,21 +50,24 @@ internal data class UgoiraSaveRequest(
     val key: UgoiraKey get() = UgoiraKey(id, resolution)
 
     /** One queue row per work, source and format. */
-    val rowId: Int get() = "ugoira/$id/${resolution.token}/${if (gif) "gif" else "zip"}".hashCode()
+    val saveKey: String get() = "ugoira/$id/${resolution.token}/${if (gif) "gif" else "zip"}"
 }
 
 /**
  * The download queue's ugoira saves. A Ketch task fetches one URL into its own file, while an ugoira save reads the
  * [UgoiraStore] ZIP that playback shares (and, for originals, many frame URLs), so these saves run here and appear in
- * the queue as [DownloadModel] rows next to Ketch's. Unfinished saves are kept in a file and come back after a restart.
+ * the queue next to Ketch's tasks. Unfinished saves are kept in a file and come back after a restart.
  */
-internal object UgoiraDownloads {
+internal object UgoiraDownloads : DownloadQueue {
     private const val TAG = "UgoiraDownloads"
 
     /** Saves that fetch at once; the rest wait as queued. */
     private const val MAX_RUNNING = 2
 
+    @Serializable
     private data class Row(
+        /** Queue row ID: negative, and never one of Ketch's IDs when it was given out. */
+        val rowId: Int,
         val request: UgoiraSaveRequest,
         val status: Status,
         val progress: Int = 0,
@@ -72,11 +77,11 @@ internal object UgoiraDownloads {
     ) {
         fun toModel() =
             DownloadModel(
-                url = if (request.resolution == UgoiraResolution.Original) request.firstFrameUrl else "",
-                path = PxEZApp.instance.cacheDir.path,
+                url = ugoiraSourceUrl(request.id, request.firstFrameUrl, request.resolution),
+                path = request.target.dropLast(1).joinToString("/"),
                 fileName = request.target.last(),
                 tag = request.id.toString(),
-                id = request.rowId,
+                id = rowId,
                 headers = hashMapOf(),
                 timeQueued = request.timeQueued,
                 status = status,
@@ -100,12 +105,6 @@ internal object UgoiraDownloads {
             )
     }
 
-    @Serializable
-    private class Saved(
-        val request: UgoiraSaveRequest,
-        val status: Status,
-    )
-
     private val app get() = PxEZApp.instance
     private val file: File get() = File(app.filesDir, "ugoira_downloads.json")
     private val rows = MutableStateFlow<List<Row>>(emptyList())
@@ -113,48 +112,63 @@ internal object UgoiraDownloads {
     private val permits = Semaphore(MAX_RUNNING)
     private val writes = Mutex()
 
-    val downloads: Flow<List<DownloadModel>> = rows.map { list -> list.map(Row::toModel) }
+    override val tasks: Flow<List<DownloadModel>> = rows.map { list -> list.map(Row::toModel) }
 
-    fun owns(id: Int) = rows.value.any { it.request.rowId == id }
+    override suspend fun all(): List<DownloadModel> = rows.value.map(Row::toModel)
 
-    fun all(): List<DownloadModel> = rows.value.map(Row::toModel)
+    override fun owns(task: DownloadModel) = row(task.id) != null
 
-    private fun row(id: Int) = rows.value.firstOrNull { it.request.rowId == id }
+    override suspend fun pause(task: DownloadModel) {
+        val current = row(task.id)?.takeIf { it.status.isActive } ?: return
+        jobs.remove(current.rowId)?.cancel()
+        change(current.rowId) { it.copy(status = Status.PAUSED) }
+    }
 
-    private fun Status.isActive() = this == Status.QUEUED || this == Status.STARTED || this == Status.PROGRESS
+    override suspend fun resume(task: DownloadModel) {
+        val current = row(task.id)?.takeIf { !it.status.isActive } ?: return
+        change(current.rowId) { it.copy(status = Status.QUEUED, progress = 0, failure = "") }
+        start(current.rowId)
+    }
+
+    override suspend fun retry(task: DownloadModel) = resume(task)
+
+    override suspend fun downloadAgain(task: DownloadModel) = resume(task)
+
+    override suspend fun remove(task: DownloadModel) {
+        jobs.remove(task.id)?.cancel()
+        rows.update { list -> list.filterNot { it.rowId == task.id } }
+        persist()
+    }
+
+    override suspend fun finished() = all().filter { it.status == Status.SUCCESS }
+
+    override fun folder(task: DownloadModel) = listOfNotNull(Storage.displayPath, task.path.takeIf(String::isNotEmpty)).joinToString("/")
+
+    /** Original frames come from many URLs; the work page is no download host. */
+    override fun host(task: DownloadModel) =
+        row(task.id)?.takeIf { it.request.resolution != UgoiraResolution.Original }?.let { super.host(task) }
+
+    private fun row(id: Int) = rows.value.firstOrNull { it.rowId == id }
 
     /** Queues [request] unless the same save is already waiting or running; returns whether it was queued. */
-    fun enqueue(request: UgoiraSaveRequest): Boolean {
+    suspend fun enqueue(request: UgoiraSaveRequest): Boolean {
+        val existing = rows.value.firstOrNull { it.request.saveKey == request.saveKey }
+        if (existing?.status?.isActive == true) return false
+        val rowId = existing?.rowId ?: newRowId(request.saveKey)
         var added = false
         rows.update { list ->
-            added = list.none { it.request.rowId == request.rowId && it.status.isActive() }
-            if (added) list.filterNot { it.request.rowId == request.rowId } + Row(request, Status.QUEUED) else list
+            added = list.none { it.request.saveKey == request.saveKey && it.status.isActive }
+            if (added) list.filterNot { it.rowId == rowId } + Row(rowId, request, Status.QUEUED) else list
         }
-        if (added) start(request.rowId)
+        if (added) start(rowId)
         return added
     }
 
-    /** Starts or restarts row [id]. */
-    fun resume(id: Int) {
-        val current = row(id) ?: return
-        if (current.status.isActive()) return
-        set(id) { it.copy(status = Status.QUEUED, progress = 0, failure = "") }
-        start(id)
-    }
-
-    fun pause(id: Int) {
-        val current = row(id) ?: return
-        if (!current.status.isActive()) return
-        stop(current)
-        set(id) { it.copy(status = Status.PAUSED) }
-        persist()
-    }
-
-    fun remove(id: Int) {
-        val current = row(id) ?: return
-        stop(current)
-        rows.update { list -> list.filterNot { it.request.rowId == id } }
-        persist()
+    /** A negative ID that no Ketch task or other row has; Ketch's IDs are signed hashes, so its own range is not free. */
+    private suspend fun newRowId(saveKey: String): Int {
+        var id = -(saveKey.hashCode() and Int.MAX_VALUE) - 1
+        while (row(id) != null || app.ketch.getDownloadModelById(id) != null) id = if (id == -1) Int.MIN_VALUE else id + 1
+        return id
     }
 
     /** Restores the unfinished saves of the last run; paused and failed ones start again with [resumeStopped]. */
@@ -162,7 +176,7 @@ internal object UgoiraDownloads {
         val saved =
             withContext(Dispatchers.IO) {
                 try {
-                    if (file.isFile) gson.decodeFromString<List<Saved>>(file.readText()) else emptyList()
+                    if (file.isFile) gson.decodeFromString<List<Row>>(file.readText()) else emptyList()
                 } catch (e: IOException) {
                     Timber.tag(TAG).w(e, "Cannot read unfinished ugoira saves")
                     emptyList()
@@ -171,91 +185,114 @@ internal object UgoiraDownloads {
                     emptyList()
                 }
             }
+        val restored = mutableListOf<Row>()
         rows.update { current ->
-            saved.filter { item -> current.none { it.request.rowId == item.request.rowId } }.map { Row(it.request, it.status) } + current
+            restored.clear()
+            restored += saved.filter { item -> current.none { it.rowId == item.rowId || it.request.saveKey == item.request.saveKey } }
+            restored + current
         }
-        for (item in saved) {
-            when {
-                item.status.isActive() -> start(item.request.rowId)
-                resumeStopped -> resume(item.request.rowId)
+        for (item in restored) {
+            if (item.status.isActive || resumeStopped) {
+                change(item.rowId) { it.copy(status = Status.QUEUED) }
+                start(item.rowId)
             }
         }
     }
 
-    /** Stops [row]'s save and the store fetch it waits for, unless another active save needs the same ZIP. */
-    private fun stop(row: Row) {
-        jobs.remove(row.request.rowId)?.cancel()
-        if (!row.status.isActive()) return
-        val shared = rows.value.any { it !== row && it.request.key == row.request.key && it.status.isActive() }
-        if (!shared) UgoiraStore.cancel(row.request.key)
+    /** Applies [update] to row [id] for a user action, and keeps the result. */
+    private fun change(
+        id: Int,
+        update: (Row) -> Row,
+    ) {
+        rows.update { list -> list.map { if (it.rowId == id) update(it) else it } }
+        persist()
     }
 
-    private fun set(
+    /** Applies [update] from [job]'s run, unless the row was paused, removed or restarted meanwhile. */
+    private fun report(
         id: Int,
-        change: (Row) -> Row,
-    ) = rows.update { list -> list.map { if (it.request.rowId == id) change(it) else it } }
+        job: Job,
+        update: (Row) -> Row,
+    ) = rows.update { list -> list.map { if (it.rowId == id && jobs[id] === job && it.status.isActive) update(it) else it } }
 
     private fun start(id: Int) {
-        val request = row(id)?.request ?: return
+        val row = row(id) ?: return
         persist()
-        val job = app.applicationScope.launch { process(request) }
+        val job = app.applicationScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) { process(row.rowId, row.request) }
         jobs.put(id, job)?.cancel()
         job.invokeOnCompletion { jobs.remove(id, job) }
+        job.start()
     }
 
-    private suspend fun process(request: UgoiraSaveRequest) {
-        val id = request.rowId
+    private suspend fun process(
+        id: Int,
+        request: UgoiraSaveRequest,
+    ) {
+        val job = currentCoroutineContext()[Job]!!
+        UgoiraStore.hold(request.key, foreground = false)
         try {
-            val size = permits.withPermit { save(request) }
-            set(id) { it.copy(status = Status.SUCCESS, progress = 100, total = size, lastModified = System.currentTimeMillis()) }
+            val size = permits.withPermit { save(id, job, request) }
+            report(id, job) { it.copy(status = Status.SUCCESS, progress = 100, total = size, lastModified = System.currentTimeMillis()) }
             persist()
             FeedbackKind.DownloadSaved.show {
                 Toasty.show("${request.title}${ContextCompat.getString(app, R.string.savesuccess)}")
             }
         } catch (e: CancellationException) {
-            // Another save stopped the shared fetch: this one stops too.
+            // The store's fetch stopped for another reason than this save: the row stops too.
             if (!currentCoroutineContext().isActive) throw e
-            set(id) { it.copy(status = Status.PAUSED) }
+            report(id, job) { it.copy(status = Status.PAUSED) }
             persist()
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Cannot save ugoira %d", request.id)
-            set(id) { it.copy(status = Status.FAILED, failure = e.message ?: e.javaClass.simpleName) }
+            report(id, job) { it.copy(status = Status.FAILED, failure = e.message ?: e.javaClass.simpleName) }
             persist()
+        } finally {
+            // A paused or removed save stops the fetch unless a page or another save still waits for it.
+            UgoiraStore.release(request.key, foreground = false, cancel = !job.isActive)
         }
     }
 
     /** Fetches, encodes when [UgoiraSaveRequest.gif] asks for it, and saves; returns the saved size. */
-    private suspend fun save(request: UgoiraSaveRequest): Long {
-        val id = request.rowId
-        set(id) { it.copy(status = Status.STARTED) }
-        val ready = obtain(request)
-        if (!request.gif) {
-            Works.saveUgoira(request, ready.zip)
-            return ready.zip.length()
-        }
-        val gif = File(app.cacheDir, "${request.key.zipName}.gif")
-        try {
-            withContext(Dispatchers.Default) {
-                encodeUgoiraGif(ready.zip, gif, ready.frames) { done ->
-                    set(id) { it.copy(status = Status.PROGRESS, progress = 100 * done / ready.frames.size) }
-                }
+    private suspend fun save(
+        id: Int,
+        job: Job,
+        request: UgoiraSaveRequest,
+    ): Long =
+        UgoiraStore.lease(request.key).use {
+            report(id, job) { it.copy(status = Status.STARTED) }
+            val ready = obtain(id, job, request)
+            if (!request.gif) {
+                Works.saveUgoira(request, ready.zip)
+                return@use ready.zip.length()
             }
-            Works.saveUgoira(request, gif)
-            return gif.length()
-        } finally {
-            gif.delete()
+            val gif = File(app.cacheDir, "${request.key.zipName}.gif")
+            try {
+                withContext(Dispatchers.Default) {
+                    encodeUgoiraGif(ready.zip, gif, ready.frames) { done ->
+                        ensureActive()
+                        report(id, job) { it.copy(status = Status.PROGRESS, progress = 100 * done / ready.frames.size) }
+                    }
+                }
+                Works.saveUgoira(request, gif)
+                gif.length()
+            } finally {
+                gif.delete()
+            }
         }
-    }
 
     /** The store's ZIP for [request], mirroring its fetch progress into the row. */
-    private suspend fun obtain(request: UgoiraSaveRequest): UgoiraFetch.Ready =
+    private suspend fun obtain(
+        id: Int,
+        job: Job,
+        request: UgoiraSaveRequest,
+    ): UgoiraFetch.Ready =
         coroutineScope {
             val fetch = UgoiraStore.load(request.key, request.firstFrameUrl)
             val progress =
                 launch {
                     UgoiraStore.state(request.key).collect { state ->
                         if (state is UgoiraFetch.Loading) {
-                            set(request.rowId) { it.copy(status = Status.PROGRESS, progress = state.progress ?: it.progress) }
+                            report(id, job) { it.copy(status = Status.PROGRESS, progress = state.progress ?: it.progress) }
                         }
                     }
                 }
@@ -272,7 +309,7 @@ internal object UgoiraDownloads {
                 val snapshot =
                     rows.value
                         .filter { it.status != Status.SUCCESS }
-                        .map { Saved(it.request, if (it.status.isActive()) Status.QUEUED else it.status) }
+                        .map { if (it.status.isActive) it.copy(status = Status.QUEUED, progress = 0) else it }
                 try {
                     val temp = File(file.path + ".tmp")
                     temp.writeText(gson.encodeToString(snapshot))

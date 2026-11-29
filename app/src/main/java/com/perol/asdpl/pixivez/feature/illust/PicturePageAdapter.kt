@@ -156,7 +156,7 @@ internal class PicturePageAdapter(
         if (holder is Holder.Animation) {
             animationHolder = holder
             renderAnimationState(animationState)
-            holder.binding.imageviewGif.startPlay()
+            if (holder.playing != null) holder.binding.imageviewGif.startPlay()
         }
     }
 
@@ -177,7 +177,11 @@ internal class PicturePageAdapter(
     }
 
     fun resumeAnimation() {
-        animationHolder?.binding?.imageviewGif?.startPlay()
+        animationHolder
+            ?.takeIf { it.playing != null }
+            ?.binding
+            ?.imageviewGif
+            ?.startPlay()
     }
 
     fun pauseAnimation() {
@@ -193,6 +197,10 @@ internal class PicturePageAdapter(
             progressbarUpgrade.render(upgrade?.progress, visible = upgrade != null)
             imageviewPlay.isVisible = state == UgoiraView.Idle || state == UgoiraView.Failed
             preview.isVisible = state !is UgoiraView.Playing
+            if (state !is UgoiraView.Playing && holder.playing != null) {
+                holder.playing = null
+                imageviewGif.pausePlay()
+            }
             if (state is UgoiraView.Playing && holder.playing != state.ready) {
                 val previous = holder.playing
                 holder.playing = state.ready
@@ -358,6 +366,9 @@ internal class PicturePageAdapter(
             true
         }
         binding.imageviewPlay.setOnClickListener { pictureXViewModel.playUgoira() }
+        binding.imageviewGif.onFailure = {
+            (animationState as? UgoiraView.Playing)?.ready?.let(pictureXViewModel::onUgoiraUnreadable)
+        }
         mContext.supportStartPostponedEnterTransition()
     }
 }

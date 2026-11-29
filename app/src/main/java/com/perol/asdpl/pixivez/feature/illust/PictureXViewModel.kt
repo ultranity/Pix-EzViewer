@@ -35,6 +35,7 @@ import com.perol.asdpl.pixivez.data.cache.IllustCacheRepo
 import com.perol.asdpl.pixivez.data.cache.UserCacheRepo
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.Restrict
+import com.perol.asdpl.pixivez.feature.download.UgoiraFetch
 import com.perol.asdpl.pixivez.feature.download.UgoiraKey
 import com.perol.asdpl.pixivez.feature.download.UgoiraPlaybackPlan
 import com.perol.asdpl.pixivez.feature.download.UgoiraResolution
@@ -46,14 +47,21 @@ import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.paging.NextUrlPager
 import com.perol.asdpl.pixivez.util.KotlinUtil.launchCatching
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.Closeable
 
 class PictureXViewModel : BaseViewModel() {
     private val _illustDetail = MutableStateFlow<Illust?>(null)
@@ -93,36 +101,61 @@ class PictureXViewModel : BaseViewModel() {
     private val illust: Illust
         get() = illustDetail.value!!
 
-    private val _ugoiraPlan = MutableStateFlow<UgoiraPlaybackPlan?>(null)
+    /** Which sources of which work the page plays and loads; null until playback starts. */
+    private data class UgoiraShown(
+        val id: Int,
+        val plan: UgoiraPlaybackPlan,
+    ) {
+        val keys get() = listOfNotNull(plan.playNow, plan.fetch).map { UgoiraKey(id, it) }
+    }
 
-    /** The source playing now and the one loading; null until playback starts. */
-    internal val ugoiraPlan = _ugoiraPlan.asStateFlow()
+    private val ugoiraShown = MutableStateFlow<UgoiraShown?>(null)
 
-    internal fun ugoiraView(plan: UgoiraPlaybackPlan?): Flow<UgoiraView> {
-        plan ?: return flowOf(UgoiraView.Idle)
-        val id = illust.id
-        val shown = plan.playNow?.let { UgoiraStore.state(UgoiraKey(id, it)) } ?: flowOf(null)
-        val fetched = plan.fetch?.let { UgoiraStore.state(UgoiraKey(id, it)) } ?: flowOf(null)
-        return combine(shown, fetched, ::ugoiraView)
+    /** Set when the ZIP being played disappeared; the page then offers to play again. */
+    private val ugoiraMissing = MutableStateFlow(false)
+    private var ugoiraLease: Pair<UgoiraKey, Closeable>? = null
+
+    /** What the ugoira page shows. The page holds the ZIPs it loads and leases the one it plays. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    internal val ugoira: StateFlow<UgoiraView> =
+        combine(ugoiraShown.flatMapLatest(::ugoiraView), ugoiraMissing) { view, missing -> if (missing) UgoiraView.Failed else view }
+            .onEach(::leasePlayed)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, UgoiraView.Idle)
+
+    private fun ugoiraView(shown: UgoiraShown?): Flow<UgoiraView> {
+        shown ?: return flowOf(UgoiraView.Idle)
+        val now = shown.plan.playNow?.let { UgoiraStore.state(UgoiraKey(shown.id, it)) } ?: flowOf(null)
+        val fetched = shown.plan.fetch?.let { UgoiraStore.state(UgoiraKey(shown.id, it)) } ?: flowOf(null)
+        return combine(now, fetched, ::ugoiraView)
+    }
+
+    private fun leasePlayed(view: UgoiraView) {
+        val key = (view as? UgoiraView.Playing)?.ready?.key
+        if (ugoiraLease?.first == key) return
+        ugoiraLease?.second?.close()
+        ugoiraLease = key?.let { it to UgoiraStore.lease(it) }
     }
 
     /**
-     * Plays [resolution]: right away when it, or a better source, is cached; otherwise the best cached source plays
-     * while [resolution] loads, and replaces it when ready.
+     * Plays [resolution]: right away when it, or a better source, is cached (a ZIP saved by this app counts); otherwise
+     * the best cached source plays while [resolution] loads, and replaces it when ready.
      */
     internal fun playUgoira(resolution: UgoiraResolution = ugoiraPlaybackResolution(appSettings.imageQuality)) {
         val work = illust
         viewModelScope.launch {
-            val cached = withContext(Dispatchers.IO) { UgoiraStore.cached(work.id) }
+            val cached = withContext(Dispatchers.IO) { UgoiraStore.cachedOrSaved(work.id) }
             showUgoira(work, planUgoiraPlayback(resolution, cached))
         }
     }
 
-    /** On opening a work: shows the best cached source and follows a fetch still running from an earlier visit. */
+    /**
+     * On opening a work: plays the best cached source and follows a fetch still running from an earlier visit. Original
+     * frames play only when chosen.
+     */
     private fun resumeUgoira(work: Illust) {
         viewModelScope.launch {
-            val cached = withContext(Dispatchers.IO) { UgoiraStore.cached(work.id) }
-            val running = UgoiraStore.fetching(work.id).maxOrNull()
+            val cached = withContext(Dispatchers.IO) { UgoiraStore.cached(work.id) } - UgoiraResolution.Original
+            val running = (UgoiraStore.fetching(work.id) - UgoiraResolution.Original).maxOrNull()
             val best = cached.maxOrNull()
             val plan =
                 when {
@@ -138,10 +171,26 @@ class PictureXViewModel : BaseViewModel() {
         work: Illust,
         plan: UgoiraPlaybackPlan,
     ) {
-        _ugoiraPlan.value = plan
+        val shown = UgoiraShown(work.id, plan)
+        // Holding keeps a paused download from stopping a fetch this page waits for; closing the page does not stop it.
+        shown.keys.forEach { UgoiraStore.hold(it, foreground = true) }
+        ugoiraShown.value?.keys?.forEach { UgoiraStore.release(it, foreground = true, cancel = false) }
+        ugoiraMissing.value = false
+        ugoiraShown.value = shown
         val firstFrame = work.meta[0].original
-        plan.playNow?.let { UgoiraStore.load(UgoiraKey(work.id, it), firstFrame) }
-        plan.fetch?.let { UgoiraStore.load(UgoiraKey(work.id, it), firstFrame) }
+        shown.keys.forEach { UgoiraStore.load(it, firstFrame) }
+    }
+
+    /** The played ZIP could not be read: forget it and offer to play again, which fetches it anew. */
+    internal fun onUgoiraUnreadable(ready: UgoiraFetch.Ready) {
+        UgoiraStore.forgetMissing(ready.key)
+        ugoiraMissing.value = true
+    }
+
+    override fun onCleared() {
+        ugoiraShown.value?.keys?.forEach { UgoiraStore.release(it, foreground = true, cancel = false) }
+        ugoiraLease?.second?.close()
+        super.onCleared()
     }
 
     private fun showIllust(illust: Illust) {

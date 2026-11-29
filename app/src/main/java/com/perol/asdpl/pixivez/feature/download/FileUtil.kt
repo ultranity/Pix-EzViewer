@@ -123,6 +123,12 @@ object FileUtil {
         extension: String,
     ): Uri? = index.archive(pid, extension)?.let(::documentUri)
 
+    /** Where below the download folder [downloadedArchive] is. */
+    fun downloadedArchivePath(
+        pid: Int,
+        extension: String,
+    ): List<String>? = index.archivePath(pid, extension)?.split('/')
+
     private fun documentUri(document: String): Uri? = Storage.root.value?.let { Storage.documentUri(it, document) }
 
     /** Files directly in the download folder, as the last scan and later saves found them. */

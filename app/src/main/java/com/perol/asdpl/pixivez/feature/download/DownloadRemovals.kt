@@ -37,7 +37,7 @@ internal class DownloadRemovals : ViewModel() {
         val app = PxEZApp.instance
         return app.applicationScope.launch {
             try {
-                tasks.forEach { app.clearDownload(it) }
+                tasks.forEach { DownloadQueues.remove(it) }
             } finally {
                 hidden.update { it - tasks.map(DownloadModel::id).toSet() }
             }

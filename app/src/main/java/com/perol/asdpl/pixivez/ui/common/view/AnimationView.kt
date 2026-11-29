@@ -43,14 +43,15 @@ import com.perol.asdpl.pixivez.data.model.FramesBean
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.util.zip.ZipFile
 
 // Pixiv动图的帧动画解决方案，如果需要拿去用把Copyright带上或者提一下我的id吧，研究了挺久的
 
 /**
- * Plays ugoira frames from a ZIP on a surface, each for its own delay, scaled to fit. Frames stay compressed in memory
- * and are decoded one at a time, downsampled to the view size. A new ZIP of the same frames can continue at the frame
- * shown now, so a better version replaces a smaller one without a jump.
+ * Plays ugoira frames from a ZIP on a surface, each for its own delay, scaled to fit. Frames are read from the open ZIP
+ * one at a time and decoded downsampled to the view size, so only one frame is in memory. A new ZIP of the same frames
+ * can continue after the frame shown now, so a better version replaces a smaller one without a jump.
  */
 class AnimationView
     @JvmOverloads
@@ -59,33 +60,28 @@ class AnimationView
         attrs: AttributeSet? = null,
     ) : SurfaceView(context, attrs),
         SurfaceHolder.Callback {
-        private class Frame(
-            val bytes: ByteArray,
-            val delay: Long,
-        )
-
         private class Source(
             val zip: File,
             val frames: List<FramesBean>,
         )
 
-        /** One run of the frame loop on its own thread; a new run replaces it rather than sharing its bitmap. */
+        /** One run of the frame loop on its own thread; a new run replaces it rather than sharing its ZIP or bitmap. */
         private inner class Loop(
             private val source: Source,
             private var index: Int,
         ) : Runnable {
             private val thread = HandlerThread("UgoiraView").apply { start() }
             private val handler = Handler(thread.looper)
-            private var frames: List<Frame>? = null
+            private var archive: ZipFile? = null
             private var bitmap: Bitmap? = null
             private var sampleSize = 0
 
             @Volatile
             private var running = true
 
-            /** The frame shown last, for a later loop to continue from. */
+            /** The frame shown last, for a later loop to continue after. */
             @Volatile
-            var position = index
+            var position = index - 1
                 private set
 
             fun start() {
@@ -95,38 +91,51 @@ class AnimationView
             fun stop() {
                 running = false
                 handler.removeCallbacksAndMessages(null)
+                // Closed on the loop thread, after any frame it is reading.
+                handler.post {
+                    archive?.close()
+                    archive = null
+                }
                 thread.quitSafely()
             }
 
             override fun run() {
                 if (!running) return
-                val frames = frames ?: load()?.also { frames = it } ?: return stop()
+                val zip =
+                    archive ?: try {
+                        ZipFile(source.zip).also { archive = it }
+                    } catch (e: IOException) {
+                        fail(e)
+                        return
+                    }
+                if (!running) return
                 val started = SystemClock.uptimeMillis()
-                index %= frames.size
-                draw(frames[index])
+                index %= source.frames.size
+                val frame = source.frames[index]
+                try {
+                    draw(zip, frame)
+                } catch (e: IOException) {
+                    fail(e)
+                    return
+                }
                 position = index
-                val delay = frames[index].delay.coerceAtLeast(MIN_DELAY)
                 index++
-                handler.postAtTime(this, started + delay)
+                handler.postAtTime(this, started + frame.delay.toLong().coerceAtLeast(MIN_DELAY))
             }
 
-            private fun load(): List<Frame>? =
-                try {
-                    ZipFile(source.zip)
-                        .use { zip ->
-                            source.frames.map { frame ->
-                                val entry = zip.getEntry(frame.file) ?: throw IOException("Missing ugoira frame ${frame.file}")
-                                Frame(zip.getInputStream(entry).use { it.readBytes() }, frame.delay.toLong())
-                            }
-                        }.takeIf { it.isNotEmpty() }
-                } catch (e: IOException) {
-                    Timber.tag("Ugoira").w(e, "Cannot read %s", source.zip.name)
-                    null
-                }
+            private fun fail(error: IOException) {
+                Timber.tag("Ugoira").w(error, "Cannot read %s", source.zip.name)
+                running = false
+                post { if (loop === this@Loop) onFailure?.invoke() }
+            }
 
-            private fun draw(frame: Frame) {
+            private fun draw(
+                zip: ZipFile,
+                frame: FramesBean,
+            ) {
                 if (!surfaceReady) return
-                if (sampleSize == 0) sampleSize = sampleSize(frame.bytes)
+                val entry = zip.getEntry(frame.file) ?: throw IOException("Missing ugoira frame ${frame.file}")
+                if (sampleSize == 0) sampleSize = zip.getInputStream(entry).use(::sampleSize)
                 val options =
                     BitmapFactory.Options().apply {
                         inMutable = true
@@ -135,11 +144,11 @@ class AnimationView
                     }
                 val decoded =
                     try {
-                        BitmapFactory.decodeByteArray(frame.bytes, 0, frame.bytes.size, options)
+                        zip.getInputStream(entry).use { BitmapFactory.decodeStream(it, null, options) }
                     } catch (_: IllegalArgumentException) {
                         // The previous bitmap cannot hold this frame.
                         options.inBitmap = null
-                        BitmapFactory.decodeByteArray(frame.bytes, 0, frame.bytes.size, options)
+                        zip.getInputStream(entry).use { BitmapFactory.decodeStream(it, null, options) }
                     } ?: return
                 bitmap = decoded
                 val canvas = holder.lockCanvas() ?: return
@@ -158,9 +167,9 @@ class AnimationView
             }
 
             /** The largest power of two that keeps the frame at least as large as the view. */
-            private fun sampleSize(bytes: ByteArray): Int {
+            private fun sampleSize(stream: InputStream): Int {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                BitmapFactory.decodeStream(stream, null, bounds)
                 var size = 1
                 if (width <= 0 || height <= 0) return size
                 while (bounds.outWidth / (size * 2) >= width && bounds.outHeight / (size * 2) >= height) size *= 2
@@ -176,12 +185,15 @@ class AnimationView
         @Volatile
         private var surfaceReady = false
 
+        /** Called on the main thread when the ZIP cannot be read, such as after the cache was cleared. */
+        var onFailure: (() -> Unit)? = null
+
         init {
             holder.addCallback(this)
             holder.setFormat(PixelFormat.TRANSLUCENT)
         }
 
-        /** Plays [frames] of [zip]; with [continueFrame], from the frame shown now instead of the first. */
+        /** Plays [frames] of [zip]; with [continueFrame], from the frame after the one shown now. */
         fun play(
             zip: File,
             frames: List<FramesBean>,
@@ -207,13 +219,14 @@ class AnimationView
 
         private fun startLoop() {
             val current = source ?: return
-            if (!playing || !surfaceReady) return
+            if (!playing || !surfaceReady || current.frames.isEmpty()) return
             loop = Loop(current, position).also { it.start() }
         }
 
+        /** Stops the loop; the next one starts after the frame it showed last. */
         private fun stopLoop() {
             val current = loop ?: return
-            position = current.position
+            position = current.position + 1
             current.stop()
             loop = null
         }

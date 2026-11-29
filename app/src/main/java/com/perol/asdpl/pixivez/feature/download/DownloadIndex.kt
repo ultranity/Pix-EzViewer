@@ -48,10 +48,13 @@ internal class DownloadIndex {
     fun archive(
         pid: Int,
         extension: String,
-    ): String? =
-        synchronized(lock) {
-            state.archives[pid]?.lastOrNull { it.endsWith(".$extension", ignoreCase = true) }?.let { state.targets[it]?.document }
-        }
+    ): String? = synchronized(lock) { archivePath(pid, extension)?.let { state.targets[it]?.document } }
+
+    /** The path below the root of [archive]. */
+    fun archivePath(
+        pid: Int,
+        extension: String,
+    ): String? = synchronized(lock) { state.archives[pid]?.lastOrNull { it.endsWith(".$extension", ignoreCase = true) } }
 
     /** Files directly in the root, for organizing them into folders. */
     fun rootFiles(): List<IndexRecord> = synchronized(lock) { state.targets.values.filter { '/' !in it.path } }

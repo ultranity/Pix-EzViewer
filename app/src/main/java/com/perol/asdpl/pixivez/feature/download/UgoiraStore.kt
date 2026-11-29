@@ -1,5 +1,6 @@
 package com.perol.asdpl.pixivez.feature.download
 
+import android.net.Uri
 import android.util.LruCache
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.app.PxEZApp
@@ -12,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -23,16 +25,19 @@ import okhttp3.ResponseBody
 import retrofit2.HttpException
 import retrofit2.Response
 import timber.log.Timber
+import java.io.Closeable
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.RandomAccessFile
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipException
 import java.util.zip.ZipFile
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 
 /** A ZIP of one source of a work: not fetched, being fetched, cached, or failed. */
@@ -57,24 +62,40 @@ internal sealed interface UgoiraFetch {
  * The single owner of ugoira data: metadata, one ZIP per work and source in the app cache and the fetches that fill
  * them, at most one per ZIP. Every ZIP it keeps has [UGOIRA_ANIMATION_ENTRY], so play, GIF and save need no network
  * once it is complete. A fetch runs in the application scope, so it goes on after the page that started it closes;
- * it keeps what it has fetched, and the next fetch of the same ZIP continues from there. The cache holds at most
- * [CACHE_LIMIT_BYTES] and drops the least recently used ZIPs beyond that.
+ * it keeps what it has fetched, and the next fetch of the same ZIP continues from there when the server file is
+ * unchanged. The cache holds at most [CACHE_LIMIT_BYTES] and drops the least recently used ZIPs beyond that, except
+ * those leased by a player or a save.
  */
 internal object UgoiraStore {
     /** Room for a few dozen 1920×1080 ZIPs; the system may clear the cache folder on its own as well. */
     const val CACHE_LIMIT_BYTES = 256L * 1024 * 1024
 
     private const val TAG = "Ugoira"
+    private const val INFO_SUFFIX = ".info"
     private val app get() = PxEZApp.instance
-    private val dir: File by lazy { File(app.cacheDir, "ugoira") }
+    private val dir: File by lazy {
+        removeLegacyCache()
+        File(app.cacheDir, "ugoira")
+    }
     private val files get() = RetrofitRepository.getInstance().files
     private val metadata = LruCache<Int, UgoiraMetadataBean>(64)
     private val sizes = LruCache<String, Long>(128)
     private val states = ConcurrentHashMap<UgoiraKey, MutableStateFlow<UgoiraFetch>>()
     private val examined: MutableSet<String> = Collections.synchronizedSet(HashSet())
 
-    /** Running fetches; guarded by itself. */
+    /** Fetches by key, kept until they complete, even while cancelling. Guards [holders] and [leases] as well. */
     private val fetches = HashMap<UgoiraKey, Deferred<UgoiraFetch.Ready>>()
+
+    /** Who waits for a key's fetch: download rows, and open detail pages ([foreground]). */
+    private class Holders(
+        var count: Int = 0,
+        var foreground: Int = 0,
+    )
+
+    private val holders = HashMap<UgoiraKey, Holders>()
+
+    /** ZIPs in use by a player or a save, which eviction leaves alone, by file name. */
+    private val leases = HashMap<String, Int>()
 
     fun state(key: UgoiraKey): StateFlow<UgoiraFetch> = flow(key).asStateFlow()
 
@@ -83,32 +104,96 @@ internal object UgoiraStore {
     /** Sources of work [id] whose ZIP is complete in the cache; reads the disk. */
     fun cached(id: Int): Set<UgoiraResolution> = UgoiraResolution.entries.filterTo(mutableSetOf()) { zip(UgoiraKey(id, it)).isFile }
 
+    /** [cached], after taking a ZIP this app saved for [id] back into the cache; reads the disk and the download folder. */
+    fun cachedOrSaved(id: Int): Set<UgoiraResolution> {
+        restoreSaved(id, current = null)
+        return cached(id)
+    }
+
     /** Sources of work [id] being fetched. */
     fun fetching(id: Int): Set<UgoiraResolution> =
-        synchronized(fetches) { fetches.filter { it.key.id == id && it.value.isActive }.keys.mapTo(mutableSetOf()) { it.resolution } }
+        synchronized(fetches) {
+            fetches
+                .filter { it.key.id == id && it.value.isActive }
+                .keys
+                .mapTo(mutableSetOf()) { it.resolution }
+        }
 
     private fun zip(key: UgoiraKey) = File(dir, key.zipName)
 
     /**
      * Starts the fetch of [key], or joins the one running, and completes with the cached ZIP. [firstFrameUrl], the
-     * work's first original frame (`…_ugoira0.jpg`), is where [UgoiraResolution.Original] frames come from.
+     * work's first original frame (`…_ugoira0.jpg`), is where [UgoiraResolution.Original] frames come from. A fetch
+     * that is still cancelling finishes before a new one starts, so only one writes the partial file.
      */
     fun load(
         key: UgoiraKey,
         firstFrameUrl: String,
     ): Deferred<UgoiraFetch.Ready> =
         synchronized(fetches) {
-            fetches[key]?.takeIf { it.isActive }?.let { return it }
-            val job = app.applicationScope.async(start = CoroutineStart.LAZY) { loadNow(key, firstFrameUrl) }
+            val previous = fetches[key]
+            if (previous != null && !previous.isCompleted && !previous.isCancelled) return previous
+            val job =
+                app.applicationScope.async(start = CoroutineStart.LAZY) {
+                    previous?.join()
+                    loadNow(key, firstFrameUrl, currentCoroutineContext()[Job]!!)
+                }
             fetches[key] = job
             job.invokeOnCompletion { synchronized(fetches) { if (fetches[key] === job) fetches.remove(key) } }
             job.start()
             job
         }
 
-    /** Stops the fetch of [key]; what it fetched stays for the next one. */
-    fun cancel(key: UgoiraKey) {
-        synchronized(fetches) { fetches[key] }?.cancel()
+    /** Registers interest in [key]'s fetch; [foreground] for a page that shows it and reports its failure. */
+    fun hold(
+        key: UgoiraKey,
+        foreground: Boolean,
+    ) = synchronized(fetches) {
+        val entry = holders.getOrPut(key, ::Holders)
+        entry.count++
+        if (foreground) entry.foreground++
+    }
+
+    /**
+     * Ends the interest taken with [hold]. With [cancel], the fetch stops when nobody else holds it; what it fetched
+     * stays for the next one. A page that closes does not cancel: its fetch finishes in the background.
+     */
+    fun release(
+        key: UgoiraKey,
+        foreground: Boolean,
+        cancel: Boolean,
+    ) {
+        val stop =
+            synchronized(fetches) {
+                val entry = holders[key] ?: return
+                entry.count--
+                if (foreground) entry.foreground--
+                if (entry.count <= 0) holders.remove(key)
+                if (cancel && entry.count <= 0) fetches[key] else null
+            }
+        stop?.cancel()
+    }
+
+    /** Keeps [key]'s ZIP from eviction until closed, for a player or a save that reads it. */
+    fun lease(key: UgoiraKey): Closeable {
+        synchronized(fetches) { leases[key.zipName] = (leases[key.zipName] ?: 0) + 1 }
+        var closed = false
+        return Closeable {
+            synchronized(fetches) {
+                if (!closed) {
+                    closed = true
+                    val left = (leases[key.zipName] ?: 1) - 1
+                    if (left <= 0) leases.remove(key.zipName) else leases[key.zipName] = left
+                }
+            }
+        }
+    }
+
+    /** Forgets [key]'s cached ZIP when it disappeared, such as after the system cleared the cache folder. */
+    fun forgetMissing(key: UgoiraKey) {
+        if (zip(key).isFile) return
+        val state = flow(key)
+        if (state.value is UgoiraFetch.Ready) state.value = UgoiraFetch.Idle
     }
 
     /** Size of [key]'s ZIP: the cached file, or what the server reports for pixiv's ZIPs; null when unknown. */
@@ -119,9 +204,10 @@ internal object UgoiraStore {
         withContext(Dispatchers.IO) {
             zip(key).takeIf { it.isFile }?.let { return@withContext it.length() }
             if (key.resolution == UgoiraResolution.Original) return@withContext null
+            val url = ugoiraSourceUrl(key.id, firstFrameUrl, key.resolution)
+            sizes.get(url)?.let { return@withContext it }
             try {
-                val url = zipUrl(metadata(key.id), key.resolution)
-                sizes.get(url) ?: files
+                files
                     .head(url)
                     .takeIf { it.isSuccessful }
                     ?.headers()
@@ -129,9 +215,6 @@ internal object UgoiraStore {
                     ?.toLongOrNull()
                     ?.also { sizes.put(url, it) }
             } catch (e: IOException) {
-                Timber.tag(TAG).w(e, "Cannot read the size of %s", key)
-                null
-            } catch (e: HttpException) {
                 Timber.tag(TAG).w(e, "Cannot read the size of %s", key)
                 null
             }
@@ -145,6 +228,23 @@ internal object UgoiraStore {
             .ugoira_metadata
             .also { metadata.put(id, it) }
 
+    /** The source of a ZIP saved in the download folder, by its [UGOIRA_ANIMATION_ENTRY]; null when it has none. */
+    fun savedSource(uri: Uri): UgoiraResolution? =
+        try {
+            ZipInputStream(Storage.openInput(uri).buffered()).use { zip ->
+                generateSequence { zip.nextEntry }
+                    .firstOrNull { it.name == UGOIRA_ANIMATION_ENTRY }
+                    ?.let { decodeUgoiraAnimation(zip.reader().readText()) }
+                    ?.let { UgoiraResolution.ofSource(it.src) }
+            }
+        } catch (e: IOException) {
+            Timber.tag(TAG).w(e, "Cannot read the saved ZIP %s", uri)
+            null
+        } catch (e: SecurityException) {
+            Timber.tag(TAG).w(e, "Cannot read the saved ZIP %s", uri)
+            null
+        }
+
     private fun zipUrl(
         metadata: UgoiraMetadataBean,
         resolution: UgoiraResolution,
@@ -157,28 +257,38 @@ internal object UgoiraStore {
         }
     }
 
+    /** Runs a fetch as [job]; only the job that owns [key] in [fetches] publishes its state. */
     private suspend fun loadNow(
         key: UgoiraKey,
         firstFrameUrl: String,
+        job: Job,
     ): UgoiraFetch.Ready {
-        val state = flow(key)
+        fun publish(value: UgoiraFetch) {
+            synchronized(fetches) { if (fetches[key] === job) flow(key).value = value }
+        }
         return try {
             val ready =
                 withContext(Dispatchers.IO) {
                     cachedReady(key) ?: run {
-                        state.value = UgoiraFetch.Loading(null)
-                        restoreSaved(key) ?: fetch(key, firstFrameUrl) { state.value = UgoiraFetch.Loading(it) }
+                        publish(UgoiraFetch.Loading(null))
+                        fetch(key, firstFrameUrl) { progress ->
+                            currentCoroutineContext().ensureActive()
+                            publish(UgoiraFetch.Loading(progress))
+                        }
                     }
                 }
-            state.value = ready
+            publish(ready)
             ready
         } catch (e: CancellationException) {
-            state.value = UgoiraFetch.Idle
+            publish(UgoiraFetch.Idle)
             throw e
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Cannot load ugoira %s", key)
-            state.value = UgoiraFetch.Failed
-            Toasty.show(app.getString(R.string.ugoira_load_failed) + (e.message?.let { ": $it" } ?: ""))
+            publish(UgoiraFetch.Failed)
+            // Download rows show their own failure; only an open page needs a message.
+            if (synchronized(fetches) { (holders[key]?.foreground ?: 0) > 0 }) {
+                Toasty.show(app.getString(R.string.ugoira_load_failed) + (e.message?.let { ": $it" } ?: ""))
+            }
             throw e
         }
     }
@@ -206,32 +316,32 @@ internal object UgoiraStore {
             null
         }
 
-    /** Takes a ZIP this app saved to the download folder, whose `animation.json` tells its source, into the cache. */
-    private fun restoreSaved(key: UgoiraKey): UgoiraFetch.Ready? {
-        val saved = FileUtil.downloadedArchive(key.id, "zip") ?: return null
-        // A saved ZIP is read once per run: a file of another source does not get copied again on every miss.
-        if (!examined.add(saved.toString())) return null
+    /**
+     * Takes a ZIP this app saved to the download folder for work [id], whose `animation.json` tells its source, into the
+     * cache under that source, unless that ZIP is cached or another fetch than [current] fills it. Each saved file is
+     * read once per run.
+     */
+    private fun restoreSaved(
+        id: Int,
+        current: UgoiraKey?,
+    ) {
+        val saved = FileUtil.downloadedArchive(id, "zip") ?: return
+        if (!examined.add(saved.toString())) return
         dir.mkdirs()
-        val copy = File(dir, "${key.id}.restore")
+        val copy = File(dir, "$id.restore")
         try {
             Storage.openInput(saved).use { input -> copy.outputStream().use { input.copyTo(it) } }
-            val animation = readAnimation(copy) ?: return null
-            val source = UgoiraResolution.ofSource(animation.src) ?: return null
-            val savedKey = UgoiraKey(key.id, source)
-            val busy = synchronized(fetches) { savedKey != key && fetches[savedKey]?.isActive == true }
-            if (busy || zip(savedKey).isFile || !copy.renameTo(zip(savedKey))) return null
-            val ready = publish(savedKey, zip(savedKey), animation.frames)
-            if (savedKey != key) {
-                flow(savedKey).value = ready
-                return null
-            }
-            return ready
+            val animation = readAnimation(copy) ?: return
+            val source = UgoiraResolution.ofSource(animation.src) ?: return
+            val key = UgoiraKey(id, source)
+            val busy = key != current && synchronized(fetches) { fetches[key]?.isCompleted == false }
+            if (busy || zip(key).isFile || !copy.renameTo(zip(key))) return
+            val ready = complete(key, zip(key), animation.frames)
+            if (key != current) flow(key).value = ready
         } catch (e: IOException) {
-            Timber.tag(TAG).w(e, "Cannot read the saved ZIP of %d", key.id)
-            return null
+            Timber.tag(TAG).w(e, "Cannot read the saved ZIP of %d", id)
         } catch (e: SecurityException) {
-            Timber.tag(TAG).w(e, "Cannot read the saved ZIP of %d", key.id)
-            return null
+            Timber.tag(TAG).w(e, "Cannot read the saved ZIP of %d", id)
         } finally {
             copy.delete()
         }
@@ -240,8 +350,10 @@ internal object UgoiraStore {
     private suspend fun fetch(
         key: UgoiraKey,
         firstFrameUrl: String,
-        progress: (Int?) -> Unit,
+        progress: suspend (Int?) -> Unit,
     ): UgoiraFetch.Ready {
+        restoreSaved(key.id, current = key)
+        cachedReady(key)?.let { return it }
         val metadata = metadata(key.id)
         dir.mkdirs()
         val part = File(dir, key.partName)
@@ -251,27 +363,32 @@ internal object UgoiraStore {
             pack(packed, frames, firstFrameUrl) { File(part, it.file).inputStream() }
             if (!packed.renameTo(zip(key))) throw IOException("Cannot move the ugoira ZIP into the cache")
             part.deleteRecursively()
-            return publish(key, zip(key), frames)
+            return complete(key, zip(key), frames)
         }
         val url = zipUrl(metadata, key.resolution)
         fetchZip(url, part, progress)
         return completeZip(key, part, url, metadata.frames)
     }
 
-    /** Fetches [url] into [part], continuing the bytes already there when the server honours the range. */
+    /**
+     * Fetches [url] into [part]. The bytes already there continue with a range request when they came from the same
+     * URL and, by `If-Range`, the server file is unchanged; otherwise the fetch starts over without a message.
+     */
     private suspend fun fetchZip(
         url: String,
         part: File,
-        progress: (Int?) -> Unit,
+        progress: suspend (Int?) -> Unit,
     ) {
-        var partial = if (part.isFile) part.length() else 0L
-        var response = files.getFile(url, ugoiraRangeHeader(partial))
+        val infoFile = File(part.path + INFO_SUFFIX)
+        val info = infoFile.takeIf { it.isFile }?.readText()?.let(::decodeUgoiraPartInfo)
+        val ifRange = ugoiraIfRange(info, url)
+        var partial = if (part.isFile && ifRange != null) part.length() else 0L
+        var response = files.getFile(url, ugoiraRangeHeader(partial), ifRange.takeIf { partial > 0 })
         var resume = ugoiraResume(partial, response.code(), response.headers()["Content-Range"])
         if (resume == UgoiraResume.Restart && partial > 0) {
             response.close()
-            part.delete()
             partial = 0
-            response = files.getFile(url, null)
+            response = files.getFile(url, null, null)
             resume = ugoiraResume(0, response.code(), response.headers()["Content-Range"])
         }
         when (resume) {
@@ -279,6 +396,10 @@ internal object UgoiraStore {
             UgoiraResume.Append, UgoiraResume.Overwrite ->
                 response.body()!!.use { body ->
                     val start = if (resume == UgoiraResume.Append) partial else 0L
+                    if (start == 0L) {
+                        val validator = response.headers()["ETag"] ?: response.headers()["Last-Modified"]
+                        infoFile.writeText(encodeUgoiraPartInfo(UgoiraPartInfo(url, validator)))
+                    }
                     val total = body.contentLength().takeIf { it > 0 }?.plus(start)
                     total?.let { sizes.put(url, it) }
                     write(body.byteStream(), part, start, total, progress)
@@ -290,16 +411,19 @@ internal object UgoiraStore {
         }
     }
 
+    /** Writes [input] into [target] from byte [start], dropping anything after it. */
     private suspend fun write(
         input: InputStream,
         target: File,
         start: Long,
         total: Long?,
-        progress: (Int?) -> Unit,
+        progress: suspend (Int?) -> Unit,
     ) {
         var written = start
         var shown: Int? = -1
-        FileOutputStream(target, start > 0).use { output ->
+        RandomAccessFile(target, "rw").use { output ->
+            output.setLength(start)
+            output.seek(start)
             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
             while (true) {
                 currentCoroutineContext().ensureActive()
@@ -321,7 +445,7 @@ internal object UgoiraStore {
         firstFrameUrl: String,
         frames: List<FramesBean>,
         part: File,
-        progress: (Int?) -> Unit,
+        progress: suspend (Int?) -> Unit,
     ): List<FramesBean> {
         part.mkdirs()
         val extension = firstFrameUrl.substringAfterLast('.')
@@ -329,8 +453,7 @@ internal object UgoiraStore {
         packed.forEachIndexed { index, frame ->
             val file = File(part, frame.file)
             if (!file.isFile) {
-                val url = ugoiraFrameUrl(firstFrameUrl, index)
-                val response = files.getFile(url, null)
+                val response = files.getFile(ugoiraFrameUrl(firstFrameUrl, index), null, null)
                 val body = response.body()
                 if (!response.isSuccessful || body == null) {
                     response.close()
@@ -389,10 +512,11 @@ internal object UgoiraStore {
         }
         if (!packed.renameTo(zip(key))) throw IOException("Cannot move the ugoira ZIP into the cache")
         part.delete()
-        return publish(key, zip(key), frames)
+        File(part.path + INFO_SUFFIX).delete()
+        return complete(key, zip(key), frames)
     }
 
-    private fun publish(
+    private fun complete(
         key: UgoiraKey,
         zip: File,
         frames: List<FramesBean>,
@@ -403,17 +527,28 @@ internal object UgoiraStore {
     }
 
     private fun evict(keep: String) {
-        val running = synchronized(fetches) { fetches.keys.flatMap { listOf(it.zipName, it.partName) } }
+        val kept =
+            synchronized(fetches) {
+                fetches.keys.flatMap { listOf(it.zipName, it.partName) }.toSet() + leases.keys + keep
+            }
+        // A partial ZIP's info file goes with it.
         val entries =
-            dir.listFiles().orEmpty().map { file ->
+            dir.listFiles().orEmpty().filterNot { it.name.endsWith(INFO_SUFFIX) }.map { file ->
                 UgoiraCacheFile(file.name, file.walk().filter(File::isFile).sumOf(File::length), file.lastModified())
             }
-        for (name in planUgoiraEviction(entries, CACHE_LIMIT_BYTES, running.toSet() + keep)) {
+        for (name in planUgoiraEviction(entries, CACHE_LIMIT_BYTES, kept)) {
             File(dir, name).deleteRecursively()
+            File(dir, name + INFO_SUFFIX).delete()
             for ((key, state) in states) {
                 if (key.zipName == name && state.value is UgoiraFetch.Ready) state.value = UgoiraFetch.Idle
             }
         }
+    }
+
+    /** Before this store, playback kept `<id>.zip`, `<id>.zip.tmp` and `<id>.gif` directly in the cache folder. */
+    private fun removeLegacyCache() {
+        val legacy = Regex("""\d+\.(zip|zip\.tmp|gif)""")
+        app.cacheDir.listFiles()?.forEach { if (it.isFile && legacy.matches(it.name)) it.delete() }
     }
 
     private fun Response<ResponseBody>.close() {

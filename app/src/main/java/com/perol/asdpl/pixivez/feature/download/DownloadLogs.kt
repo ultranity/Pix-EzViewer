@@ -63,7 +63,7 @@ internal fun DownloadManagerActivity.writeDownloadLog(
             withContext(Dispatchers.IO) {
                 val stream = contentResolver.openOutputStream(uri, "wt") ?: throw IOException("No output stream")
                 stream.bufferedWriter().use { writer ->
-                    PxEZApp.instance.ketch.getAllDownloads().forEach { record ->
+                    DownloadQueues.all().forEach { record ->
                         when (format) {
                             DownloadLogFormat.URL -> {
                                 writer.appendLine(record.fileName)
@@ -122,20 +122,36 @@ private fun prepareDownloadImport(
     return when (format) {
         DownloadLogFormat.URL -> {
             val records = parseUrlDownloadLog(lines)
-            suspend { records.forEach { app.enqueueRecorded(it.url, it.fileName, it.workId.toString(), it.metadata) } }
+            val (ugoira, files) = records.partition { isUgoiraSaveUrl(it.url) }
+            suspend {
+                importWorks(ugoira.map { it.workId to null })
+                files.forEach { app.enqueueRecorded(it.url, it.fileName, it.workId.toString(), it.metadata) }
+            }
         }
+        // One request per work, however many pages or old ugoira frames the log lists.
         DownloadLogFormat.FILE -> {
             val files = lines.mapNotNull(PictureNames::parse)
-            suspend { files.forEach { Works.imgD(it.pid, it.part ?: 0) } }
+            suspend { importWorks(files.map { it.pid to it.part }) }
         }
         DownloadLogFormat.INFO -> {
             val records = lines.map { gson.decodeFromString<DownloadLogRecord>(it) }
+            val (ugoira, files) = records.partition { isUgoiraSaveUrl(it.url) }
             suspend {
-                records.forEach { app.enqueueRecorded(it.url, it.fileName, it.tag, it.metaData, it.headers, it.path) }
+                importWorks(ugoira.mapNotNull { record -> record.tag.toIntOrNull()?.let { it to null } })
+                files.forEach { app.enqueueRecorded(it.url, it.fileName, it.tag, it.metaData, it.headers, it.path) }
             }
         }
     }
 }
+
+/** Queues logged pages, fetching each work once. */
+private suspend fun importWorks(pages: List<Pair<Int, Int?>>) {
+    for ((pid, parts) in groupLoggedPages(pages)) Works.imgD(pid, parts)
+}
+
+/** Logged (work, page) pairs by work; a missing page is the first page, or an ugoira's ZIP, as old frame names give. */
+internal fun groupLoggedPages(pages: List<Pair<Int, Int?>>): Map<Int, List<Int>> =
+    pages.groupBy({ it.first }, { it.second ?: 0 }).mapValues { it.value.distinct() }
 
 internal data class UrlDownloadRecord(
     val fileName: String,

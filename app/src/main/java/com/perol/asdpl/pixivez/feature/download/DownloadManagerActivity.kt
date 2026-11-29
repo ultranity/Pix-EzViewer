@@ -13,7 +13,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.core.net.toUri
 import androidx.core.view.MenuItemCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.commitNow
@@ -32,7 +31,6 @@ import com.ketch.Status
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.base.RinkActivity
-import com.perol.asdpl.pixivez.data.storage.Storage
 import com.perol.asdpl.pixivez.databinding.ActivityDownloadManagerBinding
 import com.perol.asdpl.pixivez.databinding.SheetDownloadTaskBinding
 import com.perol.asdpl.pixivez.feature.illust.PictureActivity
@@ -45,7 +43,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 import com.google.android.material.R as MaterialR
 
 class DownloadManagerActivity : RinkActivity() {
@@ -114,7 +111,7 @@ class DownloadManagerActivity : RinkActivity() {
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(app.allDownloads().flowOn(Dispatchers.IO), removals.hiddenIds) { records, hidden ->
+                combine(DownloadQueues.tasks.flowOn(Dispatchers.IO), removals.hiddenIds) { records, hidden ->
                     records.asReversed().filterNot { it.id in hidden }
                 }.collect {
                     downloads = it
@@ -207,7 +204,7 @@ class DownloadManagerActivity : RinkActivity() {
                             undoSnackbar?.dismiss()
                             app.applicationScope.launch {
                                 pendingRemoval?.join()
-                                app.clearAllDownloads()
+                                DownloadQueues.removeAll()
                             }
                         }
                     }
@@ -219,7 +216,7 @@ class DownloadManagerActivity : RinkActivity() {
 
     private fun updateToolbar() {
         val isQueue = tab == Tab.QUEUE
-        val running = downloads.any { it.status.canPause() }
+        val running = downloads.any { it.status.isActive }
         val paused = downloads.any { it.status == Status.PAUSED }
         val menu = binding.toolbar.menu
         menu.findItem(R.id.download_toggle_all).apply {
@@ -275,27 +272,27 @@ class DownloadManagerActivity : RinkActivity() {
         val failed = downloads.filter { it.status == Status.FAILED }
         if (pullToRefresh) binding.downloadRefresh.isRefreshing = false
         if (failed.isNotEmpty()) {
-            withDownloadRoot { failed.forEach { app.retryDownload(it) } }
+            withDownloadRoot { failed.forEach { DownloadQueues.retry(it) } }
         }
     }
 
     private fun toggleAll() {
-        val running = downloads.filter { it.status.canPause() }
+        val running = downloads.filter { it.status.isActive }
         if (running.isNotEmpty()) {
-            app.applicationScope.launch { running.forEach { app.pauseDownload(it) } }
+            app.applicationScope.launch { running.forEach { DownloadQueues.pause(it) } }
         } else {
             val paused = downloads.filter { it.status == Status.PAUSED }
-            withDownloadRoot { paused.forEach { app.resumeDownload(it) } }
+            withDownloadRoot { paused.forEach { DownloadQueues.resume(it) } }
         }
     }
 
     private fun toggleTask(task: DownloadModel) {
         val latest = downloads.firstOrNull { it.id == task.id } ?: return
         when (latest.status) {
-            Status.QUEUED, Status.STARTED, Status.PROGRESS -> app.applicationScope.launch { app.pauseDownload(latest) }
-            Status.PAUSED -> withDownloadRoot { app.resumeDownload(latest) }
-            Status.FAILED, Status.CANCELLED, Status.DEFAULT -> withDownloadRoot { app.retryDownload(latest) }
-            Status.SUCCESS -> withDownloadRoot { app.downloadAgain(latest) }
+            Status.QUEUED, Status.STARTED, Status.PROGRESS -> app.applicationScope.launch { DownloadQueues.pause(latest) }
+            Status.PAUSED -> withDownloadRoot { DownloadQueues.resume(latest) }
+            Status.FAILED, Status.CANCELLED, Status.DEFAULT -> withDownloadRoot { DownloadQueues.retry(latest) }
+            Status.SUCCESS -> withDownloadRoot { DownloadQueues.downloadAgain(latest) }
         }
     }
 
@@ -348,7 +345,7 @@ class DownloadManagerActivity : RinkActivity() {
 
     private fun removeFinished() {
         lifecycleScope.launch {
-            val committed = withContext(Dispatchers.IO) { app.committedDownloadRecords() }
+            val committed = withContext(Dispatchers.IO) { DownloadQueues.finished() }
             offerRemoval(committed)
         }
     }
@@ -382,13 +379,7 @@ class DownloadManagerActivity : RinkActivity() {
      * was added. Title with page, progress, size, error and finish time are in the title and status lines.
      */
     private fun DownloadModel.detailLines(): List<String> {
-        val folder =
-            if (isStagedDownload()) {
-                val below = File(path).relativeTo(Storage.stagingRoot).invariantSeparatorsPath
-                listOfNotNull(Storage.displayPath, below.takeIf(String::isNotEmpty)).joinToString("/")
-            } else {
-                path
-            }
+        val folder = DownloadQueues.folder(this)
         val added =
             DateUtils.formatDateTime(
                 this@DownloadManagerActivity,
@@ -396,7 +387,7 @@ class DownloadManagerActivity : RinkActivity() {
                 DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_MONTH,
             )
         return listOf(
-            listOfNotNull(workId()?.let { "#$it" }, url.toUri().host).joinToString(" · "),
+            listOfNotNull(workId()?.let { "#$it" }, DownloadQueues.host(this)).joinToString(" · "),
             fileName,
             folder,
             if (timeQueued > 0) getString(R.string.download_queued_at, added) else "",
@@ -442,7 +433,3 @@ class DownloadManagerActivity : RinkActivity() {
         ): Intent = Intent(context, DownloadManagerActivity::class.java).putExtra(STATE_TAB, tab.ordinal)
     }
 }
-
-private fun Status.canPause(): Boolean = this == Status.QUEUED || this == Status.STARTED || this == Status.PROGRESS
-
-private fun DownloadModel.isStagedDownload(): Boolean = isInDownloadStaging(Storage.stagingRoot, path, fileName)

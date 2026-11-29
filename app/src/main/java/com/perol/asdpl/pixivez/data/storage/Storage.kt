@@ -362,21 +362,28 @@ object Storage {
         picture: PictureName? = null,
         restrictedDir: List<String>? = null,
     ): Uri =
-        foreground {
-            ioMutex.withLock {
-                val root = requireRoot()
-                validatePath(rel)
-                if (restrictedDir != null) {
-                    validatePath(restrictedDir)
-                    val restricted = mkdirsLocked(restrictedDir, root)
-                    if (child(restricted, ".nomedia") == null) writeLocked(listOf(".nomedia"), restricted) {}
+        // Opened before waiting for the lock: the source stays readable even when its file is removed meanwhile.
+        src.inputStream().use { input ->
+            foreground {
+                ioMutex.withLock {
+                    val root = requireRoot()
+                    validatePath(rel)
+                    if (restrictedDir != null) {
+                        validatePath(restrictedDir)
+                        val restricted = mkdirsLocked(restrictedDir, root)
+                        if (child(restricted, ".nomedia") == null) writeLocked(listOf(".nomedia"), restricted) {}
+                    }
+                    val uri = writeLocked(rel, root) { out -> input.copyTo(out) }
+                    if (picture != null) FileUtil.recordSavedFile(relativePath(uri, root) ?: rel, uri, picture)
+                    uri
                 }
-                val uri = writeLocked(rel, root) { out -> src.inputStream().use { it.copyTo(out) } }
-                if (picture != null) FileUtil.recordSavedFile(relativePath(uri, root) ?: rel, uri, picture)
-                uri
             }
         }
 
+    /**
+     * Writes a file at [rel] below [from]. It is written under a temporary name first and replaces an existing file
+     * only once complete, so a failed write leaves the existing file as it was.
+     */
     private fun writeLocked(
         rel: List<String>,
         from: Uri,
@@ -385,24 +392,30 @@ object Storage {
         require(rel.isNotEmpty())
         val dir = mkdirsLocked(rel.dropLast(1), from)
         val name = rel.last()
-        child(dir, name)?.let {
-            if (it.isDirectory) throw IOException("cannot replace a directory: ${it.uri}")
-            if (!delete(it.uri)) throw IOException("delete existing file failed: ${it.uri}")
-        }
-        val target =
-            DocumentsContract.createDocument(resolver, dir, mimeOf(name), name)
-                ?: throw IOException("createFile failed: $name in $dir")
+        val existing = child(dir, name)
+        if (existing?.isDirectory == true) throw IOException("cannot replace a directory: ${existing.uri}")
+        // Same extension as the final name, so providers do not append one for the MIME type.
+        val pending = if (existing == null) name else ".pending-$name"
+        val written =
+            DocumentsContract.createDocument(resolver, dir, mimeOf(name), pending)
+                ?: throw IOException("createFile failed: $pending in $dir")
         try {
-            openOutput(target).use(writer)
+            openOutput(written).use(writer)
         } catch (e: Exception) {
             try {
-                delete(target)
+                delete(written)
             } catch (cleanupError: Exception) {
                 e.addSuppressed(cleanupError)
             }
             throw e
         }
-        return target
+        if (existing == null) return written
+        if (!delete(existing.uri)) {
+            delete(written)
+            throw IOException("delete existing file failed: ${existing.uri}")
+        }
+        return DocumentsContract.renameDocument(resolver, written, name)
+            ?: throw IOException("Cannot rename $pending to $name in $dir")
     }
 
     fun openInput(uri: Uri): InputStream =

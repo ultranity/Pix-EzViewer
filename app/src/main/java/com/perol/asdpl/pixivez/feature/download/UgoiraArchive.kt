@@ -75,15 +75,17 @@ internal data class UgoiraPlaybackPlan(
 
 /**
  * Playback of [requested] given the complete ZIPs in [cached]: the requested one, or a better cached one, plays without
- * a fetch; otherwise the best cached one plays while [requested] loads.
+ * a fetch; otherwise the best cached one plays while [requested] loads. Original frames can be far larger than the
+ * screen, so they play only when [requested].
  */
 internal fun planUgoiraPlayback(
     requested: UgoiraResolution,
     cached: Set<UgoiraResolution>,
 ): UgoiraPlaybackPlan {
-    val best = cached.maxOrNull() ?: return UgoiraPlaybackPlan(null, requested)
+    val playable = cached.filterTo(mutableSetOf()) { it != UgoiraResolution.Original || requested == UgoiraResolution.Original }
+    val best = playable.maxOrNull() ?: return UgoiraPlaybackPlan(null, requested)
     return when {
-        requested in cached -> UgoiraPlaybackPlan(requested, null)
+        requested in playable -> UgoiraPlaybackPlan(requested, null)
         best > requested -> UgoiraPlaybackPlan(best, null)
         else -> UgoiraPlaybackPlan(best, requested)
     }
@@ -100,6 +102,49 @@ internal data class UgoiraKey(
     /** Bytes fetched so far (frames, for originals); a fetch continues from there. */
     val partName: String get() = "$zipName.part"
 }
+
+/**
+ * Where a save of [resolution] comes from, from the first original frame (`…/img-original/…_ugoira0.jpg`): pixiv's
+ * ZIP (`…/img-zip-ugoira/…_ugoira1920x1080.zip`, the layout PixivUtil2 relies on too), or the work page for original
+ * frames, which are many URLs.
+ */
+internal fun ugoiraSourceUrl(
+    id: Int,
+    firstFrameUrl: String,
+    resolution: UgoiraResolution,
+): String {
+    val marker = firstFrameUrl.lastIndexOf("_ugoira0.")
+    if (resolution == UgoiraResolution.Original || marker < 0) return "https://www.pixiv.net/artworks/$id"
+    return firstFrameUrl.substring(0, marker).replace("/img-original/", "/img-zip-ugoira/") + "_ugoira${resolution.token}.zip"
+}
+
+/** Whether a logged download URL is an ugoira save ([ugoiraSourceUrl]) rather than a file Ketch can fetch. */
+internal fun isUgoiraSaveUrl(url: String) = "/img-zip-ugoira/" in url || "www.pixiv.net/artworks/" in url
+
+/** What a partial ZIP was fetched from, kept next to it so a resume can tell whether the server file changed. */
+@Serializable
+internal data class UgoiraPartInfo(
+    val url: String,
+    /** The ETag, or else the Last-Modified date, sent back as `If-Range`. */
+    val validator: String?,
+)
+
+internal fun encodeUgoiraPartInfo(info: UgoiraPartInfo): String = animationJson.encodeToString(UgoiraPartInfo.serializer(), info)
+
+internal fun decodeUgoiraPartInfo(text: String): UgoiraPartInfo? =
+    try {
+        animationJson.decodeFromString(UgoiraPartInfo.serializer(), text)
+    } catch (_: SerializationException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
+/** The `If-Range` value that continues [info]'s partial file of [url]; null when it cannot be continued. */
+internal fun ugoiraIfRange(
+    info: UgoiraPartInfo?,
+    url: String,
+): String? = info?.takeIf { it.url == url }?.validator
 
 /** URL of frame [index] from the URL of the first original frame (`…_ugoira0.jpg`). */
 internal fun ugoiraFrameUrl(

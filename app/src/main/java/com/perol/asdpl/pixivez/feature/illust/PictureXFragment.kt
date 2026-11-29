@@ -66,7 +66,6 @@ import com.perol.asdpl.pixivez.util.Event
 import com.perol.asdpl.pixivez.util.FlowEventBus
 import com.perol.asdpl.pixivez.util.UtilFunc.firstCommonTags
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -186,11 +185,9 @@ class PictureXFragment : BaseFragment() {
                 }
                 launch { model.related.collect { infoSheet?.renderRelated(it) } }
                 launch {
-                    model.ugoiraPlan.collectLatest { plan ->
-                        model.ugoiraView(plan).collect {
-                            ugoiraView = it
-                            pageAdapter?.renderAnimationState(it)
-                        }
+                    model.ugoira.collect {
+                        ugoiraView = it
+                        pageAdapter?.renderAnimationState(it)
                     }
                 }
             }

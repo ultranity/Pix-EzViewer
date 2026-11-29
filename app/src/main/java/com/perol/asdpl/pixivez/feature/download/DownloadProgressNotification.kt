@@ -12,7 +12,6 @@ import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.ketch.DownloadModel
-import com.ketch.Status
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.appSettings
 import kotlinx.coroutines.CoroutineScope
@@ -33,10 +32,9 @@ internal class DownloadProgressNotification(
         scope: CoroutineScope,
     ) {
         createChannel()
-        val active = setOf(Status.QUEUED, Status.STARTED, Status.PROGRESS)
         scope.launch {
             combine(appSettings.downloadProgressNotificationChanges, queue) { enabled, downloads ->
-                if (enabled) downloads.filter { it.status in active } else emptyList()
+                if (enabled) downloads.filter { it.status.isActive } else emptyList()
             }.distinctUntilChanged()
                 .collect(::showActiveDownloads)
         }

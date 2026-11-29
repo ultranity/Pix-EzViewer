@@ -17,10 +17,12 @@ import com.perol.asdpl.pixivez.data.cache.UserCacheRepo
 import com.perol.asdpl.pixivez.data.model.BookmarkDetailBean
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.User
+import com.perol.asdpl.pixivez.feature.download.DownloadQueues
 import com.perol.asdpl.pixivez.feature.download.SkippedDownload
 import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.feature.download.downloadedBeforeMessage
 import com.perol.asdpl.pixivez.feature.download.downloadedBeforeSnackbar
+import com.perol.asdpl.pixivez.feature.download.isActive
 import com.perol.asdpl.pixivez.feature.download.withDownloadRoot
 import com.perol.asdpl.pixivez.feature.illust.WorkActions
 import com.perol.asdpl.pixivez.ui.common.FeedbackKind
@@ -202,14 +204,13 @@ internal class WorkActionUndo(
         ): Boolean {
             var queued = false
             reportFailure {
-                val app = PxEZApp.instance
                 val tag = work.id.toString()
-                val before = app.downloadsByTag(tag).associateBy { it.id }
+                val before = DownloadQueues.byTag(tag).associateBy { it.id }
                 try {
                     request()?.let(skipped::add)
                 } finally {
                     val added =
-                        app.downloadsByTag(tag).filter { task ->
+                        DownloadQueues.byTag(tag).filter { task ->
                             val previous = before[task.id]
                             wasQueuedByAction(previous?.status, previous?.lastModified, task.status, task.lastModified)
                         }
@@ -254,12 +255,11 @@ internal class WorkActionUndo(
 
         suspend fun undo() {
             if (!hasActiveAccount()) return
-            val app = PxEZApp.instance
             for (task in downloads.flatten()) {
                 reportFailure {
-                    val current = app.downloadById(task.id)
+                    val current = DownloadQueues.byId(task.id)
                     if (current?.timeQueued == task.timeQueued && current.status.canCancelForUndo()) {
-                        PxEZApp.instance.clearDownload(current)
+                        DownloadQueues.remove(current)
                     }
                 }
             }
@@ -305,8 +305,7 @@ internal class WorkActionUndo(
     }
 }
 
-internal fun Status.canCancelForUndo(): Boolean =
-    this == Status.QUEUED || this == Status.STARTED || this == Status.PROGRESS || this == Status.PAUSED || this == Status.FAILED
+internal fun Status.canCancelForUndo(): Boolean = isActive || this == Status.PAUSED || this == Status.FAILED
 
 internal fun wasQueuedByAction(
     previous: Status?,

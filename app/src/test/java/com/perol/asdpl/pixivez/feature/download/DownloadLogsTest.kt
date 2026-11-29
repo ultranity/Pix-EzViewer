@@ -54,4 +54,11 @@ class DownloadLogsTest {
             gson.decodeFromString<DownloadLogRecord>(encoded.toString()),
         )
     }
+
+    @Test
+    fun oldUgoiraFramesCollapseIntoOneRequestPerWork() {
+        val names = listOf("12345678_ugoira0.jpg", "12345678_ugoira1.jpg", "87654321_p0.png", "87654321_p2.png", "87654321_p2.png")
+        val pages = names.mapNotNull { PictureNameParser("{illustid}_p{part}{type}").parse(it) }.map { it.pid to it.part }
+        assertEquals(mapOf(12345678 to listOf(0), 87654321 to listOf(0, 2)), groupLoggedPages(pages))
+    }
 }

@@ -1,5 +1,7 @@
 package com.perol.asdpl.pixivez.feature.illust
 
+import android.content.res.ColorStateList
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
@@ -20,8 +22,10 @@ import com.google.android.material.color.MaterialColors
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.systemAnimationsEnabled
 import com.perol.asdpl.pixivez.data.appSettings
+import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.FragmentPictureXBinding
 import com.perol.asdpl.pixivez.ui.common.dp
+import kotlin.math.roundToInt
 import com.google.android.material.R as MaterialR
 
 /** Positions the same action above either the sheet's action row or the end of the artwork. */
@@ -42,7 +46,8 @@ internal class DetailSheetLayout(
     private var available = false
     private var state = if (wide) DetailSheetState.Expanded else initialState
     private var requestedState: DetailSheetState? = null
-    private var docked = true
+    private var work: Illust? = null
+    private var pages: PicturePageAdapter? = null
     private var immersive = false
     private val fade =
         SpringAnimation(binding.topControls, DynamicAnimation.ALPHA).apply {
@@ -74,18 +79,28 @@ internal class DetailSheetLayout(
             }
             info.root.setBackgroundColor(MaterialColors.getColor(info.root, MaterialR.attr.colorSurfaceContainerLow))
             info.dragHandle.isVisible = false
-            info.sheetHeader.updatePadding(top = margin)
+            info.sheetRows.updatePadding(top = margin)
         }
-        binding.topControls.isVisible = showToolbar
-        binding.pageCounter.updateLayoutParams<FrameLayout.LayoutParams> { topMargin = 8.dp }
+        binding.detailBack.isVisible = showToolbar
+        binding.detailMore.isVisible = showToolbar
+        val controlsColor =
+            ColorStateList.valueOf(
+                ColorUtils.setAlphaComponent(MaterialColors.getColor(binding.root, MaterialR.attr.colorSurfaceContainerHigh), 184),
+            )
+        binding.detailBack.backgroundTintList = controlsColor
+        binding.detailMore.backgroundTintList = controlsColor
+        binding.pageCounter.chipBackgroundColor = controlsColor
         val statusColor = MaterialColors.getColor(binding.root, MaterialR.attr.colorSurface)
-        binding.statusScrim.setBackgroundColor(ColorUtils.setAlphaComponent(statusColor, 222))
-        binding.topControls.background =
+        binding.statusScrim.background =
             GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(ColorUtils.setAlphaComponent(statusColor, 222), ColorUtils.setAlphaComponent(statusColor, 0)),
+                intArrayOf(ColorUtils.setAlphaComponent(statusColor, 222), ColorUtils.setAlphaComponent(statusColor, 184)),
             )
         fab.setAnimationEnabled(context.systemAnimationsEnabled())
+        info.primaryActionSlot.updateLayoutParams<ViewGroup.LayoutParams> {
+            width = fab.collapsedSize
+            height = fab.collapsedSize
+        }
         behavior?.apply {
             // Keep the page and its counter accessible with the standard sheet.
             setUpdateImportantForAccessibilityOnSiblings(false)
@@ -114,10 +129,12 @@ internal class DetailSheetLayout(
                 },
             )
         }
-        binding.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateGeometry() }
+        // Size changes requested inside a layout pass are dropped (the shared-element enter lays the page out at the
+        // card's bounds first), so recompute once the pass has finished.
+        binding.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> scheduleGeometry() }
         // The peek follows the header: title, badges and the author row settle after the work binds.
         info.sheetHeader.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-            if (bottom - top != oldBottom - oldTop) updateGeometry()
+            if (bottom - top != oldBottom - oldTop) scheduleGeometry()
         }
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -126,7 +143,6 @@ internal class DetailSheetLayout(
                 bottomInset = safe.bottom
                 binding.statusScrim.updateLayoutParams<ViewGroup.LayoutParams> { height = topInset }
                 binding.topControls.updateLayoutParams<FrameLayout.LayoutParams> { topMargin = topInset }
-                binding.pageCounter.updateLayoutParams<FrameLayout.LayoutParams> { topMargin = topInset + 8.dp }
                 binding.detailFabContainer.updateLayoutParams<CoordinatorLayout.LayoutParams> {
                     bottomMargin = bottomInset + margin
                 }
@@ -135,9 +151,33 @@ internal class DetailSheetLayout(
                 binding.blockView.updatePadding(top = topInset, bottom = bottomInset)
                 binding.root.requestLayout()
             }
+            val controlPadding = 12.dp
+            if (binding.topControls.paddingLeft != safe.left + controlPadding ||
+                binding.topControls.paddingRight != safe.right + controlPadding
+            ) {
+                binding.topControls.updatePadding(left = safe.left + controlPadding, right = safe.right + controlPadding)
+            }
             insets
         }
         ViewCompat.requestApplyInsets(binding.root)
+    }
+
+    fun setArtwork(
+        work: Illust,
+        pages: PicturePageAdapter,
+    ) {
+        this.work = work
+        this.pages = pages
+    }
+
+    fun expand() {
+        val sheet = behavior ?: return
+        if (sheet.state == BottomSheetBehavior.STATE_EXPANDED) return
+        if (!context.systemAnimationsEnabled()) {
+            ViewCompat.offsetTopAndBottom(info.root, sheet.expandedOffset - info.root.top)
+        }
+        requestedState = DetailSheetState.Expanded
+        sheet.state = BottomSheetBehavior.STATE_EXPANDED
     }
 
     fun setAvailable(show: Boolean) {
@@ -157,8 +197,10 @@ internal class DetailSheetLayout(
         dy: Int,
         atEnd: Boolean,
     ) {
+        if (!available) return
+        if (dy != 0 || atEnd) setImmersive(dy > 0 && !atEnd)
         val sheet = behavior ?: return
-        if (!available || sheet.state == BottomSheetBehavior.STATE_DRAGGING) return
+        if (sheet.state == BottomSheetBehavior.STATE_DRAGGING) return
         val current = requestedState ?: state
         val next = detailSheetAfterArtworkScroll(current, dy, atEnd)
         if (next != current) {
@@ -174,7 +216,6 @@ internal class DetailSheetLayout(
             }
             sheet.state = next.behaviorState
         }
-        if (dy != 0 || atEnd) setImmersive(dy > 0 && !atEnd)
     }
 
     private fun setImmersive(hide: Boolean) {
@@ -183,29 +224,54 @@ internal class DetailSheetLayout(
         val controls = binding.topControls
         controls.importantForAccessibility =
             if (hide) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-        if (showToolbar) {
-            if (context.systemAnimationsEnabled()) {
-                if (!hide) controls.isVisible = true
-                fade.animateToFinalPosition(if (hide) 0f else 1f)
-            } else {
-                controls.alpha = if (hide) 0f else 1f
-                controls.isInvisible = hide
-            }
+        binding.detailBack.isClickable = !hide
+        binding.detailMore.isClickable = !hide
+        if (context.systemAnimationsEnabled()) {
+            if (!hide) controls.isVisible = true
+            fade.animateToFinalPosition(if (hide) 0f else 1f)
+        } else {
+            controls.alpha = if (hide) 0f else 1f
+            controls.isInvisible = hide
         }
     }
 
+    private val geometryUpdate = Runnable { updateGeometry() }
+
+    private fun scheduleGeometry() {
+        binding.root.removeCallbacks(geometryUpdate)
+        binding.root.post(geometryUpdate)
+    }
+
     private fun updateGeometry() {
-        if (!available || binding.root.height == 0 || info.sheetHeader.height == 0) return
+        val work = work ?: return
+        val artwork = binding.recyclerview
         val windowHeight = binding.root.height
-        behavior?.let { sheet ->
-            val peek = info.sheetHeader.height + bottomInset
-            sheet.peekHeight = peek
-            val expandedTop =
-                maxOf(
-                    topInset,
-                    if (showToolbar) binding.topControls.bottom else 0,
-                    if (binding.pageCounter.isVisible) binding.pageCounter.bottom else 0,
+        val artworkWidth = binding.artwork.width
+        if (!available || windowHeight == 0 || artworkWidth == 0 || info.sheetHeader.height == 0) return
+        val artworkTop = if (statusInsetForArtwork) topInset else 0
+        val minimumPeek = info.sheetHeader.height + bottomInset
+        val dimensionsKnown = work.width > 0 && work.height > 0
+        val firstScreen =
+            if (!dimensionsKnown) {
+                null
+            } else if (wide) {
+                DetailFirstScreen(artworkWidth, (artworkWidth.toDouble() * work.height / work.width).roundToInt(), bottomInset, 0)
+            } else {
+                detailFirstScreen(
+                    windowHeight,
+                    artworkWidth,
+                    artworkTop,
+                    minimumPeek,
+                    work.width,
+                    work.height,
+                    singlePage = work.meta.size == 1,
                 )
+            }
+        if (firstScreen != null) pages?.sizeFirstPage(firstScreen, artwork.findViewHolderForAdapterPosition(0))
+        val peek = firstScreen?.peek ?: minimumPeek
+        behavior?.let { sheet ->
+            if (sheet.peekHeight != peek) sheet.peekHeight = peek
+            val expandedTop = maxOf(topInset, if (showToolbar || binding.pageCounter.isVisible) binding.topControls.bottom else 0)
             if (sheet.expandedOffset != expandedTop) {
                 sheet.expandedOffset = expandedTop
                 binding.root.requestLayout()
@@ -221,10 +287,10 @@ internal class DetailSheetLayout(
                 binding.root.requestLayout()
             }
         }
-        val artworkTop = if (statusInsetForArtwork) topInset else 0
-        val artworkBottom = behavior?.peekHeight ?: bottomInset
-        if (binding.recyclerview.paddingTop != artworkTop || binding.recyclerview.paddingBottom != artworkBottom) {
-            binding.recyclerview.updatePadding(top = artworkTop, bottom = artworkBottom)
+        val paddedArtworkTop = artworkTop + (firstScreen?.verticalOffset ?: 0)
+        val artworkBottom = if (wide) bottomInset else peek
+        if (artwork.paddingTop != paddedArtworkTop || artwork.paddingBottom != artworkBottom) {
+            artwork.updatePadding(top = paddedArtworkTop, bottom = artworkBottom)
         }
         updateFab()
     }
@@ -235,44 +301,24 @@ internal class DetailSheetLayout(
         if (host.height == 0) return
         val row = info.actionRow
         val floatingTop = binding.root.height - bottomInset - margin - host.height + host.paddingBottom
-        val rowTop = info.root.top + info.sheetHeader.top + row.top + (row.height - host.height) / 2
+        val rowTop = info.root.top + info.sheetHeader.top + info.sheetRows.top + row.top + (row.height - host.height) / 2
         val belowPeek = behavior?.calculateSlideOffset()?.let { (-it).coerceIn(0f, 1f) } ?: 0f
-        // The body only shows once the sheet rises; at the peek it would peek out under the navigation bar.
-        behavior?.let { sheet ->
-            val settledLow = sheet.state == BottomSheetBehavior.STATE_COLLAPSED || sheet.state == BottomSheetBehavior.STATE_HIDDEN
-            info.infoList.alpha = if (settledLow) 0f else (sheet.calculateSlideOffset() / BODY_FADE_RANGE).coerceIn(0f, 1f)
-        }
+        val bodySpace = binding.root.height - bottomInset - info.root.top - info.infoList.top
+        val body = info.infoList
+        val visibleHeight = bodySpace.coerceIn(0, body.height)
+        body.clipBounds = if (visibleHeight < body.height) Rect(0, 0, body.width, visibleHeight) else null
+        body.importantForAccessibility =
+            if (visibleHeight == 0) View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
         val dockedTop = rowTop - (behavior?.peekHeight ?: 0) * belowPeek
         val targetTop = dockedTop + (floatingTop - dockedTop) * belowPeek
-        val shouldDock = belowPeek < 0.5f
         host.translationY = targetTop - host.top
         host.translationZ = info.root.elevation
-        if (docked != shouldDock) {
-            docked = shouldDock
-            if (context.systemAnimationsEnabled()) {
-                if (docked) fab.extend() else fab.shrink()
-            } else {
-                fab.isExtended = docked
-            }
-        }
-        val progressGravity = if (docked) Gravity.START or Gravity.CENTER_VERTICAL else Gravity.CENTER
-        val progress = binding.fabDownloadProgress
-        val progressMargin = if (docked) ((fab.collapsedSize - progress.measuredWidth) / 2).coerceAtLeast(0) else 0
-        val progressParams = progress.layoutParams as FrameLayout.LayoutParams
-        if (progressParams.gravity != progressGravity || progressParams.marginStart != progressMargin) {
-            progress.updateLayoutParams<FrameLayout.LayoutParams> {
-                gravity = progressGravity
-                marginStart = progressMargin
-            }
-        }
         if (!wide) info.root.isInvisible = state == DetailSheetState.Hidden && behavior?.state == BottomSheetBehavior.STATE_HIDDEN
     }
 
     fun saveState(): DetailSheetState = if (wide) initialState else requestedState ?: state
 
     companion object {
-        private const val BODY_FADE_RANGE = 0.15f
-
         private val DetailSheetState.behaviorState: Int
             get() =
                 when (this) {

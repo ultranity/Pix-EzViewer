@@ -27,10 +27,10 @@ package com.perol.asdpl.pixivez.feature.illust
 
 import android.content.DialogInterface.BUTTON_NEUTRAL
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
-import android.graphics.drawable.Drawable
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.isVisible
@@ -40,11 +40,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
-import com.bumptech.glide.load.DataSource
-import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade
-import com.bumptech.glide.request.RequestListener
-import com.bumptech.glide.request.target.Target
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
@@ -60,7 +56,6 @@ internal class PicturePageAdapter(
     private val data: Illust,
     private val pictureXViewModel: PictureXViewModel,
     private val mContext: FragmentActivity,
-    private val onImageLoaded: () -> Unit,
 ) : ListAdapter<PicturePageAdapter.Page, PicturePageAdapter.Holder>(Diff) {
     data class Page(
         val index: Int,
@@ -107,6 +102,19 @@ internal class PicturePageAdapter(
         }
     private val thumbWidth = mContext.intent.getIntExtra(PictureActivity.ARG_THUMB_WIDTH, 0)
     private var animationHolder: Holder.Animation? = null
+    private var firstPageSize: DetailFirstScreen? = null
+
+    fun sizeFirstPage(
+        size: DetailFirstScreen,
+        holder: RecyclerView.ViewHolder?,
+    ) {
+        if (firstPageSize == size) return
+        firstPageSize = size
+        when (holder) {
+            is Holder.Picture -> sizePicture(holder.binding.imageviewPic, firstPage = true)
+            is Holder.Animation -> sizeAnimation(holder.binding)
+        }
+    }
 
     init {
         submitList(data.meta.mapIndexed { index, urls -> Page(index, Works.qualityUrl(urls, quality)) })
@@ -213,15 +221,7 @@ internal class PicturePageAdapter(
         page: Page,
     ) {
         val position = page.index
-        val landscape = mContext.resources.configuration.orientation == ORIENTATION_LANDSCAPE
-        if (landscape) mainImage.maxHeight = screenHeightPx()
-        // Only the first page's size is known; hold its frame so the preview never resizes it.
-        mainImage.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            val known = position == 0 && data.width > 0 && data.height > 0
-            dimensionRatio = if (known) "${data.width}:${data.height}" else null
-            height = if (known) 0 else ViewGroup.LayoutParams.WRAP_CONTENT
-            matchConstraintMaxHeight = if (known && landscape) screenHeightPx() else 0
-        }
+        sizePicture(mainImage, firstPage = position == 0)
         val saved = Works.downloadedUri(data, position)
         Glide
             .with(mContext)
@@ -232,31 +232,7 @@ internal class PicturePageAdapter(
                     thumbnail(
                         Glide
                             .with(mContext)
-                            .workThumbnail(imageThumbnail, thumbWidth)
-                            .listener(
-                                object : RequestListener<Drawable> {
-                                    override fun onLoadFailed(
-                                        e: GlideException?,
-                                        model: Any?,
-                                        target: Target<Drawable>,
-                                        isFirstResource: Boolean,
-                                    ): Boolean {
-                                        onImageLoaded()
-                                        return false
-                                    }
-
-                                    override fun onResourceReady(
-                                        resource: Drawable,
-                                        model: Any,
-                                        target: Target<Drawable>,
-                                        dataSource: DataSource,
-                                        isFirstResource: Boolean,
-                                    ): Boolean {
-                                        onImageLoaded()
-                                        return false
-                                    }
-                                },
-                            ),
+                            .workThumbnail(imageThumbnail, thumbWidth),
                     )
                 } else {
                     this
@@ -328,53 +304,44 @@ internal class PicturePageAdapter(
         mContext.supportStartPostponedEnterTransition()
     }
 
+    private fun sizePicture(
+        image: ImageView,
+        firstPage: Boolean,
+    ) {
+        val size = firstPageSize.takeIf { firstPage }
+        val known = firstPage && data.width > 0 && data.height > 0
+        image.maxHeight =
+            if (!firstPage && mContext.resources.configuration.orientation == ORIENTATION_LANDSCAPE) {
+                screenHeightPx()
+            } else {
+                Int.MAX_VALUE
+            }
+        image.updateLayoutParams<ConstraintLayout.LayoutParams> {
+            dimensionRatio = if (known && size == null) "${data.width}:${data.height}" else null
+            width = size?.imageWidth ?: 0
+            height = size?.imageHeight ?: if (known) 0 else ViewGroup.LayoutParams.WRAP_CONTENT
+        }
+    }
+
+    private fun sizeAnimation(binding: ViewPicturexSurfaceGifBinding) {
+        val size = firstPageSize ?: return
+        binding.root.updateLayoutParams<ViewGroup.LayoutParams> { height = size.imageHeight }
+        binding.preview.updateLayoutParams<FrameLayout.LayoutParams> { width = size.imageWidth }
+        binding.imageviewGif.updateLayoutParams<FrameLayout.LayoutParams> { width = size.imageWidth }
+    }
+
     private fun setGifViewHolder(
         binding: ViewPicturexSurfaceGifBinding,
         page: Page,
     ) {
         val position = page.index
-        val aspect = data.height.toFloat() / data.width
-        binding.root.post {
-            val finalHeight = (aspect * binding.root.width).toInt()
-            if (binding.root.layoutParams.height != finalHeight) {
-                binding.root.layoutParams = binding.root.layoutParams.apply { height = finalHeight }
-            }
-        }
+        sizeAnimation(binding)
         Glide
             .with(mContext)
             .load(page.url)
             .placeholder(if (position % 2 == 1) R.color.transparent else R.color.halftrans)
             .transition(withCrossFade())
-            .listener(
-                object : RequestListener<Drawable> {
-                    override fun onLoadFailed(
-                        e: GlideException?,
-                        model: Any?,
-                        target: Target<Drawable>,
-                        isFirstResource: Boolean,
-                    ): Boolean {
-                        onImageLoaded()
-//                    if (position == 0) {
-//                        mContext.supportStartPostponedEnterTransition()
-//                    }
-                        return false
-                    }
-
-                    override fun onResourceReady(
-                        resource: Drawable,
-                        model: Any,
-                        target: Target<Drawable>,
-                        dataSource: DataSource,
-                        isFirstResource: Boolean,
-                    ): Boolean {
-                        onImageLoaded()
-//                    if (position == 0) {
-//                        mContext.supportStartPostponedEnterTransition()
-//                    }
-                        return false
-                    }
-                },
-            ).into(binding.preview)
+            .into(binding.preview)
         binding.imageviewGif.setOnLongClickListener {
             if (pictureXViewModel.ugoiraLoadState.value != UgoiraLoadState.Loading) {
                 showGIFDialog(data)

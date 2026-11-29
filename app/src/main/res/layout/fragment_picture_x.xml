@@ -75,32 +75,50 @@
             android:layout_height="0dp"
             android:importantForAccessibility="no" />
 
-        <FrameLayout
+        <LinearLayout
             android:id="@+id/top_controls"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
-
-            <com.google.android.material.appbar.MaterialToolbar
-                android:id="@+id/toolbar"
-                android:layout_width="match_parent"
-                android:layout_height="?attr/actionBarSize"
-                android:background="@android:color/transparent"
-                app:navigationContentDescription="@string/detail_back" />
-
-        </FrameLayout>
-
-        <com.google.android.material.chip.Chip
-            android:id="@+id/page_counter"
-            style="@style/Widget.Material3.Chip.Assist"
-            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="top|center_horizontal"
-            android:clickable="false"
-            android:focusable="false"
-            android:visibility="gone"
-            app:chipBackgroundColor="?attr/colorSurfaceContainerHigh"
-            app:chipStrokeWidth="0dp"
-            app:ensureMinTouchTargetSize="false" />
+            android:gravity="center_vertical"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/detail_back"
+                style="@style/Widget.Material3Expressive.Button.IconButton.Filled"
+                android:layout_width="?attr/minTouchTargetSize"
+                android:layout_height="?attr/minTouchTargetSize"
+                android:contentDescription="@string/detail_back"
+                app:icon="@drawable/abc_ic_ab_back_material"
+                app:iconTint="?attr/colorOnSurface" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/page_counter"
+                style="@style/Widget.Material3.Chip.Assist"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:clickable="false"
+                android:focusable="false"
+                android:visibility="gone"
+                app:chipStrokeWidth="0dp"
+                app:ensureMinTouchTargetSize="false" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/detail_more"
+                style="@style/Widget.Material3Expressive.Button.IconButton.Filled"
+                android:layout_width="?attr/minTouchTargetSize"
+                android:layout_height="?attr/minTouchTargetSize"
+                android:contentDescription="@string/detail_more"
+                app:icon="@drawable/ic_detail_more"
+                app:iconTint="?attr/colorOnSurface"
+                android:enabled="false" />
+        </LinearLayout>
 
     </FrameLayout>
 
@@ -130,9 +148,7 @@
             style="@style/Widget.Material3Expressive.ExtendedFloatingActionButton.Small"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:maxWidth="@dimen/detail_primary_action_max_width"
+            app:iconGravity="textStart"
             app:behavior_autoShrink="false"
             app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.PixEz.Circle" />
 

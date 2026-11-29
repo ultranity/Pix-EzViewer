@@ -59,7 +59,7 @@ internal class AppSettings(
     var downloadQuality by listInt(DOWNLOAD_QUALITY, 2)
     var imageQuality by listInt(IMAGE_QUALITY, 0)
     var adultContent by boolean(ADULT_CONTENT, false)
-    var loadRelatedIllust by boolean(LOAD_RELATED, true)
+    var autoLoadRelatedWorks by boolean(AUTO_LOAD_RELATED_WORKS, false)
 
     var dynamicColor by boolean(DYNAMIC_COLOR, true)
     var harmonizeColor by boolean(HARMONIZE_COLOR, true)
@@ -355,7 +355,7 @@ internal class AppSettings(
         const val DOWNLOAD_PROGRESS_NOTIFICATION = "download_progress_notification"
         private const val CARD_STYLE = "card_style"
         const val SHOW_DOWNLOAD_TOAST = "ShowDownloadToast"
-        const val LOAD_RELATED = "AutoLoadRelatedIllust"
+        const val AUTO_LOAD_RELATED_WORKS = "auto_load_related_works"
         const val ARTIST_FOLDER = "needcreatefold"
         const val FIRST_PAGE = "firstpage"
         const val IMAGE_QUALITY = "quality"

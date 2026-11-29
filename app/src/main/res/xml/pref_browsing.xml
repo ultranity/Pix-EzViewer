@@ -27,9 +27,6 @@
         app:title="@string/max_sanity"
         app:summary="@string/restrict_sanity" />
     <SwitchPreferenceCompat
-        app:key="AutoLoadRelatedIllust"
-        app:title="@string/auto_load_related_illust" />
-    <SwitchPreferenceCompat
         app:key="check_clipboard"
         app:summary="@string/check_clipboard_policy"
         app:title="@string/check_clipboard" />
@@ -72,5 +69,9 @@
         <SwitchPreferenceCompat
             app:key="needactionbar"
             app:title="@string/detail_action_bar" />
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="auto_load_related_works"
+            app:title="@string/detail_auto_load_related" />
     </PreferenceCategory>
 </PreferenceScreen>

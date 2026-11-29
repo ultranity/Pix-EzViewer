@@ -30,6 +30,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.appcompat.widget.PopupMenu
 import androidx.core.os.BundleCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
@@ -49,7 +50,6 @@ import com.perol.asdpl.pixivez.base.BaseFragment
 import com.perol.asdpl.pixivez.base.systemAnimationsEnabled
 import com.perol.asdpl.pixivez.data.HistoryDatabase
 import com.perol.asdpl.pixivez.data.WorkAction
-import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.entity.HistoryEntity
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.workBookmarkColor
@@ -71,7 +71,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import java.text.NumberFormat
 import com.google.android.material.R as MaterialR
 
 class PictureXFragment : BaseFragment() {
@@ -147,12 +146,24 @@ class PictureXFragment : BaseFragment() {
             },
         )
 
-        binding.toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material)
-        binding.toolbar.setNavigationOnClickListener { pictureActivity.finishAfterTransition() }
-        binding.toolbar.menu.add(R.string.copy_link).setOnMenuItemClickListener {
-            val work = model.illustDetail.value ?: return@setOnMenuItemClickListener false
-            ClipBoardUtil.putTextIntoClipboard(requireContext(), work.detailLink)
-            true
+        binding.detailBack.setOnClickListener { pictureActivity.finishAfterTransition() }
+        binding.detailMore.setOnClickListener { anchor ->
+            val work = model.illustDetail.value ?: return@setOnClickListener
+            PopupMenu(requireContext(), anchor).apply {
+                menu.add(R.string.copy_link).setOnMenuItemClickListener {
+                    ClipBoardUtil.putTextIntoClipboard(requireContext(), work.detailLink)
+                    true
+                }
+                menu.add(R.string.work_detail).setOnMenuItemClickListener {
+                    MaterialDialogs(requireContext()).show {
+                        setTitle(R.string.work_detail)
+                        setMessage(work.toDetailString(showCaption = false))
+                        confirmButton()
+                    }
+                    true
+                }
+                show()
+            }
         }
         binding.jumpButton.setOnClickListener { FragmentActivity.start(requireContext(), "Block") }
         binding.jumpButton.setOnLongClickListener {
@@ -174,7 +185,10 @@ class PictureXFragment : BaseFragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
-                    model.illustDetail.filterNotNull().collect(::checkBlockThenShow)
+                    model.illustDetail.filterNotNull().collect {
+                        binding.detailMore.isEnabled = true
+                        checkBlockThenShow(it)
+                    }
                 }
                 launch {
                     model.detailFailed.collect { failed ->
@@ -184,7 +198,10 @@ class PictureXFragment : BaseFragment() {
                         }
                     }
                 }
-                launch { model.followUser.collect { infoSheet?.renderFollow(it) } }
+                launch {
+                    combine(model.followUser, model.privateFollow) { followed, private -> followed to private }
+                        .collect { (followed, private) -> infoSheet?.renderFollow(followed, private) }
+                }
                 launch { model.related.collect { infoSheet?.renderRelated(it) } }
                 launch { model.progress.collect { pageAdapter?.setProgress(it) } }
                 launch { model.ugoiraLoadState.collect { pageAdapter?.renderAnimationState(it) } }
@@ -232,12 +249,8 @@ class PictureXFragment : BaseFragment() {
         binding.recyclerview.isVisible = true
         if (pageAdapter == null) {
             val list = binding.recyclerview
-            val pages =
-                PicturePageAdapter(work, model, pictureActivity) {
-                    if (_binding?.recyclerview === list && appSettings.loadRelatedIllust) model.getRelated()
-                }
+            val pages = PicturePageAdapter(work, model, pictureActivity)
             pageAdapter = pages
-            list.adapter = pages
             infoSheet =
                 PictureInfoSheet(
                     binding.infoSheet,
@@ -245,11 +258,14 @@ class PictureXFragment : BaseFragment() {
                     work,
                     model,
                     openComments = { CommentDialog.newInstance(work.id).show(childFragmentManager) },
+                    expand = { sheetLayout?.expand() },
                     blockTag = { tag -> viewLifecycleOwner.lifecycleScope.launch { BlockViewModel.insertBlockTag(tag) } },
                 ).apply {
-                    renderFollow(model.followUser.value)
+                    renderFollow(model.followUser.value, model.privateFollow.value)
                     renderRelated(model.related.value)
                 }
+            sheetLayout?.setArtwork(work, pages)
+            list.adapter = pages
         }
         sheetLayout?.setAvailable(true)
         binding.detailFabContainer.isVisible = true
@@ -286,6 +302,7 @@ class PictureXFragment : BaseFragment() {
             renderAction(binding.infoSheet.secondaryAction, binding.infoSheet.secondaryProgress, secondaryAction, bookmarked, download)
         }
         render(model.likeIllust.value, WorkDownloadStates.states.value[illustId])
+        binding.workActionFab.isExtended = false
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(
@@ -342,17 +359,6 @@ class PictureXFragment : BaseFragment() {
                 primary -> MaterialColors.getColor(button, MaterialR.attr.colorOnPrimaryContainer)
                 else -> MaterialColors.getColor(button, MaterialR.attr.colorOnSurfaceVariant)
             }
-        val label =
-            when {
-                action == WorkAction.Bookmark && bookmarked -> getString(R.string.bookmarked)
-                download?.progressPercent != null -> NumberFormat.getPercentInstance().format(download.progressPercent / 100.0)
-                action == WorkAction.Download && state == WorkDownloadState.Done -> getString(R.string.downloaded)
-                else -> getString(action.actionLabel)
-            }
-        if (primary) {
-            if (button.text != label) button.text = label
-            button.setTextColor(tint)
-        }
         button.setIconResource(download?.iconRes ?: action.icon(bookmarked))
         button.iconTint = ColorStateList.valueOf(tint)
         button.contentDescription = getString(if (action == WorkAction.Bookmark && bookmarked) R.string.dislike else action.actionLabel)
@@ -363,7 +369,13 @@ class PictureXFragment : BaseFragment() {
         }
         indicator.isVisible = indeterminate || download?.progressPercent != null
         download?.progressPercent?.let { indicator.setProgressCompat(it, indicator.context.systemAnimationsEnabled()) }
-        ViewCompat.setStateDescription(button, download?.stateDescriptionRes?.let { getString(it, download.progressPercent) })
+        val description =
+            if (action == WorkAction.Bookmark && bookmarked) {
+                getString(R.string.bookmarked)
+            } else {
+                download?.stateDescriptionRes?.let { getString(it, download.progressPercent) }
+            }
+        ViewCompat.setStateDescription(button, description)
     }
 
     override fun onDestroyView() {

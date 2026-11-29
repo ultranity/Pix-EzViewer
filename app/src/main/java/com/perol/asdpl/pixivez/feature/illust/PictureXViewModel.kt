@@ -35,16 +35,17 @@ import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.cache.IllustCacheRepo
 import com.perol.asdpl.pixivez.data.cache.UserCacheRepo
 import com.perol.asdpl.pixivez.data.model.Illust
+import com.perol.asdpl.pixivez.data.model.Restrict
 import com.perol.asdpl.pixivez.data.model.UgoiraMetadataBean
 import com.perol.asdpl.pixivez.data.storage.Storage
 import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.feature.illust.list.toPage
 import com.perol.asdpl.pixivez.ui.common.Toasty
-import com.perol.asdpl.pixivez.ui.common.paging.LoadState
 import com.perol.asdpl.pixivez.ui.common.paging.NextUrlPager
 import com.perol.asdpl.pixivez.util.KotlinUtil.launchCatching
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -76,6 +77,9 @@ class PictureXViewModel : BaseViewModel() {
     val likeIllust = _likeIllust.asStateFlow()
     private val _followUser = MutableStateFlow(false)
     val followUser = _followUser.asStateFlow()
+    private val _privateFollow = MutableStateFlow(false)
+    val privateFollow = _privateFollow.asStateFlow()
+    private var followPrivacyRequest: Job? = null
     private val _progress = MutableStateFlow(0)
     val progress = _progress.asStateFlow()
     private val _ugoiraLoadState = MutableStateFlow(UgoiraLoadState.Idle)
@@ -91,7 +95,10 @@ class PictureXViewModel : BaseViewModel() {
         }
         viewModelScope.launch {
             UserCacheRepo.changes.collect { change ->
-                if (illustDetail.value?.user?.id == change.id) _followUser.value = change.followed
+                if (illustDetail.value?.user?.id == change.id) {
+                    _followUser.value = change.followed
+                    updateFollowPrivacy(change.id, change.followed)
+                }
             }
         }
     }
@@ -239,6 +246,7 @@ class PictureXViewModel : BaseViewModel() {
         _illustDetail.value = canonical
         _likeIllust.value = canonical.is_bookmarked
         _followUser.value = canonical.user.is_followed
+        updateFollowPrivacy(canonical.user.id, canonical.user.is_followed)
     }
 
     fun firstGet(pid: Int) {
@@ -257,12 +265,17 @@ class PictureXViewModel : BaseViewModel() {
         })
     }
 
-    fun getRelated() {
-        val state = related.value
-        if ((state.loadState == LoadState.Idle && state.nextUrl == null) ||
-            (state.loadState as? LoadState.Error)?.isFirstPage == true
-        ) {
-            viewModelScope.launch { relatedPager.refresh() }
+    internal fun onRelated(
+        trigger: RelatedLoadTrigger,
+        autoLoad: Boolean,
+    ) {
+        viewModelScope.launch {
+            when (related.value.relatedLoadRequest(autoLoad, trigger)) {
+                RelatedLoadRequest.First -> relatedPager.refresh()
+                RelatedLoadRequest.More -> relatedPager.loadMore()
+                RelatedLoadRequest.Retry -> relatedPager.retry()
+                null -> Unit
+            }
         }
     }
 
@@ -271,18 +284,34 @@ class PictureXViewModel : BaseViewModel() {
         if (_followUser.value) {
             InteractionUtil.unfollow(user)
         } else {
-            InteractionUtil.follow(user)
+            setFollowPrivacy(privateFollow = false)
         }
     }
 
-    fun onLoadMoreRelated() {
-        viewModelScope.launch {
-            if (related.value.loadState is LoadState.Error) {
-                relatedPager.retry()
-            } else {
-                relatedPager.loadMore()
-            }
+    fun setFollowPrivacy(privateFollow: Boolean) {
+        InteractionUtil.follow(illust.user, privateFollow) {
+            followPrivacyRequest?.cancel()
+            _privateFollow.value = privateFollow
         }
+    }
+
+    private fun updateFollowPrivacy(
+        userId: Int,
+        followed: Boolean,
+    ) {
+        followPrivacyRequest?.cancel()
+        if (!followed) {
+            _privateFollow.value = false
+            return
+        }
+        followPrivacyRequest =
+            viewModelScope.launch {
+                launchCatching(
+                    { retrofit.api.getFollowDetail(userId) },
+                    { _privateFollow.value = it.follow_detail.restrict == Restrict.PRIVATE.value },
+                    { Toasty.show(R.string.detail_follow_privacy_failed) },
+                )
+            }
     }
 }
 

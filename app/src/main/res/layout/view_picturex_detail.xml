@@ -14,30 +14,6 @@
         android:layout_height="wrap_content"
         android:textAppearance="?attr/textAppearanceBodyMedium" />
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:baselineAligned="false">
-
-        <TextView
-            android:id="@+id/views"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:textAppearance="?attr/textAppearanceBodySmall" />
-
-        <TextView
-            android:id="@+id/bookmarks"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:background="?attr/selectableItemBackground"
-            android:textAppearance="?attr/textAppearanceBodySmall"
-            android:textColor="?attr/colorPrimary" />
-
-    </LinearLayout>
-
     <TextView
         android:id="@+id/date"
         android:layout_width="match_parent"
@@ -51,4 +27,39 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp" />
 
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/related"
+            style="@style/Widget.Material3Expressive.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/detail_related_action" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/comments"
+            style="@style/Widget.Material3Expressive.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:text="@string/detail_comments" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/translate"
+            style="@style/Widget.Material3Expressive.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_weight="1"
+            android:text="@string/translate"
+            android:visibility="gone" />
+
+    </LinearLayout>
 </LinearLayout>

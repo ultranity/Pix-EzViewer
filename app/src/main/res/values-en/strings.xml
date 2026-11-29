@@ -297,7 +297,6 @@
     <string name="ip_shuffle">Load Balancing</string>
     <string name="restrict_sanity">sanity threshold for x restrict</string>
     <string name="view_user_blocked">User %1$d Blocked, continue？</string>
-    <string name="auto_load_related_illust">Autoload related Illust</string>
     <string name="refreshDNS">Refresh DNS</string>
     <string name="novel">Novel</string>
     <string name="novel_font_larger">Larger font</string>

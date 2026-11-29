@@ -2,8 +2,18 @@
     <string name="detail_back">Back</string>
     <string name="detail_more">More actions</string>
     <string name="detail_comments">Comments</string>
+    <string name="detail_load_more">Load more</string>
     <string name="detail_views">%1$s views</string>
     <string name="detail_bookmarks">%1$s bookmarks</string>
     <string name="detail_show_artwork">Show artwork</string>
     <string name="detail_comment_stamp">Comment stamp</string>
+    <string name="detail_auto_load_related">Auto-load related works</string>
+    <string name="detail_related_action">Related</string>
+    <string name="detail_follow_public">Follow publicly</string>
+    <string name="detail_follow_private">Follow privately</string>
+    <string name="detail_follow_privacy_failed">Could not check follow privacy</string>
+    <string name="detail_no_related">No related works</string>
+    <string name="detail_author_time">%1$s · %2$s</string>
+    <string name="detail_date_size">%1$s · %2$d × %3$d</string>
+    <string name="detail_comments_count">%1$s (%2$s)</string>
 </resources>

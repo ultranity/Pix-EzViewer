@@ -4,6 +4,8 @@ import androidx.room.withTransaction
 import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.data.HistoryDatabase
 import com.perol.asdpl.pixivez.data.entity.DownloadHistoryEntity
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,7 +41,13 @@ internal object DownloadHistory {
     private val _loaded = MutableStateFlow(false)
     val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
 
-    private val pending = Channel<IntArray>(Channel.UNLIMITED)
+    /** Works whose rows need writing; [written] completes once they are in the database (or cannot be). */
+    private class Pending(
+        val pids: IntArray,
+        val written: CompletableDeferred<Unit>? = null,
+    )
+
+    private val pending = Channel<Pending>(Channel.UNLIMITED)
     private val database = Mutex()
     private val dao get() = HistoryDatabase.getInstance(PxEZApp.instance).downloadHistoryDao()
 
@@ -68,8 +76,17 @@ internal object DownloadHistory {
                     false
                 }
             _loaded.value = true
-            // Rows written without the stored ones would drop pages, so an unreadable table stays memory-only.
-            if (loadedRows) writeBatches()
+            if (loadedRows) {
+                writeBatches()
+            } else {
+                // Rows written without the stored ones would drop pages, so an unreadable table stays memory-only
+                // for this session: stop queueing writes and release anyone waiting for one.
+                pending.close()
+                while (true) {
+                    val request = pending.tryReceive().getOrNull() ?: break
+                    request.written?.complete(Unit)
+                }
+            }
         }
     }
 
@@ -84,7 +101,21 @@ internal object DownloadHistory {
         pages: Int,
     ) {
         if (pid <= 0) return
-        if (publish { it.record(pid, part, pages) }) pending.trySend(intArrayOf(pid))
+        if (publish { it.record(pid, part, pages) }) enqueue(Pending(intArrayOf(pid)))
+    }
+
+    /** Like [record], then waits until the work's row is written, for callers about to delete their only other copy. */
+    suspend fun recordAndFlush(
+        pid: Int,
+        part: Int,
+        pages: Int,
+    ) {
+        if (pid <= 0) return
+        publish { it.record(pid, part, pages) }
+        // Also flushes when the page was already recorded, since its row may still be waiting in a batch.
+        val written = CompletableDeferred<Unit>()
+        enqueue(Pending(intArrayOf(pid), written))
+        written.await()
     }
 
     /** Unions [records] into history and returns how many works were not recorded before. */
@@ -92,17 +123,23 @@ internal object DownloadHistory {
         var result: HistoryMerge? = null
         publish { current -> current.merge(records).also { result = it }.table }
         val merge = result ?: return 0
-        if (merge.changed.isNotEmpty()) pending.trySend(merge.changed)
+        if (merge.changed.isNotEmpty()) enqueue(Pending(merge.changed))
         return merge.added
     }
 
     fun rows(): List<HistoryRecord> = table.rows()
 
     suspend fun clear() {
+        // A load finishing after the clear would bring the rows back into memory.
+        awaitLoaded()
         database.withLock {
             publish { DownloadHistoryTable.EMPTY }
             dao.clear()
         }
+    }
+
+    private fun enqueue(request: Pending) {
+        if (pending.trySend(request).isFailure) request.written?.complete(Unit)
     }
 
     private inline fun publish(update: (DownloadHistoryTable) -> DownloadHistoryTable): Boolean =
@@ -115,30 +152,45 @@ internal object DownloadHistory {
             true
         }
 
-    // Collects pages for a short window, or until a single recorded work has all its pages, then writes once.
+    /**
+     * Collects pages for a short window, or until a single recorded work has all its pages, or until a caller waits
+     * for its row, then writes once. Rows that fail to write are retried with the next batch.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun writeBatches() {
+        val retry = HashSet<Int>()
         for (first in pending) {
-            val pids = HashSet<Int>()
-            pids.addAll(first.asList())
+            val pids = HashSet(retry)
+            retry.clear()
+            val waiting = ArrayList<CompletableDeferred<Unit>>()
+
+            fun take(request: Pending) {
+                pids.addAll(request.pids.asList())
+                request.written?.let(waiting::add)
+            }
+            take(first)
             val deadline = System.currentTimeMillis() + BATCH_WINDOW_MILLIS
             var latest = first
-            while (latest.size == 1 && !table.isComplete(latest[0])) {
+            while (latest.written == null && latest.pids.size == 1 && !table.isComplete(latest.pids[0])) {
                 val wait = deadline - System.currentTimeMillis()
                 if (wait <= 0) break
                 // select keeps an element that arrives at the timeout in the channel, unlike a cancelled receive.
                 latest =
-                    select<IntArray?> {
+                    select<Pending?> {
                         pending.onReceive { it }
                         onTimeout(wait) { null }
                     } ?: break
-                pids.addAll(latest.asList())
+                take(latest)
             }
             try {
                 write(pids)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Timber.tag("DownloadHistory").e(e, "Cannot save download history")
+                retry.addAll(pids)
             }
+            waiting.forEach { it.complete(Unit) }
         }
     }
 

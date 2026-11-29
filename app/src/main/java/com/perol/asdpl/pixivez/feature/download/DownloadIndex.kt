@@ -106,30 +106,26 @@ internal class DownloadIndex(
             synchronized(memoryLock) { state = IndexState(null) }
         }
 
-    /** Replaces the index with [scanned] and returns the written records, which keep names parsed when saved. */
+    /** Replaces the index with [scanned]; files whose names no longer parse keep the work recorded when saved. */
     fun rebuild(
         scanned: List<IndexRecord>,
         currentRoot: String,
-    ): List<IndexRecord> =
-        synchronized(writerLock) {
-            val previous = if (state.root == currentRoot) state.targets else emptyMap()
-            val rebuilt = IndexState(currentRoot)
-            val records = ArrayList<IndexRecord>(scanned.size)
-            val temporary = File(file.parentFile, "${file.name}.tmp")
-            DataOutputStream(temporary.outputStream().buffered()).use { output ->
-                output.writeUTF(FORMAT)
-                output.writeUTF(currentRoot)
-                for (item in scanned) {
-                    val record = item.copy(picture = item.picture ?: previous[item.path]?.picture)
-                    output.writeChange(null, record)
-                    rebuilt.applyChange(null, record)
-                    records += record
-                }
+    ) = synchronized(writerLock) {
+        val previous = if (state.root == currentRoot) state.targets else emptyMap()
+        val rebuilt = IndexState(currentRoot)
+        val temporary = File(file.parentFile, "${file.name}.tmp")
+        DataOutputStream(temporary.outputStream().buffered()).use { output ->
+            output.writeUTF(FORMAT)
+            output.writeUTF(currentRoot)
+            for (item in scanned) {
+                val record = item.copy(picture = item.picture ?: previous[item.path]?.picture)
+                output.writeChange(null, record)
+                rebuilt.applyChange(null, record)
             }
-            if (!temporary.renameTo(file)) throw IOException("Cannot replace download index")
-            synchronized(memoryLock) { state = rebuilt }
-            records
         }
+        if (!temporary.renameTo(file)) throw IOException("Cannot replace download index")
+        synchronized(memoryLock) { state = rebuilt }
+    }
 
     private fun append(
         oldPath: String?,
@@ -195,9 +191,12 @@ internal class DownloadIndex(
             part: Int?,
         ): Long = (pid.toLong() shl 32) or ((part ?: -1) + 1).toLong()
 
+        /** Ugoira frames are not pages of the work. */
+        val ugoiraFrame = Regex("""_ugoira[0-9]+\.[^.]+$""")
+
         fun IndexRecord.pictureKey(): Long? {
             val picture = picture ?: return null
-            if (path.substringAfterLast('.', "").lowercase() !in stillImages) return null
+            if (path.substringAfterLast('.', "").lowercase() !in stillImages || ugoiraFrame.containsMatchIn(path)) return null
             return pictureKey(picture.pid, picture.part)
         }
     }

@@ -93,10 +93,12 @@ class BackupFileTest {
         val rows = BackupFile.decode(encoded).downloadHistory!!
 
         assertEquals(listOf(DownloadHistoryRow(100, 1), DownloadHistoryRow(200, 4, listOf(1, 3))), rows)
-        assertEquals(exported, rows.map(DownloadHistoryRow::toRecord))
+        assertEquals(exported, rows.map { it.toRecord() })
+        assertNull(DownloadHistoryRow(1, 0, listOf(1_700_000_000)).toRecord())
+        assertEquals(HistoryRecord(1, 0, pageBits(listOf(2))), DownloadHistoryRow(1, 0, listOf(2, 5000)).toRecord())
 
         val current = DownloadHistoryTable.EMPTY.record(200, 0, 4).record(300, 0, 1)
-        val restored = current.merge(rows.map(DownloadHistoryRow::toRecord)).table
+        val restored = current.merge(rows.mapNotNull { it.toRecord() }).table
         assertEquals(HistoryState.partial(3, 4), restored.state(200, 4))
         assertEquals(HistoryRecord(200, 4, pageBits(listOf(0, 1, 3))), restored.row(200))
         assertEquals(HistoryState.complete(1), restored.state(300, 1))

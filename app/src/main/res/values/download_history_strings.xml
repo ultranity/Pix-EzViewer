@@ -4,12 +4,16 @@
     <plurals name="download_history_skipped_works">
         <item quantity="other">%d 件作品已下载过</item>
     </plurals>
+    <plurals name="download_history_skipped_count">
+        <item quantity="other">%d 件已下载过</item>
+    </plurals>
     <string name="download_anyway">仍然下载</string>
     <string name="download_partial">已下载 %1$d/%2$d</string>
     <string name="import_download_history">导入下载记录</string>
     <plurals name="download_history_imported">
         <item quantity="other">已添加 %d 件作品</item>
     </plurals>
+    <string name="download_history_import_failed">无法读取所选文件夹</string>
     <string name="clear_download_history">清除下载记录</string>
     <string name="download_history_clear_confirmation">清除全部下载记录？已保存的文件会保留。</string>
     <string name="download_history_cleared">已清除下载记录</string>

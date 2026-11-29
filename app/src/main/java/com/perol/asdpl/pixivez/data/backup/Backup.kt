@@ -155,7 +155,7 @@ internal object Backup {
             // Restoring adds pages to the current history and never removes any.
             if (downloads != null) {
                 DownloadHistory.awaitLoaded()
-                DownloadHistory.merge(downloads.map(DownloadHistoryRow::toRecord))
+                DownloadHistory.merge(downloads.mapNotNull(DownloadHistoryRow::toRecord))
             }
 
             if (settings != null) {

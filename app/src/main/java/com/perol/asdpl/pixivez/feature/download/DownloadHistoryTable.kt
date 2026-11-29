@@ -22,13 +22,19 @@ internal class HistoryRecord(
     override fun toString(): String = "HistoryRecord($pid, $pages, ${partial?.let(::pageList)})"
 
     companion object {
+        /** Page [part] of [pid]; null for a page number outside [MAX_PAGES]. */
         fun page(
             pid: Int,
             part: Int,
             pages: Int,
-        ) = HistoryRecord(pid, pages, pageBits(listOf(part)))
+        ): HistoryRecord? = if (isValidPage(part)) HistoryRecord(pid, pages, pageBits(listOf(part))) else null
     }
 }
+
+/** Upper bound (exclusive) for page numbers and counts; pixiv works have at most 200 pages. */
+internal const val MAX_PAGES = 1000
+
+internal fun isValidPage(part: Int) = part in 0 until MAX_PAGES
 
 /** Download state of one work as recorded in history; a value class so lookups do not allocate. */
 @JvmInline
@@ -152,6 +158,7 @@ internal class DownloadHistoryTable private constructor(
     ): DownloadHistoryTable {
         require(pid > 0) { "Invalid work ID $pid" }
         val page = part.coerceAtLeast(0)
+        if (!isValidPage(page)) return this
         val count = clampPages(pages)
         val index = indexOf(pid)
         if (index >= 0 && has(pid, page) && count <= pagesOf(entries[index])) return this
@@ -290,19 +297,21 @@ internal class DownloadHistoryTable private constructor(
                 return Pages(pagesOf(entry), if (isPartial(entry)) table.partial.getValue(pidOf(entry)) else null)
             }
 
+            /**
+             * Pages 0 until k and nothing else become complete with k pages unless a larger count is known, so works
+             * found by file name (count unknown) stay out of the bitset map. Both forms answer every query alike.
+             */
             fun of(
                 count: Int,
                 bits: LongArray?,
             ): Pages {
                 val pages = clampPages(count)
-                if (bits == null) return if (pages > 0) Pages(pages, null) else Pages(0, pageBits(listOf(0)))
-                val trimmed = trim(bits)
-                return when {
-                    pages > 0 && countPages(trimmed, pages) == pages -> Pages(pages, null)
-                    // Nothing known beyond "downloaded": count it as the first page.
-                    trimmed.isEmpty() -> of(pages, pageBits(listOf(0)))
-                    else -> Pages(pages, trimmed)
-                }
+                // A work without page details counts as its first page downloaded.
+                if (bits == null) return Pages(pages.coerceAtLeast(1), null)
+                val valid = trim(limit(bits))
+                if (valid.isEmpty()) return of(pages, pageBits(listOf(0)))
+                val leading = leadingPages(valid)
+                return if (leading == countPages(valid, MAX_PAGES) && pages <= leading) Pages(leading, null) else Pages(pages, valid)
             }
         }
     }
@@ -342,13 +351,36 @@ internal class DownloadHistoryTable private constructor(
     }
 }
 
-private fun clampPages(pages: Int): Int = pages.coerceIn(0, 0xFFFF)
+private fun clampPages(pages: Int): Int = pages.coerceIn(0, MAX_PAGES)
 
+/** Bitset of [pages]; page numbers outside [MAX_PAGES] are ignored. */
 internal fun pageBits(pages: Iterable<Int>): LongArray {
-    val max = pages.maxOrNull() ?: return LongArray(0)
+    val valid = pages.filter(::isValidPage)
+    val max = valid.maxOrNull() ?: return LongArray(0)
     val bits = LongArray(max / 64 + 1)
-    for (page in pages) if (page >= 0) bits[page / 64] = bits[page / 64] or (1L shl (page % 64))
+    for (page in valid) bits[page / 64] = bits[page / 64] or (1L shl (page % 64))
     return bits
+}
+
+/** Drops pages at or above [MAX_PAGES], such as from a damaged row. */
+private fun limit(bits: LongArray): LongArray {
+    val words = (MAX_PAGES + 63) / 64
+    val tail = MAX_PAGES % 64
+    if (bits.size < words || (bits.size == words && (tail == 0 || bits[words - 1] ushr tail == 0L))) return bits
+    return bits.copyOf(words).also { if (tail != 0) it[words - 1] = it[words - 1] and ((1L shl tail) - 1) }
+}
+
+/** Number of pages set from page 0 without a gap. */
+private fun leadingPages(bits: LongArray): Int {
+    var count = 0
+    for (word in bits) {
+        if (word == -1L) {
+            count += 64
+        } else {
+            return count + java.lang.Long.numberOfTrailingZeros(word.inv())
+        }
+    }
+    return count
 }
 
 internal fun pageList(bits: LongArray): List<Int> = (0 until bits.size * 64).filter { hasPage(bits, it) }

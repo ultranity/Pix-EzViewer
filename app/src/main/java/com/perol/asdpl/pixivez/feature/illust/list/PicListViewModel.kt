@@ -72,9 +72,9 @@ open class PicListViewModel(
     private val sortState = MutableStateFlow<LocalSort?>(null)
     private val loadedItems = pageState.map { it.items }.distinctUntilChanged()
 
-    // The "hide downloaded" filter refreshes once history has loaded.
+    // The "hide downloaded" filter follows download history: its load, new downloads, imports and clearing.
     val visibleItems =
-        combine(loadedItems, filters.filterState, sortState, filterRefresh, DownloadHistory.loaded) { items, filter, sort, _, _ ->
+        combine(loadedItems, filters.filterState, sortState, filterRefresh, DownloadHistory.version) { items, filter, sort, _, _ ->
             visibleRows(items, filter, sort)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 

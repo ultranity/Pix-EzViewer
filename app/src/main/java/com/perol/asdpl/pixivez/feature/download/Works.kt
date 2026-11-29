@@ -86,8 +86,8 @@ class IllustD(
     /** The page as download history counts it: single-page works and ugoira frames are page 0. */
     val historyPart: Int get() = if (part < 0 || pages == 1) 0 else part
 
-    /** The page as the file index stores it: null for names without a page number. */
-    internal val picture: PictureName get() = PictureName(id, part.takeIf { it >= 0 && pages != 1 })
+    /** The page as the file index stores it; ugoira frames (a page of a one-page work) are not pages and have none. */
+    internal val picture: PictureName? get() = if (part >= 0 && pages == 1) null else PictureName(id, part.takeIf { it >= 0 })
 }
 
 fun Illust.toIllustD(
@@ -269,7 +269,7 @@ object Works {
         target: List<String>,
         src: File,
         restricted: Boolean,
-        picture: PictureName,
+        picture: PictureName?,
     ): Uri {
         val restrictedDir =
             if (restricted && appSettings.restrictFolder) {
@@ -277,7 +277,7 @@ object Works {
             } else {
                 null
             }
-        return Storage.copyIn(src, target, picture = picture, restrictedDir = restrictedDir)
+        return withContext(Dispatchers.IO) { Storage.copyIn(src, target, picture = picture, restrictedDir = restrictedDir) }
     }
 
     /** Commits a staged download, which stays available for retry until the save succeeds. */
@@ -287,7 +287,8 @@ object Works {
         if (relative.path == ".." || relative.path.startsWith("../") || !staged.isFile) return null
         val illust = gson.decodeFromString<IllustD>(model.metaData)
         val saved = save(Storage.relPath(relative.invariantSeparatorsPath), staged, illust.restricted, illust.picture)
-        DownloadHistory.record(illust.id, illust.historyPart, illust.pages)
+        // The staged file is the only copy that survives a crash until the page is in the database.
+        DownloadHistory.recordAndFlush(illust.id, illust.historyPart, illust.pages)
         if (!staged.delete()) throw IOException("Cannot remove staged download: ${staged.name}")
         return saved
     }
@@ -319,17 +320,20 @@ object Works {
         }
         if (queued && showQueueReminder) FeedbackKind.DownloadQueued.toast(R.string.join_download_queue)
         if (skipped.isEmpty()) return null
-        return SkippedDownload(illust.id) { imageDownloadParts(illust, skipped, checkHistory = false) }
+        return SkippedDownload(illust) { reminder -> imageDownloadParts(illust, skipped, reminder, checkHistory = false) }
     }
 
     /** Queues every frame of [ugoira], which `extendUgoira` has expanded to one page per frame. */
     internal suspend fun ugoiraDownloadAll(
         ugoira: Illust,
+        showQueueReminder: Boolean = true,
         checkHistory: Boolean = true,
     ): SkippedDownload? {
         if (checkHistory) {
             DownloadHistory.awaitLoaded()
-            if (DownloadHistory.has(ugoira.id, 0)) return SkippedDownload(ugoira.id) { ugoiraDownloadAll(ugoira, false) }
+            if (DownloadHistory.has(ugoira.id, 0)) {
+                return SkippedDownload(ugoira) { reminder -> ugoiraDownloadAll(ugoira, reminder, checkHistory = false) }
+            }
         }
         val path =
             stagingDir(
@@ -345,7 +349,7 @@ object Works {
                 metaData = gson.encodeToString(ugoira.toIllustD(index, pages = 1)),
             )
         }
-        if (ugoira.meta.isNotEmpty()) FeedbackKind.DownloadQueued.toast(R.string.join_download_queue)
+        if (ugoira.meta.isNotEmpty() && showQueueReminder) FeedbackKind.DownloadQueued.toast(R.string.join_download_queue)
         return null
     }
 

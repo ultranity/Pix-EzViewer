@@ -2,15 +2,20 @@ package com.perol.asdpl.pixivez.feature.download
 
 import com.perol.asdpl.pixivez.data.appSettings
 
-/** Work ID and page parsed from a saved file name; [part] is null when the name carries no page. */
+/**
+ * Work ID and page parsed from a saved file name; [part] is null when the name carries no page.
+ * [guessed] names matched only the digit heuristic: good enough to find a local file, not evidence of a download.
+ */
 internal data class PictureName(
     val pid: Int,
     val part: Int?,
+    val guessed: Boolean = false,
 )
 
 /**
  * Parses saved file names. The current save format is tried first, then pixiv's own `<id>_p<page>` names, then a
- * heuristic for names saved under older formats. Avatars (`user_…`) are not pictures.
+ * heuristic for names saved under older formats. Avatars (`user_…`) are not pictures. A page number outside
+ * [MAX_PAGES] means the name is not a page of a work (a format or pixiv match is rejected; the heuristic drops the page).
  */
 internal class PictureNameParser(
     val saveFormat: String,
@@ -22,12 +27,14 @@ internal class PictureNameParser(
         template?.let { (regex, pidGroup, partGroup) ->
             val match = regex.matchEntire(name) ?: return@let
             val pid = match.groupValues[pidGroup].toIntOrNull()
-            val part = if (partGroup > 0) match.groupValues[partGroup].toIntOrNull() else null
-            if (pid != null && pid > 0) return PictureName(pid, part)
+            val digits = if (partGroup > 0) match.groupValues[partGroup] else ""
+            val part = page(digits)
+            if (pid != null && pid > 0 && (digits.isEmpty() || part != null)) return PictureName(pid, part)
         }
         pixivName.find(name)?.let { match ->
             val pid = match.groupValues[1].toIntOrNull()
-            if (pid != null && pid > 0) return PictureName(pid, match.groupValues[2].toIntOrNull())
+            val part = page(match.groupValues[2])
+            if (pid != null && pid > 0 && part != null) return PictureName(pid, part)
         }
         val pid = legacyId.find(name)?.value?.toIntOrNull() ?: return null
         val part =
@@ -35,8 +42,14 @@ internal class PictureNameParser(
                 .find(name.substringBeforeLast('.'))
                 ?.groupValues
                 ?.get(1)
-                ?.toIntOrNull()
-        return PictureName(pid, part)
+                ?.let(::page)
+        return PictureName(pid, part, guessed = true)
+    }
+
+    private fun page(digits: String): Int? {
+        // More digits than any valid page also guards the conversion against overflow.
+        if (digits.isEmpty() || digits.length > 4) return null
+        return digits.toInt().takeIf(::isValidPage)
     }
 
     /** A file-name pattern and the indices of its work ID and page groups; 0 means no page group. */

@@ -11,6 +11,12 @@ import org.junit.Test
 class DownloadHistoryTableTest {
     private val empty = DownloadHistoryTable.EMPTY
 
+    private fun page(
+        pid: Int,
+        part: Int,
+        pages: Int,
+    ) = HistoryRecord.page(pid, part, pages)!!
+
     @Test
     fun singlePageWorkIsCompleteWithoutBitset() {
         val table = empty.record(42, 0, 1)
@@ -63,9 +69,11 @@ class DownloadHistoryTableTest {
 
     @Test
     fun unknownPageCountIsNormalizedOnceKnown() {
-        var table = empty.merge(listOf(HistoryRecord.page(42, 0, 0), HistoryRecord.page(42, 1, 0))).table
+        var table = empty.merge(listOf(page(42, 0, 0), page(42, 1, 0))).table
 
-        assertEquals(HistoryRecord(42, 0, pageBits(listOf(0, 1))), table.row(42))
+        // Contiguous pages with an unknown count are stored as complete, outside the bitset map.
+        assertEquals(HistoryRecord(42, 2, null), table.row(42))
+        assertTrue(table.isComplete(42))
         assertEquals(HistoryState.complete(2), table.state(42, 2))
         assertEquals(HistoryState.partial(2, 3), table.state(42, 3))
         assertEquals(HistoryState.complete(2), table.state(42, null))
@@ -73,8 +81,55 @@ class DownloadHistoryTableTest {
         table = table.record(42, 2, 3)
         assertEquals(HistoryRecord(42, 3, null), table.row(42))
 
-        val single = empty.merge(listOf(HistoryRecord.page(7, 0, 0))).table.record(7, 0, 1)
+        val single = empty.merge(listOf(page(7, 0, 0))).table.record(7, 0, 1)
         assertEquals(HistoryRecord(7, 1, null), single.row(7))
+
+        val gap = empty.merge(listOf(page(9, 0, 0), page(9, 2, 0))).table
+        // The first name stored the work as one complete page, so the bitset keeps that count.
+        assertEquals(HistoryRecord(9, 1, pageBits(listOf(0, 2))), gap.row(9))
+        assertEquals(HistoryState.partial(2, 3), gap.state(9, 3))
+    }
+
+    @Test
+    fun pagesFoundByNameAndRecordedPagesAnswerAlike() {
+        // Pages 0..2 as found by file name (count unknown) and as recorded with a known count of 3.
+        val byName = empty.merge(listOf(page(5, 0, 0), page(5, 1, 0), page(5, 2, 0))).table
+        val recorded = empty.record(5, 0, 3).record(5, 1, 3).record(5, 2, 3)
+        val followUps =
+            listOf<(DownloadHistoryTable) -> DownloadHistoryTable>(
+                { it },
+                { it.record(5, 4, 5) },
+                { it.record(5, 3, 0) },
+                { it.record(5, 7, 0) },
+                { it.merge(listOf(page(5, 6, 0))).table },
+                { it.record(5, 1, 2) },
+            )
+        for (followUp in followUps) {
+            val a = followUp(byName)
+            val b = followUp(recorded)
+            for (pages in listOf(null, 1, 2, 3, 4, 5, 8)) assertEquals("pages $pages", a.state(5, pages), b.state(5, pages))
+            for (part in 0..9) assertEquals("part $part", a.has(5, part), b.has(5, part))
+        }
+    }
+
+    @Test
+    fun pageNumbersOutsideTheLimitAreIgnored() {
+        assertNull(HistoryRecord.page(1, MAX_PAGES, 0))
+        assertNull(HistoryRecord.page(1, 1_700_000_000, 0))
+        assertSame(empty, empty.record(1, 1_700_000_000, 0))
+        assertEquals(0, pageBits(listOf(-1, MAX_PAGES, Int.MAX_VALUE)).size)
+
+        val damaged = LongArray(1000) { -1L }
+        val table = empty.merge(listOf(HistoryRecord(2, 0, damaged))).table
+        assertEquals(HistoryRecord(2, MAX_PAGES, null), table.row(2))
+        assertFalse(table.has(2, MAX_PAGES))
+    }
+
+    @Test
+    fun picturesFoundByNameBecomeHistoryOnlyWhenNotGuessed() {
+        assertNull(PictureName(20231115, 3, guessed = true).toHistoryRecord())
+        assertEquals(HistoryRecord(42, 1, null), PictureName(42, null).toHistoryRecord())
+        assertEquals(HistoryRecord(42, 0, pageBits(listOf(4))), PictureName(42, 4).toHistoryRecord())
     }
 
     @Test
@@ -83,11 +138,11 @@ class DownloadHistoryTableTest {
         val merge =
             table.merge(
                 listOf(
-                    HistoryRecord.page(40, 0, 0),
+                    page(40, 0, 0),
                     HistoryRecord(30, 3, pageBits(listOf(0, 2))),
-                    HistoryRecord.page(10, 0, 0),
-                    HistoryRecord.page(20, 4, 0),
-                    HistoryRecord.page(20, 5, 0),
+                    page(10, 0, 0),
+                    page(20, 4, 0),
+                    page(20, 5, 0),
                 ),
             )
 
@@ -108,7 +163,7 @@ class DownloadHistoryTableTest {
     @Test
     fun mergeWithNothingNewKeepsTheTable() {
         val table = empty.record(10, 0, 1)
-        val merge = table.merge(listOf(HistoryRecord.page(10, 0, 0)))
+        val merge = table.merge(listOf(page(10, 0, 0)))
 
         assertSame(table, merge.table)
         assertEquals(0, merge.added)

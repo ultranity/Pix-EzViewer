@@ -54,7 +54,7 @@ internal class DownloadHistorySettings(
                     throw e
                 } catch (e: Exception) {
                     Timber.tag("DownloadHistory").e(e, "Cannot import download history")
-                    view.context.getString(R.string.download_files_folder_unavailable)
+                    view.context.getString(R.string.download_history_import_failed)
                 }
             withContext(Dispatchers.Main) { view.showSnackbar(message) }
         }

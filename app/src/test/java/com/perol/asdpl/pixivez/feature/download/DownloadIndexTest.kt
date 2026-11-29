@@ -36,12 +36,13 @@ class DownloadIndexTest {
     }
 
     @Test
-    fun findsStillImagesByWorkAndPageButNotUgoiraArchives() {
+    fun findsStillImagesByWorkAndPageButNotUgoiraArchivesOrFrames() {
         val index = DownloadIndex(File(temporaryFolder.root, "index.bin"))
         index.rebuild(
             listOf(
                 IndexRecord("single.png", "content://doc/single", PictureName(7654321, null)),
                 IndexRecord("ugoira.zip", "content://doc/zip", PictureName(1234567, null)),
+                IndexRecord("ugoira/1234567_ugoira0.jpg", "content://doc/frame", PictureName(1234567, null, guessed = true)),
             ),
             "tree",
         )
@@ -75,9 +76,8 @@ class DownloadIndexTest {
             listOf(IndexRecord("custom/file.jpg", "content://doc/1", PictureName(7654321, 1))),
             "tree",
         )
-        val kept = index.rebuild(listOf(IndexRecord("custom/file.jpg", "content://doc/1", null)), "tree")
+        index.rebuild(listOf(IndexRecord("custom/file.jpg", "content://doc/1", null)), "tree")
 
-        assertEquals(PictureName(7654321, 1), kept.single().picture)
         assertEquals("content://doc/1", index.uri(7654321, 1))
         index.rebuild(emptyList(), "tree")
         assertNull(index.uri(7654321, 1))

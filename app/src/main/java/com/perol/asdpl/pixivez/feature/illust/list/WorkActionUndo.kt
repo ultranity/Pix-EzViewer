@@ -19,6 +19,7 @@ import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.User
 import com.perol.asdpl.pixivez.feature.download.SkippedDownload
 import com.perol.asdpl.pixivez.feature.download.Works
+import com.perol.asdpl.pixivez.feature.download.downloadedBeforeMessage
 import com.perol.asdpl.pixivez.feature.download.downloadedBeforeSnackbar
 import com.perol.asdpl.pixivez.feature.download.withDownloadRoot
 import com.perol.asdpl.pixivez.feature.illust.WorkActions
@@ -80,15 +81,30 @@ internal class WorkActionUndo(
         }
     }
 
-    fun download(works: List<Illust>) {
+    fun download(works: List<Illust>) = enqueue(works.map { work -> work to suspend { Works.imageDownloadAll(work, false) } })
+
+    /** "Download anyway" for works history left out; it runs like any list download, bookmarking and undo included. */
+    private fun downloadAnyway(skipped: List<SkippedDownload>) =
+        enqueue(
+            skipped.map { item ->
+                item.work to
+                    suspend {
+                        item.download(false)
+                        null
+                    }
+            },
+        )
+
+    private fun enqueue(requests: List<Pair<Illust, suspend () -> SkippedDownload?>>) {
         val action = Action()
         val autoBookmark = appSettings.downloadAlsoBookmarks
         val autoFollow = appSettings.bookmarkAlsoFollows
         viewport.context.withDownloadRoot {
             mutations.withLock {
-                for (work in works) {
+                for ((work, request) in requests) {
                     if (!action.hasActiveAccount()) break
-                    if (action.enqueue(work) && autoBookmark && action.hasActiveAccount()) {
+                    // Only works that were really queued get the automatic bookmark.
+                    if (action.enqueue(work, request) && autoBookmark && action.hasActiveAccount()) {
                         action.changeBookmark(work, target = true, autoFollow = autoFollow, followIfBookmarked = true)
                     }
                 }
@@ -99,24 +115,36 @@ internal class WorkActionUndo(
 
     private fun show(action: Action) {
         action.reportErrors()
+        val skipped = action.skipped.toList()
+        val skippedMessage = if (skipped.isEmpty()) null else viewport.context.downloadedBeforeMessage(skipped)
         if (!canShow() || !action.hasActiveAccount()) {
+            // Skipped works must not go unnoticed even when no Snackbar can be shown.
+            skippedMessage?.let { Toasty.show(it) }
             return
         }
-        // Works downloaded before need a decision, which outranks the undo reminder for the rest.
-        if (action.skipped.isNotEmpty()) {
-            present(viewport.downloadedBeforeSnackbar(action.skipped))
+        if (skipped.isNotEmpty() && !action.queuedAny) {
+            present(viewport.downloadedBeforeSnackbar(skipped) { downloadAnyway(skipped) })
             return
         }
         val (kind, message) = action.message(viewport) ?: return
-        kind.show {
-            present(
-                Snackbar
-                    .make(viewport, message, Snackbar.LENGTH_LONG)
-                    .setAction(R.string.undo) {
-                        PxEZApp.instance.applicationScope.launch { mutations.withLock { action.undo() } }
-                    },
-            )
+        val text =
+            if (skipped.isEmpty()) {
+                message
+            } else {
+                val count = skipped.distinctBy { it.work.id }.size
+                "$message · ${viewport.resources.getQuantityString(R.plurals.download_history_skipped_count, count, count)}"
+            }
+        if (!kind.isEnabled(appSettings)) {
+            skippedMessage?.let { Toasty.show(it) }
+            return
         }
+        present(
+            Snackbar
+                .make(viewport, text, Snackbar.LENGTH_LONG)
+                .setAction(R.string.undo) {
+                    PxEZApp.instance.applicationScope.launch { mutations.withLock { action.undo() } }
+                },
+        )
     }
 
     private fun present(bar: Snackbar) {
@@ -135,6 +163,7 @@ internal class WorkActionUndo(
         private val follows = linkedMapOf<Int, User>()
         private val downloads = mutableListOf<List<DownloadModel>>()
         val skipped = mutableListOf<SkippedDownload>()
+        val queuedAny get() = downloads.isNotEmpty()
         private var failed = false
 
         fun hasActiveAccount() = account != null && account == activeAccount()
@@ -166,22 +195,32 @@ internal class WorkActionUndo(
             }
         }
 
-        suspend fun enqueue(work: Illust): Boolean =
+        /** Runs [request] for [work] and returns whether it queued any page. */
+        suspend fun enqueue(
+            work: Illust,
+            request: suspend () -> SkippedDownload?,
+        ): Boolean {
+            var queued = false
             reportFailure {
                 val ketch = PxEZApp.instance.ketch
                 val tag = work.id.toString()
                 val before = ketch.getDownloadModelByTag(tag).associateBy { it.id }
                 try {
-                    Works.imageDownloadAll(work, showQueueReminder = false)?.let(skipped::add)
+                    request()?.let(skipped::add)
                 } finally {
                     val added =
                         ketch.getDownloadModelByTag(tag).filter { task ->
                             val previous = before[task.id]
                             wasQueuedByAction(previous?.status, previous?.lastModified, task.status, task.lastModified)
                         }
-                    if (added.isNotEmpty()) downloads += added
+                    if (added.isNotEmpty()) {
+                        downloads += added
+                        queued = true
+                    }
                 }
             }
+            return queued
+        }
 
         fun message(view: View): Pair<FeedbackKind, String>? {
             val kind: FeedbackKind

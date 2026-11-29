@@ -6,6 +6,7 @@ import com.perol.asdpl.pixivez.data.entity.HistoryEntity
 import com.perol.asdpl.pixivez.data.entity.SearchHistoryEntity
 import com.perol.asdpl.pixivez.data.entity.UserEntity
 import com.perol.asdpl.pixivez.feature.download.HistoryRecord
+import com.perol.asdpl.pixivez.feature.download.isValidPage
 import com.perol.asdpl.pixivez.feature.download.pageBits
 import com.perol.asdpl.pixivez.feature.download.pageList
 import kotlinx.serialization.Required
@@ -68,7 +69,12 @@ internal data class DownloadHistoryRow(
     val pages: Int,
     val partial: List<Int>? = null,
 ) {
-    fun toRecord() = HistoryRecord(pid, pages, partial?.let(::pageBits))
+    /** Null when the row lists pages but none is a valid page number. */
+    fun toRecord(): HistoryRecord? {
+        val valid = partial?.filter(::isValidPage)
+        if (valid?.isEmpty() == true) return null
+        return HistoryRecord(pid, pages, valid?.let(::pageBits))
+    }
 
     companion object {
         fun of(record: HistoryRecord) = DownloadHistoryRow(record.pid, record.pages, record.partial?.let(::pageList))

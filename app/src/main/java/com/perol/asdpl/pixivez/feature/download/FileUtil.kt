@@ -110,12 +110,12 @@ object FileUtil {
         scanned: List<SavedFile>,
         root: Uri,
     ) {
-        val records =
-            index.rebuild(
-                scanned.map { IndexRecord(it.path.joinToString("/"), it.uri.toString(), it.picture) },
-                root.toString(),
-            )
-        DownloadHistory.merge(records.mapNotNull { it.picture?.toHistoryRecord() })
+        index.rebuild(
+            scanned.map { IndexRecord(it.path.joinToString("/"), it.uri.toString(), it.picture) },
+            root.toString(),
+        )
+        // Only names parsed in this scan count; names kept from earlier saves were recorded when saved.
+        DownloadHistory.merge(scanned.mapNotNull { it.picture?.toHistoryRecord() })
     }
 
     fun hasIndexedRoot(root: Uri) = index.hasRoot(root.toString())
@@ -125,12 +125,20 @@ object FileUtil {
         withContext(Dispatchers.IO) {
             val records = ArrayList<HistoryRecord>()
             Storage.walkTree(treeUri) { _, entry ->
-                if (isSavedPicture(entry.name)) PictureNames.parse(entry.name)?.let { records += it.toHistoryRecord() }
+                if (isSavedPicture(entry.name)) PictureNames.parse(entry.name)?.toHistoryRecord()?.let(records::add)
             }
             DownloadHistory.awaitLoaded()
             DownloadHistory.merge(records)
         }
 }
 
-/** A page found by file name; the page count is unknown until the work is recorded again. */
-internal fun PictureName.toHistoryRecord() = HistoryRecord.page(pid, part ?: 0, 0)
+/**
+ * A picture found by file name, as download history evidence. Names recognised only by the heuristic are not evidence,
+ * and a name without a page is a single-page work.
+ */
+internal fun PictureName.toHistoryRecord(): HistoryRecord? =
+    when {
+        guessed -> null
+        part == null -> HistoryRecord(pid, 1, null)
+        else -> HistoryRecord.page(pid, part, 0)
+    }

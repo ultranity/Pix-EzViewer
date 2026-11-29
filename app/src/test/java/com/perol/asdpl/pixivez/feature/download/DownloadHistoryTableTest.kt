@@ -113,6 +113,39 @@ class DownloadHistoryTableTest {
     }
 
     @Test
+    fun wholeWorkWithUnknownPageCountIsCompleteForAnyCount() {
+        val table = empty.merge(listOf(HistoryRecord.wholeWork(42))).table
+
+        assertEquals(HistoryRecord(42, 0, null), table.row(42))
+        for (pages in listOf(1, 3, 200)) assertEquals(HistoryState.complete(pages), table.state(42, pages))
+        assertEquals(HistoryState.complete(0), table.state(42, null))
+        assertTrue(table.has(42, 0))
+        assertTrue(table.has(42, 150))
+        assertTrue(table.isComplete(42))
+    }
+
+    @Test
+    fun wholeWorkAbsorbsUnknownCountsAndTakesTheFirstKnownCount() {
+        val whole = empty.merge(listOf(HistoryRecord.wholeWork(42))).table
+
+        // Pages found by file name (count unknown) change nothing.
+        assertSame(whole, whole.merge(listOf(page(42, 5, 0))).table)
+        assertSame(whole, whole.record(42, 3, 0))
+        // A page recorded with a known count makes the work complete with that count.
+        val known = whole.record(42, 1, 4)
+        assertEquals(HistoryRecord(42, 4, null), known.row(42))
+        assertEquals(HistoryState.partial(4, 6), known.state(42, 6))
+
+        // The same in the other order: an old record of the whole work completes known pages.
+        val partial = empty.record(7, 0, 3)
+        assertEquals(HistoryRecord(7, 3, null), partial.merge(listOf(HistoryRecord.wholeWork(7))).table.row(7))
+        val byName = empty.merge(listOf(page(8, 0, 0), page(8, 2, 0))).table
+        assertEquals(HistoryRecord(8, 1, null), byName.merge(listOf(HistoryRecord.wholeWork(8))).table.row(8))
+        val unknownGap = empty.merge(listOf(HistoryRecord(9, 0, pageBits(listOf(1, 3))), HistoryRecord.wholeWork(9))).table
+        assertEquals(HistoryRecord(9, 0, null), unknownGap.row(9))
+    }
+
+    @Test
     fun pageNumbersOutsideTheLimitAreIgnored() {
         assertNull(HistoryRecord.page(1, MAX_PAGES, 0))
         assertNull(HistoryRecord.page(1, 1_700_000_000, 0))

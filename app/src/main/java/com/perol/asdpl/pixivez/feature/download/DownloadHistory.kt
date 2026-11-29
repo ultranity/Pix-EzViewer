@@ -29,6 +29,7 @@ import timber.log.Timber
  */
 internal object DownloadHistory {
     private const val BATCH_WINDOW_MILLIS = 500L
+    private const val WRITE_CHUNK = 5000
 
     @Volatile
     var table: DownloadHistoryTable = DownloadHistoryTable.EMPTY
@@ -194,20 +195,29 @@ internal object DownloadHistory {
         }
     }
 
+    // Large merges (an old download record lists ~250k works) are written in chunks to bound memory per transaction.
     private suspend fun write(pids: Set<Int>) {
         val db = HistoryDatabase.getInstance(PxEZApp.instance)
         database.withLock {
             val current = table
-            val rows = ArrayList<DownloadHistoryEntity>(pids.size)
-            val removed = ArrayList<Int>()
-            for (pid in pids) {
-                val row = current.row(pid)
-                if (row == null) removed += pid else rows += DownloadHistoryEntity(row.pid, row.pages, row.partial?.let(::pageBitsToBytes))
-            }
-            db.withTransaction {
-                val dao = db.downloadHistoryDao()
-                if (rows.isNotEmpty()) dao.upsert(rows)
-                for (pid in removed) dao.delete(pid)
+            for (chunk in pids.chunked(WRITE_CHUNK)) {
+                val rows = ArrayList<DownloadHistoryEntity>(chunk.size)
+                val removed = ArrayList<Int>()
+                for (pid in chunk) {
+                    val row = current.row(pid)
+                    if (row ==
+                        null
+                    ) {
+                        removed += pid
+                    } else {
+                        rows += DownloadHistoryEntity(row.pid, row.pages, row.partial?.let(::pageBitsToBytes))
+                    }
+                }
+                db.withTransaction {
+                    val dao = db.downloadHistoryDao()
+                    if (rows.isNotEmpty()) dao.upsert(rows)
+                    for (pid in removed) dao.delete(pid)
+                }
             }
         }
     }

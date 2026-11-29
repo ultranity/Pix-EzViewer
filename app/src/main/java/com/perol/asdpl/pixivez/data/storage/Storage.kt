@@ -12,6 +12,7 @@ import android.webkit.MimeTypeMap
 import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.feature.download.FileUtil
+import com.perol.asdpl.pixivez.feature.download.LEGACY_DOWNLOAD_LOG
 import com.perol.asdpl.pixivez.feature.download.PictureName
 import com.perol.asdpl.pixivez.feature.download.PictureNames
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -355,10 +356,12 @@ object Storage {
 
     private fun scanRootLocked(root: Uri) {
         val saved = mutableListOf<SavedFile>()
+        var legacyLog: Uri? = null
         walk(root) { rel, entry ->
+            if (rel == listOf(LEGACY_DOWNLOAD_LOG)) legacyLog = entry.uri
             if (isSavedPicture(entry.name)) saved += SavedFile(rel, entry.uri, PictureNames.parse(entry.name))
         }
-        FileUtil.rebuildIndex(saved, root)
+        FileUtil.rebuildIndex(saved, root, legacyLog)
     }
 
     /** Visits every file below the folder [treeUri] picked with `OpenDocumentTree`. */

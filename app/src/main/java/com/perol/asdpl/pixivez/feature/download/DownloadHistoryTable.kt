@@ -5,6 +5,7 @@ package com.perol.asdpl.pixivez.feature.download
  *
  * [pages] is the page count known when the work was recorded, 0 when unknown (found by file name).
  * [partial] is null when pages 0 until [pages] are all downloaded; otherwise a page bitset.
+ * `pages = 0` with `partial = null` is a whole work with an unknown page count, as old download records list works.
  */
 internal class HistoryRecord(
     val pid: Int,
@@ -22,6 +23,9 @@ internal class HistoryRecord(
     override fun toString(): String = "HistoryRecord($pid, $pages, ${partial?.let(::pageList)})"
 
     companion object {
+        /** [pid] downloaded in full, page count unknown. */
+        fun wholeWork(pid: Int) = HistoryRecord(pid, 0, null)
+
         /** Page [part] of [pid]; null for a page number outside [MAX_PAGES]. */
         fun page(
             pid: Int,
@@ -84,7 +88,8 @@ internal class HistoryMerge(
  * │    pid           │ P │  reserved   │  pages        │
  * └──────────────────┴───┴─────────────┴───────────────┘
  * ```
- * P = 0: pages 0 until `pages` are downloaded. P = 1: the downloaded pages are in [partial].
+ * P = 0: pages 0 until `pages` are downloaded; with `pages` = 0, every page of a work whose page count is unknown.
+ * P = 1: the downloaded pages are in [partial].
  * Sorting the longs sorts by pid. Queries never lock or allocate; writes return a new table.
  */
 internal class DownloadHistoryTable private constructor(
@@ -115,7 +120,7 @@ internal class DownloadHistoryTable private constructor(
         val recorded = pagesOf(entry)
         val total = currentPages?.takeIf { it > 0 } ?: recorded
         if (!isPartial(entry)) {
-            return if (total <= recorded) HistoryState.complete(total) else HistoryState.partial(recorded, total)
+            return if (total <= recorded || recorded == 0) HistoryState.complete(total) else HistoryState.partial(recorded, total)
         }
         val bits = partial.getValue(pid)
         if (total <= 0) return HistoryState.complete(countPages(bits, Int.MAX_VALUE))
@@ -134,7 +139,9 @@ internal class DownloadHistoryTable private constructor(
         val index = indexOf(pid)
         if (index < 0 || part < 0) return false
         val entry = entries[index]
-        return if (isPartial(entry)) hasPage(partial.getValue(pid), part) else part < pagesOf(entry)
+        if (isPartial(entry)) return hasPage(partial.getValue(pid), part)
+        val recorded = pagesOf(entry)
+        return recorded == 0 || part < recorded
     }
 
     /** Whether every page known for [pid] is downloaded. */
@@ -276,10 +283,23 @@ internal class DownloadHistoryTable private constructor(
         val count: Int,
         val bits: LongArray?,
     ) {
+        /** A whole work with an unknown page count. */
+        val isWholeWork get() = bits == null && count == 0
+
+        /**
+         * Union of two page sets. A whole work of unknown size absorbs page records of unknown size; the first known
+         * page count makes it complete with that count, since the whole work was downloaded when it had that many pages.
+         */
         fun union(
             otherCount: Int,
             otherBits: LongArray?,
-        ): Pages = of(maxOf(count, otherCount), or(bits ?: fullBits(count), otherBits ?: fullBits(otherCount)))
+        ): Pages {
+            if (isWholeWork || (otherBits == null && otherCount == 0)) {
+                val known = maxOf(count, clampPages(otherCount))
+                return if (known > 0) Pages(known, null) else WHOLE_WORK
+            }
+            return of(maxOf(count, otherCount), or(bits ?: fullBits(count), otherBits ?: fullBits(otherCount)))
+        }
 
         override fun equals(other: Any?): Boolean =
             other is Pages &&
@@ -289,6 +309,8 @@ internal class DownloadHistoryTable private constructor(
         override fun hashCode(): Int = count * 31 + (bits?.contentHashCode() ?: 0)
 
         companion object {
+            val WHOLE_WORK = Pages(0, null)
+
             fun at(
                 table: DownloadHistoryTable,
                 index: Int,
@@ -306,8 +328,7 @@ internal class DownloadHistoryTable private constructor(
                 bits: LongArray?,
             ): Pages {
                 val pages = clampPages(count)
-                // A work without page details counts as its first page downloaded.
-                if (bits == null) return Pages(pages.coerceAtLeast(1), null)
+                if (bits == null) return if (pages == 0) WHOLE_WORK else Pages(pages, null)
                 val valid = trim(limit(bits))
                 if (valid.isEmpty()) return of(pages, pageBits(listOf(0)))
                 val leading = leadingPages(valid)

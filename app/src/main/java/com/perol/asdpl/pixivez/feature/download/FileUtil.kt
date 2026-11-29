@@ -23,6 +23,7 @@ import com.perol.asdpl.pixivez.data.storage.Storage
 import com.perol.asdpl.pixivez.data.storage.isSavedPicture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -105,17 +106,21 @@ object FileUtil {
 
     fun clearMemory() = index.clearMemory()
 
-    /** Rebuilds the file index; every picture found in the download folder also counts as downloaded in history. */
+    /**
+     * Rebuilds the file index. Every picture found in the download folder also counts as downloaded in history, as
+     * does every work in an old [LEGACY_DOWNLOAD_LOG] at its root.
+     */
     internal fun rebuildIndex(
         scanned: List<SavedFile>,
         root: Uri,
+        legacyLog: Uri?,
     ) {
         index.rebuild(
             scanned.map { IndexRecord(it.path.joinToString("/"), it.uri.toString(), it.picture) },
             root.toString(),
         )
         // Only names parsed in this scan count; names kept from earlier saves were recorded when saved.
-        DownloadHistory.merge(scanned.mapNotNull { it.picture?.toHistoryRecord() })
+        DownloadHistory.merge(scanned.mapNotNull { it.picture?.toHistoryRecord() } + legacyRecords(legacyLog))
     }
 
     fun hasIndexedRoot(root: Uri) = index.hasRoot(root.toString())
@@ -124,12 +129,25 @@ object FileUtil {
     suspend fun importHistory(treeUri: Uri): Int =
         withContext(Dispatchers.IO) {
             val records = ArrayList<HistoryRecord>()
-            Storage.walkTree(treeUri) { _, entry ->
+            var legacyLog: Uri? = null
+            Storage.walkTree(treeUri) { path, entry ->
+                if (path == listOf(LEGACY_DOWNLOAD_LOG)) legacyLog = entry.uri
                 if (isSavedPicture(entry.name)) PictureNames.parse(entry.name)?.toHistoryRecord()?.let(records::add)
             }
+            records += legacyRecords(legacyLog)
             DownloadHistory.awaitLoaded()
             DownloadHistory.merge(records)
         }
+
+    private fun legacyRecords(log: Uri?): List<HistoryRecord> =
+        log?.let {
+            try {
+                Storage.openInput(it).use(::readLegacyDownloadLog)
+            } catch (e: Exception) {
+                Timber.tag("DownloadHistory").w(e, "Cannot open %s", LEGACY_DOWNLOAD_LOG)
+                emptyList()
+            }
+        } ?: emptyList()
 }
 
 /**

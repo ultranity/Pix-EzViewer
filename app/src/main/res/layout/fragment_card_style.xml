@@ -79,6 +79,7 @@
                 android:layout_height="wrap_content"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
+                app:selectionRequired="true"
                 app:singleSelection="true"
                 app:layout_scrollFlags="scroll">
                 <com.google.android.material.chip.Chip
@@ -105,17 +106,17 @@
                     android:saveEnabled="false"
                     android:text="@string/card_style_preset_info"
                     app:ensureMinTouchTargetSize="true" />
-                <TextView
-                    android:id="@+id/custom_preset"
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/preset_custom"
+                    style="@style/Widget.Material3.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp"
-                    android:paddingTop="6dp"
-                    android:paddingBottom="6dp"
-                    android:textAppearance="?attr/textAppearanceLabelLarge"
+                    android:clickable="false"
+                    android:focusable="false"
+                    android:saveEnabled="false"
                     android:text="@string/card_style_custom"
-                    android:visibility="gone" />
+                    android:visibility="gone"
+                    app:ensureMinTouchTargetSize="true" />
             </com.google.android.material.chip.ChipGroup>
             <com.google.android.material.tabs.TabLayout
                 android:id="@+id/elements"
@@ -184,31 +185,16 @@
                         </com.google.android.material.button.MaterialButtonToggleGroup>
                         <LinearLayout
                             android:id="@+id/position_controls"
-                            android:baselineAligned="false"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal"
+                            android:orientation="vertical"
                             android:splitMotionEvents="false">
-                            <GridLayout
-                                android:id="@+id/anchors"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:rowCount="3"
-                                android:columnCount="3" />
-                            <LinearLayout
-                                android:id="@+id/position_sliders"
-                                android:layout_width="0dp"
-                                android:layout_weight="1"
-                                android:layout_height="wrap_content"
-                                android:orientation="vertical">
-                                <include
-                                    android:id="@+id/position_x"
-                                    layout="@layout/card_style_axis" />
-                                <include
-                                    android:id="@+id/position_y"
-                                    layout="@layout/card_style_axis" />
-                            </LinearLayout>
+                            <include
+                                android:id="@+id/position_x"
+                                layout="@layout/card_style_axis" />
+                            <include
+                                android:id="@+id/position_y"
+                                layout="@layout/card_style_axis" />
                         </LinearLayout>
                         <TextView
                             android:layout_width="match_parent"

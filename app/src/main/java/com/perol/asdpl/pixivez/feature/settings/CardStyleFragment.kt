@@ -4,7 +4,6 @@ import android.annotation.SuppressLint
 import android.content.res.Configuration
 import android.graphics.Paint
 import android.graphics.Rect
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.HapticFeedbackConstants
@@ -15,17 +14,14 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewTreeObserver
-import android.widget.GridLayout
 import android.widget.LinearLayout
 import androidx.core.view.MenuHost
 import androidx.core.view.MenuProvider
-import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.MaterialShapeDrawable
 import com.google.android.material.shape.ShapeAppearanceModel
@@ -67,7 +63,6 @@ class CardStyleFragment : Fragment(R.layout.fragment_card_style) {
     private val history get() = editor.history
     private var rendering = false
     private val percent = NumberFormat.getPercentInstance()
-    private val anchors = mutableListOf<MaterialButton>()
     private var renderedStyle = CardStyle()
     private var positionState: PositionControls? = null
     private lateinit var bookmarkSwatches: ThemeColorSwatches
@@ -99,11 +94,6 @@ class CardStyleFragment : Fragment(R.layout.fragment_card_style) {
         binding.previewStates.layoutDirection = View.LAYOUT_DIRECTION_LOCALE
         binding.controls.isSaveFromParentEnabled = false
         binding.previewPanel.isSaveFromParentEnabled = false
-        binding.customPreset.background =
-            GradientDrawable().apply {
-                cornerRadius = 8.dp.toFloat()
-                setStroke(1.dp, MaterialColors.getColor(view, MaterialR.attr.colorOutline), 4.dp.toFloat(), 3.dp.toFloat())
-            }
         Element.entries.forEach { binding.elements.addTab(binding.elements.newTab().setText(it.label)) }
         selectElement(Element.entries[savedInstanceState?.getInt(SELECTED_ELEMENT) ?: 0])
         setupPreview()
@@ -122,7 +112,6 @@ class CardStyleFragment : Fragment(R.layout.fragment_card_style) {
         panelAnimation = null
         selectionOutlineListener?.let(binding.previewCard.content.viewTreeObserver::removeOnPreDrawListener)
         selectionOutlineListener = null
-        anchors.clear()
         positionState = null
         previewCard = null
         _binding = null
@@ -348,43 +337,10 @@ class CardStyleFragment : Fragment(R.layout.fragment_card_style) {
         binding.highlightColors.addView(highlightSwatches)
     }
 
-    private fun setupPositionControls() =
-        with(binding) {
-            val anchorLabels = resources.getStringArray(R.array.card_style_anchor_positions)
-            val cell = resources.getDimensionPixelSize(MaterialR.dimen.mtrl_min_touch_target_size)
-            anchorPositions.forEachIndexed { index, position ->
-                val button =
-                    MaterialButton(root.context, null, MaterialR.attr.materialButtonTonalStyle).apply {
-                        id = View.generateViewId()
-                        isCheckable = true
-                        setToggleCheckedStateOnClick(false)
-                        minimumWidth = 0
-                        minimumHeight = 0
-                        insetTop = 4.dp
-                        insetBottom = 4.dp
-                        setPadding(0, 0, 0, 0)
-                        text = "•"
-                        contentDescription = anchorLabels[index]
-                        setOnClickListener { updateStyle { withOverlay(element, position, null) } }
-                    }
-                this@CardStyleFragment.anchors += button
-                anchors.addView(
-                    button,
-                    GridLayout.LayoutParams(GridLayout.spec(index / 3), GridLayout.spec(index % 3)).apply {
-                        width = cell
-                        height = cell
-                    },
-                )
-            }
-            positionControls.doOnLayout {
-                if (it.width < 380.dp) {
-                    positionControls.orientation = LinearLayout.VERTICAL
-                    positionSliders.updateLayoutParams<LinearLayout.LayoutParams> { width = LinearLayout.LayoutParams.MATCH_PARENT }
-                }
-            }
-            bindAxis(positionX, R.string.card_style_x, horizontal = true)
-            bindAxis(positionY, R.string.card_style_y, horizontal = false)
-        }
+    private fun setupPositionControls() {
+        bindAxis(binding.positionX, R.string.card_style_x, horizontal = true)
+        bindAxis(binding.positionY, R.string.card_style_y, horizontal = false)
+    }
 
     private fun bindAxis(
         axis: CardStyleAxisBinding,
@@ -684,13 +640,15 @@ class CardStyleFragment : Fragment(R.layout.fragment_card_style) {
             previewCard.bookmarkSlot.isClickable = style.bookmarkVisible
             previewCard.bookmarkSlot.isFocusable = style.bookmarkVisible
             val preset = CardStylePreset.matching(style)
-            customPreset.isVisible = preset == null
-            when (preset) {
-                CardStylePreset.DEFAULT -> presets.check(R.id.preset_default)
-                CardStylePreset.MINIMAL -> presets.check(R.id.preset_minimal)
-                CardStylePreset.INFO_BAR -> presets.check(R.id.preset_info)
-                null -> presets.clearCheck()
-            }
+            presetCustom.isVisible = preset == null
+            presets.check(
+                when (preset) {
+                    CardStylePreset.DEFAULT -> R.id.preset_default
+                    CardStylePreset.MINIMAL -> R.id.preset_minimal
+                    CardStylePreset.INFO_BAR -> R.id.preset_info
+                    null -> R.id.preset_custom
+                },
+            )
         }
 
     private fun renderControls(style: CardStyle) =
@@ -799,7 +757,6 @@ class CardStyleFragment : Fragment(R.layout.fragment_card_style) {
         positionState = next
         syncAxis(binding.positionX, x, position.x)
         syncAxis(binding.positionY, y, position.y)
-        anchors.forEachIndexed { index, button -> button.isChecked = position == anchorPositions[index] }
     }
 
     private fun syncAxis(
@@ -818,7 +775,6 @@ class CardStyleFragment : Fragment(R.layout.fragment_card_style) {
 
     private companion object {
         const val SELECTED_ELEMENT = "card_style_tab"
-        val anchorPositions = (0..2).flatMap { y -> (0..2).map { x -> CardPosition(x / 2f, y / 2f) } }
     }
 }
 

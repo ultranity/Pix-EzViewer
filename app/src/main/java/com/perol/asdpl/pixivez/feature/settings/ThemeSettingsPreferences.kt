@@ -107,10 +107,6 @@ internal class ThemeWorkCardPreviewPreference(
         super.onBindViewHolder(holder)
         val cardRoot = holder.findViewById(R.id.preview_card) as View
         cardRoot.layoutDirection = View.LAYOUT_DIRECTION_LOCALE
-        cardRoot.scaleX = 0.42f
-        cardRoot.scaleY = 0.42f
-        cardRoot.pivotX = 0f
-        cardRoot.pivotY = 0f
         val card =
             com.perol.asdpl.pixivez.databinding.ViewIllustCardBinding
                 .bind(cardRoot)

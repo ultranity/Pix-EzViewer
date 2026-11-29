@@ -35,17 +35,6 @@
     <string name="card_style_state_downloaded">已下载</string>
     <string name="card_style_highlight_states">已关注 · 已下载</string>
     <string name="card_style_dock_text">信息栏</string>
-    <string-array name="card_style_anchor_positions">
-        <item>左上</item>
-        <item>上方居中</item>
-        <item>右上</item>
-        <item>左侧居中</item>
-        <item>正中</item>
-        <item>右侧居中</item>
-        <item>左下</item>
-        <item>下方居中</item>
-        <item>右下</item>
-    </string-array>
     <string name="accent_color_choice">配色 %1$d</string>
     <string name="card_style_state_colors">状态颜色</string>
     <string name="detail_status_bar">作品避开状态栏</string>

@@ -30,7 +30,6 @@
         app:useSimpleSummaryProvider="true" />
     <Preference
         app:key="icons"
-        app:icon="@drawable/nizhuren"
         app:title="@string/changeicons"
         app:summary="@string/icon_draw_by" />
 </androidx.preference.PreferenceScreen>

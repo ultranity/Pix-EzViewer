@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="70dp"
-    android:layout_height="88dp"
-    android:layoutDirection="ltr"
+<com.perol.asdpl.pixivez.feature.settings.ScaledPreviewFrame xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="72dp"
+    android:layout_height="wrap_content"
+    android:clipToPadding="false"
     android:importantForAccessibility="noHideDescendants"
+    android:layoutDirection="ltr"
     android:padding="4dp">
 
     <include
         android:id="@+id/preview_card"
         layout="@layout/view_illust_card"
         android:layout_width="148dp"
-        android:layout_height="wrap_content" />
-</FrameLayout>
+        android:layout_height="wrap_content"
+        android:layout_margin="0dp" />
+</com.perol.asdpl.pixivez.feature.settings.ScaledPreviewFrame>

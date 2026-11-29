@@ -35,17 +35,6 @@
     <string name="card_style_state_downloaded">Downloaded</string>
     <string name="card_style_highlight_states">Following · Downloaded</string>
     <string name="card_style_dock_text">In text bar</string>
-    <string-array name="card_style_anchor_positions">
-        <item>Top left</item>
-        <item>Top center</item>
-        <item>Top right</item>
-        <item>Center left</item>
-        <item>Center</item>
-        <item>Center right</item>
-        <item>Bottom left</item>
-        <item>Bottom center</item>
-        <item>Bottom right</item>
-    </string-array>
     <string name="accent_color_choice">Palette %1$d</string>
     <string name="card_style_state_colors">State colors</string>
     <string name="detail_status_bar">Keep artwork below the status bar</string>

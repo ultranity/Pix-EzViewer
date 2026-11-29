@@ -27,11 +27,14 @@ package com.perol.asdpl.pixivez.ui.settings
 
 import android.annotation.SuppressLint
 import android.content.ComponentName
+import android.content.DialogInterface
 import android.content.Intent
 import android.net.Uri
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import androidx.activity.result.contract.ActivityResultContracts
@@ -43,24 +46,20 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SeekBarPreference
 import androidx.preference.SwitchPreferenceCompat
-import com.afollestad.materialdialogs.LayoutMode
-import com.afollestad.materialdialogs.MaterialDialog
-import com.afollestad.materialdialogs.bottomsheets.BasicGridItem
-import com.afollestad.materialdialogs.bottomsheets.BottomSheet
-import com.afollestad.materialdialogs.bottomsheets.gridItems
-import com.afollestad.materialdialogs.customview.customView
-import com.afollestad.materialdialogs.input.input
-import com.afollestad.materialdialogs.lifecycle.lifecycleOwner
-import com.afollestad.materialdialogs.list.listItemsMultiChoice
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.snackbar.Snackbar
-import com.mikepenz.fastadapter.drag.IDraggable
 import com.perol.asdpl.pixivez.BuildConfig
 import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.base.BaseBindingItem
+import com.perol.asdpl.pixivez.base.DialogGridAdapter
+import com.perol.asdpl.pixivez.base.DialogGridItem
 import com.perol.asdpl.pixivez.base.MaterialDialogs
-import com.perol.asdpl.pixivez.base.onClick
-import com.perol.asdpl.pixivez.base.onLongClick
-import com.perol.asdpl.pixivez.base.setItems
+import com.perol.asdpl.pixivez.base.getInputField
+import com.perol.asdpl.pixivez.base.linear
+import com.perol.asdpl.pixivez.base.setGrid
+import com.perol.asdpl.pixivez.base.setInput
+import com.perol.asdpl.pixivez.base.setScrollableView
 import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.data.backup.Backup
@@ -69,7 +68,6 @@ import com.perol.asdpl.pixivez.data.backup.BackupRestoreResult
 import com.perol.asdpl.pixivez.data.backup.UnrecognizedBackupException
 import com.perol.asdpl.pixivez.databinding.DialogApiConfigBinding
 import com.perol.asdpl.pixivez.databinding.DialogMeBinding
-import com.perol.asdpl.pixivez.databinding.DialogSaveFormatBinding
 import com.perol.asdpl.pixivez.databinding.SimpleTextItemBinding
 import com.perol.asdpl.pixivez.networks.ImageHttpDns
 import com.perol.asdpl.pixivez.networks.ImageHttpDns.ipPattern
@@ -297,29 +295,31 @@ class SettingsFragment : PreferenceFragmentCompat() {
             true
         }
         findPreference<Preference>("backup")!!.setOnPreferenceClickListener {
-            MaterialDialog(requireContext()).show {
-                title(R.string.setting)
-                listItemsMultiChoice(
-                    R.array.backup_list,
-                    initialSelection = backupIndices,
-                    waitForPositiveButton = false
-                ) { _, indices, _ ->
-                    if (BackupSection.ACCOUNTS.ordinal in indices && BackupSection.ACCOUNTS.ordinal !in backupIndices) {
-                        MaterialDialog(requireContext()).show {
-                            title(android.R.string.dialog_alert_title)
-                            message(R.string.token_warning)
-                            positiveButton(R.string.ok)
+            val sections = resources.getTextArray(R.array.backup_list)
+            val checked = BooleanArray(sections.size) { it in backupIndices }
+            MaterialDialogs(requireContext()).show {
+                setTitle(R.string.setting)
+                setMultiChoiceItems(sections, checked) { _, index, isChecked ->
+                    if (isChecked) {
+                        backupIndices += index
+                        if (index == BackupSection.ACCOUNTS.ordinal) {
+                            MaterialDialogs(requireContext()).show {
+                                setTitle(android.R.string.dialog_alert_title)
+                                setMessage(R.string.token_warning)
+                                confirmButton(R.string.ok)
+                            }
                         }
+                    } else {
+                        backupIndices = backupIndices.filter { it != index }.toIntArray()
                     }
-                    backupIndices = indices
                 }
-                positiveButton(R.string.action_export) {
+                confirmButton(R.string.action_export) { _, _ ->
                     if (backupIndices.isNotEmpty()) exportBackupLauncher.launch("PixEzViewer.config")
                 }
-                neutralButton(R.string.action_import) {
+                setNeutralButton(R.string.action_import) { _, _ ->
                     if (backupIndices.isNotEmpty()) importBackupLauncher.launch(arrayOf("*/*"))
                 }
-                negativeButton(android.R.string.cancel)
+                cancelButton()
             }
             true
         }
@@ -391,9 +391,8 @@ class SettingsFragment : PreferenceFragmentCompat() {
             "me" -> {
                 try {
                     val binding = DialogMeBinding.inflate(layoutInflater)
-                    MaterialDialog(requireContext(), BottomSheet()).show {
-                        cornerRadius(16f)
-                        customView(view = binding.root)
+                    MaterialDialogs(requireContext()).show {
+                        setView(binding.root)
                     }
                     binding.bg.setOnClickListener {
                         val url = if (BuildConfig.FLAVOR == "play") {
@@ -432,30 +431,30 @@ class SettingsFragment : PreferenceFragmentCompat() {
             "R18Folder" -> {
                 if (PxEZApp.RestrictFolder) {
                     // onPreferenceTreeClick called after switch change
-                    MaterialDialog(requireContext()).show {
-                        title(R.string.block_tag)
-                        message(R.string.R18_folder)
-                        input(
-                            prefill = PxEZApp.RestrictFolderPath,
+                    MaterialDialogs(requireContext()).show(viewLifecycleOwner) {
+                        setTitle(R.string.block_tag)
+                        setMessage(R.string.R18_folder)
+                        setInput(showIME = true) {
                             hint = "xRestrict/"
-                        ) { dialog, text ->
-                            PxEZApp.RestrictFolderPath =
-                                if (text.isBlank()) {
-                                    "xRestrict/"
-                                } else {
-                                    text.toString().removePrefix("/").removeSuffix("/") + "/"
-                                }
-                        }
-                        positiveButton(R.string.save) { dialog ->
-                            PxEZApp.instance.pre.edit {
-                                putString("R18FolderPath", PxEZApp.RestrictFolderPath)
-                            }
-                            findPreference<Preference>("R18Folder")!!.apply {
-                                summary = PxEZApp.RestrictFolderPath
+                            editText!!.apply {
+                                setSingleLine()
+                                setText(PxEZApp.RestrictFolderPath)
+                                setSelection(length())
                             }
                         }
-                        negativeButton(android.R.string.cancel)
-                        lifecycleOwner(this@SettingsFragment)
+                        onShow { dialog ->
+                            val saveButton = dialog.getButton(DialogInterface.BUTTON_POSITIVE)
+                            val input = getInputField(dialog)
+                            saveButton.isEnabled = input.length() > 0
+                            input.addTextChangedListener { saveButton.isEnabled = !it.isNullOrEmpty() }
+                        }
+                        confirmButton(R.string.save) { dialog, _ ->
+                            val path = normalizeRestrictFolderPath(getInputField(dialog).text.toString())
+                            PxEZApp.RestrictFolderPath = path
+                            PxEZApp.instance.pre.edit { putString("R18FolderPath", path) }
+                            preference.summary = path
+                        }
+                        cancelButton()
                     }
                 }
             }
@@ -481,16 +480,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
                 }
                 MaterialDialogs(requireContext()).show {
                     setTitle(R.string.crash_title)
-                    setItems(cr.map { LogsBindingItem(it) })
-                        .onClick { v, adapter, item, position ->
-                            MaterialDialogs(requireContext()).show {
-                                setMessage(item.text)
-                            }
-                            true
-                        }.onLongClick { v, adapter, item, position ->
-                            ClipBoardUtil.putTextIntoClipboard(requireContext(), item.text)
-                            true
-                        }
+                    setLogItems(cr)
                     confirmButton()
                     setNeutralButton(R.string.clearhistory) { _, _ ->
                         list.forEach {
@@ -503,64 +493,22 @@ class SettingsFragment : PreferenceFragmentCompat() {
             "view_logs" -> {
                 MaterialDialogs(requireContext()).show {
                     setTitle("Logs")
-                    setItems(CrashHandler.instance.logs.map { LogsBindingItem(it) })
-                        .onClick { v, adapter, item, position ->
-                            MaterialDialogs(requireContext()).show {
-                                setMessage(item.text)
-                            }
-                            true
-                        }.onLongClick { v, adapter, item, position ->
-                            ClipBoardUtil.putTextIntoClipboard(requireContext(), item.text)
-                            true
-                        }
+                    setLogItems(CrashHandler.instance.logs.toList())
                     setNegativeButton("Actions") { _, _ ->
                         MaterialDialogs(requireContext()).show {
                             setTitle("Failed Actions")
-                            setItems(InteractionUtil.failedActions.map {
-                                LogsBindingItem(it)
-                            }).onClick { v, adapter, item, position ->
-                                when (item.obj.second) {
-                                    "like", "unlike" -> {
-                                        val id = item.obj.first
-                                        PictureActivity.start(requireContext(), id, 0, false)
-//                                            val illust = IllustCacheRepo.get(id)
-//                                            if (illust != null) {
-//                                                if (item.obj.second == "like") {
-//                                                    InteractionUtil.like(illust)
-//                                                } else {
-//                                                    InteractionUtil.unlike(illust)
-//                                                }
-//                                                Toasty.success(requireContext(), "Action performed")
-//                                            } else {
-//                                                Toasty.error(requireContext(), "Illust not found")
-//                                            }
-                                    }
+                            setView(RecyclerView(context).linear().apply {
+                                adapter = LogListAdapter(InteractionUtil.failedActions.toList(), { (id, action) ->
+                                    when (action) {
+                                        "like", "unlike" ->
+                                            PictureActivity.start(requireContext(), id, 0, false)
 
-                                    "follow", "unfollow" -> {
-                                        val id = item.obj.first
-                                        UserMActivity.start(requireContext(), id)
-//                                            val user = UserCacheRepo.get(id)
-//                                            if (user != null) {
-//                                                if (item.obj.second == "follow") {
-//                                                    InteractionUtil.follow(user) {
-//                                                        Toasty.success(requireContext(), "Followed ${user.name}")
-//                                                    }
-//                                                } else {
-//                                                    InteractionUtil.unfollow(user) {
-//                                                        Toasty.success(requireContext(), "Unfollowed ${user.name}")
-//                                                    }
-//                                                }
-//                                            } else {
-//                                                Toasty.error(requireContext(), "User not found")
-//                                            }
-                                    }
+                                        "follow", "unfollow" -> UserMActivity.start(requireContext(), id)
 
-                                    else -> {
-                                        Toasty.error(requireContext(), "Unknown action")
+                                        else -> Toasty.error(requireContext(), "Unknown action")
                                     }
-                                }
-                                true
-                            }
+                                })
+                            })
                             confirmButton()
                             setNeutralButton(R.string.clearhistory) { _, _ ->
                                 InteractionUtil.failedActions.clear()
@@ -671,12 +619,10 @@ class SettingsFragment : PreferenceFragmentCompat() {
             descTable.getChildAt(i).setOnClickListener {
                 urlInputEditable.insert(formatInput.selectionStart, it.tag.toString())
             }
-        val dialog =
-            MaterialDialog(requireContext(), BottomSheet(LayoutMode.WRAP_CONTENT))
-        dialog.show {
-            title(R.string.api_config)
-            customView(view = binding.root, scrollable = true, horizontalPadding = true)
-            positiveButton(R.string.save) {
+        MaterialDialogs(requireContext()).show(viewLifecycleOwner) {
+            setTitle(R.string.api_config)
+            setScrollableView(binding.root, horizontalPadding = true)
+            confirmButton(R.string.save) { _, _ ->
                 Works.mirrorURL = "${urlInput.text}"
                 Works.mirrorFormat = "${formatInput.text}"
                 ImageHttpDns.shuffleIP = binding.shuffleIP.isChecked
@@ -707,80 +653,87 @@ class SettingsFragment : PreferenceFragmentCompat() {
                 }
                 snackbarForceRestart()
             }
-            negativeButton(android.R.string.cancel)
-            lifecycleOwner(this@SettingsFragment)
+            cancelButton()
         }
     }
 
     private fun showSaveFormatDialog() {
-        // Setup custom view content
-        val binding = DialogSaveFormatBinding.inflate(layoutInflater)
-        val descTable = binding.formatDescTable
-        val sampleTable = binding.formatSampleTable
-        val customizedFormatInput = binding.customizedformat
-        val tagSeparator = binding.tagSeparator
-        customizedFormatInput.setText(PxEZApp.saveformat)
-        tagSeparator.setText(PxEZApp.TagSeparator)
-        val dialog = MaterialDialog(requireContext(), BottomSheet(LayoutMode.WRAP_CONTENT))
-        dialog.show {
-            title(R.string.saveformat)
-            customView(view = binding.root, scrollable = true, horizontalPadding = true)
-            positiveButton(R.string.save) { dialog ->
-                PxEZApp.saveformat = "${customizedFormatInput.text}"
-                PxEZApp.instance.pre.edit {
-                    putString("filesaveformat", PxEZApp.saveformat)
-                }
-                findPreference<Preference>("filesaveformat")!!.apply {
-                    summary = PxEZApp.saveformat
-                }
-                PxEZApp.TagSeparator = "${tagSeparator.text}"
-                PxEZApp.instance.pre.edit {
-                    putString("TagSeparator", PxEZApp.TagSeparator)
-                }
+        showSaveFormatDialog(
+            requireContext(), viewLifecycleOwner, PxEZApp.saveformat, PxEZApp.TagSeparator
+        ) { format, separator ->
+            PxEZApp.saveformat = format
+            PxEZApp.TagSeparator = separator
+            PxEZApp.instance.pre.edit {
+                putString("filesaveformat", format)
+                putString("TagSeparator", separator)
             }
-            negativeButton(android.R.string.cancel)
-            lifecycleOwner(this@SettingsFragment)
+            findPreference<Preference>("filesaveformat")!!.summary = format
         }
-        val inputEditable = customizedFormatInput.editableText
-        for (i in 1 until descTable.childCount)
-            descTable.getChildAt(i).setOnClickListener {
-                inputEditable.insert(customizedFormatInput.selectionStart, it.tag.toString())
-            }
-        for (i in 1 until sampleTable.childCount)
-            sampleTable.getChildAt(i).setOnClickListener {
-                inputEditable.clear()
-                inputEditable.insert(0, it.tag.toString())
-            }
     }
 
-    @SuppressLint("CheckResult")
     private fun showApplicationIconReplacementDialog() {
         val items = listOf(
-            BasicGridItem(R.mipmap.ic_launcher_blue, "Pure"),
-            BasicGridItem(R.mipmap.ic_launcher, "MD"),
-            BasicGridItem(R.mipmap.ic_launcherep, "Triangle"),
-            BasicGridItem(R.mipmap.ic_launchermd, "Probe")
-        ) // my bad
-
-        MaterialDialog(requireContext(), BottomSheet(LayoutMode.WRAP_CONTENT)).show {
-            title(R.string.title_change_icon)
-            gridItems(items) { _, index, _ ->
-                changeCompoent(index)
+            DialogGridItem("Pure", icon = R.mipmap.ic_launcher_blue),
+            DialogGridItem("MD", icon = R.mipmap.ic_launcher),
+            DialogGridItem("Triangle", icon = R.mipmap.ic_launcherep),
+            DialogGridItem("Probe", icon = R.mipmap.ic_launchermd)
+        )
+        val adapter = DialogGridAdapter(items, selectable = true)
+        MaterialDialogs(requireContext()).show(viewLifecycleOwner) {
+            setTitle(R.string.title_change_icon)
+            setGrid(adapter)
+            cancelButton()
+            confirmButton(R.string.action_change) { _, _ ->
+                val selected = adapter.selectedPosition
+                if (selected != RecyclerView.NO_POSITION) changeCompoent(selected)
             }
-            cornerRadius(16.0F)
-            negativeButton(android.R.string.cancel)
-            positiveButton(R.string.action_change)
-            lifecycleOwner(this@SettingsFragment)
         }
     }
 
+    private fun MaterialDialogs.setLogItems(items: List<Any>) {
+        setView(RecyclerView(context).linear().apply {
+            adapter = LogListAdapter(
+                items,
+                onClick = { item ->
+                    MaterialDialogs(requireContext()).show { setMessage(item.toString()) }
+                },
+                onLongClick = { item ->
+                    ClipBoardUtil.putTextIntoClipboard(requireContext(), item.toString())
+                }
+            )
+        })
+    }
 }
 
-class LogsBindingItem<T>(val obj: T) : BaseBindingItem<SimpleTextItemBinding>(), IDraggable {
-    override val type: Int = R.id.text
-    override val isDraggable: Boolean = true
-    val text = obj.toString()
-    override fun bindView(binding: SimpleTextItemBinding, payloads: List<Any>) {
-        binding.text.text = text
+internal fun normalizeRestrictFolderPath(text: String): String =
+    if (text.isBlank()) "xRestrict/" else text.removePrefix("/").removeSuffix("/") + "/"
+
+private class LogListAdapter<T : Any>(
+    items: List<T>,
+    private val onClick: (T) -> Unit,
+    private val onLongClick: ((T) -> Unit)? = null
+) : ListAdapter<T, LogListAdapter.Holder>(object : DiffUtil.ItemCallback<T>() {
+    override fun areItemsTheSame(oldItem: T, newItem: T) = oldItem == newItem
+    override fun areContentsTheSame(oldItem: T, newItem: T) = oldItem == newItem
+}) {
+    init {
+        submitList(items)
+    }
+
+    class Holder(val binding: SimpleTextItemBinding) : RecyclerView.ViewHolder(binding.root)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
+        Holder(SimpleTextItemBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        val item = getItem(position)
+        holder.binding.text.text = item.toString()
+        holder.itemView.setOnClickListener { onClick(item) }
+        onLongClick?.let { callback ->
+            holder.itemView.setOnLongClickListener {
+                callback(item)
+                true
+            }
+        }
     }
 }

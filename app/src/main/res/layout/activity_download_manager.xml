@@ -26,7 +26,7 @@
                 android:layout_marginStart="25dp"
                 android:text="\?/\?"
                 android:textColor="?android:attr/textColorPrimaryInverse"
-                android:textSize="@dimen/md_title_textsize" />
+                android:textSize="20sp" />
         </androidx.appcompat.widget.Toolbar>
     </com.google.android.material.appbar.AppBarLayout>
 

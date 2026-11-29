@@ -32,8 +32,6 @@ import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayout
 import com.perol.asdpl.pixivez.base.BaseDialogFragment
-import com.perol.asdpl.pixivez.base.cancelButton
-import com.perol.asdpl.pixivez.base.confirmButton
 import com.perol.asdpl.pixivez.databinding.DialogSearchSectionBinding
 import java.util.Calendar
 
@@ -142,8 +140,8 @@ class SearchSectionDialog : BaseDialogFragment<DialogSearchSectionBinding>() {
         }
 
         builder
-            .cancelButton()
-            .confirmButton { _, _ ->
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
                 viewModel.sort = sorti
                 viewModel.searchTarget = searchTargeti
                 viewModel.search(word)

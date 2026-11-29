@@ -25,35 +25,29 @@
 
 package com.perol.asdpl.pixivez.objects
 
-import android.annotation.SuppressLint
 import android.content.Context
-import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.util.TypedValue
-import android.view.ViewGroup
-import android.widget.ImageView
-import android.widget.LinearLayout
 import androidx.annotation.ColorInt
 import androidx.annotation.ColorRes
 import androidx.annotation.StyleRes
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.graphics.ColorUtils
 import androidx.preference.Preference
-import com.afollestad.materialdialogs.LayoutMode
-import com.afollestad.materialdialogs.MaterialDialog
-import com.afollestad.materialdialogs.bottomsheets.BottomSheet
-import com.afollestad.materialdialogs.bottomsheets.GridItem
-import com.afollestad.materialdialogs.bottomsheets.gridItems
-import com.afollestad.materialdialogs.callbacks.onDismiss
-import com.afollestad.materialdialogs.lifecycle.lifecycleOwner
+import androidx.recyclerview.widget.RecyclerView
 import com.github.dhaval2404.colorpicker.ColorPickerDialog
 import com.github.dhaval2404.colorpicker.model.ColorShape
 import com.google.android.material.color.DynamicColors
 import com.perol.asdpl.pixivez.R
+import com.perol.asdpl.pixivez.base.DialogGridAdapter
+import com.perol.asdpl.pixivez.base.DialogGridItem
+import com.perol.asdpl.pixivez.base.MaterialDialogs
+import com.perol.asdpl.pixivez.base.setGrid
 import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.ui.settings.ThemeFragment
 import com.perol.asdpl.pixivez.view.applySeedColorToActivityIfAvailable
@@ -217,96 +211,63 @@ object ThemeUtil {
         }
     }
 
-    @SuppressLint("CheckResult")
-    fun showColorThemeDialog(themeFragment: ThemeFragment, it: Preference) {
-        MaterialDialog(
-            themeFragment.requireContext(),
-            BottomSheet(LayoutMode.WRAP_CONTENT)
-        ).show {
-            val seedColor = PxEZApp.instance.pre.getInt("color_int", -16738310)
-            val colorArray = colorThemeArray.mapIndexed { i, it ->
-                if (i == 0) BackgroundGridItem(R.drawable.ic_color_palette, "Color Picker")
-                else BackgroundGridItem(context.getColorFromStyle(it), i.toString(), false)
+    fun showColorThemeDialog(themeFragment: ThemeFragment, preference: Preference) {
+        val context = themeFragment.requireActivity()
+        val seedColor = PxEZApp.instance.pre.getInt("color_int", -16738310)
+        val items = colorThemeArray.mapIndexed { index, style ->
+            if (index == 0) {
+                DialogGridItem(
+                    "Color Picker",
+                    icon = R.drawable.ic_color_palette,
+                    iconTint = getTextColorPrimary(context)
+                )
+            } else {
+                DialogGridItem(index.toString(), color = context.getColorFromStyle(style))
             }
-            var action: () -> Unit = { }
-            title(R.string.title_change_theme)
-            gridItems(colorArray, waitForPositiveButton = false) { _, i, item ->
-                if (i == 0) {
-                    action = {
-                        ColorPickerDialog.Builder(context)
-                            //.setTitle("Pick Theme")           	// Default "Choose Color"
-                            .setColorShape(ColorShape.SQAURE)   // Default ColorShape.CIRCLE
-                            .setDefaultColor(seedColor)     // Pass Default Color
-                            .setColorListener { color, colorHex ->
-                                // Handle Color Selection
-                                it.summary = colorHex
-                                PxEZApp.instance.pre.edit {
-                                    putString("color_theme", colorHex)
-                                    putInt("color_int", color)
-                                }
-                                resetColor(themeFragment.requireActivity())
-                                PxEZApp.ActivityCollector.recreate()
-                            }
-                            .show()
-                    }
-                    dismiss()
-                } else {
-                    action = {
-                        it.summary = item.title
+        }
+        var selected = RecyclerView.NO_POSITION
+        lateinit var dialog: AlertDialog
+        dialog = MaterialDialogs(context).show(themeFragment.viewLifecycleOwner, onDismiss = {
+            when (selected) {
+                RecyclerView.NO_POSITION -> Unit
+                0 -> ColorPickerDialog.Builder(context)
+                    .setColorShape(ColorShape.SQAURE)
+                    .setDefaultColor(seedColor)
+                    .setColorListener { color, colorHex ->
+                        preference.summary = colorHex
                         PxEZApp.instance.pre.edit {
-                            putString("color_theme", i.toString())
-                            putInt("color_int", item.color)
-                            resetColor(themeFragment.requireActivity())
-                            PxEZApp.ActivityCollector.recreate()
+                            putString("color_theme", colorHex)
+                            putInt("color_int", color)
                         }
+                        resetColor(context)
+                        PxEZApp.ActivityCollector.recreate()
                     }
+                    .show()
+
+                else -> {
+                    val item = items[selected]
+                    preference.summary = item.label
+                    PxEZApp.instance.pre.edit {
+                        putString("color_theme", item.label)
+                        putInt("color_int", item.color)
+                    }
+                    resetColor(context)
+                    PxEZApp.ActivityCollector.recreate()
                 }
             }
-            onDismiss {
-                action.invoke()
+        }) {
+            setTitle(R.string.title_change_theme)
+            val adapter = DialogGridAdapter(items) { position ->
+                selected = position
+                if (position == 0) dialog.dismiss()
             }
-            cornerRadius(16.0F)
-            negativeButton(android.R.string.cancel)
-            positiveButton(R.string.action_apply)
-            lifecycleOwner(themeFragment)
+            setGrid(adapter)
+            cancelButton()
+            confirmButton(R.string.action_apply)
         }
     }
 
     fun isDarkMode(context: Context) =
         ((context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES)
-}
-
-class BackgroundGridItem(
-    var color: Int,
-    override val title: String,
-    private val isResID: Boolean = true
-) :
-    GridItem {
-    var icon: Int? = null
-
-    constructor(icon: Int, title: String) : this(-16738310, title, false) {
-        this.icon = icon
-    }
-
-    override fun populateIcon(imageView: ImageView) {
-        imageView.apply {
-            icon?.also {
-                setImageResource(R.drawable.ic_color_palette)
-                imageTintList = ColorStateList.valueOf(ThemeUtil.getTextColorPrimary(context))
-            } ?: run {
-                color = if (isResID) {
-                    ContextCompat.getColor(context, color)
-                } else color
-                setBackgroundColor(color)
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            ).apply {
-                marginEnd = 4.dp
-                marginStart = 4.dp
-            }
-        }
-    }
 }

@@ -1,6 +1,5 @@
 package com.perol.asdpl.pixivez.ui.manager
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -14,8 +13,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.afollestad.materialdialogs.MaterialDialog
-import com.afollestad.materialdialogs.list.listItems
 import com.ketch.DownloadModel
 import com.ketch.Status
 import com.perol.asdpl.pixivez.R
@@ -176,9 +173,8 @@ class DownloadManagerActivity : RinkActivity() {
         return true
     }
 
-    @SuppressLint("CheckResult")
-    private fun showExportDialog() = MaterialDialog(this).show {
-        listItems(items = formats) { _, index, _ ->
+    private fun showExportDialog() = MaterialDialogs(this).show {
+        setItems(formats.toTypedArray()) { _, index ->
             exportFormat = index
             exportLogLauncher.launch("download.log")
         }
@@ -216,8 +212,8 @@ class DownloadManagerActivity : RinkActivity() {
                 CrashHandler.instance.e("DownloadManager", "read import failed", e, toast = true)
                 return@launch
             }
-            MaterialDialog(this@DownloadManagerActivity).show {
-                listItems(items = formats) { _, index, _ ->
+            MaterialDialogs(this@DownloadManagerActivity).show {
+                setItems(formats.toTypedArray()) { _, index ->
                     withDownloadRoot {
                         when (index) {
                             0 -> lines.chunked(3).forEach { record ->

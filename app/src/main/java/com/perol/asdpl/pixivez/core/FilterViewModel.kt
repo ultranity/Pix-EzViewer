@@ -26,18 +26,21 @@ package com.perol.asdpl.pixivez.core
 
 import android.content.Context
 import android.content.Intent
+import android.text.method.LinkMovementMethod
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.Checkable
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
 import androidx.core.net.toUri
+import androidx.core.text.parseAsHtml
 import androidx.lifecycle.ViewModel
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
-import com.afollestad.materialdialogs.MaterialDialog
-import com.afollestad.materialdialogs.customview.customView
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.KotlinUtil.Int
 import com.perol.asdpl.pixivez.base.MaterialDialogs
+import com.perol.asdpl.pixivez.base.setScrollableView
 import com.perol.asdpl.pixivez.databinding.DialogPicListFilterBinding
 import com.perol.asdpl.pixivez.objects.KVData
 import com.perol.asdpl.pixivez.services.PxEZApp
@@ -158,8 +161,9 @@ fun showFilterDialog(
     picListFragment: PicListFragment,
     filterModel: FilterViewModel,
     layoutInflater: LayoutInflater,
-    layoutManager: StaggeredGridLayoutManager
-): MaterialDialog {
+    layoutManager: StaggeredGridLayoutManager,
+    onDownload: (() -> Unit)?
+): AlertDialog {
     val propsMap = hashSetOf<Pair<Checkable, KMutableProperty0<Boolean>>>()
     fun pairBtnFilter(view: Checkable, props: KMutableProperty0<Boolean>) {
         propsMap.add(view to props)
@@ -210,9 +214,9 @@ fun showFilterDialog(
             showSaveBtn
         )[filterModel.adapterType.ordinal / 2].isChecked = true
     }
-    return MaterialDialog(context).show {
-        customView(view = dialog.root, scrollable = true)
-        positiveButton {
+    return MaterialDialogs(context).show {
+        setScrollableView(dialog.root)
+        confirmButton { _, _ ->
             var changed = false
             propsMap.forEach {
                 if (it.first.isChecked != it.second.get()) {
@@ -235,7 +239,7 @@ fun showFilterDialog(
             if (changed) filterModel.publishFilter()
             filterModel.applyConfig()
         }
-        negativeButton(R.string.sort_by) {
+        setNegativeButton(R.string.sort_by) { _, _ ->
             MaterialDialogs(context).show {
                 setItems(
                     arrayOf(
@@ -250,19 +254,23 @@ fun showFilterDialog(
                 }
             }
         }
+        if (onDownload != null) {
+            setNeutralButton(R.string.download) { _, _ -> onDownload() }
+        }
     }
 }
 
-fun showFilterDownloadDialog(context: Context) = MaterialDialog(context).show {
+fun showFilterDownloadDialog(context: Context) = MaterialDialogs(context).show {
     PxEZApp.instance.pre.edit {
         putBoolean("init_download_filter", true)
     }
-    title(R.string.hide_downloaded)
-    message(R.string.hide_downloaded_detail) {
-        html()
+    setTitle(R.string.hide_downloaded)
+    setMessage(context.getString(R.string.hide_downloaded_detail).parseAsHtml())
+    onShow {
+        it.findViewById<TextView>(android.R.id.message)!!.movementMethod = LinkMovementMethod.getInstance()
     }
-    positiveButton(R.string.I_know) { }
-    neutralButton(R.string.download) {
+    confirmButton(R.string.I_know)
+    setNeutralButton(R.string.download) { _, _ ->
         val uri = context.getString(R.string.plink).toUri()
         val intent = Intent(Intent.ACTION_VIEW, uri)
         context.startActivity(intent)

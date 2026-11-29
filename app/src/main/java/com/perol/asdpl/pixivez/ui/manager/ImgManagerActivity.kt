@@ -35,19 +35,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
-import com.afollestad.materialdialogs.LayoutMode
-import com.afollestad.materialdialogs.MaterialDialog
-import com.afollestad.materialdialogs.bottomsheets.BottomSheet
-import com.afollestad.materialdialogs.customview.customView
-import com.afollestad.materialdialogs.lifecycle.lifecycleOwner
 import com.bumptech.glide.Glide
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.databinding.ActivityImgManagerBinding
-import com.perol.asdpl.pixivez.databinding.DialogSaveFormatBinding
 import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.Storage
 import com.perol.asdpl.pixivez.ui.pic.PictureActivity
+import com.perol.asdpl.pixivez.ui.settings.showSaveFormatDialog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
@@ -184,42 +179,16 @@ class ImgManagerActivity : RinkActivity() {
             pickFolder.launch(viewModel.dir.value?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT })
         }
         binding.fabSettings.setOnClickListener {
-            // Setup custom view content
-            val binding = DialogSaveFormatBinding.inflate(layoutInflater)
-            val descTable = binding.formatDescTable
-            val sampleTable = binding.formatSampleTable
-            val customizedFormatInput = binding.customizedformat
-            val tagSeparator = binding.tagSeparator
-            customizedFormatInput.setText(viewModel.saveformat)
-            tagSeparator.setText(viewModel.TagSeparator)
-            val dialog = MaterialDialog(this, BottomSheet(LayoutMode.WRAP_CONTENT))
-            dialog.show {
-                title(R.string.saveformat)
-                customView(view = binding.root, scrollable = true, horizontalPadding = true)
-                positiveButton(R.string.save) { dialog ->
-                    viewModel.saveformat = "${customizedFormatInput.text}"
-                    viewModel.TagSeparator = "${tagSeparator.text}"
-                    viewModel.pre.edit().putString("ImgManagerSaveFormat", viewModel.saveformat)
-                        .apply()
-                    viewModel.pre.edit {
-                        putString("ImgManagerTagSeparator", viewModel.TagSeparator)
-                    }
-                    getInfo = false
-                    reset()
+            showSaveFormatDialog(this, this, viewModel.saveformat, viewModel.TagSeparator) { format, separator ->
+                viewModel.saveformat = format
+                viewModel.TagSeparator = separator
+                viewModel.pre.edit {
+                    putString("ImgManagerSaveFormat", format)
+                    putString("ImgManagerTagSeparator", separator)
                 }
-                negativeButton(android.R.string.cancel)
-                lifecycleOwner(this@ImgManagerActivity)
+                getInfo = false
+                reset()
             }
-            val inputEditable = customizedFormatInput.editableText
-            for (i in 1 until descTable.childCount)
-                descTable.getChildAt(i).setOnClickListener {
-                    inputEditable.insert(customizedFormatInput.selectionStart, it.tag.toString())
-                }
-            for (i in 1 until sampleTable.childCount)
-                sampleTable.getChildAt(i).setOnClickListener {
-                    inputEditable.clear()
-                    inputEditable.insert(0, it.tag.toString())
-                }
         }
 
         imgManagerAdapter.setOnItemClickListener { _, _, position ->

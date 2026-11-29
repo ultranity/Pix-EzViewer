@@ -32,15 +32,13 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.checkbox.MaterialCheckBox
-import com.mikepenz.fastadapter.binding.AbstractBindingItem
-import com.mikepenz.fastadapter.drag.IDraggable
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.MaterialDialogs
-import com.perol.asdpl.pixivez.base.onClick
-import com.perol.asdpl.pixivez.base.onItemClick
-import com.perol.asdpl.pixivez.base.setItems
+import com.perol.asdpl.pixivez.base.linear
 import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.databinding.FragmentHelloTrendingBinding
@@ -50,7 +48,6 @@ import com.perol.asdpl.pixivez.objects.UpToTopListener
 import com.perol.asdpl.pixivez.objects.dpf
 import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.view.NotCrossScrollableLinearLayoutManager
-import kotlinx.serialization.Serializable
 
 class HelloTrendingFragment : UpToTopFragment() {
     private val titles by lazy { resources.getStringArray(R.array.mode_list).toList() }
@@ -65,25 +62,7 @@ class HelloTrendingFragment : UpToTopFragment() {
         else if (restrict == 1) 1 else 0
     }
 
-    @Serializable
-    class TagsBindingItem(val name: String, var index: Int) :
-        AbstractBindingItem<ViewTagsItemBinding>(), IDraggable {
-        override val type: Int = R.id.item
-        override val isDraggable: Boolean = true
-        override fun bindView(binding: ViewTagsItemBinding, payloads: List<Any>) {
-            binding.textview.text = name
-            binding.checkBox.isChecked = isSelected
-        }
-
-        override fun createBinding(
-            inflater: LayoutInflater,
-            parent: ViewGroup?
-        ): ViewTagsItemBinding {
-            return ViewTagsItemBinding.inflate(inflater, parent, false)
-        }
-    }
-
-    private lateinit var titleModels: List<TagsBindingItem>
+    private lateinit var titleModels: List<RankingTag>
     private val adapter by lazy { RankingMAdapter(this, restrictLevel) }
     override val fragmentGetter: (Int) -> Fragment? = { adapter.fragments[it] }
 
@@ -111,15 +90,22 @@ class HelloTrendingFragment : UpToTopFragment() {
         binding.imageviewRank.setOnClickListener {
             MaterialDialogs(requireActivity()).show {
                 setTitle(R.string.sort_by)
-                val fastAdapter = setItems(titleModels, true)
-                fastAdapter.onClick { _, _, item, position ->
-                    item.isSelected = !item.isSelected
-                    fastAdapter.notifyAdapterItemChanged(position, true)
-                    true
-                }.onItemClick(R.id.checkBox) { v, adapter, item, position ->
-                    item.isSelected = (v as MaterialCheckBox).isChecked
-                    return@onItemClick true
-                }
+                val tagAdapter = RankingTagAdapter(titleModels) { titleModels = it }
+                setView(RecyclerView(context).linear().apply {
+                    adapter = tagAdapter
+                    ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(
+                        ItemTouchHelper.UP or ItemTouchHelper.DOWN,
+                        0
+                    ) {
+                        override fun onMove(
+                            recyclerView: RecyclerView,
+                            viewHolder: RecyclerView.ViewHolder,
+                            target: RecyclerView.ViewHolder
+                        ): Boolean = tagAdapter.move(viewHolder.bindingAdapterPosition, target.bindingAdapterPosition)
+
+                        override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
+                    }).attachToRecyclerView(this)
+                })
                 confirmButton { _, _ -> configTabs() }
             }
         }
@@ -143,12 +129,13 @@ class HelloTrendingFragment : UpToTopFragment() {
     ): View {
         binding = FragmentHelloTrendingBinding.inflate(inflater, container, false)
         savedInstanceState?.getIntArray("index")?.also {
-            titleModels = it.map { i -> TagsBindingItem(titles[i], i) }
-            savedInstanceState.getBooleanArray("selected")
-                ?.forEachIndexed { i, it -> titleModels[i].isSelected = it }
+            val selected = savedInstanceState.getBooleanArray("selected")
+            titleModels = it.mapIndexed { position, index ->
+                RankingTag(titles[index], index, selected?.get(position) == true)
+            }
         } ?: run {
             titleModels = titles.dropLast(restrictLevel).mapIndexed { i, it ->
-                TagsBindingItem(it, i).apply { isSelected = true }
+                RankingTag(it, i, isSelected = true)
             }
         }
         configTabs()
@@ -196,5 +183,56 @@ class HelloTrendingFragment : UpToTopFragment() {
             HelloTrendingFragment().apply {
                 TAG = tag
             }
+    }
+}
+
+internal data class RankingTag(val name: String, val index: Int, var isSelected: Boolean)
+
+internal fun List<RankingTag>.moveTag(from: Int, to: Int): List<RankingTag> =
+    toMutableList().apply { add(to, removeAt(from)) }
+
+private class RankingTagAdapter(
+    items: List<RankingTag>,
+    private val onReorder: (List<RankingTag>) -> Unit
+) : ListAdapter<RankingTag, RankingTagAdapter.Holder>(Diff) {
+    private var moveInProgress = false
+
+    init {
+        submitList(items)
+    }
+
+    class Holder(val binding: ViewTagsItemBinding) : RecyclerView.ViewHolder(binding.root)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
+        Holder(ViewTagsItemBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+
+    override fun onBindViewHolder(holder: Holder, position: Int) = with(holder.binding) {
+        val item = getItem(position)
+        textview.text = item.name
+        checkBox.contentDescription = item.name
+        checkBox.setOnCheckedChangeListener(null)
+        checkBox.isChecked = item.isSelected
+        checkBox.setOnCheckedChangeListener { _, checked -> item.isSelected = checked }
+        root.setOnClickListener { checkBox.toggle() }
+    }
+
+    fun move(from: Int, to: Int): Boolean {
+        // Positions still refer to the previous list until ListAdapter dispatches the diff.
+        if (moveInProgress || from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION || from == to) {
+            return false
+        }
+        val reordered = currentList.moveTag(from, to)
+        moveInProgress = true
+        onReorder(reordered)
+        submitList(reordered) { moveInProgress = false }
+        return true
+    }
+
+    private object Diff : DiffUtil.ItemCallback<RankingTag>() {
+        override fun areItemsTheSame(oldItem: RankingTag, newItem: RankingTag) =
+            oldItem.index == newItem.index
+
+        override fun areContentsTheSame(oldItem: RankingTag, newItem: RankingTag) =
+            oldItem.name == newItem.name
     }
 }

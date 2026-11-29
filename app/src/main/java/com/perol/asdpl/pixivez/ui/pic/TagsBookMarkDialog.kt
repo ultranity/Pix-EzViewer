@@ -30,8 +30,6 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseDialogFragment
 import com.perol.asdpl.pixivez.base.KotlinUtil.asMutableList
-import com.perol.asdpl.pixivez.base.cancelButton
-import com.perol.asdpl.pixivez.base.confirmButton
 import com.perol.asdpl.pixivez.data.model.TagsBean
 import com.perol.asdpl.pixivez.databinding.DialogBookmarkBinding
 
@@ -75,8 +73,8 @@ class TagsBookMarkDialog : BaseDialogFragment<DialogBookmarkBinding>() {
         pictureXViewModel.onLoadTags() //TODO: refresh when asked
         // Create the AlertDialog object and return it
         builder
-            .cancelButton()
-            .confirmButton { _, _ ->
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
                 // if (pictureXViewModel.tags.value != null)
                 pictureXViewModel.onDialogClick(false)
             }

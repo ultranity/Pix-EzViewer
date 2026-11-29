@@ -141,6 +141,7 @@ dependencies {
     implementation(libs.androidx.swiperefreshlayout)
     implementation(libs.androidx.viewpager2)
     implementation(libs.androidx.recyclerview)
+    implementation(libs.androidx.navigation.fragment)
     implementation(libs.androidx.cardview)
     implementation(libs.androidx.webkit)
     implementation(libs.flexbox)
@@ -168,10 +169,6 @@ dependencies {
     implementation(libs.subsampling.scale.image.view.androidx)
     implementation(libs.colorPicker)
 
-    implementation(libs.fastadapter)
-    implementation(libs.fastadapter.extensions.binding)
-    implementation(libs.fastadapter.extensions.drag)
-    implementation(libs.fastadapter.extensions.utils)
 
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging.interceptor)
@@ -185,10 +182,6 @@ dependencies {
     implementation(libs.gpuimage)
     implementation(libs.retrofit)
 
-    implementation(libs.material.dialogs.core)
-    implementation(libs.material.dialogs.bottomsheets)
-    implementation(libs.material.dialogs.lifecycle)
-    implementation(libs.material.dialogs.input)
     implementation(libs.drag.select.recyclerview)
 
     implementation(libs.fastkv.java)

@@ -158,16 +158,13 @@ open class PicListFragment : Fragment() {
                 filterModel,
                 layoutInflater,
                 binding.recyclerview.layoutManager as StaggeredGridLayoutManager,
-            ).apply {
-                if (initialSource !is ListSource.Collect) {
-                    neutralButton(R.string.download) {
-                        val page = viewModel.pageState.value
-                        DataHolder.dataListRef = page.items
-                        DataHolder.nextUrlRef = page.nextUrl
-                        FragmentActivity.start(requireContext(), ListSource.Collect.tag)
-                    }
-                }
-            }
+                onDownload = if (initialSource is ListSource.Collect) null else ({
+                    val page = viewModel.pageState.value
+                    DataHolder.dataListRef = page.items
+                    DataHolder.nextUrlRef = page.nextUrl
+                    FragmentActivity.start(requireContext(), ListSource.Collect.tag)
+                })
+            )
         }
         configSourceControls()
         binding.swipeRefreshLayout.setOnRefreshListener { requestFirstLoad() }

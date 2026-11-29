@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/item"
+    android:background="?attr/selectableItemBackground"
     android:layout_width="match_parent"
     android:layout_height="50dp">
 
@@ -12,10 +12,11 @@
         android:layout_alignParentStart="true"
         android:layout_centerInParent="true"
         android:layout_margin="8dp"
-        android:maxLines="1"
-        android:text="111111111111111111111111111" />
+        android:layout_toStartOf="@id/checkBox"
+        android:ellipsize="end"
+        android:maxLines="1" />
 
-    <CheckBox
+    <com.google.android.material.checkbox.MaterialCheckBox
         android:id="@+id/checkBox"
         android:layout_width="wrap_content"
         android:layout_height="match_parent"

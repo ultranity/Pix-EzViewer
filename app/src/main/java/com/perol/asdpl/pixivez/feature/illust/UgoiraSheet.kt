@@ -37,6 +37,13 @@ internal object UgoiraSheet {
             val cached = withContext(Dispatchers.IO) { UgoiraStore.cached(work.id) }
             val sheet = BottomSheetDialog(activity)
             val binding = SheetUgoiraBinding.inflate(activity.layoutInflater)
+            // The work details of the picture long-press dialog, collapsed to a few lines until tapped.
+            binding.ugoiraDetails.apply {
+                text = work.toDetailString()
+                setOnClickListener {
+                    maxLines = if (maxLines == Int.MAX_VALUE) 3 else Int.MAX_VALUE
+                }
+            }
             val sources = binding.ugoiraSources
             val resolutions = ugoiraResolutions(work.width, work.height)
             val buttons =

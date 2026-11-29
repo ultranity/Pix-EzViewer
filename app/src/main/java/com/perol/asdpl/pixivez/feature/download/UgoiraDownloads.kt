@@ -43,8 +43,7 @@ internal data class UgoiraSaveRequest(
     val title: String,
     val thumbnailUrl: String,
     val restricted: Boolean,
-    /** The work's first original frame, where [UgoiraResolution.Original] frames come from. */
-    val firstFrameUrl: String,
+    val source: UgoiraSource,
     val timeQueued: Long,
 ) {
     val key: UgoiraKey get() = UgoiraKey(id, resolution)
@@ -77,7 +76,7 @@ internal object UgoiraDownloads : DownloadQueue {
     ) {
         fun toModel() =
             DownloadModel(
-                url = ugoiraSourceUrl(request.id, request.firstFrameUrl, request.resolution),
+                url = ugoiraSourceUrl(request.id, request.source.firstFrameUrl, request.resolution),
                 path = request.target.dropLast(1).joinToString("/"),
                 fileName = request.target.last(),
                 tag = request.id.toString(),
@@ -287,7 +286,7 @@ internal object UgoiraDownloads : DownloadQueue {
         request: UgoiraSaveRequest,
     ): UgoiraFetch.Ready =
         coroutineScope {
-            val fetch = UgoiraStore.load(request.key, request.firstFrameUrl)
+            val fetch = UgoiraStore.load(request.key, request.source)
             val progress =
                 launch {
                     UgoiraStore.state(request.key).collect { state ->

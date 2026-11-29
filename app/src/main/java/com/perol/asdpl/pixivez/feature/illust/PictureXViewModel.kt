@@ -40,6 +40,7 @@ import com.perol.asdpl.pixivez.feature.download.UgoiraKey
 import com.perol.asdpl.pixivez.feature.download.UgoiraPlaybackPlan
 import com.perol.asdpl.pixivez.feature.download.UgoiraResolution
 import com.perol.asdpl.pixivez.feature.download.UgoiraStore
+import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.feature.download.planUgoiraPlayback
 import com.perol.asdpl.pixivez.feature.download.ugoiraPlaybackResolution
 import com.perol.asdpl.pixivez.feature.illust.list.toPage
@@ -115,12 +116,42 @@ class PictureXViewModel : BaseViewModel() {
     private val ugoiraMissing = MutableStateFlow(false)
     private var ugoiraLease: Pair<UgoiraKey, Closeable>? = null
 
-    /** What the ugoira page shows. The page holds the ZIPs it loads and leases the one it plays. */
+    /** Every fetch of the work's sources, including those a download or an earlier visit started. */
+    private val ugoiraFetches = MutableStateFlow<Map<UgoiraResolution, UgoiraFetch>>(emptyMap())
+    private var watchingUgoira = false
+
+    /**
+     * What the ugoira page shows. While nothing plays, a fetch of any source of the work shows its progress instead of
+     * the play button. The page holds the ZIPs it loads and leases the one it plays.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
     internal val ugoira: StateFlow<UgoiraView> =
-        combine(ugoiraShown.flatMapLatest(::ugoiraView), ugoiraMissing) { view, missing -> if (missing) UgoiraView.Failed else view }
-            .onEach(::leasePlayed)
+        combine(ugoiraShown.flatMapLatest(::ugoiraView), ugoiraFetches, ugoiraMissing) { view, fetches, missing ->
+            when {
+                missing -> UgoiraView.Failed
+                view is UgoiraView.Playing || view is UgoiraView.Loading -> view
+                else ->
+                    fetches.entries
+                        .filter { it.value is UgoiraFetch.Loading }
+                        .maxByOrNull { it.key }
+                        ?.let { UgoiraView.Loading((it.value as UgoiraFetch.Loading).progress) } ?: view
+            }
+        }.onEach(::leasePlayed)
             .stateIn(viewModelScope, SharingStarted.Eagerly, UgoiraView.Idle)
+
+    /** Follows every fetch of [work]; one that completes while nothing plays starts playing, except original frames. */
+    private fun watchUgoira(work: Illust) {
+        if (watchingUgoira) return
+        watchingUgoira = true
+        viewModelScope.launch {
+            UgoiraStore.workStates(work.id).collect { fetches ->
+                ugoiraFetches.value = fetches
+                if (ugoiraShown.value != null || ugoiraMissing.value) return@collect
+                val ready = fetches.filter { it.key != UgoiraResolution.Original && it.value is UgoiraFetch.Ready }.keys.maxOrNull()
+                if (ready != null) showUgoira(work, UgoiraPlaybackPlan(ready, null))
+            }
+        }
+    }
 
     private fun ugoiraView(shown: UgoiraShown?): Flow<UgoiraView> {
         shown ?: return flowOf(UgoiraView.Idle)
@@ -143,27 +174,20 @@ class PictureXViewModel : BaseViewModel() {
     internal fun playUgoira(resolution: UgoiraResolution = ugoiraPlaybackResolution(appSettings.imageQuality)) {
         val work = illust
         viewModelScope.launch {
-            val cached = withContext(Dispatchers.IO) { UgoiraStore.cachedOrSaved(work.id) }
+            val cached = withContext(Dispatchers.IO) { UgoiraStore.cachedOrSaved(work.id, Works.ugoiraSource(work)) }
             showUgoira(work, planUgoiraPlayback(resolution, cached))
         }
     }
 
     /**
-     * On opening a work: plays the best cached source and follows a fetch still running from an earlier visit. Original
-     * frames play only when chosen.
+     * On opening a work: plays the best cached source, and shows the progress of any fetch of the work, such as a
+     * download or a fetch left running by an earlier visit. Original frames play only when chosen.
      */
     private fun resumeUgoira(work: Illust) {
+        watchUgoira(work)
         viewModelScope.launch {
-            val cached = withContext(Dispatchers.IO) { UgoiraStore.cached(work.id) } - UgoiraResolution.Original
-            val running = (UgoiraStore.fetching(work.id) - UgoiraResolution.Original).maxOrNull()
-            val best = cached.maxOrNull()
-            val plan =
-                when {
-                    running != null -> planUgoiraPlayback(running, cached)
-                    best != null -> UgoiraPlaybackPlan(best, null)
-                    else -> return@launch
-                }
-            showUgoira(work, plan)
+            val best = (withContext(Dispatchers.IO) { UgoiraStore.cached(work.id) } - UgoiraResolution.Original).maxOrNull()
+            if (best != null && ugoiraShown.value == null) showUgoira(work, UgoiraPlaybackPlan(best, null))
         }
     }
 
@@ -177,8 +201,8 @@ class PictureXViewModel : BaseViewModel() {
         ugoiraShown.value?.keys?.forEach { UgoiraStore.release(it, foreground = true, cancel = false) }
         ugoiraMissing.value = false
         ugoiraShown.value = shown
-        val firstFrame = work.meta[0].original
-        shown.keys.forEach { UgoiraStore.load(it, firstFrame) }
+        val source = Works.ugoiraSource(work)
+        shown.keys.forEach { UgoiraStore.load(it, source) }
     }
 
     /** The played ZIP could not be read: forget it and offer to play again, which fetches it anew. */

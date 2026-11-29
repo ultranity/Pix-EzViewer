@@ -30,17 +30,42 @@
         android:indeterminate="false"
         android:visibility="gone" />
 
-    <com.google.android.material.progressindicator.CircularProgressIndicator
-        android:id="@+id/progressbar_upgrade"
-        style="@style/Widget.PixEz.ProgressIndicator.Circular.Wavy"
+    <TextView
+        android:id="@+id/progress_percent"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:textAppearance="?attr/textAppearanceLabelSmall"
+        android:textColor="?attr/colorOnSurface"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/upgrade_progress"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|end"
         android:layout_margin="@dimen/container_margin"
-        android:indeterminate="false"
-        android:visibility="gone"
-        app:indicatorSize="20dp"
-        app:trackThickness="3dp" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/upgrade_percent"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
+            android:textAppearance="?attr/textAppearanceLabelSmall"
+            android:textColor="?attr/colorOnSurface" />
+
+        <com.google.android.material.progressindicator.CircularProgressIndicator
+            android:id="@+id/progressbar_upgrade"
+            style="@style/Widget.PixEz.ProgressIndicator.Circular.Wavy"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:indeterminate="false"
+            app:indicatorSize="20dp"
+            app:trackThickness="3dp" />
+    </LinearLayout>
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/imageview_play"

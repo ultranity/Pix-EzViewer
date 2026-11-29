@@ -78,6 +78,10 @@ class DownloadIndexTest {
 
         index.rename("doc:zip", "renamed.zip", "doc:renamed")
         assertEquals("doc:renamed", index.archive(1234567, "zip"))
+        assertEquals("renamed.zip", index.archivePath(1234567, "zip"))
+        // Old one-by-one frames are found by work for the folder they are in.
+        assertEquals(setOf("stem"), index.ugoiraFrameFolders(1234567))
+        assertEquals(emptySet<String>(), index.ugoiraFrameFolders(7654321))
     }
 
     @Test

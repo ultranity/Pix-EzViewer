@@ -372,7 +372,7 @@ object Works {
                     title = illust.title,
                     thumbnailUrl = illust.meta[0].square_medium,
                     restricted = illust.restricted || illust.isR18,
-                    firstFrameUrl = illust.meta[0].original,
+                    source = ugoiraSource(illust),
                     timeQueued = System.currentTimeMillis(),
                 )
             if (!UgoiraDownloads.enqueue(request)) {
@@ -387,7 +387,16 @@ object Works {
     private fun ugoiraTarget(
         illust: Illust,
         extension: String,
-    ) = downloadTarget(illust, parseSaveFormat(illust).substringBeforeLast(".") + ".$extension")
+    ) = ugoiraSource(illust).stem.let { it.dropLast(1) + "${it.last()}.$extension" }
+
+    /** Where [illust]'s ugoira comes from and was saved before; see [UgoiraSource]. */
+    internal fun ugoiraSource(illust: Illust) =
+        UgoiraSource(
+            firstFrameUrl = illust.meta[0].original,
+            stem = downloadTarget(illust, parseSaveFormat(illust).substringBeforeLast(".")),
+            width = illust.width,
+            height = illust.height,
+        )
 
     /**
      * A saved ugoira file and its path below the download folder: found by work ID once the folder scan has finished,

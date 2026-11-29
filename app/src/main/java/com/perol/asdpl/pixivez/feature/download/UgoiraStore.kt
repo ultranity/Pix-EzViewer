@@ -1,5 +1,6 @@
 package com.perol.asdpl.pixivez.feature.download
 
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.LruCache
 import com.perol.asdpl.pixivez.R
@@ -17,9 +18,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import okhttp3.ResponseBody
 import retrofit2.HttpException
@@ -104,31 +108,32 @@ internal object UgoiraStore {
     /** Sources of work [id] whose ZIP is complete in the cache; reads the disk. */
     fun cached(id: Int): Set<UgoiraResolution> = UgoiraResolution.entries.filterTo(mutableSetOf()) { zip(UgoiraKey(id, it)).isFile }
 
-    /** [cached], after taking a ZIP this app saved for [id] back into the cache; reads the disk and the download folder. */
-    fun cachedOrSaved(id: Int): Set<UgoiraResolution> {
-        restoreSaved(id, current = null)
+    /**
+     * [cached], after taking what was saved for [id] before into the cache: a saved ZIP, or the folder of frames old
+     * versions saved one by one. Reads the disk and the download folder, and fetches the metadata to check old files.
+     */
+    suspend fun cachedOrSaved(
+        id: Int,
+        source: UgoiraSource,
+    ): Set<UgoiraResolution> {
+        restoreLocal(id, source, current = null)
         return cached(id)
     }
 
-    /** Sources of work [id] being fetched. */
-    fun fetching(id: Int): Set<UgoiraResolution> =
-        synchronized(fetches) {
-            fetches
-                .filter { it.key.id == id && it.value.isActive }
-                .keys
-                .mapTo(mutableSetOf()) { it.resolution }
-        }
+    /** The fetch states of every source of work [id], for a page that shows any fetch of the work. */
+    fun workStates(id: Int): Flow<Map<UgoiraResolution, UgoiraFetch>> =
+        combine(UgoiraResolution.entries.map { resolution -> state(UgoiraKey(id, resolution)).map { resolution to it } }) { it.toMap() }
 
     private fun zip(key: UgoiraKey) = File(dir, key.zipName)
 
     /**
-     * Starts the fetch of [key], or joins the one running, and completes with the cached ZIP. [firstFrameUrl], the
-     * work's first original frame (`…_ugoira0.jpg`), is where [UgoiraResolution.Original] frames come from. A fetch
+     * Starts the fetch of [key], or joins the one running, and completes with the cached ZIP. Files saved before are
+     * taken first; [UgoiraSource.firstFrameUrl] is where [UgoiraResolution.Original] frames come from. A fetch
      * that is still cancelling finishes before a new one starts, so only one writes the partial file.
      */
     fun load(
         key: UgoiraKey,
-        firstFrameUrl: String,
+        source: UgoiraSource,
     ): Deferred<UgoiraFetch.Ready> =
         synchronized(fetches) {
             val previous = fetches[key]
@@ -136,7 +141,7 @@ internal object UgoiraStore {
             val job =
                 app.applicationScope.async(start = CoroutineStart.LAZY) {
                     previous?.join()
-                    loadNow(key, firstFrameUrl, currentCoroutineContext()[Job]!!)
+                    loadNow(key, source, currentCoroutineContext()[Job]!!)
                 }
             fetches[key] = job
             job.invokeOnCompletion { synchronized(fetches) { if (fetches[key] === job) fetches.remove(key) } }
@@ -260,7 +265,7 @@ internal object UgoiraStore {
     /** Runs a fetch as [job]; only the job that owns [key] in [fetches] publishes its state. */
     private suspend fun loadNow(
         key: UgoiraKey,
-        firstFrameUrl: String,
+        source: UgoiraSource,
         job: Job,
     ): UgoiraFetch.Ready {
         fun publish(value: UgoiraFetch) {
@@ -271,7 +276,7 @@ internal object UgoiraStore {
                 withContext(Dispatchers.IO) {
                     cachedReady(key) ?: run {
                         publish(UgoiraFetch.Loading(null))
-                        fetch(key, firstFrameUrl) { progress ->
+                        fetch(key, source) { progress ->
                             currentCoroutineContext().ensureActive()
                             publish(UgoiraFetch.Loading(progress))
                         }
@@ -317,42 +322,163 @@ internal object UgoiraStore {
         }
 
     /**
-     * Takes a ZIP this app saved to the download folder for work [id], whose `animation.json` tells its source, into the
-     * cache under that source, unless that ZIP is cached or another fetch than [current] fills it. Each saved file is
-     * read once per run.
+     * Takes what was saved for work [id] before into the cache, each file or folder once per run: a saved ZIP (its
+     * `animation.json` names its source; one from an older version without it is checked against the metadata), or a
+     * folder of frames old versions saved one by one. Local data goes in under its own source, found from the frame
+     * size, unless that ZIP is cached or another fetch than [current] fills it; incomplete data is left alone.
      */
-    private fun restoreSaved(
+    private suspend fun restoreLocal(
         id: Int,
+        source: UgoiraSource,
         current: UgoiraKey?,
     ) {
-        val saved = FileUtil.downloadedArchive(id, "zip") ?: return
-        if (!examined.add(saved.toString())) return
+        try {
+            savedZip(id, source)?.let { if (examined.add(it.toString())) restoreZip(id, source, it, current) }
+            for ((folder, files) in frameFolders(id, source)) {
+                if (examined.add("$id:$folder")) restoreFrames(id, source, files, current)
+            }
+        } catch (e: IOException) {
+            Timber.tag(TAG).w(e, "Cannot read saved files of %d", id)
+        } catch (e: SecurityException) {
+            Timber.tag(TAG).w(e, "Cannot read saved files of %d", id)
+        } catch (e: HttpException) {
+            Timber.tag(TAG).w(e, "Cannot check saved files of %d", id)
+        }
+    }
+
+    private fun savedZip(
+        id: Int,
+        source: UgoiraSource,
+    ): Uri? =
+        if (FileUtil.isIndexReady) {
+            FileUtil.downloadedArchive(id, "zip") ?: FileUtil.downloadedUri(source.zipPath)
+        } else {
+            Storage.find(source.zipPath)?.takeUnless { it.isDirectory }?.uri
+        }
+
+    /** Folders that may hold old one-by-one frames: those the file index found, and the save path's own folder. */
+    private fun frameFolders(
+        id: Int,
+        source: UgoiraSource,
+    ): Map<String, Map<String, Uri>> {
+        val stem = source.stem.joinToString("/")
+        if (!FileUtil.isIndexReady) {
+            val folder = Storage.find(source.stem)?.takeIf { it.isDirectory } ?: return emptyMap()
+            return mapOf(stem to Storage.list(folder.uri).filterNot { it.isDirectory }.associate { it.name to it.uri })
+        }
+        return (FileUtil.ugoiraFrameFolders(id) + stem)
+            .mapNotNull { folder ->
+                FileUtil.filesInFolder(folder)?.takeIf { it.isNotEmpty() }?.let { folder to it }
+            }.toMap()
+    }
+
+    private fun canRestore(
+        key: UgoiraKey,
+        current: UgoiraKey?,
+    ) = !zip(key).isFile && (key == current || synchronized(fetches) { fetches[key]?.isCompleted != false })
+
+    private fun publishRestored(
+        ready: UgoiraFetch.Ready,
+        current: UgoiraKey?,
+    ) {
+        if (ready.key != current) flow(ready.key).value = ready
+    }
+
+    private suspend fun restoreZip(
+        id: Int,
+        source: UgoiraSource,
+        saved: Uri,
+        current: UgoiraKey?,
+    ) {
         dir.mkdirs()
         val copy = File(dir, "$id.restore")
         try {
             Storage.openInput(saved).use { input -> copy.outputStream().use { input.copyTo(it) } }
-            val animation = readAnimation(copy) ?: return
-            val source = UgoiraResolution.ofSource(animation.src) ?: return
-            val key = UgoiraKey(id, source)
-            val busy = key != current && synchronized(fetches) { fetches[key]?.isCompleted == false }
-            if (busy || zip(key).isFile || !copy.renameTo(zip(key))) return
-            val ready = complete(key, zip(key), animation.frames)
-            if (key != current) flow(key).value = ready
-        } catch (e: IOException) {
-            Timber.tag(TAG).w(e, "Cannot read the saved ZIP of %d", id)
-        } catch (e: SecurityException) {
-            Timber.tag(TAG).w(e, "Cannot read the saved ZIP of %d", id)
+            val animation = readAnimation(copy)
+            if (animation != null) {
+                val key = UgoiraKey(id, UgoiraResolution.ofSource(animation.src) ?: return)
+                if (!canRestore(key, current) || !copy.renameTo(zip(key))) return
+                publishRestored(complete(key, zip(key), animation.frames), current)
+                return
+            }
+            // An older version saved pixiv's ZIP as it came, without frame timing.
+            val metadata = metadata(id).frames
+            ZipFile(copy).use { archive ->
+                val names =
+                    archive
+                        .entries()
+                        .asSequence()
+                        .map(ZipEntry::getName)
+                        .toList()
+                val files = matchUgoiraFrames(id, names, metadata) ?: return
+                val size = archive.getInputStream(archive.getEntry(files.first())).use(::frameSize) ?: return
+                val key = UgoiraKey(id, ugoiraResolutionOfFrames(size.first, size.second, source.width, source.height))
+                if (!canRestore(key, current)) return
+                val frames = localFrames(metadata, files)
+                packInto(key, frames, ugoiraSourceUrl(id, source.firstFrameUrl, key.resolution)) { frame ->
+                    archive.getInputStream(archive.getEntry(files[frames.indexOf(frame)]))
+                }?.let { publishRestored(it, current) }
+            }
+        } catch (e: ZipException) {
+            Timber.tag(TAG).w(e, "Saved ZIP of %d is broken", id)
         } finally {
             copy.delete()
         }
     }
 
+    private suspend fun restoreFrames(
+        id: Int,
+        source: UgoiraSource,
+        folder: Map<String, Uri>,
+        current: UgoiraKey?,
+    ) {
+        val metadata = metadata(id).frames
+        val files = matchUgoiraFrames(id, folder.keys, metadata) ?: return
+        val size = Storage.openInput(folder.getValue(files.first())).use(::frameSize) ?: return
+        val key = UgoiraKey(id, ugoiraResolutionOfFrames(size.first, size.second, source.width, source.height))
+        if (!canRestore(key, current)) return
+        val frames = localFrames(metadata, files)
+        packInto(key, frames, ugoiraSourceUrl(id, source.firstFrameUrl, key.resolution)) { frame ->
+            Storage.openInput(folder.getValue(files[frames.indexOf(frame)]))
+        }?.let { publishRestored(it, current) }
+    }
+
+    /** Metadata frames named after the local files' extension, as they go into the cache ZIP. */
+    private fun localFrames(
+        metadata: List<FramesBean>,
+        files: List<String>,
+    ) = metadata.mapIndexed { index, frame ->
+        FramesBean(frame.file.substringBeforeLast('.') + "." + files[index].substringAfterLast('.'), frame.delay)
+    }
+
+    private fun packInto(
+        key: UgoiraKey,
+        frames: List<FramesBean>,
+        src: String,
+        open: (FramesBean) -> InputStream,
+    ): UgoiraFetch.Ready? {
+        val packed = File(dir, "${key.zipName}.tmp")
+        pack(packed, frames, src, open)
+        if (!packed.renameTo(zip(key))) {
+            packed.delete()
+            return null
+        }
+        return complete(key, zip(key), frames)
+    }
+
+    private fun frameSize(stream: InputStream): Pair<Int, Int>? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeStream(stream, null, bounds)
+        return (bounds.outWidth to bounds.outHeight).takeIf { it.first > 0 && it.second > 0 }
+    }
+
     private suspend fun fetch(
         key: UgoiraKey,
-        firstFrameUrl: String,
+        source: UgoiraSource,
         progress: suspend (Int?) -> Unit,
     ): UgoiraFetch.Ready {
-        restoreSaved(key.id, current = key)
+        val firstFrameUrl = source.firstFrameUrl
+        restoreLocal(key.id, source, current = key)
         cachedReady(key)?.let { return it }
         val metadata = metadata(key.id)
         dir.mkdirs()

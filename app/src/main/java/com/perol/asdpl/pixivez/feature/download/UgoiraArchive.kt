@@ -76,18 +76,92 @@ internal data class UgoiraPlaybackPlan(
 /**
  * Playback of [requested] given the complete ZIPs in [cached]: the requested one, or a better cached one, plays without
  * a fetch; otherwise the best cached one plays while [requested] loads. Original frames can be far larger than the
- * screen, so they play only when [requested].
+ * screen, so they play when [requested] or when nothing else is cached, such as frames an old version saved.
  */
 internal fun planUgoiraPlayback(
     requested: UgoiraResolution,
     cached: Set<UgoiraResolution>,
 ): UgoiraPlaybackPlan {
-    val playable = cached.filterTo(mutableSetOf()) { it != UgoiraResolution.Original || requested == UgoiraResolution.Original }
+    val playable =
+        cached
+            .filterTo(mutableSetOf()) { it != UgoiraResolution.Original || requested == UgoiraResolution.Original }
+            .ifEmpty { cached }
     val best = playable.maxOrNull() ?: return UgoiraPlaybackPlan(null, requested)
     return when {
         requested in playable -> UgoiraPlaybackPlan(requested, null)
         best > requested -> UgoiraPlaybackPlan(best, null)
         else -> UgoiraPlaybackPlan(best, requested)
+    }
+}
+
+/**
+ * Where a work's ugoira lives outside the cache: [firstFrameUrl] (`…/img-original/…_ugoira0.jpg`) for fetching, and
+ * [stem], the save path without extension, for files saved before: `<stem>.zip`, or the `<stem>/` folder old versions
+ * filled with one file per frame. [width] and [height] are the work's size, which tells a local file's source.
+ */
+@Serializable
+internal data class UgoiraSource(
+    val firstFrameUrl: String,
+    val stem: List<String>,
+    val width: Int,
+    val height: Int,
+) {
+    val zipPath: List<String> get() = stem.dropLast(1) + "${stem.last()}.zip"
+}
+
+/** [width]×[height] scaled down, never up, to fit inside [boxWidth]×[boxHeight]. */
+internal fun fitInside(
+    width: Int,
+    height: Int,
+    boxWidth: Int,
+    boxHeight: Int,
+): Pair<Int, Int> {
+    if (width <= boxWidth && height <= boxHeight) return width to height
+    val scale = minOf(boxWidth.toDouble() / width, boxHeight.toDouble() / height)
+    return Math.round(width * scale).toInt() to Math.round(height * scale).toInt()
+}
+
+/**
+ * The source of local frames of [frameWidth]×[frameHeight] for a work of [workWidth]×[workHeight]: the best source
+ * whose frames have that size (pixiv fits its ZIPs inside 600×600 and 1920×1080), or by those bounds alone when the
+ * work size is unknown or matches none.
+ */
+internal fun ugoiraResolutionOfFrames(
+    frameWidth: Int,
+    frameHeight: Int,
+    workWidth: Int,
+    workHeight: Int,
+): UgoiraResolution {
+    fun matches(size: Pair<Int, Int>) = kotlin.math.abs(size.first - frameWidth) <= 2 && kotlin.math.abs(size.second - frameHeight) <= 2
+    if (workWidth > 0 && workHeight > 0) {
+        if (ugoiraExceedsLargeZip(workWidth, workHeight) && matches(workWidth to workHeight)) return UgoiraResolution.Original
+        if (matches(fitInside(workWidth, workHeight, 1920, 1080))) return UgoiraResolution.Large
+        if (matches(fitInside(workWidth, workHeight, 600, 600))) return UgoiraResolution.Medium
+    }
+    return when {
+        ugoiraExceedsLargeZip(frameWidth, frameHeight) -> UgoiraResolution.Original
+        frameWidth > 600 || frameHeight > 600 -> UgoiraResolution.Large
+        else -> UgoiraResolution.Medium
+    }
+}
+
+/**
+ * The local file for each metadata frame of work [id], among [names] (a folder's files or a ZIP's entries): the
+ * frame's own name (`000000.jpg`, as in pixiv's ZIP), or `<id>_ugoira<n>.<ext>` as old versions saved originals one
+ * by one, or the frame's name with another extension. Null when any frame is missing, so incomplete data is skipped.
+ */
+internal fun matchUgoiraFrames(
+    id: Int,
+    names: Collection<String>,
+    frames: List<FramesBean>,
+): List<String>? {
+    if (frames.isEmpty()) return null
+    val byStem = names.groupBy { it.substringBeforeLast('.') }
+    return frames.mapIndexed { index, frame ->
+        frame.file.takeIf { it in names }
+            ?: byStem["${id}_ugoira$index"]?.firstOrNull()
+            ?: byStem[frame.file.substringBeforeLast('.')]?.firstOrNull()
+            ?: return null
     }
 }
 

@@ -44,9 +44,9 @@ class UgoiraArchiveTest {
     fun playbackPlaysCachedSourcesAndFetchesOnlyWhatIsMissing() {
         assertEquals(UgoiraPlaybackPlan(null, Large), planUgoiraPlayback(Large, emptySet()))
         assertEquals(UgoiraPlaybackPlan(Large, null), planUgoiraPlayback(Large, setOf(Large, Medium)))
-        // A better cached source plays without a fetch, except original frames, which play only when chosen.
+        // A better cached source plays without a fetch; original frames only when chosen or the only ones there.
         assertEquals(UgoiraPlaybackPlan(Large, null), planUgoiraPlayback(Medium, setOf(Large)))
-        assertEquals(UgoiraPlaybackPlan(null, Large), planUgoiraPlayback(Large, setOf(Original)))
+        assertEquals(UgoiraPlaybackPlan(Original, null), planUgoiraPlayback(Large, setOf(Original)))
         assertEquals(UgoiraPlaybackPlan(Medium, Large), planUgoiraPlayback(Large, setOf(Medium, Original)))
         assertEquals(UgoiraPlaybackPlan(Original, null), planUgoiraPlayback(Original, setOf(Original, Large)))
         // A smaller one plays while the requested one loads.
@@ -149,5 +149,56 @@ class UgoiraArchiveTest {
             )
         assertEquals(listOf("old.zip", "middle.zip"), planUgoiraEviction(files, 80, keep = setOf("running.zip.part")))
         assertEquals(emptyList<String>(), planUgoiraEviction(files, 160, keep = emptySet()))
+    }
+
+    @Test
+    fun localFramesMatchTheMetadataOnlyWhenComplete() {
+        val frames = listOf(FramesBean("000000.jpg", 50), FramesBean("000001.jpg", 60), FramesBean("000002.jpg", 70))
+        // Old versions saved originals one by one under their pixiv names.
+        val folder = listOf("152207209_ugoira1.jpg", "152207209_ugoira0.jpg", "152207209_ugoira2.jpg", "cover.jpg")
+        assertEquals(
+            listOf("152207209_ugoira0.jpg", "152207209_ugoira1.jpg", "152207209_ugoira2.jpg"),
+            matchUgoiraFrames(152207209, folder, frames),
+        )
+        // Pixiv's ZIP names, and the same names with the originals' extension.
+        assertEquals(
+            listOf("000000.jpg", "000001.jpg", "000002.jpg"),
+            matchUgoiraFrames(1, listOf("000002.jpg", "000000.jpg", "000001.jpg"), frames),
+        )
+        assertEquals(
+            listOf("000000.png", "000001.png", "000002.png"),
+            matchUgoiraFrames(1, listOf("000000.png", "000001.png", "000002.png"), frames),
+        )
+        // A missing frame, or another work's frames, means the data is not used.
+        assertNull(matchUgoiraFrames(152207209, folder - "152207209_ugoira2.jpg", frames))
+        assertNull(matchUgoiraFrames(1234567, folder, frames))
+        assertNull(matchUgoiraFrames(1, emptyList(), emptyList()))
+    }
+
+    @Test
+    fun localFrameSizeTellsTheSource() {
+        // A portrait work larger than the 1920×1080 bound: pixiv's ZIPs scale it down.
+        assertEquals(Original, ugoiraResolutionOfFrames(1080, 1920, 1080, 1920))
+        assertEquals(Large, ugoiraResolutionOfFrames(608, 1080, 1080, 1920))
+        assertEquals(Medium, ugoiraResolutionOfFrames(338, 600, 1080, 1920))
+        assertEquals(Large, ugoiraResolutionOfFrames(1528, 1080, 1800, 1273))
+        // A small work has the same frames in every ZIP: the best source counts.
+        assertEquals(Large, ugoiraResolutionOfFrames(500, 500, 500, 500))
+        // Unknown work size: the bounds alone decide.
+        assertEquals(Original, ugoiraResolutionOfFrames(2000, 1240, 0, 0))
+        assertEquals(Large, ugoiraResolutionOfFrames(1200, 800, 0, 0))
+        assertEquals(Medium, ugoiraResolutionOfFrames(600, 400, 0, 0))
+    }
+
+    @Test
+    fun fittingNeverEnlarges() {
+        assertEquals(608 to 1080, fitInside(1080, 1920, 1920, 1080))
+        assertEquals(500 to 500, fitInside(500, 500, 600, 600))
+    }
+
+    @Test
+    fun sourcePathsComeFromTheSaveStem() {
+        val source = UgoiraSource("https://i.pximg.net/img-original/img/x/1_ugoira0.jpg", listOf("xRestrict", "1(title)"), 10, 10)
+        assertEquals(listOf("xRestrict", "1(title).zip"), source.zipPath)
     }
 }

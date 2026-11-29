@@ -32,6 +32,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
@@ -192,9 +193,13 @@ internal class PicturePageAdapter(
         animationState = state
         val holder = animationHolder ?: return
         with(holder.binding) {
-            progressbarGif.render((state as? UgoiraView.Loading)?.progress, visible = state is UgoiraView.Loading)
+            val loading = (state as? UgoiraView.Loading)?.progress
+            progressbarGif.render(loading, visible = state is UgoiraView.Loading)
+            progressPercent.showPercent(loading)
             val upgrade = (state as? UgoiraView.Playing)?.upgrade
+            upgradeProgress.isVisible = upgrade != null
             progressbarUpgrade.render(upgrade?.progress, visible = upgrade != null)
+            upgradePercent.showPercent(upgrade?.progress)
             imageviewPlay.isVisible = state == UgoiraView.Idle || state == UgoiraView.Failed
             preview.isVisible = state !is UgoiraView.Playing
             if (state !is UgoiraView.Playing && holder.playing != null) {
@@ -222,6 +227,12 @@ internal class PicturePageAdapter(
         }
         isVisible = visible
         if (visible && progress != null) setProgressCompat(progress, context.systemAnimationsEnabled())
+    }
+
+    /** "42%" while the percentage is known. */
+    private fun TextView.showPercent(progress: Int?) {
+        isVisible = progress != null
+        if (progress != null) text = context.getString(R.string.ugoira_progress, progress)
     }
 
     /** The ugoira sheet: source choice, play and saves; [download] preselects the download quality. */

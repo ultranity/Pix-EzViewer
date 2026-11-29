@@ -123,6 +123,20 @@ object FileUtil {
         extension: String,
     ): Uri? = index.archive(pid, extension)?.let(::documentUri)
 
+    /** Folders below the download folder with old one-by-one frame files of ugoira [pid]. */
+    fun ugoiraFrameFolders(pid: Int): Set<String> = index.ugoiraFrameFolders(pid)
+
+    /** Files directly in [folder] (a path below the download folder) by name, or null before the scan ends. */
+    fun filesInFolder(folder: String): Map<String, Uri>? {
+        val prefix = if (folder.isEmpty()) "" else "$folder/"
+        return index
+            .filesIn(folder)
+            ?.filter { it.path.removePrefix(prefix).let { name -> '/' !in name } }
+            ?.mapNotNull { record ->
+                documentUri(record.document)?.let { record.path.substringAfterLast('/') to it }
+            }?.toMap()
+    }
+
     /** Where below the download folder [downloadedArchive] is. */
     fun downloadedArchivePath(
         pid: Int,

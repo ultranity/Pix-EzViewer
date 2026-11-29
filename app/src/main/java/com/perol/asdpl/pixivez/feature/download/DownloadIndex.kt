@@ -56,6 +56,10 @@ internal class DownloadIndex {
         extension: String,
     ): String? = synchronized(lock) { state.archives[pid]?.lastOrNull { it.endsWith(".$extension", ignoreCase = true) } }
 
+    /** Folders holding `<pid>_ugoira<n>` frame files, which old versions saved one by one. */
+    fun ugoiraFrameFolders(pid: Int): Set<String> =
+        synchronized(lock) { state.ugoiraFrames[pid]?.mapTo(mutableSetOf()) { it.substringBeforeLast('/', "") }.orEmpty() }
+
     /** Files directly in the root, for organizing them into folders. */
     fun rootFiles(): List<IndexRecord> = synchronized(lock) { state.targets.values.filter { '/' !in it.path } }
 
@@ -137,6 +141,9 @@ internal class DownloadIndex {
         /** Paths of ugoira ZIPs and GIFs by work ID. */
         val archives = HashMap<Int, MutableList<String>>()
 
+        /** Paths of old one-by-one ugoira frame files by work ID. */
+        val ugoiraFrames = HashMap<Int, MutableList<String>>()
+
         fun applyChange(
             oldPath: String?,
             record: IndexRecord,
@@ -145,11 +152,13 @@ internal class DownloadIndex {
             targets.put(record.path, record)?.let(::removePicture)
             record.pictureKey()?.let { pictures.getOrPut(it, ::ArrayList) += record.path }
             record.archiveKey()?.let { archives.getOrPut(it, ::ArrayList) += record.path }
+            ugoiraFrameWork(record.path)?.let { ugoiraFrames.getOrPut(it, ::ArrayList) += record.path }
         }
 
         private fun removePicture(record: IndexRecord) {
             record.pictureKey()?.let { key -> pictures.removePath(key, record.path) }
             record.archiveKey()?.let { key -> archives.removePath(key, record.path) }
+            ugoiraFrameWork(record.path)?.let { key -> ugoiraFrames.removePath(key, record.path) }
         }
 
         private fun <K> HashMap<K, MutableList<String>>.removePath(
@@ -177,6 +186,13 @@ internal class DownloadIndex {
         fun IndexRecord.archiveKey(): Int? {
             val picture = picture?.takeUnless { it.guessed } ?: return null
             return picture.pid.takeIf { isUgoiraArchive(path) }
+        }
+
+        /** The work of a `…/<pid>_ugoira<n>.<ext>` frame file. */
+        fun ugoiraFrameWork(path: String): Int? {
+            if (!isUgoiraFrame(path)) return null
+            val name = path.substringAfterLast('/')
+            return name.substringBefore("_ugoira").toIntOrNull()
         }
 
         fun isUgoiraArchive(path: String): Boolean = path.endsWith(".zip", ignoreCase = true) || path.endsWith(".gif", ignoreCase = true)

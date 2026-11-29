@@ -16,6 +16,19 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal" />
 
+        <TextView
+            android:id="@+id/ugoira_details"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/selectableItemBackground"
+            android:ellipsize="end"
+            android:maxLines="3"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:paddingBottom="12dp"
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:textColor="?attr/colorOnSurfaceVariant" />
+
         <com.google.android.material.button.MaterialButtonToggleGroup
             android:id="@+id/ugoira_sources"
             style="@style/Widget.Material3Expressive.MaterialButtonToggleGroup"

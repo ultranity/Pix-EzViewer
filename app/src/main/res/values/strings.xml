@@ -340,7 +340,6 @@
     <string name="max_sanity">SAN值保护</string>
     <string name="check_clipboard">剪贴板id检测</string>
     <string name="check_clipboard_policy" translatable="false">((pid)|(pixiv)|(画师)|(artist)|(by)|(twi(tter)?))([：:\\s]*)(\\S+)</string>
-    <string name="go_to_detail">转到详情</string>
     <string name="view_cache_repo">运行缓存</string>
     <string name="dns_mode">DNS 解析</string>
     <string name="sni_mode">SNI 模式</string>
@@ -426,4 +425,12 @@
     <string name="about_license">许可证</string>
     <string name="about_logs">查看日志</string>
     <string name="original_developer">原作者</string>
+    <string name="bookmark_sheet_title">收藏</string>
+    <string name="bookmark_sheet_add">收藏</string>
+    <string name="bookmark_sheet_public">公开</string>
+    <string name="bookmark_sheet_private">私密</string>
+    <string name="bookmark_tag_hint">标签</string>
+    <string name="bookmark_sheet_save">保存</string>
+    <string name="bookmark_sheet_remove">移除收藏</string>
+    <string name="bookmark_sheet_load_failed">无法加载收藏详情</string>
 </resources>

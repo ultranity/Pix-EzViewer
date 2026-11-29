@@ -1,105 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
     <FrameLayout
-        android:id="@+id/frameLayout"
+        android:id="@+id/artwork"
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="match_parent"
+        android:background="?attr/colorSurface">
 
-        <androidx.constraintlayout.widget.ConstraintLayout
-            android:id="@+id/constraint_layout"
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recyclerview"
             android:layout_width="match_parent"
-            android:layout_height="match_parent">
-
-            <androidx.recyclerview.widget.RecyclerView
-                android:visibility="gone"
-                android:id="@+id/recyclerview"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:background="?attr/colorSurface" />
-
-            <androidx.constraintlayout.widget.ConstraintLayout
-                android:id="@+id/constraint_layout_fold"
-                android:layout_width="match_parent"
-                android:layout_height="68dp"
-                android:visibility="invisible"
-                tools:visibility="visible"
-                android:background="?attr/colorSurface"
-                android:layout_gravity="bottom"
-                app:layout_constraintBottom_toBottomOf="parent">
-
-                <ImageButton
-                    android:id="@+id/imageButton"
-                    android:layout_width="64dp"
-                    android:layout_height="64dp"
-                    android:background="?android:attr/colorBackground"
-                    android:src="@drawable/ic_action_fold"
-                    android:contentDescription="@string/go_to_detail"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintStart_toStartOf="parent" />
-
-                <com.google.android.material.imageview.ShapeableImageView
-                    android:id="@+id/imageview_user_picX"
-                    android:layout_width="64dp"
-                    android:layout_height="64dp"
-                    android:layout_marginTop="4dp"
-                    android:layout_marginBottom="4dp"
-                    app:strokeColor='?attr/colorPrimary'
-                    app:strokeWidth="4dp"
-                    app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.PixEz.Circle"
-                    android:hapticFeedbackEnabled="true"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintStart_toEndOf="@+id/imageButton"
-                    app:layout_constraintTop_toTopOf="parent" />
-
-            <TextView
-                android:id="@+id/textView_title"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_marginTop="8dp"
-                android:layout_marginEnd="8dp"
-                android:ellipsize="end"
-                android:lines="1"
-                android:textAppearance="?attr/textAppearanceTitleSmall"
-                tools:text="{illust.title}"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toEndOf="@+id/imageview_user_picX"
-                app:layout_constraintTop_toTopOf="@+id/imageview_user_picX" />
-
-                <TextView
-                    android:id="@+id/textView_user_name"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:layout_marginEnd="8dp"
-                    android:ellipsize="end"
-                    android:lines="1"
-                    tools:text="{illust.user.name}"
-                    android:layout_toEndOf="@id/imageview_user_picX"
-                    android:textColor="?attr/colorPrimary"
-                    android:textAppearance="?attr/textAppearanceBodyMedium"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toEndOf="@+id/imageview_user_picX"
-                    app:layout_constraintTop_toBottomOf="@+id/textView_title" />
-
-            <TextView
-                android:id="@+id/textView_illust_create_date"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_marginEnd="8dp"
-                tools:text="{illust.create_date}"
-                android:textAppearance="?attr/textAppearanceBodySmall"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toEndOf="@+id/imageview_user_picX"
-                app:layout_constraintTop_toBottomOf="@+id/textView_user_name" />
-            </androidx.constraintlayout.widget.ConstraintLayout>
-        </androidx.constraintlayout.widget.ConstraintLayout>
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:visibility="gone" />
 
         <FrameLayout
             android:id="@+id/progress_view"
@@ -152,19 +68,73 @@
                 android:layout_height="wrap_content"
                 android:text="@string/setting" />
         </LinearLayout>
+
+        <View
+            android:id="@+id/status_scrim"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:importantForAccessibility="no" />
+
+        <FrameLayout
+            android:id="@+id/top_controls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <com.google.android.material.appbar.MaterialToolbar
+                android:id="@+id/toolbar"
+                android:layout_width="match_parent"
+                android:layout_height="?attr/actionBarSize"
+                android:background="@android:color/transparent"
+                app:navigationContentDescription="@string/detail_back" />
+
+        </FrameLayout>
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/page_counter"
+            style="@style/Widget.Material3.Chip.Assist"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|center_horizontal"
+            android:clickable="false"
+            android:focusable="false"
+            android:visibility="gone"
+            app:chipBackgroundColor="?attr/colorSurfaceContainerHigh"
+            app:chipStrokeWidth="0dp"
+            app:ensureMinTouchTargetSize="false" />
+
     </FrameLayout>
 
+    <include
+        android:id="@+id/info_sheet"
+        layout="@layout/view_picturex_sheet"
+        style="@style/Widget.Material3.BottomSheet"
+        app:marginLeftSystemWindowInsets="false"
+        app:marginRightSystemWindowInsets="false"
+        app:paddingBottomSystemWindowInsets="false"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:layout_behavior="@string/bottom_sheet_behavior" />
 
     <FrameLayout
         android:id="@+id/detail_fab_container"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
-        android:visibility="gone">
+        android:layout_marginEnd="@dimen/detail_fab_shadow_margin"
+        android:padding="@dimen/detail_fab_shadow_margin"
+        android:clipChildren="false"
+        android:clipToPadding="false">
 
-        <include
+        <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
             android:id="@+id/work_action_fab"
-            layout="@layout/view_work_action_fab" />
+            style="@style/Widget.Material3Expressive.ExtendedFloatingActionButton.Small"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:maxWidth="@dimen/detail_primary_action_max_width"
+            app:behavior_autoShrink="false"
+            app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.PixEz.Circle" />
 
         <com.google.android.material.progressindicator.CircularProgressIndicator
             android:id="@+id/fab_download_progress"
@@ -176,7 +146,7 @@
             android:visibility="gone"
             app:indicatorColor="?attr/colorOnPrimaryContainer"
             app:trackColor="?attr/colorPrimary" />
-    </FrameLayout>
 
+    </FrameLayout>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

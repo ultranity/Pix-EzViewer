@@ -312,7 +312,6 @@
     <string name="changeing_icon_tip">icon changed, waiting for launcher update</string>
     <string name="max_sanity">max sanity</string>
     <string name="check_clipboard">check if clipboard contains pid</string>
-    <string name="go_to_detail">go to detail</string>
     <string name="dns_mode">DNS resolver</string>
     <string name="sni_mode">SNI mode</string>
     <string name="doh_provider_hint">DoH provider (blank = default Cloudflare)</string>
@@ -390,4 +389,12 @@
     <string name="about_license">License</string>
     <string name="about_logs">View logs</string>
     <string name="original_developer">Original developer</string>
+    <string name="bookmark_sheet_title">Bookmark</string>
+    <string name="bookmark_sheet_add">Bookmark</string>
+    <string name="bookmark_sheet_public">Public</string>
+    <string name="bookmark_sheet_private">Private</string>
+    <string name="bookmark_tag_hint">Tag</string>
+    <string name="bookmark_sheet_save">Save</string>
+    <string name="bookmark_sheet_remove">Remove bookmark</string>
+    <string name="bookmark_sheet_load_failed">Could not load bookmark details</string>
 </resources>

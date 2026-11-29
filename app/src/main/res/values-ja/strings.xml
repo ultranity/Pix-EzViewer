@@ -306,7 +306,6 @@
     <string name="max_sanity">SAN値保護</string>
     <string name="recommend">おすすめ</string>
     <string name="check_clipboard">クリップボードにPIDが入っているかチェック</string>
-    <string name="go_to_detail">詳細表示</string>
     <string name="view_cache_repo">アプリキャッシュ</string>
     <string name="dns_mode">DNS 解決</string>
     <string name="sni_mode">SNI モード</string>
@@ -388,4 +387,12 @@
     <string name="about_license">ライセンス</string>
     <string name="about_logs">ログを表示</string>
     <string name="original_developer">元の開発者</string>
+    <string name="bookmark_sheet_title">ブックマーク</string>
+    <string name="bookmark_sheet_add">ブックマーク</string>
+    <string name="bookmark_sheet_public">公開</string>
+    <string name="bookmark_sheet_private">非公開</string>
+    <string name="bookmark_tag_hint">タグ</string>
+    <string name="bookmark_sheet_save">保存</string>
+    <string name="bookmark_sheet_remove">ブックマークを削除</string>
+    <string name="bookmark_sheet_load_failed">ブックマーク情報を読み込めませんでした</string>
 </resources>

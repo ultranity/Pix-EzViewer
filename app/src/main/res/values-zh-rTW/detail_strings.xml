@@ -1,0 +1,11 @@
+<resources>
+    <string name="detail_back">返回</string>
+    <string name="detail_more">更多操作</string>
+    <string name="detail_all_comments">查看所有留言</string>
+    <string name="detail_comments">留言</string>
+    <string name="detail_no_comments">尚無留言</string>
+    <string name="detail_views">瀏覽 %1$s 次</string>
+    <string name="detail_bookmarks">收藏 %1$s 次</string>
+    <string name="detail_show_artwork">顯示作品</string>
+    <string name="detail_comment_stamp">留言貼圖</string>
+</resources>

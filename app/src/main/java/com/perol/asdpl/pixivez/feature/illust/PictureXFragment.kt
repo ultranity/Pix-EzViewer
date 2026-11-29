@@ -25,33 +25,28 @@
 
 package com.perol.asdpl.pixivez.feature.illust
 
-import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.os.BundleCompat
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.core.view.isVisible
-import androidx.core.view.updateLayoutParams
-import androidx.core.view.updatePadding
-import androidx.fragment.app.Fragment
+import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.recyclerview.widget.ConcatAdapter
-import androidx.recyclerview.widget.GridLayoutManager
-import androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.base.BaseFragment
-import com.perol.asdpl.pixivez.base.sharedElementOptions
+import com.perol.asdpl.pixivez.base.systemAnimationsEnabled
 import com.perol.asdpl.pixivez.data.HistoryDatabase
 import com.perol.asdpl.pixivez.data.WorkAction
 import com.perol.asdpl.pixivez.data.appSettings
@@ -60,469 +55,335 @@ import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.workBookmarkColor
 import com.perol.asdpl.pixivez.data.workHighlightColor
 import com.perol.asdpl.pixivez.databinding.FragmentPictureXBinding
-import com.perol.asdpl.pixivez.databinding.ViewPicturexBlankBinding
 import com.perol.asdpl.pixivez.feature.download.WorkDownloadState
 import com.perol.asdpl.pixivez.feature.download.WorkDownloadStates
 import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
-import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
-import com.perol.asdpl.pixivez.feature.user.UserMActivity
 import com.perol.asdpl.pixivez.ui.common.FragmentActivity
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
-import com.perol.asdpl.pixivez.ui.common.paging.PagerState
-import com.perol.asdpl.pixivez.ui.common.paging.SingleViewAdapter
 import com.perol.asdpl.pixivez.ui.common.view.BounceEdgeEffectFactory
-import com.perol.asdpl.pixivez.ui.common.view.loadUserImage
+import com.perol.asdpl.pixivez.util.ClipBoardUtil
 import com.perol.asdpl.pixivez.util.Event
 import com.perol.asdpl.pixivez.util.FlowEventBus
 import com.perol.asdpl.pixivez.util.UtilFunc.firstCommonTags
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlin.properties.Delegates
+import java.text.NumberFormat
+import com.google.android.material.R as MaterialR
 
-/**
- * A simple [Fragment] subclass for single pic detail.
- */
 class PictureXFragment : BaseFragment() {
-    private var illustid by Delegates.notNull<Int>()
-
+    private val model: PictureXViewModel by viewModels()
+    private val illustId get() = requireArguments().getInt(ARG_ILLUSTID)
+    private val pictureActivity get() = requireActivity() as PictureActivity
+    private val primaryAction get() = pictureActivity.primaryAction
     private val shareWorkAction
-        get() = requireActivity().intent.getBooleanExtra(PictureActivity.ARG_SHARE_WORK_ACTION, false)
-    private val fab get() = binding.workActionFab.root
-    private val fabAction get() = detailFabAction(appSettings.showQuickAction, appSettings.listTapAction)
+        get() = pictureActivity.intent.getBooleanExtra(PictureActivity.ARG_SHARE_WORK_ACTION, false)
 
-    private val autoLoadRelated get() = appSettings.loadRelatedIllust
-    private lateinit var pictureXViewModel: PictureXViewModel
+    private var _binding: FragmentPictureXBinding? = null
+    private val binding get() = requireNotNull(_binding)
+    private var sheetLayout: DetailSheetLayout? = null
+    private var infoSheet: PictureInfoSheet? = null
+    private var pageAdapter: PicturePageAdapter? = null
+    private var savedSheetState = DetailSheetState.Collapsed
+    private var showedWork = false
 
     override fun loadData() {
-        pictureXViewModel.firstGet(illustid)
-    }
-
-    override fun onDestroyView() {
-        pageAdapter?.pauseAnimation()
-        binding.recyclerview.adapter = null
-        pageAdapter = null
-        infoAdapter = null
-        relatedAdapter = null
-        _binding = null
-        illustLoaded = false
-        super.onDestroyView()
+        model.firstGet(illustId)
     }
 
     override fun onResume() {
-        isLoaded = pictureXViewModel.illustDetail.value != null
+        if (shareWorkAction) binding.workActionFab.transitionName = WORK_ACTION_TRANSITION
+        isLoaded = model.illustDetail.value != null
         super.onResume()
-        if (shareWorkAction) fab.transitionName = WORK_ACTION_TRANSITION
         pageAdapter?.resumeAnimation()
     }
 
     override fun onPause() {
-        fab.transitionName = null
+        binding.workActionFab.transitionName = null
         pageAdapter?.pauseAnimation()
         super.onPause()
     }
 
-    private var pageAdapter: PicturePageAdapter? = null
-    private var infoAdapter: PictureInfoAdapter? = null
-    private var relatedAdapter: PictureRelatedAdapter? = null
-
-    /**
-     * Block view and return true if need block.
-     */
-    @SuppressLint("SetTextI18n")
-    private fun checkBlockThenLoad(illust: Illust) {
-        illustBlocked = BlockViewModel.getBlockUIDs().contains(illust.user.id).also {
-            binding.blocktagTextview.text = illust.user.id.toString()
-            binding.blocktagInfo.text = illust.user.name
-        } ||
-            run {
-                val blockTags = BlockViewModel.getBlockTagString()
-                firstCommonTags(blockTags, illust.tags)?.also {
-                    binding.blocktagTextview.text = it.vis()
-                    binding.blocktagInfo.text = illust.title
-                } != null
-            }
-        if (illustBlocked) {
-            binding.blockView.visibility = View.VISIBLE
-            binding.recyclerview.visibility = View.GONE
-            binding.blockView.bringToFront()
-            binding.detailFabContainer.isVisible = false
-            requireActivity().supportStartPostponedEnterTransition()
-        } else {
-            binding.blockView.visibility = View.GONE
-            binding.recyclerview.visibility = View.VISIBLE
-            binding.detailFabContainer.isVisible = true
-        }
-        if (!illustBlocked && !illustLoaded) {
-            val historyDatabase = HistoryDatabase.getInstance(PxEZApp.instance)
-            CoroutineScope(Dispatchers.IO).launch {
-                val ee = historyDatabase.viewHistoryDao().getEntity(illust.id)
-                if (ee != null) {
-                    historyDatabase.viewHistoryDao().increment(ee)
-                } else {
-                    historyDatabase.viewHistoryDao().insert(
-                        HistoryEntity(illust.id, illust.title, illust.meta[0].square_medium),
-                    )
-                }
-            }
-        }
-        loadIllust(illust)
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putSerializable(ARG_SHEET_STATE, sheetLayout?.saveState() ?: savedSheetState)
+        super.onSaveInstanceState(outState)
     }
-
-    private fun initViewModel() {
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    pictureXViewModel.illustDetail.filterNotNull().collect {
-                        binding.progressView.visibility = View.GONE
-                        page_size = it.meta.size
-                        if (!illustLoaded) checkBlockThenLoad(it)
-                    }
-                }
-                launch {
-                    pictureXViewModel.detailFailed.collect { failed ->
-                        if (failed) {
-                            binding.progressView.visibility = View.GONE
-                            if (parentFragmentManager.backStackEntryCount <= 1) {
-                                activity?.finish()
-                            } else {
-                                parentFragmentManager.popBackStack()
-                            }
-                        }
-                    }
-                }
-                launch { pictureXViewModel.related.collect(::renderRelated) }
-                launch { pictureXViewModel.followUser.collect(::renderFollow) }
-                launch { pictureXViewModel.progress.collect { pageAdapter?.setProgress(it) } }
-                launch {
-                    pictureXViewModel.ugoiraLoadState.collect { pageAdapter?.renderAnimationState(it) }
-                }
-            }
-        }
-
-        FlowEventBus.observe<Event.BlockTagsChanged>(viewLifecycleOwner) {
-            pictureXViewModel.illustDetail.value?.let(::checkBlockThenLoad)
-            renderRelated(pictureXViewModel.related.value)
-        }
-    }
-
-    private fun renderFollow(followed: Boolean) {
-        val context = requireContext()
-        binding.imageviewUserPicX.strokeColor =
-            ColorStateList.valueOf(
-                if (followed) context.workHighlightColor() else ThemeUtil.getColorPrimary(context),
-            )
-        infoAdapter?.userFollowed = followed
-    }
-
-    private fun renderRelated(state: PagerState<Illust>) {
-        val blockedUsers = BlockViewModel.getBlockUIDs()
-        val blockedTags = BlockViewModel.getBlockTagString()
-        val items =
-            state.items
-                .filterNot {
-                    it.user.id in blockedUsers || firstCommonTags(blockedTags, it.tags) != null
-                }.distinctBy { it.id }
-        relatedAdapter?.render(items, state)
-    }
-
-    private var illustLoaded = false
-    private var illustBlocked = false
-
-    private fun loadIllust(it: Illust) {
-        if (illustLoaded) return
-        illustLoaded = true
-        binding.apply {
-            loadUserImage(binding.imageviewUserPicX, it.user.profile_image_urls.medium)
-            textViewTitle.text = it.title
-            textViewUserName.text = it.user.name
-            textViewIllustCreateDate.text = it.create_date
-        }
-
-        val list = binding.recyclerview
-        val pages =
-            PicturePageAdapter(it, pictureXViewModel, requireActivity()) onImageLoaded@{
-                if (_binding?.recyclerview !== list) return@onImageLoaded
-                if (!hasMoved) {
-                    (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(0, 0)
-                }
-                if (autoLoadRelated) pictureXViewModel.getRelated()
-            }
-        val info =
-            PictureInfoAdapter(
-                data = it,
-                mContext = requireContext(),
-                onOpenRelated = pictureXViewModel::getRelated,
-                mViewCommentListen = { CommentDialog.newInstance(illustid).show(childFragmentManager) },
-                mUserPicLongClick = pictureXViewModel::likeUser,
-                onDownload = ::download,
-                onBookmarkTags = {
-                    TagsBookMarkDialog().show(childFragmentManager, TagsBookMarkDialog.TAG)
-                },
-            ).apply {
-                bindFabAction(fabAction, pictureXViewModel.likeIllust.value)
-                bindDownloadState(WorkDownloadStates.states.value[illustid])
-            }
-        val related = PictureRelatedAdapter(requireContext(), pictureXViewModel::onLoadMoreRelated)
-        pageAdapter = pages
-        infoAdapter = info
-        relatedAdapter = related
-        if (resources.configuration.screenWidthDp > 840) {
-            list.layoutManager =
-                GridLayoutManager(requireContext(), 2).apply {
-                    spanSizeLookup =
-                        object : SpanSizeLookup() {
-                            override fun getSpanSize(position: Int): Int =
-                                if (position ==
-                                    pages.itemCount + info.itemCount
-                                ) {
-                                    spanCount
-                                } else {
-                                    1
-                                }
-                        }
-                }
-        }
-        val spacer = ViewPicturexBlankBinding.inflate(layoutInflater, list, false)
-        list.adapter = ConcatAdapter(pages, info, related, SingleViewAdapter(spacer.root))
-        list.edgeEffectFactory = BounceEdgeEffectFactory(0.3F)
-        renderFollow(pictureXViewModel.followUser.value)
-        renderRelated(pictureXViewModel.related.value)
-        binding.imageviewUserPicX.setOnLongClickListener {
-            pictureXViewModel.likeUser()
-            true
-        }
-        binding.imageviewUserPicX.setOnClickListener { _ ->
-            val options =
-                (context as Activity).sharedElementOptions(binding.imageviewUserPicX)
-            UserMActivity.start(requireContext(), it.user, options)
-        }
-
-        // 数据绑定
-    }
-
-    var hasMoved = false
-
-    private fun download() {
-        val work = pictureXViewModel.illustDetail.value ?: return
-        if (work.type == "ugoira") {
-            pageAdapter?.downloadAnimation()
-        } else {
-            WorkActions.download(requireContext(), work)
-        }
-    }
-
-    private fun toggleBookmark() {
-        pictureXViewModel.illustDetail.value?.let(WorkActions::toggleBookmark)
-    }
-
-    private fun bookmarkPrivately() {
-        pictureXViewModel.illustDetail.value?.let { WorkActions.bookmark(it, forcePrivate = true) }
-    }
-
-    private fun initView() {
-        val renderer = WorkActionFab(fab)
-        val bookmarkTint = requireContext().workBookmarkColor()
-        val highlightTint = requireContext().workHighlightColor()
-        val menu =
-            WorkActionFabMenu(
-                fab,
-                binding.frameLayout,
-                listOf(WorkAction.Bookmark),
-                viewLifecycleOwner,
-                requireActivity().onBackPressedDispatcher,
-                onPrivateBookmark = ::bookmarkPrivately,
-            ) { toggleBookmark() }
-
-        fun renderFab(
-            action: WorkAction,
-            bookmarked: Boolean,
-            state: WorkDownloadState?,
-        ) {
-            val download = if (action == WorkAction.Download) state.detailDownloadFeedback() else null
-            renderer.render(
-                action,
-                bookmarked,
-                download?.iconRes ?: action.icon(bookmarked),
-                bookmarkTint,
-                state == WorkDownloadState.Done,
-                highlightTint,
-            )
-            renderFabDownloadFeedback(download)
-            fab.contentDescription =
-                getString(if (action == WorkAction.Bookmark && bookmarked) R.string.dislike else action.actionLabel)
-            val longAction = if (action == WorkAction.Download) R.string.work_action_dialog else R.string.bookmark_private
-            ViewCompat.replaceAccessibilityAction(fab, AccessibilityActionCompat.ACTION_LONG_CLICK, getString(longAction)) { _, _ ->
-                fab.performLongClick()
-            }
-        }
-        renderFab(fabAction, pictureXViewModel.likeIllust.value, WorkDownloadStates.states.value[illustid])
-        fab.isVisible = true
-        binding.detailFabContainer.isVisible = shareWorkAction
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(
-                    appSettings.showQuickActionState,
-                    appSettings.listTapActionState,
-                    pictureXViewModel.likeIllust,
-                    WorkDownloadStates.states.map { it[illustid] }.distinctUntilChanged(),
-                ) { enabled, tapAction, bookmarked, state ->
-                    Triple(detailFabAction(enabled, tapAction), bookmarked, state)
-                }.collect { (action, bookmarked, state) ->
-                    if (action != WorkAction.Download) menu.dismiss()
-                    menu.renderBookmark(bookmarked)
-                    renderFab(action, bookmarked, state)
-                    infoAdapter?.bindFabAction(action, bookmarked)
-                    infoAdapter?.bindDownloadState(state)
-                }
-            }
-        }
-
-        fab.setOnClickListener {
-            if (fabAction == WorkAction.Download) {
-                download()
-            } else {
-                toggleBookmark()
-            }
-        }
-        fab.setOnLongClickListener {
-            if (pictureXViewModel.illustDetail.value == null) return@setOnLongClickListener false
-            if (fabAction == WorkAction.Download) {
-                menu.toggle(bookmarked = pictureXViewModel.likeIllust.value)
-            } else {
-                bookmarkPrivately()
-            }
-            true
-        }
-        binding.imageButton.setOnClickListener {
-            binding.recyclerview.scrollToPosition(page_size)
-            binding.constraintLayoutFold.visibility = View.INVISIBLE
-        }
-        binding.recyclerview.layoutManager = LinearLayoutManager(requireActivity())
-        binding.recyclerview.setHasFixedSize(true)
-        binding.recyclerview.addOnScrollListener(
-            object : RecyclerView.OnScrollListener() {
-                override fun onScrollStateChanged(
-                    recyclerView: RecyclerView,
-                    newState: Int,
-                ) {
-                    super.onScrollStateChanged(recyclerView, newState)
-                    hasMoved = true
-                }
-
-                override fun onScrolled(
-                    recyclerView: RecyclerView,
-                    dx: Int,
-                    dy: Int,
-                ) {
-                    (binding.recyclerview.layoutManager as LinearLayoutManager).run {
-                    /*Log.d("test", "onScrolled: "+
-                            findFirstCompletelyVisibleItemPosition().toString()+" "+
-                            findLastCompletelyVisibleItemPosition().toString()+" "+
-                            findFirstVisibleItemPosition().toString() +" "+
-                            findLastVisibleItemPosition().toString()+" "+position)*/
-                        if (findFirstVisibleItemPosition() <= page_size && findLastVisibleItemPosition() >= page_size - 1) {
-                            binding.constraintLayoutFold.visibility = View.INVISIBLE
-                        } else if (findFirstVisibleItemPosition() > page_size || findLastVisibleItemPosition() < page_size) {
-                            binding.constraintLayoutFold.visibility = View.VISIBLE
-                        }
-                    }
-                }
-            },
-        )
-
-        binding.jumpButton.setOnClickListener {
-            FragmentActivity.start(requireContext(), "Block")
-        }
-        binding.jumpButton.setOnLongClickListener {
-            val illust = pictureXViewModel.illustDetail.value!!
-            MaterialDialogs(requireContext()).show {
-                setMessage(illust.toDetailString())
-                setTitle("Detail")
-                setPositiveButton(R.string.setting) { _, _ ->
-                    FragmentActivity.start(requireContext(), "Block")
-                }
-                setNeutralButton("Just Show IT") { _, _ ->
-                    binding.blockView.visibility = View.GONE
-                    binding.recyclerview.visibility = View.VISIBLE
-                    binding.detailFabContainer.isVisible = true
-                }
-                cancelButton()
-            }
-            true
-        }
-    }
-
-    private fun renderFabDownloadFeedback(feedback: DetailDownloadFeedback?) {
-        val indicator = binding.fabDownloadProgress
-        val indeterminate = feedback?.indeterminate == true
-        val progress = feedback?.progressPercent
-        indicator.isIndeterminate = indeterminate
-        progress?.let { indicator.setProgressCompat(it, indicator.isVisible) }
-        indicator.isVisible = indeterminate || progress != null
-        ViewCompat.setStateDescription(fab, feedback?.stateDescriptionRes?.let { getString(it, progress) })
-    }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        illustid = requireArguments().getInt(ARG_ILLUSTID)
-        pictureXViewModel = ViewModelProvider(this)[PictureXViewModel::class.java]
-    }
-
-    private var _binding: FragmentPictureXBinding? = null
-    private val binding: FragmentPictureXBinding
-        get() = requireNotNull(_binding) { "The property of binding has been destroyed." }
 
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?,
     ): View {
-        // Inflate the layout for this fragment
         _binding = FragmentPictureXBinding.inflate(inflater, container, false)
         return binding.root
     }
-
-    var page_size = 1
 
     override fun onViewCreated(
         view: View,
         savedInstanceState: Bundle?,
     ) {
-        super.onViewCreated(view, savedInstanceState)
+        savedSheetState =
+            savedInstanceState?.let { BundleCompat.getSerializable(it, ARG_SHEET_STATE, DetailSheetState::class.java) }
+                ?: savedSheetState
+        sheetLayout = DetailSheetLayout(binding, savedSheetState) { expanded -> infoSheet?.setExpanded(expanded) }
+        binding.detailFabContainer.isVisible = shareWorkAction
         val list = binding.recyclerview
-        val initialBottom = list.paddingBottom
-        val bottomControls =
-            listOf(binding.detailFabContainer, binding.constraintLayoutFold).associateWith {
-                (it.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
+        val layoutManager = LinearLayoutManager(requireContext())
+        list.layoutManager = layoutManager
+        list.edgeEffectFactory = BounceEdgeEffectFactory(0.3F)
+        list.addOnScrollListener(
+            object : RecyclerView.OnScrollListener() {
+                override fun onScrolled(
+                    recyclerView: RecyclerView,
+                    dx: Int,
+                    dy: Int,
+                ) {
+                    updateCounter(layoutManager)
+                    sheetLayout?.onArtworkScroll(dy, !list.canScrollVertically(1))
+                }
+            },
+        )
+
+        binding.toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material)
+        binding.toolbar.setNavigationOnClickListener { pictureActivity.finishAfterTransition() }
+        binding.toolbar.menu.add(R.string.copy_link).setOnMenuItemClickListener {
+            val work = model.illustDetail.value ?: return@setOnMenuItemClickListener false
+            ClipBoardUtil.putTextIntoClipboard(requireContext(), work.detailLink)
+            true
+        }
+        binding.jumpButton.setOnClickListener { FragmentActivity.start(requireContext(), "Block") }
+        binding.jumpButton.setOnLongClickListener {
+            val work = model.illustDetail.value ?: return@setOnLongClickListener false
+            MaterialDialogs(requireContext()).show {
+                setTitle(R.string.work_detail)
+                setMessage(work.toDetailString())
+                setPositiveButton(R.string.setting) { _, _ -> FragmentActivity.start(requireContext(), "Block") }
+                setNeutralButton(R.string.detail_show_artwork) { _, _ -> showWork(work) }
+                cancelButton()
             }
-        list.clipToPadding = false
-        ViewCompat.setOnApplyWindowInsetsListener(view) { _, insets ->
-            val safe =
-                insets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
-                )
-            // The activity applies the top inset only when the detail status bar setting is on.
-            list.updatePadding(bottom = initialBottom + safe.bottom)
-            bottomControls.forEach { (control, margin) ->
-                val safeMargin = margin + safe.bottom
-                if ((control.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin != safeMargin) {
-                    control.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = safeMargin }
+            true
+        }
+        bindActions()
+        observeWork()
+    }
+
+    private fun observeWork() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    model.illustDetail.filterNotNull().collect(::checkBlockThenShow)
+                }
+                launch {
+                    model.detailFailed.collect { failed ->
+                        if (failed) {
+                            binding.progressView.isVisible = false
+                            pictureActivity.finish()
+                        }
+                    }
+                }
+                launch { model.followUser.collect { infoSheet?.renderFollow(it) } }
+                launch { model.related.collect { infoSheet?.renderRelated(it) } }
+                launch { model.comments.collect { infoSheet?.renderComments(it) } }
+                launch { model.progress.collect { pageAdapter?.setProgress(it) } }
+                launch { model.ugoiraLoadState.collect { pageAdapter?.renderAnimationState(it) } }
+            }
+        }
+        FlowEventBus.observe<Event.BlockTagsChanged>(viewLifecycleOwner) {
+            model.illustDetail.value?.let(::checkBlockThenShow)
+            infoSheet?.renderRelated(model.related.value)
+        }
+    }
+
+    private fun checkBlockThenShow(work: Illust) {
+        binding.progressView.isVisible = false
+        val blockedUser = work.user.id in BlockViewModel.getBlockUIDs()
+        val blockedTag = firstCommonTags(BlockViewModel.getBlockTagString(), work.tags)
+        if (!blockedUser && blockedTag == null) {
+            showWork(work)
+            if (!showedWork) {
+                showedWork = true
+                PxEZApp.instance.applicationScope.launch(Dispatchers.IO) {
+                    val history = HistoryDatabase.getInstance(PxEZApp.instance).viewHistoryDao()
+                    val oldEntry = history.getEntity(work.id)
+                    if (oldEntry != null) {
+                        history.increment(oldEntry)
+                    } else {
+                        history.insert(HistoryEntity(work.id, work.title, work.meta[0].square_medium))
+                    }
                 }
             }
-            insets
+            return
         }
-        ViewCompat.requestApplyInsets(view)
-        initView()
-        initViewModel()
+        binding.blocktagTextview.text = if (blockedUser) work.user.id.toString() else blockedTag?.vis()
+        binding.blocktagInfo.text = if (blockedUser) work.user.name else work.title
+        binding.blockView.isVisible = true
+        binding.recyclerview.isVisible = false
+        binding.pageCounter.isVisible = false
+        sheetLayout?.setAvailable(false)
+        binding.detailFabContainer.isVisible = false
+        pageAdapter?.pauseAnimation()
+        pictureActivity.supportStartPostponedEnterTransition()
+    }
+
+    private fun showWork(work: Illust) {
+        binding.blockView.isVisible = false
+        binding.recyclerview.isVisible = true
+        if (pageAdapter == null) {
+            val list = binding.recyclerview
+            val pages =
+                PicturePageAdapter(work, model, pictureActivity) {
+                    if (_binding?.recyclerview === list && appSettings.loadRelatedIllust) model.getRelated()
+                }
+            pageAdapter = pages
+            list.adapter = pages
+            infoSheet =
+                PictureInfoSheet(
+                    binding.infoSheet,
+                    pictureActivity,
+                    work,
+                    model,
+                    openComments = { CommentDialog.newInstance(work.id).show(childFragmentManager) },
+                    blockTag = { tag -> viewLifecycleOwner.lifecycleScope.launch { BlockViewModel.insertBlockTag(tag) } },
+                ).apply {
+                    renderFollow(model.followUser.value)
+                    renderRelated(model.related.value)
+                    renderComments(model.comments.value)
+                }
+        }
+        sheetLayout?.setAvailable(true)
+        binding.detailFabContainer.isVisible = true
+        if (isResumed) pageAdapter?.resumeAnimation()
+        updateCounter(binding.recyclerview.layoutManager as LinearLayoutManager)
+    }
+
+    private fun updateCounter(layout: LinearLayoutManager) {
+        val total = pageAdapter?.itemCount ?: return
+        binding.pageCounter.isVisible = total > 1 && binding.recyclerview.isVisible
+        if (total > 1) {
+            val list = binding.recyclerview
+            val page =
+                if (!list.canScrollVertically(1) && list.canScrollVertically(-1)) {
+                    total
+                } else {
+                    layout.findFirstVisibleItemPosition().coerceAtLeast(0) + 1
+                }
+            val counter = getString(R.string.detail_page_counter, page, total)
+            if (binding.pageCounter.text != counter) binding.pageCounter.text = counter
+        }
+    }
+
+    private fun bindActions() {
+        val secondaryAction = if (primaryAction == WorkAction.Download) WorkAction.Bookmark else WorkAction.Download
+        bindAction(binding.workActionFab, primaryAction)
+        bindAction(binding.infoSheet.secondaryAction, secondaryAction)
+
+        fun render(
+            bookmarked: Boolean,
+            download: WorkDownloadState?,
+        ) {
+            renderAction(binding.workActionFab, binding.fabDownloadProgress, primaryAction, bookmarked, download, primary = true)
+            renderAction(binding.infoSheet.secondaryAction, binding.infoSheet.secondaryProgress, secondaryAction, bookmarked, download)
+        }
+        render(model.likeIllust.value, WorkDownloadStates.states.value[illustId])
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(
+                    model.likeIllust,
+                    WorkDownloadStates.states.map { it[illustId] }.distinctUntilChanged(),
+                ) { bookmarked, download -> bookmarked to download }
+                    .collect { (bookmarked, download) -> render(bookmarked, download) }
+            }
+        }
+    }
+
+    private fun bindAction(
+        button: MaterialButton,
+        action: WorkAction,
+    ) {
+        button.setOnClickListener {
+            val work = model.illustDetail.value ?: return@setOnClickListener
+            if (action == WorkAction.Bookmark) {
+                WorkActions.toggleBookmark(work)
+            } else if (work.type == "ugoira") {
+                pageAdapter?.downloadAnimation()
+            } else {
+                WorkActions.download(requireContext(), work)
+            }
+        }
+        if (action == WorkAction.Bookmark) {
+            button.setOnLongClickListener {
+                BookmarkSheet.show(childFragmentManager, illustId)
+                true
+            }
+            ViewCompat.replaceAccessibilityAction(
+                button,
+                AccessibilityActionCompat.ACTION_LONG_CLICK,
+                getString(R.string.bookmark_tags),
+            ) { _, _ -> button.performLongClick() }
+        }
+    }
+
+    private fun renderAction(
+        button: MaterialButton,
+        indicator: CircularProgressIndicator,
+        action: WorkAction,
+        bookmarked: Boolean,
+        state: WorkDownloadState?,
+        primary: Boolean = false,
+    ) {
+        val download = state.detailDownloadFeedback().takeIf { action == WorkAction.Download }
+        val tint =
+            when {
+                action == WorkAction.Bookmark && bookmarked -> requireContext().workBookmarkColor()
+                action == WorkAction.Download && state == WorkDownloadState.Done -> requireContext().workHighlightColor()
+                action == WorkAction.Download && state == WorkDownloadState.Failed ->
+                    MaterialColors.getColor(button, androidx.appcompat.R.attr.colorError)
+                primary -> MaterialColors.getColor(button, MaterialR.attr.colorOnPrimaryContainer)
+                else -> MaterialColors.getColor(button, MaterialR.attr.colorOnSurfaceVariant)
+            }
+        val label =
+            when {
+                action == WorkAction.Bookmark && bookmarked -> getString(R.string.bookmarked)
+                download?.progressPercent != null -> NumberFormat.getPercentInstance().format(download.progressPercent / 100.0)
+                action == WorkAction.Download && state == WorkDownloadState.Done -> getString(R.string.downloaded)
+                else -> getString(action.actionLabel)
+            }
+        if (primary) {
+            if (button.text != label) button.text = label
+            button.setTextColor(tint)
+        }
+        button.setIconResource(download?.iconRes ?: action.icon(bookmarked))
+        button.iconTint = ColorStateList.valueOf(tint)
+        button.contentDescription = getString(if (action == WorkAction.Bookmark && bookmarked) R.string.dislike else action.actionLabel)
+        val indeterminate = download?.indeterminate == true
+        if (indicator.isIndeterminate != indeterminate) {
+            indicator.isVisible = false
+            indicator.isIndeterminate = indeterminate
+        }
+        indicator.isVisible = indeterminate || download?.progressPercent != null
+        download?.progressPercent?.let { indicator.setProgressCompat(it, indicator.context.systemAnimationsEnabled()) }
+        ViewCompat.setStateDescription(button, download?.stateDescriptionRes?.let { getString(it, download.progressPercent) })
+    }
+
+    override fun onDestroyView() {
+        savedSheetState = sheetLayout?.saveState() ?: savedSheetState
+        pageAdapter?.pauseAnimation()
+        binding.recyclerview.adapter = null
+        binding.infoSheet.infoList.adapter = null
+        pageAdapter = null
+        infoSheet = null
+        sheetLayout = null
+        showedWork = false
+        _binding = null
+        super.onDestroyView()
     }
 
     companion object {
         private const val ARG_ILLUSTID = "illustid"
+        private const val ARG_SHEET_STATE = "detailSheetState"
 
         fun newInstance(id: Int) =
             PictureXFragment().apply {

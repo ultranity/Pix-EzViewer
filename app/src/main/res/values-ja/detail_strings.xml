@@ -1,0 +1,11 @@
+<resources>
+    <string name="detail_back">戻る</string>
+    <string name="detail_more">その他の操作</string>
+    <string name="detail_all_comments">すべてのコメントを見る</string>
+    <string name="detail_comments">コメント</string>
+    <string name="detail_no_comments">コメントはまだありません</string>
+    <string name="detail_views">閲覧 %1$s 回</string>
+    <string name="detail_bookmarks">ブックマーク %1$s 件</string>
+    <string name="detail_show_artwork">作品を表示</string>
+    <string name="detail_comment_stamp">コメントスタンプ</string>
+</resources>

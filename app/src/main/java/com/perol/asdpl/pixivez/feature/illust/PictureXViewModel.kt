@@ -34,7 +34,7 @@ import com.perol.asdpl.pixivez.data.InteractionUtil
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.cache.IllustCacheRepo
 import com.perol.asdpl.pixivez.data.cache.UserCacheRepo
-import com.perol.asdpl.pixivez.data.model.BookmarkDetailBean
+import com.perol.asdpl.pixivez.data.model.CommentsResponse
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.UgoiraMetadataBean
 import com.perol.asdpl.pixivez.data.storage.Storage
@@ -44,8 +44,10 @@ import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.paging.LoadState
 import com.perol.asdpl.pixivez.ui.common.paging.NextUrlPager
 import com.perol.asdpl.pixivez.util.KotlinUtil.launchCatching
+import com.perol.asdpl.pixivez.util.KotlinUtil.runSuspendCatching
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -77,8 +79,9 @@ class PictureXViewModel : BaseViewModel() {
     val likeIllust = _likeIllust.asStateFlow()
     private val _followUser = MutableStateFlow(false)
     val followUser = _followUser.asStateFlow()
-    private val _tags = MutableStateFlow<BookmarkDetailBean?>(null)
-    val tags = _tags.asStateFlow()
+    private val _comments = MutableStateFlow<Result<CommentsResponse>?>(null)
+    internal val comments = _comments.asStateFlow()
+    private var commentsJob: Job? = null
     private val _progress = MutableStateFlow(0)
     val progress = _progress.asStateFlow()
     private val _ugoiraLoadState = MutableStateFlow(UgoiraLoadState.Idle)
@@ -216,7 +219,6 @@ class PictureXViewModel : BaseViewModel() {
         }
 
     private suspend fun downloadUgoiraZip(mediaURL: String) {
-        Timber.tag("GIF").d(mediaURL)
         val response = retrofit.gif.getGIFFile(mediaURL)
         val totalLen = response.contentLength()
         var bytesCopied: Long = 0
@@ -270,27 +272,13 @@ class PictureXViewModel : BaseViewModel() {
         }
     }
 
-    fun onLoadTags() {
-        if (illustDetail.value != null) {
+    fun loadComments(retry: Boolean = false) {
+        if (commentsJob?.isActive == true || (!retry && comments.value != null)) return
+        _comments.value = null
+        commentsJob =
             viewModelScope.launch {
-                retrofit.api
-                    .getIllustBookmarkDetail(illust.id)
-                    .let { _tags.value = it.bookmark_detail }
+                _comments.value = runSuspendCatching { retrofit.api.getIllustComments(illust.id, 0, true) }
             }
-        }
-    }
-
-    fun onDialogClick(
-        private: Boolean,
-        selectedTags: List<String>,
-    ) {
-        val needActionLike = !_likeIllust.value || private
-        if (needActionLike) {
-            if (private) illust.x_restrict = 1 // TODO: add setting for mark private => x_restrict=1
-            WorkActions.bookmark(illust, tags = selectedTags.takeIf { it.isNotEmpty() }, forcePrivate = private)
-        } else {
-            WorkActions.bookmark(illust, target = false)
-        }
     }
 
     fun likeUser() {

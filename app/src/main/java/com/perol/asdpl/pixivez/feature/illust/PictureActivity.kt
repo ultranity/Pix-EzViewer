@@ -28,7 +28,6 @@ package com.perol.asdpl.pixivez.feature.illust
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.view.MenuItem
 import android.view.View
 import androidx.core.app.ActivityCompat
 import androidx.core.view.ViewCompat
@@ -37,21 +36,25 @@ import androidx.core.view.doOnPreDraw
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import androidx.viewpager.widget.ViewPager
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.transition.platform.MaterialArcMotion
 import com.google.android.material.transition.platform.MaterialContainerTransform
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.RinkActivity
+import com.perol.asdpl.pixivez.data.WorkAction
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.ActivityPictureBinding
 import com.perol.asdpl.pixivez.ui.common.paging.PagerSessionRegistry
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import com.google.android.material.R as MaterialR
 
 class PictureActivity : RinkActivity() {
     companion object {
         private const val ARG_ILLUSTIDLIST = "illustidlist"
         private const val ARG_POSITION = "position"
         private const val ARG_PAGER_KEY = "pagerKey"
+        private const val ARG_DOWNLOAD_PRIMARY = "downloadPrimary"
         internal const val ARG_SHARE_WORK_ACTION = "shareWorkAction"
         const val ARG_THUMB_HINT = "SquareThumbHint"
 
@@ -95,6 +98,9 @@ class PictureActivity : RinkActivity() {
             }
     }
 
+    internal lateinit var primaryAction: WorkAction
+        private set
+
     private var ids = intArrayOf()
     private var loadMoreJob: Job? = null
     private lateinit var picturePagerAdapter: PicturePagerAdapter
@@ -102,6 +108,12 @@ class PictureActivity : RinkActivity() {
     private lateinit var binding: ActivityPictureBinding
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        primaryAction =
+            when (savedInstanceState?.getBoolean(ARG_DOWNLOAD_PRIMARY)) {
+                true -> WorkAction.Download
+                false -> WorkAction.Bookmark
+                null -> detailFabAction(appSettings.showQuickAction, appSettings.listTapAction)
+            }
         super.onCreate(savedInstanceState)
         window.sharedElementEnterTransition?.let { configuredTransition ->
             val transitionTarget =
@@ -120,13 +132,6 @@ class PictureActivity : RinkActivity() {
         }
         binding = ActivityPictureBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        if (appSettings.showPictureActionBar) {
-            setSupportActionBar(binding.toolbar)
-            supportActionBar!!.setDisplayHomeAsUpEnabled(true)
-            supportActionBar!!.setDisplayShowTitleEnabled(false)
-        } else {
-            binding.toolbar.visibility = View.GONE
-        }
         val initialIds =
             savedInstanceState?.getIntArray(ARG_ILLUSTIDLIST)
                 ?: intent.getIntArrayExtra(ARG_ILLUSTIDLIST)
@@ -177,40 +182,19 @@ class PictureActivity : RinkActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putIntArray(ARG_ILLUSTIDLIST, ids)
         outState.putInt(ARG_POSITION, binding.viewpagePicture.currentItem)
+        outState.putBoolean(ARG_DOWNLOAD_PRIMARY, primaryAction == WorkAction.Download)
         super.onSaveInstanceState(outState)
     }
 
     override fun applyContentInsets(content: View) {
-        val needStatusBar = appSettings.showPictureStatusBar
-        val rootPaddingLeft = content.paddingLeft
-        val rootPaddingTop = content.paddingTop
-        val rootPaddingRight = content.paddingRight
-        val toolbarPaddingTop = binding.toolbar.paddingTop
+        paintStatusBar(MaterialColors.getColor(content, MaterialR.attr.colorSurface))
         ViewCompat.setOnApplyWindowInsetsListener(content) { _, insets ->
-            val safeInsets =
-                insets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
-                )
-            val topInset = if (needStatusBar) safeInsets.top else 0
-            content.updatePadding(
-                left = rootPaddingLeft + safeInsets.left,
-                top = rootPaddingTop + topInset,
-                right = rootPaddingRight + safeInsets.right,
-            )
-            binding.toolbar.updatePadding(
-                top = toolbarPaddingTop + if (needStatusBar) 0 else safeInsets.top,
-            )
-            insets.inset(safeInsets.left, topInset, safeInsets.right, 0)
+            val safe =
+                insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            content.updatePadding(left = safe.left, right = safe.right)
+            insets.inset(safe.left, 0, safe.right, 0)
         }
         ViewCompat.requestApplyInsets(content)
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        when (item.itemId) {
-            android.R.id.home ->
-                finishAfterTransition()
-        }
-        return super.onOptionsItemSelected(item)
     }
 }
 

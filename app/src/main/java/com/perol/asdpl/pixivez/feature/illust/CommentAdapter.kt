@@ -27,6 +27,7 @@ package com.perol.asdpl.pixivez.feature.illust
 import android.text.Html
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -40,7 +41,7 @@ import com.perol.asdpl.pixivez.ui.common.GlideAssetsImageGetter
 class CommentAdapter(
     private val onCommentClick: (CommentsBean) -> Unit,
     private val onUserClick: (CommentsBean, android.view.View) -> Unit,
-    private val onReplyClick: (CommentsBean) -> Unit,
+    private val onReplyClick: ((CommentsBean) -> Unit)? = null,
 ) : ListAdapter<CommentsBean, CommentAdapter.Holder>(Diff) {
     override fun onCreateViewHolder(
         parent: ViewGroup,
@@ -62,14 +63,15 @@ class CommentAdapter(
         private val binding: ViewCommentItemBinding,
         onCommentClick: (CommentsBean) -> Unit,
         onUserClick: (CommentsBean, android.view.View) -> Unit,
-        onReplyClick: (CommentsBean) -> Unit,
+        onReplyClick: ((CommentsBean) -> Unit)?,
     ) : RecyclerView.ViewHolder(binding.root) {
         private var item: CommentsBean? = null
 
         init {
             binding.root.setOnClickListener { item?.let(onCommentClick) }
             binding.commentuserimage.setOnClickListener { view -> item?.let { onUserClick(it, view) } }
-            binding.replyToHit.setOnClickListener { item?.let(onReplyClick) }
+            binding.replyToHit.isVisible = onReplyClick != null
+            if (onReplyClick != null) binding.replyToHit.setOnClickListener { item?.let(onReplyClick) }
         }
 
         fun bind(comment: CommentsBean) {
@@ -83,6 +85,14 @@ class CommentAdapter(
                 } else {
                     Html.fromHtml(text, GlideAssetsImageGetter(binding.commentDetail, "Emoji"), null)
                 }
+            val stamp = comment.stamp
+            binding.commentStamp.isVisible = stamp != null
+            val glide = Glide.with(binding.root)
+            if (stamp != null) {
+                glide.load(stamp.stamp_url).into(binding.commentStamp)
+            } else {
+                glide.clear(binding.commentStamp)
+            }
             val avatar = comment.user.profile_image_urls.medium
             if (!avatar.isNullOrEmpty() && avatar != "https://source.pixiv.net/common/images/no_profile.png") {
                 Glide

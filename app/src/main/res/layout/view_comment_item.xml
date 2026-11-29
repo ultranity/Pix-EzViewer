@@ -73,5 +73,16 @@
             app:layout_constraintStart_toEndOf="@+id/commentuserimage"
             app:layout_constraintTop_toBottomOf="@+id/comment_username" />
 
+        <ImageView
+            android:id="@+id/comment_stamp"
+            android:layout_width="56dp"
+            android:layout_height="56dp"
+            android:layout_marginBottom="8dp"
+            android:contentDescription="@string/detail_comment_stamp"
+            android:scaleType="fitCenter"
+            android:visibility="gone"
+            app:layout_constraintStart_toStartOf="@id/comment_detail"
+            app:layout_constraintTop_toBottomOf="@id/comment_detail" />
+
     </androidx.constraintlayout.widget.ConstraintLayout>
 </com.google.android.material.card.MaterialCardView>

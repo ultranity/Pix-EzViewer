@@ -9,6 +9,7 @@ import com.perol.asdpl.pixivez.data.cache.UserCacheRepo
 import com.perol.asdpl.pixivez.data.model.BookmarkDetailBean
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.User
+import com.perol.asdpl.pixivez.data.resolveBookmarkPrivacy
 import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.feature.download.withDownloadRoot
 
@@ -19,7 +20,7 @@ internal object WorkActions {
         work: Illust,
         target: Boolean = true,
         tags: List<String>? = null,
-        forcePrivate: Boolean = false,
+        `private`: Boolean? = null,
     ) {
         val action = if (target) BookmarkRequest.Add else BookmarkRequest.Remove
         applyBookmark(
@@ -30,10 +31,10 @@ internal object WorkActions {
                 work.user.is_followed,
                 downloadAlsoBookmarks = false,
                 bookmarkAlsoFollows = appSettings.bookmarkAlsoFollows,
-                updateBookmark = forcePrivate || tags != null,
+                updateBookmark = `private` != null || tags != null,
             ),
             tags,
-            forcePrivate,
+            `private`,
         )
     }
 
@@ -67,7 +68,10 @@ internal object WorkActions {
             api
                 .postLikeIllust(
                     work.id,
-                    previous?.restrict ?: InteractionUtil.visRestrictTag(work),
+                    previous?.restrict
+                        ?: InteractionUtil.visRestrictTag(
+                            resolveBookmarkPrivacy(work.isR18, appSettings.privateAdultBookmarks, null),
+                        ),
                     previous?.tags?.filter { it.is_registered }?.map { it.name },
                 ).close()
         } else {
@@ -119,11 +123,11 @@ internal object WorkActions {
         work: Illust,
         operations: BookmarkOperations,
         tags: List<String>? = null,
-        forcePrivate: Boolean = false,
+        `private`: Boolean? = null,
     ) {
         when {
             operations.add ->
-                InteractionUtil.like(work, tags, forcePrivate) {
+                InteractionUtil.like(work, tags, `private`) {
                     if (operations.follow && !work.user.is_followed) InteractionUtil.follow(work)
                 }
             operations.remove -> InteractionUtil.unlike(work)

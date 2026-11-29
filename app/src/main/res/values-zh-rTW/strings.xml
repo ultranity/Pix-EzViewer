@@ -305,7 +305,6 @@
     <string name="changeing_icon_tip">正在嘗試更換，等待啓動器刷新</string>
     <string name="max_sanity">San值保護</string>
     <string name="check_clipboard">複製id監測</string>
-    <string name="go_to_detail">轉到詳情</string>
     <string name="view_cache_repo">運行快取</string>
     <string name="dns_mode">DNS 解析</string>
     <string name="sni_mode">SNI 模式</string>
@@ -388,4 +387,12 @@
     <string name="about_license">授權條款</string>
     <string name="about_logs">檢視記錄</string>
     <string name="original_developer">原作者</string>
+    <string name="bookmark_sheet_title">收藏</string>
+    <string name="bookmark_sheet_add">收藏</string>
+    <string name="bookmark_sheet_public">公開</string>
+    <string name="bookmark_sheet_private">私密</string>
+    <string name="bookmark_tag_hint">標籤</string>
+    <string name="bookmark_sheet_save">儲存</string>
+    <string name="bookmark_sheet_remove">移除收藏</string>
+    <string name="bookmark_sheet_load_failed">無法載入收藏詳細資料</string>
 </resources>

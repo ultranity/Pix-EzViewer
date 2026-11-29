@@ -16,8 +16,6 @@ import timber.log.Timber
 object InteractionUtil {
     private val retrofit: RetrofitRepository = RetrofitRepository.getInstance()
 
-    fun visRestrictTag(item: Illust): String = visRestrictTag(appSettings.privateAdultBookmarks && item.isR18)
-
     fun visRestrictTag(restrict: Boolean): String = if (restrict) "private" else "public"
 
     val failedActions = mutableListOf<Pair<Int, String>>() // TODO: persistence
@@ -25,7 +23,7 @@ object InteractionUtil {
     fun like(
         item: Illust,
         tagList: List<String>? = null,
-        forcePrivate: Boolean = false,
+        `private`: Boolean? = null,
         callback: () -> Unit = { },
     ) {
         val mutation = IllustCacheRepo.beginBookmarkMutation()
@@ -33,7 +31,7 @@ object InteractionUtil {
             {
                 retrofit.api.postLikeIllust(
                     item.id,
-                    if (forcePrivate) visRestrictTag(true) else visRestrictTag(item),
+                    visRestrictTag(resolveBookmarkPrivacy(item.isR18, appSettings.privateAdultBookmarks, `private`)),
                     tagList,
                 )
             },
@@ -112,3 +110,9 @@ object InteractionUtil {
         }, retryCount = 1)
     }
 }
+
+internal fun resolveBookmarkPrivacy(
+    isR18: Boolean,
+    privateAdultBookmarks: Boolean,
+    `private`: Boolean?,
+): Boolean = `private` ?: (privateAdultBookmarks && isR18)

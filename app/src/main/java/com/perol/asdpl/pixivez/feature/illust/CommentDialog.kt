@@ -113,7 +113,9 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
         val commentAdapter =
             CommentAdapter(
                 onCommentClick = { comment ->
-                    MaterialDialogs(requireContext()).show { setMessage(comment.comment) }
+                    if (comment.comment.isNotBlank()) {
+                        MaterialDialogs(requireContext()).show { setMessage(comment.comment) }
+                    }
                 },
                 onUserClick = { comment, view ->
                     val options =
@@ -128,10 +130,7 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
         val pager =
             NextUrlPager(
                 firstPage = {
-                    retrofit.api.getIllustComments(pid, 0, true).let {
-                        Toasty.show("${it.comments.size}/${it.total_comments} comments in total")
-                        Page(it.comments, it.next_url)
-                    }
+                    retrofit.api.getIllustComments(pid, 0, true).let { Page(it.comments, it.next_url) }
                 },
                 nextPage = { url -> retrofit.getNextIllustComments(url).let { Page(it.comments, it.next_url) } },
             )

@@ -86,6 +86,9 @@ internal fun Activity.configureWindowMotion() {
     findViewById<View>(android.R.id.content).transitionName = SHARED_ELEMENT_CONTAINER
     window.sharedElementReturnTransition =
         MaterialContainerTransform(this, false).apply {
+            // Only the window content morphs back into the source; other named views (e.g. the first page's
+            // "mainimage") have no ancestor in the drawing view and would crash the transform.
+            addTarget(android.R.id.content)
             this.duration = duration
             this.interpolator = interpolator
             pathMotion = MaterialArcMotion()

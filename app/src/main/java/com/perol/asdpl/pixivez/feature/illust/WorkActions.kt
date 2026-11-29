@@ -2,8 +2,13 @@ package com.perol.asdpl.pixivez.feature.illust
 
 import android.content.Context
 import com.perol.asdpl.pixivez.data.InteractionUtil
+import com.perol.asdpl.pixivez.data.RetrofitRepository
 import com.perol.asdpl.pixivez.data.appSettings
+import com.perol.asdpl.pixivez.data.cache.IllustCacheRepo
+import com.perol.asdpl.pixivez.data.cache.UserCacheRepo
+import com.perol.asdpl.pixivez.data.model.BookmarkDetailBean
 import com.perol.asdpl.pixivez.data.model.Illust
+import com.perol.asdpl.pixivez.data.model.User
 import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.feature.download.withDownloadRoot
 
@@ -42,6 +47,49 @@ internal object WorkActions {
         context: Context,
         works: List<Illust>,
     ) = withDownload(context, works, Works::imageDownloadAll)
+
+    suspend fun bookmarkDetails(work: Illust): BookmarkDetailBean =
+        RetrofitRepository
+            .getInstance()
+            .api
+            .getIllustBookmarkDetail(work.id)
+            .bookmark_detail
+
+    // List undo needs the server result before recording a change and never adds a follow on restore.
+    suspend fun setListBookmark(
+        work: Illust,
+        target: Boolean,
+        previous: BookmarkDetailBean? = null,
+    ): Boolean {
+        val mutation = IllustCacheRepo.beginBookmarkMutation()
+        val api = RetrofitRepository.getInstance().api
+        if (target) {
+            api
+                .postLikeIllust(
+                    work.id,
+                    previous?.restrict ?: InteractionUtil.visRestrictTag(work),
+                    previous?.tags?.filter { it.is_registered }?.map { it.name },
+                ).close()
+        } else {
+            api.postUnlikeIllust(work.id).close()
+        }
+        return IllustCacheRepo.confirmBookmark(work, target, mutation)
+    }
+
+    suspend fun setListFollow(
+        user: User,
+        target: Boolean,
+        private: Boolean = false,
+    ): Boolean {
+        val mutation = UserCacheRepo.beginFollowMutation()
+        val api = RetrofitRepository.getInstance().api
+        if (target) {
+            api.postFollowUser(user.id, InteractionUtil.visRestrictTag(private)).close()
+        } else {
+            api.postUnfollowUser(user.id).close()
+        }
+        return UserCacheRepo.confirmFollow(user, target, mutation)
+    }
 
     private fun withDownload(
         context: Context,

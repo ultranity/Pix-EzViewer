@@ -69,11 +69,10 @@ import com.perol.asdpl.pixivez.databinding.HeaderFilterBinding
 import com.perol.asdpl.pixivez.feature.download.WorkDownloadStates
 import com.perol.asdpl.pixivez.feature.home.MainActivity
 import com.perol.asdpl.pixivez.feature.home.trend.CalendarViewModel
+import com.perol.asdpl.pixivez.feature.illust.ListWorkActionFab
 import com.perol.asdpl.pixivez.feature.illust.PictureActivity
 import com.perol.asdpl.pixivez.feature.illust.WORK_ACTION_TRANSITION
-import com.perol.asdpl.pixivez.feature.illust.WorkActionFab
 import com.perol.asdpl.pixivez.feature.illust.WorkActionFabMenu
-import com.perol.asdpl.pixivez.feature.illust.WorkActions
 import com.perol.asdpl.pixivez.feature.illust.actionLabel
 import com.perol.asdpl.pixivez.feature.illust.springForce
 import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
@@ -133,6 +132,8 @@ open class PicListFragment : Fragment() {
     private var selectionToolbarAnimation: SpringAnimation? = null
     private var workGridBottomPadding = 0
     private var mainListBottomInset = 0
+    private var _workActionUndo: WorkActionUndo? = null
+    private val workActionUndo get() = requireNotNull(_workActionUndo)
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -157,6 +158,7 @@ open class PicListFragment : Fragment() {
         super.onDestroyView()
         _binding = null
         _headerBinding = null
+        _workActionUndo = null
         workGridBottomPadding = 0
         mainListBottomInset = 0
     }
@@ -164,6 +166,7 @@ open class PicListFragment : Fragment() {
     override fun onPause() {
         // Stop the staggered grid's fling before a hidden tab receives list updates.
         selectionBack.isEnabled = false
+        workActionUndo.dismiss()
         workGrid.stopScroll()
         super.onPause()
     }
@@ -189,6 +192,11 @@ open class PicListFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         filterModel.spanNum = 2 * resources.configuration.orientation
         filterModel.updateBlocked(BlockViewModel.getBlockTagString(), BlockViewModel.getBlockUIDs())
+        val owner = viewLifecycleOwner
+        _workActionUndo =
+            WorkActionUndo(binding.coordinatorlayout) {
+                owner.lifecycle.currentState == Lifecycle.State.RESUMED
+            }
         setupSelectionControls()
         setupQuickAction()
         pinFloatingButtonsToViewport()
@@ -236,6 +244,8 @@ open class PicListFragment : Fragment() {
                     startSelection()
                     selection?.tracker?.select(work.id.toLong())
                 },
+                onBookmarkTap = { workActionUndo.bookmark(listOf(it), target = null) },
+                onDownloadTap = { workActionUndo.download(listOf(it)) },
                 slideIn = animateGridEntries,
                 singleAuthor = viewModel.source is ListSource.UserWorks,
             )
@@ -488,7 +498,7 @@ open class PicListFragment : Fragment() {
         pagerKey: String? = null,
         sourceView: View? = null,
     ) {
-        val fab = binding.workActionFab.root
+        val fab = binding.workActionFab
         val shareFab = sourceView === fab && fab.isShown && fab.context.systemAnimationsEnabled()
         val options =
             when {
@@ -509,8 +519,8 @@ open class PicListFragment : Fragment() {
     }
 
     private fun setupQuickAction() {
-        val fab = binding.workActionFab.root
-        val renderer = WorkActionFab(fab)
+        val fab = binding.workActionFab
+        val renderer = ListWorkActionFab(fab)
         val actionMenu =
             WorkActionFabMenu(
                 fab,
@@ -564,6 +574,14 @@ open class PicListFragment : Fragment() {
                     val translation = (bottom - viewport.height).coerceAtMost(0).toFloat()
                     buttons.translationY = translation
                     toolbar.translationY = translation
+                    var snackbarBottom = bottom
+                    if (buttons.isShown && buttons.height > 0) {
+                        snackbarBottom = minOf(snackbarBottom, buttons.y.toInt())
+                    }
+                    if (toolbar.isShown && toolbar.height > 0) {
+                        snackbarBottom = minOf(snackbarBottom, toolbar.y.toInt())
+                    }
+                    workActionUndo.positionAbove(snackbarBottom.coerceAtLeast(0))
                 }
                 true
             }
@@ -593,7 +611,6 @@ open class PicListFragment : Fragment() {
             }
         binding.selectionClose.setOnClickListener { clearSelection() }
         binding.selectionDownload.setOnClickListener { downloadSelected() }
-        binding.selectionDownload.setSelectionShortcut(R.string.download_selected_immediately) { downloadSelected(confirm = false) }
         binding.selectionBookmark.setOnClickListener { bookmarkSelected() }
         binding.selectionBookmark.setSelectionShortcut(R.string.bookmark_all_selected) { bookmarkSelected(bookmarkAll = true) }
         binding.selectionAll.setOnClickListener {
@@ -635,7 +652,7 @@ open class PicListFragment : Fragment() {
         val selecting = viewModel.selecting.value
         selectionBack.isEnabled = isResumed && selecting
         binding.swipeRefreshLayout.isEnabled = !selecting
-        binding.workActionFab.root.isVisible = appSettings.showQuickAction && !selecting
+        binding.workActionFab.isVisible = appSettings.showQuickAction && !selecting
         binding.selectionCount.text = resources.getQuantityString(R.plurals.work_selection_count, count, count)
         if (selectionToolbarShowing != selecting) {
             selectionToolbarShowing = selecting
@@ -692,19 +709,11 @@ open class PicListFragment : Fragment() {
         workGrid.updatePadding(bottom = workGridBottomPadding + mainListBottomInset + toolbarPadding)
     }
 
-    private fun downloadSelected(confirm: Boolean = true) {
+    private fun downloadSelected() {
         val works = viewModel.selectedWorks()
         if (works.isEmpty()) return
-        if (!confirm) {
-            WorkActions.download(requireContext(), works)
-            return
-        }
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.download)
-            .setMessage(resources.getQuantityString(R.plurals.work_selection_count, works.size, works.size))
-            .setPositiveButton(R.string.ok) { _, _ ->
-                WorkActions.download(requireContext(), works)
-            }.show()
+        clearSelection()
+        workActionUndo.download(works)
     }
 
     private fun bookmarkSelected(bookmarkAll: Boolean = false) {
@@ -712,10 +721,8 @@ open class PicListFragment : Fragment() {
         if (works.isEmpty()) return
 
         fun applyBookmarks(target: Boolean?) {
-            works.forEach { work ->
-                val bookmark = target ?: !work.is_bookmarked
-                if (bookmark != work.is_bookmarked) WorkActions.bookmark(work, target = bookmark)
-            }
+            clearSelection()
+            workActionUndo.bookmark(works, target)
         }
         if (bookmarkAll) {
             applyBookmarks(true)

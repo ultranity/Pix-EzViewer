@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="work_action_undo">復原</string>
+    <string name="work_action_failed">操作失敗</string>
+    <plurals name="work_action_downloaded">
+        <item quantity="other">已將 %d 件作品加入下載佇列</item>
+    </plurals>
+    <plurals name="work_action_bookmarked">
+        <item quantity="other">已收藏 %d 件作品</item>
+    </plurals>
+    <plurals name="work_action_unbookmarked">
+        <item quantity="other">已取消收藏 %d 件作品</item>
+    </plurals>
+    <plurals name="work_action_bookmarks_changed">
+        <item quantity="other">已更新 %d 件作品的收藏狀態</item>
+    </plurals>
+    <plurals name="work_action_followed">
+        <item quantity="other">已追蹤 %d 位繪師</item>
+    </plurals>
+</resources>

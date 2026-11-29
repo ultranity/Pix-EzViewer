@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="zh">
+    <string name="work_action_undo">撤销</string>
+    <string name="work_action_failed">操作失败</string>
+    <plurals name="work_action_downloaded">
+        <item quantity="other">已将 %d 件作品加入下载队列</item>
+    </plurals>
+    <plurals name="work_action_bookmarked">
+        <item quantity="other">已收藏 %d 件作品</item>
+    </plurals>
+    <plurals name="work_action_unbookmarked">
+        <item quantity="other">已取消收藏 %d 件作品</item>
+    </plurals>
+    <plurals name="work_action_bookmarks_changed">
+        <item quantity="other">已更新 %d 件作品的收藏状态</item>
+    </plurals>
+    <plurals name="work_action_followed">
+        <item quantity="other">已关注 %d 位画师</item>
+    </plurals>
+</resources>

@@ -23,6 +23,7 @@ import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.lifecycle.LifecycleOwner
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.motion.MotionUtils
 import com.perol.asdpl.pixivez.R
@@ -119,8 +120,33 @@ internal class WorkActionFab(
     }
 }
 
+internal class ListWorkActionFab(
+    private val view: ExtendedFloatingActionButton,
+) {
+    private var currentAction: WorkAction? = null
+
+    fun render(action: WorkAction) {
+        if (action == currentAction) return
+        val extended = action != WorkAction.Open
+        val container = if (extended) MaterialR.attr.colorTertiaryContainer else MaterialR.attr.colorPrimaryContainer
+        val onContainer = if (extended) MaterialR.attr.colorOnTertiaryContainer else MaterialR.attr.colorOnPrimaryContainer
+        val foreground = MaterialColors.getColor(view, onContainer)
+        view.backgroundTintList = ColorStateList.valueOf(MaterialColors.getColor(view, container))
+        view.setTextColor(foreground)
+        view.iconTint = ColorStateList.valueOf(foreground)
+        view.setIconResource(action.icon())
+        if (extended || currentAction == null) view.setText(action.actionLabel)
+        when {
+            currentAction == null || !view.context.systemAnimationsEnabled() -> view.isExtended = extended
+            extended -> view.extend()
+            else -> view.shrink()
+        }
+        currentAction = action
+    }
+}
+
 internal class WorkActionFabMenu(
-    private val fab: FloatingActionButton,
+    private val fab: View,
     private val parent: ViewGroup,
     private val actions: List<WorkAction>,
     private val lifecycleOwner: LifecycleOwner,

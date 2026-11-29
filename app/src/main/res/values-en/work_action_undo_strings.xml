@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="work_action_undo">Undo</string>
+    <string name="work_action_failed">Action failed</string>
+    <plurals name="work_action_downloaded">
+        <item quantity="one">Added to downloads</item>
+        <item quantity="other">Added %d works to downloads</item>
+    </plurals>
+    <plurals name="work_action_bookmarked">
+        <item quantity="one">Bookmarked</item>
+        <item quantity="other">Bookmarked %d works</item>
+    </plurals>
+    <plurals name="work_action_unbookmarked">
+        <item quantity="one">Removed from bookmarks</item>
+        <item quantity="other">Removed %d works from bookmarks</item>
+    </plurals>
+    <plurals name="work_action_bookmarks_changed">
+        <item quantity="one">Updated bookmarks</item>
+        <item quantity="other">Updated bookmarks for %d works</item>
+    </plurals>
+    <plurals name="work_action_followed">
+        <item quantity="one">Followed an artist</item>
+        <item quantity="other">Followed %d artists</item>
+    </plurals>
+</resources>

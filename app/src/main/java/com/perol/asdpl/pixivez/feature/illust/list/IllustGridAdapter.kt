@@ -116,6 +116,8 @@ internal class IllustGridAdapter(
     private val onOpenAuthor: (View, User) -> Unit,
     private val isSelecting: () -> Boolean,
     private val onSelectWork: (Illust) -> Unit,
+    private val onBookmarkTap: (Illust) -> Unit,
+    private val onDownloadTap: (Illust) -> Unit,
     private val slideIn: Boolean,
     private val singleAuthor: Boolean,
 ) : ListAdapter<WorkRow, IllustGridAdapter.Holder>(IllustGridDiff) {
@@ -270,7 +272,13 @@ internal class IllustGridAdapter(
                 setOnClickListener { view ->
                     withWork {
                         val adapter = bindingAdapter as IllustGridAdapter
-                        if (!adapter.isSelecting()) adapter.performAction(view, it, appSettings.listTapAction)
+                        if (!adapter.isSelecting()) {
+                            when (val action = appSettings.listTapAction) {
+                                WorkAction.Bookmark -> adapter.onBookmarkTap(it)
+                                WorkAction.Download -> adapter.onDownloadTap(it)
+                                else -> adapter.performAction(view, it, action)
+                            }
+                        }
                     }
                 }
                 setOnLongClickListener { view ->

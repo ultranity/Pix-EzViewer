@@ -1,6 +1,5 @@
 <resources>
     <string name="filter_settings">Filter settings</string>
     <string name="filter_settings_count">Filter settings, showing %1$d of %2$d works</string>
-    <string name="download_selected_immediately">Long-press to download selected works now</string>
     <string name="bookmark_all_selected">Long-press to bookmark all selected works</string>
 </resources>

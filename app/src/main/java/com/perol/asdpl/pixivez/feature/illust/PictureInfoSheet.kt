@@ -2,10 +2,13 @@ package com.perol.asdpl.pixivez.feature.illust
 
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Rect
 import android.text.format.DateUtils
 import android.text.method.LinkMovementMethod
 import android.text.util.Linkify
 import android.view.LayoutInflater
+import android.view.TouchDelegate
+import android.view.View
 import androidx.core.text.HtmlCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentActivity
@@ -101,6 +104,7 @@ internal class PictureInfoSheet(
             bookmarks.contentDescription = context.getString(R.string.detail_bookmarks, bookmarks.text)
             bookmarks.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_detail_bookmark_count, 0, 0, 0)
             bookmarks.setOnClickListener { UsersFragment.start(context, work.id) }
+            (bookmarks.parent as View).addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> expandBookmarksTarget() }
             views.text = numberFormat.format(work.total_view)
             views.contentDescription = context.getString(R.string.detail_views, views.text)
             views.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_detail_visibility, 0, 0, 0)
@@ -166,6 +170,21 @@ internal class PictureInfoSheet(
                 true
             }
         }
+    }
+
+    /**
+     * Gives the bookmark count a full touch target through the action row without making the metadata row taller.
+     * The target stays inside the metadata area, so it never reaches the action buttons.
+     */
+    private fun expandBookmarksTarget() {
+        val row = binding.actionRow
+        val meta = binding.bookmarks.parent as View
+        val count = binding.bookmarks
+        val size = context.resources.getDimensionPixelSize(MaterialR.dimen.mtrl_min_touch_target_size)
+        val horizontal = touchTargetSpan(meta.left + count.left, meta.left + count.right, size, meta.left, meta.right)
+        val vertical = touchTargetSpan(meta.top + count.top, meta.top + count.bottom, size, 0, row.height)
+        val bounds = Rect(horizontal.first, vertical.first, horizontal.last, vertical.last)
+        row.touchDelegate = TouchDelegate(bounds, count)
     }
 
     private fun bindCaption() {
@@ -272,3 +291,28 @@ internal class PictureInfoSheet(
 
 internal val Illust.detailLink: String
     get() = "https://www.pixiv.net/artworks/$id"
+
+/**
+ * Grows the span from edge [start] to edge [end] to at least [size], centred and kept within [min, max] when there is
+ * room. Returns the new edges as `first..last`.
+ */
+internal fun touchTargetSpan(
+    start: Int,
+    end: Int,
+    size: Int,
+    min: Int,
+    max: Int,
+): IntRange {
+    if (end - start >= size) return start..end
+    var from = start - (size - (end - start)) / 2
+    var to = from + size
+    if (from < min) {
+        from = min
+        to = min + size
+    }
+    if (to > max) {
+        to = max
+        from = maxOf(min, max - size)
+    }
+    return from..to
+}

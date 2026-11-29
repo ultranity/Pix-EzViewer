@@ -1,0 +1,4 @@
+<resources>
+    <!-- Android system-window animations load resources without the Activity theme. This matches Material 1.14.0 motionDurationMedium1. -->
+    <integer name="pixez_activity_motion_duration">250</integer>
+</resources>

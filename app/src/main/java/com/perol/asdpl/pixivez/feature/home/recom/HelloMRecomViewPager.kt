@@ -26,26 +26,17 @@
 package com.perol.asdpl.pixivez.feature.home.recom
 
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.FragmentManager
-import androidx.fragment.app.FragmentStatePagerAdapter
-import com.perol.asdpl.pixivez.R
+import androidx.viewpager2.adapter.FragmentStateAdapter
 import com.perol.asdpl.pixivez.feature.user.list.UserListFragment
 
 class HelloMRecomViewPager(
-    var context: Fragment,
-    fragmentManager: FragmentManager,
-) : FragmentStatePagerAdapter(fragmentManager, BEHAVIOR_RESUME_ONLY_CURRENT_FRAGMENT) {
-    override fun getItem(position: Int) =
+    fragment: Fragment,
+) : FragmentStateAdapter(fragment) {
+    override fun getItemCount() = 2
+
+    override fun createFragment(position: Int) =
         when (position) {
             0 -> RecomFragment()
             else -> UserListFragment.recommendUser()
-        }
-
-    override fun getCount() = 2
-
-    override fun getPageTitle(position: Int) =
-        when (position) {
-            0 -> context.getString(R.string.illust)
-            else -> context.getString(R.string.painter)
         }
 }

@@ -22,10 +22,9 @@
             android:textAppearance="?attr/textAppearanceBodyLarge" />
 
         <com.google.android.material.tabs.TabLayout
-            style="@style/Widget.Material3.TabLayout.Secondary"
             android:id="@+id/tablayout_search_target"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="@dimen/compact_tab_height"
             android:layout_gravity="center"
             android:layout_marginStart="8dp"
             android:layout_marginTop="8dp"
@@ -60,10 +59,9 @@
             android:textAppearance="?attr/textAppearanceBodyLarge" />
 
         <com.google.android.material.tabs.TabLayout
-            style="@style/Widget.Material3.TabLayout.Secondary"
             android:id="@+id/tablayout_sort"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="@dimen/compact_tab_height"
             android:layout_gravity="center"
             android:layout_marginStart="8dp"
             android:layout_marginTop="8dp"

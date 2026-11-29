@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:interpolator="@interpolator/pixez_emphasized_accelerate">
+    <translate
+        android:duration="@integer/pixez_activity_motion_duration"
+        android:fromYDelta="0%p"
+        android:toYDelta="8%p" />
+    <alpha
+        android:duration="@integer/pixez_activity_motion_duration"
+        android:fromAlpha="1"
+        android:toAlpha="0" />
+    <scale
+        android:duration="@integer/pixez_activity_motion_duration"
+        android:fromXScale="1"
+        android:fromYScale="1"
+        android:pivotX="50%"
+        android:pivotY="50%"
+        android:toXScale="0.92"
+        android:toYScale="0.92" />
+</set>

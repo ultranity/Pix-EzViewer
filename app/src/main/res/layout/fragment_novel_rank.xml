@@ -6,10 +6,9 @@
     android:orientation="vertical">
 
     <com.google.android.material.tabs.TabLayout
-        style="@style/Widget.Material3.TabLayout.Secondary"
         android:id="@+id/tablayout"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="@dimen/compact_tab_height"
         app:tabGravity="center"
         app:tabMode="scrollable" />
 

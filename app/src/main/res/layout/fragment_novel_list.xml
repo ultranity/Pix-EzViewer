@@ -12,6 +12,8 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="end"
+        android:layout_marginStart="@dimen/novel_list_horizontal_margin"
+        android:layout_marginEnd="@dimen/novel_list_horizontal_margin"
         android:minHeight="48dp"
         android:insetTop="4dp"
         android:insetBottom="4dp"

@@ -23,7 +23,6 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.activity.viewModels
 import androidx.core.text.HtmlCompat
-import androidx.core.view.WindowCompat
 import androidx.core.view.doOnNextLayout
 import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -36,7 +35,6 @@ import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withC
 import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.target.Target
 import com.google.android.material.chip.Chip
-import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.app.IntentActivity
@@ -49,7 +47,6 @@ import com.perol.asdpl.pixivez.databinding.ViewNovelChunkBinding
 import com.perol.asdpl.pixivez.databinding.ViewNovelHeaderBinding
 import com.perol.asdpl.pixivez.databinding.ViewNovelImageBinding
 import com.perol.asdpl.pixivez.feature.illust.PictureActivity
-import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
 import com.perol.asdpl.pixivez.feature.user.UserMActivity
 import com.perol.asdpl.pixivez.ui.common.dp
 
@@ -73,8 +70,6 @@ class NovelActivity : RinkActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityNovelBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        WindowCompat.getInsetsController(window, binding.root).isAppearanceLightStatusBars =
-            MaterialColors.isColorLight(ThemeUtil.getColorPrimary(this))
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         supportActionBar?.title = getString(R.string.novel)

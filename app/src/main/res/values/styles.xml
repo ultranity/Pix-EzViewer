@@ -23,6 +23,17 @@
   -->
 
 <resources>
+    <style name="Animation.PixEz.Activity" parent="">
+        <item name="android:activityOpenEnterAnimation">@anim/activity_open_enter</item>
+        <item name="android:activityOpenExitAnimation">@anim/activity_hold</item>
+        <item name="android:activityCloseEnterAnimation">@anim/activity_hold</item>
+        <item name="android:activityCloseExitAnimation">@anim/activity_close_exit</item>
+    </style>
+
+    <style name="Widget.PixEz.TabLayout" parent="Widget.Material3.TabLayout">
+        <item name="android:background">?attr/colorSurface</item>
+    </style>
+
     <!-- Existing primary-colored toolbars inherit the expressive app bar styles. -->
     <style name="MyToolbar">
         <item name="colorControlNormal">?attr/colorOnPrimary</item>

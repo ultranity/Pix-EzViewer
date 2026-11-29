@@ -30,7 +30,12 @@ import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.text.Spannable
+import android.text.SpannableString
+import android.text.style.ForegroundColorSpan
+import android.text.style.TextAppearanceSpan
 import android.text.util.Linkify
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -47,6 +52,7 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.model.UserDetail
 import com.perol.asdpl.pixivez.data.workHighlightColor
 import com.perol.asdpl.pixivez.databinding.FragmentUserInfoBinding
+import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
 import com.perol.asdpl.pixivez.feature.user.list.UserListFragment
 import com.perol.asdpl.pixivez.ui.common.argument
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
@@ -54,6 +60,7 @@ import com.perol.asdpl.pixivez.ui.common.view.loadBGImage
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import com.google.android.material.R as MaterialR
 
 private val userDetailJson =
     Json {
@@ -164,20 +171,37 @@ class UserInfoFragment : Fragment() {
                 UserListFragment.start(requireContext(), userid, false)
             },
         )
-        binding.chipgroup.addView(
-            getChip(
-                getString(R.string.user_stat_count, getString(R.string.goodpfriend), userDetail.profile.total_mypixiv_users),
-            ) {
-                UserListFragment.start(requireContext(), userid, null, true)
-            },
-        )
-        binding.chipgroup.addView(
-            getChip(
-                getString(R.string.user_stat_count, getString(R.string.followings), userDetail.profile.total_follow_users),
-            ) {
-                UserListFragment.start(requireContext(), userid, true)
-            },
-        )
+        binding.buttonMypixivStats.text =
+            statButtonText(
+                userDetail.profile.total_mypixiv_users,
+                getString(R.string.goodpfriend),
+            )
+        binding.buttonMypixivStats.visibility = View.VISIBLE
+        binding.buttonMypixivStats.contentDescription =
+            getString(
+                R.string.user_stat_count,
+                getString(R.string.goodpfriend),
+                userDetail.profile.total_mypixiv_users,
+            )
+        binding.buttonMypixivStats.setOnClickListener {
+            UserListFragment.start(requireContext(), userid, null, true)
+        }
+        binding.buttonFollowingStats.text =
+            statButtonText(
+                userDetail.profile.total_follow_users,
+                getString(R.string.followings),
+            )
+        binding.buttonFollowingStats.visibility = View.VISIBLE
+        binding.buttonFollowingStats.contentDescription =
+            getString(
+                R.string.user_stat_count,
+                getString(R.string.followings),
+                userDetail.profile.total_follow_users,
+            )
+        binding.buttonFollowingStats.setOnClickListener {
+            UserListFragment.start(requireContext(), userid, true)
+        }
+        binding.userStats.visibility = View.VISIBLE
 
         if (!userDetail.profile.twitter_account.isNullOrBlank()) {
             binding.chipgroup.addView(
@@ -247,6 +271,41 @@ class UserInfoFragment : Fragment() {
                 it.setTextColor(requireContext().workHighlightColor())
             },
         )
+    }
+
+    private fun statButtonText(
+        count: Int,
+        label: String,
+    ): SpannableString {
+        val value = count.toString()
+        val text = SpannableString("$value\n$label")
+        val numberAppearance =
+            TypedValue().also {
+                requireContext().theme.resolveAttribute(MaterialR.attr.textAppearanceHeadlineSmallEmphasized, it, true)
+            }
+        val labelAppearance =
+            TypedValue().also {
+                requireContext().theme.resolveAttribute(MaterialR.attr.textAppearanceLabelMedium, it, true)
+            }
+        text.setSpan(
+            TextAppearanceSpan(requireContext(), numberAppearance.resourceId),
+            0,
+            value.length,
+            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+        )
+        text.setSpan(
+            ForegroundColorSpan(ThemeUtil.getColorPrimary(requireContext())),
+            0,
+            value.length,
+            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+        )
+        text.setSpan(
+            TextAppearanceSpan(requireContext(), labelAppearance.resourceId),
+            value.length + 1,
+            text.length,
+            Spannable.SPAN_EXCLUSIVE_EXCLUSIVE,
+        )
+        return text
     }
 
     private var userid: Int by argument()

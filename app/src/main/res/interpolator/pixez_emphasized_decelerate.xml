@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Control points from Material Components 1.14.0 motionEasingEmphasizedDecelerateInterpolator. -->
+<pathInterpolator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:controlX1="0.1"
+    android:controlX2="0.1"
+    android:controlY1="0.7"
+    android:controlY2="1" />

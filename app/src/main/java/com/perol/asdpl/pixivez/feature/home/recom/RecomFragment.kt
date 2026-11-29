@@ -46,6 +46,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.factory.sharedViewModel
 import com.perol.asdpl.pixivez.data.appSettings
+import com.perol.asdpl.pixivez.databinding.HeaderPixivisionBinding
 import com.perol.asdpl.pixivez.feature.home.pixivision.PixiVisionAdapter
 import com.perol.asdpl.pixivez.feature.home.pixivision.PixivisionModel
 import com.perol.asdpl.pixivez.feature.home.pixivision.PixivsionActivity
@@ -137,11 +138,8 @@ class RecomFragment : PicListFragment() {
     ) {
         super.onViewCreated(view, savedInstanceState)
         // pixivision
-        spotlightView =
-            LayoutInflater
-                .from(requireContext())
-                .inflate(R.layout.header_pixivision, null)
-                .rootView as RecyclerView
+        val spotlightHeader = HeaderPixivisionBinding.inflate(layoutInflater)
+        spotlightView = spotlightHeader.pixivisionList
         headerLogo =
             LayoutInflater.from(requireContext()).inflate(R.layout.header_banner_empty, null)
         headerLogo.setOnClickListener {
@@ -150,7 +148,7 @@ class RecomFragment : PicListFragment() {
                     ActivityOptions
                         .makeSceneTransitionAnimation(
                             context as Activity,
-                            Pair(headerLogo, "shared_element_container"),
+                            Pair(headerLogo.findViewById(R.id.header_logo), "pixivision_header"),
                         ).toBundle()
                 } else {
                     null
@@ -172,7 +170,7 @@ class RecomFragment : PicListFragment() {
                 startActivity(intent)
             }
         initViewModel()
-        prependWorkHeader(spotlightView)
+        prependWorkHeader(spotlightHeader.root)
         // }
         spotlightView.addItemDecoration(LinearItemDecoration(4.dp))
         // spotlightView.setHasFixedSize(true)

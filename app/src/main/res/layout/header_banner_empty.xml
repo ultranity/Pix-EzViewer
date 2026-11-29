@@ -5,6 +5,5 @@
     android:layout_height="wrap_content">
 
     <include
-        layout="@layout/header_pixivision_logo"
-        android:id="@+id/header_logo" />
+        layout="@layout/header_pixivision_logo" />
 </LinearLayout>

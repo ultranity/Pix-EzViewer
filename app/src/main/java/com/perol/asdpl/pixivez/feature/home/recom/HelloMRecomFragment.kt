@@ -29,6 +29,8 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import com.google.android.material.tabs.TabLayoutMediator
+import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.databinding.FragmentHelloMainBinding
 import com.perol.asdpl.pixivez.ui.common.UpToTopFragment
 import com.perol.asdpl.pixivez.ui.common.UpToTopListener
@@ -40,6 +42,14 @@ import com.perol.asdpl.pixivez.ui.common.argument
 class HelloMRecomFragment : UpToTopFragment() {
     private var TAG: String by argument()
     private lateinit var binding: FragmentHelloMainBinding
+    private var tabLayoutMediator: TabLayoutMediator? = null
+    override val fragmentGetter = { position: Int -> childFragmentManager.findFragmentByTag("f$position") }
+    private val upToTopListener by lazy {
+        UpToTopListener(
+            fragmentGetter = fragmentGetter,
+            tabSelected = { topTab = it },
+        )
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -51,16 +61,34 @@ class HelloMRecomFragment : UpToTopFragment() {
     }
 
     override fun loadData() {
-        binding.viewpager.adapter = HelloMRecomViewPager(this, childFragmentManager)
-        binding.tablayout.setupWithViewPager(binding.viewpager)
-        binding.tablayout.clearOnTabSelectedListeners()
-        binding.tablayout.addOnTabSelectedListener(
-            UpToTopListener(this) {
-                binding.viewpager.setCurrentItem(it.position, false)
-                topTab = it
-            },
-        )
+        setupPager()
+    }
+
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
+        super.onViewCreated(view, savedInstanceState)
+        if (isLoaded) setupPager()
+    }
+
+    private fun setupPager() {
+        binding.viewpager.adapter = HelloMRecomViewPager(this)
+        tabLayoutMediator =
+            TabLayoutMediator(binding.tablayout, binding.viewpager, false, false) { tab, position ->
+                tab.setText(if (position == 0) R.string.illust else R.string.painter)
+            }.also { it.attach() }
+        binding.tablayout.addOnTabSelectedListener(upToTopListener)
         topTab = binding.tablayout.getTabAt(binding.viewpager.currentItem)
+    }
+
+    override fun onDestroyView() {
+        tabLayoutMediator?.detach()
+        tabLayoutMediator = null
+        binding.tablayout.removeOnTabSelectedListener(upToTopListener)
+        binding.viewpager.adapter = null
+        topTab = null
+        super.onDestroyView()
     }
 
     companion object {

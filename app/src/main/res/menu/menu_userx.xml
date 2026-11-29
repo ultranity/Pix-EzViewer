@@ -8,11 +8,11 @@
         android:title="@string/block_user"
         android:icon="@drawable/ic_action_block"
         app:iconTint="?android:colorControlNormal"
-        app:showAsAction="ifRoom" />
+        app:showAsAction="never" />
     <item
         android:id="@+id/action_share"
         android:icon="@drawable/ic_action_share"
         android:title="@string/share"
         app:iconTint="?android:colorControlNormal"
-        app:showAsAction="ifRoom" />
+        app:showAsAction="never" />
 </menu>

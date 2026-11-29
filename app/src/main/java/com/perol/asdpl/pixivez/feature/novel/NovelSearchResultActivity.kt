@@ -4,13 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.MenuItem
-import androidx.core.view.WindowCompat
 import androidx.fragment.app.commit
-import com.google.android.material.color.MaterialColors
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.databinding.ActivityNovelSearchBinding
-import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
 
 // 小说模式的轻量搜索结果页:直接承载泛化 NovelListFragment(Search),
 // 不复用插画 SearchResult 的 tab 体系,保持清晰。
@@ -21,8 +18,6 @@ class NovelSearchResultActivity : RinkActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityNovelSearchBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        WindowCompat.getInsetsController(window, binding.root).isAppearanceLightStatusBars =
-            MaterialColors.isColorLight(ThemeUtil.getColorPrimary(this))
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         val word = intent.getStringExtra(EXTRA_KEYWORD).orEmpty()

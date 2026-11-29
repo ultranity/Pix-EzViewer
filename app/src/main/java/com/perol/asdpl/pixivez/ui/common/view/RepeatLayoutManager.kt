@@ -14,6 +14,21 @@ class RepeatLayoutManager(
     @RecyclerView.Orientation orientation: Int,
     reverseLayout: Boolean = false,
 ) : LinearLayoutManager(context, orientation, reverseLayout) {
+    // Adapter positions wrap, so touch arbitration must not treat either end as a scroll boundary.
+    override fun computeHorizontalScrollOffset(state: RecyclerView.State): Int =
+        if (orientation == RecyclerView.HORIZONTAL && state.itemCount > 0) {
+            Int.MAX_VALUE / 2
+        } else {
+            super.computeHorizontalScrollOffset(state)
+        }
+
+    override fun computeHorizontalScrollRange(state: RecyclerView.State): Int =
+        if (orientation == RecyclerView.HORIZONTAL && state.itemCount > 0) {
+            Int.MAX_VALUE
+        } else {
+            super.computeHorizontalScrollRange(state)
+        }
+
     private val itemPaddingEnd: Int
         get() = if (orientation == RecyclerView.HORIZONTAL) paddingEnd else paddingBottom
     private val itemPaddingLength: Int

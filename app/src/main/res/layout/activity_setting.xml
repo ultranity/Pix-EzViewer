@@ -27,9 +27,9 @@
                     android:id="@+id/tablayout"
                     android:layout_width="0dp"
                     android:layout_weight="1"
-                    android:layout_height="wrap_content"
+                    android:layout_height="@dimen/compact_tab_height"
                     app:tabMode="auto"
-                    app:tabGravity="fill" />
+                    app:tabGravity="center" />
 
                 <ImageView
                     android:id="@+id/help"

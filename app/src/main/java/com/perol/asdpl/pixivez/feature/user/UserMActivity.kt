@@ -34,16 +34,16 @@ import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updatePadding
+import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.viewpager2.widget.ViewPager2
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.perol.asdpl.pixivez.R
@@ -60,6 +60,7 @@ import com.perol.asdpl.pixivez.feature.account.showAccountLoading
 import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.feature.download.withDownloadRoot
 import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
+import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
 import com.perol.asdpl.pixivez.networks.ServiceFactory
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.UpToTopListener
@@ -73,6 +74,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
+import kotlin.math.abs
+import com.google.android.material.R as MaterialR
+
+internal fun userHeaderCollapseFraction(
+    verticalOffset: Int,
+    totalScrollRange: Int,
+): Float = if (totalScrollRange <= 0) 0f else (abs(verticalOffset).toFloat() / totalScrollRange).coerceIn(0f, 1f)
 
 class UserMActivity : RinkActivity() {
     companion object {
@@ -136,6 +144,7 @@ class UserMActivity : RinkActivity() {
     private val viewModel: UserMViewModel by viewModels()
     private lateinit var binding: ActivityUserMBinding
     private lateinit var user: User
+    private var headerCollapseFraction = 0f
 
     private fun setUser(usr: User) {
         user = usr
@@ -195,6 +204,20 @@ class UserMActivity : RinkActivity() {
         AutoTabLayoutMediator(binding.tablayout, binding.viewpager) { tab, position ->
             tab.text = getString(UserMPagerAdapter.getPageTitle(position))
         }.attach().setOnTabReSelectedStrategy { upToTopListener.onTabReselected(it) }
+        val inactiveTabColor = MaterialColors.getColor(binding.tablayout, MaterialR.attr.colorOnSurfaceVariant)
+        val expandedSelectedTabColor = ThemeUtil.getColorPrimary(this)
+        val collapsedSelectedTabColor = MaterialColors.getColor(binding.tablayout, MaterialR.attr.colorOnSurface)
+        binding.appBarLayout.addOnOffsetChangedListener { appBar, verticalOffset ->
+            val collapseFraction = userHeaderCollapseFraction(verticalOffset, appBar.totalScrollRange)
+            headerCollapseFraction = collapseFraction
+            binding.tablayout.setTabTextColors(
+                inactiveTabColor,
+                ColorUtils.blendARGB(expandedSelectedTabColor, collapsedSelectedTabColor, collapseFraction),
+            )
+            val direction = if (binding.tablayout.layoutDirection == View.LAYOUT_DIRECTION_RTL) 1 else -1
+            binding.tablayout.translationX = direction * 8 * resources.displayMetrics.density * collapseFraction
+            updateToolbarIconColors(collapseFraction)
+        }
         viewModel.currentTab.value?.let { binding.viewpager.setCurrentItem(it, false) }
         binding.viewpager.registerOnPageChangeCallback(
             object : ViewPager2.OnPageChangeCallback() {
@@ -288,35 +311,27 @@ class UserMActivity : RinkActivity() {
     }
 
     override fun applyContentInsets(content: View) {
-        val initialLeft = content.paddingLeft
-        val initialRight = content.paddingRight
-        ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
-            val safe =
-                insets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
-                )
-            view.updatePadding(left = initialLeft + safe.left, right = initialRight + safe.right)
-            insets.inset(safe.left, 0, safe.right, 0)
-        }
-        val initialPaddingBottom = binding.viewpager.paddingBottom
-        ViewCompat.setOnApplyWindowInsetsListener(binding.viewpager) { view, insets ->
-            val safeInsets =
-                insets.getInsets(
-                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
-                )
-            view.updatePadding(bottom = initialPaddingBottom + safeInsets.bottom)
-            insets
-        }
-        ViewCompat.requestApplyInsets(content)
+        applySafeContentInsets(content, content.findViewById<ViewGroup>(R.id.viewpager))
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_userx, menu)
+        updateToolbarIconColors(headerCollapseFraction)
         // hide block user option if current user is self
         if (AppDataRepo.isSelfPage(id)) {
             menu.findItem(R.id.action_block_user).isVisible = false
         }
         return true
+    }
+
+    private fun updateToolbarIconColors(collapseFraction: Float) {
+        val expandedColor = MaterialColors.getColor(binding.toolbar, MaterialR.attr.colorOnPrimary)
+        val collapsedColor = MaterialColors.getColor(binding.toolbar, MaterialR.attr.colorOnSurface)
+        val color = ColorUtils.blendARGB(expandedColor, collapsedColor, collapseFraction)
+        binding.toolbar.setNavigationIconTint(color)
+        binding.toolbar.overflowIcon
+            ?.mutate()
+            ?.setTint(color)
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {

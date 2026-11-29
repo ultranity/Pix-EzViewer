@@ -72,7 +72,7 @@ class PixivsionActivity : RinkActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             android.R.id.home -> {
-                this.finish() // back button
+                finishAfterTransition()
                 return true
             }
         }

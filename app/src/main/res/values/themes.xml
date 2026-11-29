@@ -1,5 +1,6 @@
 <resources>
     <style name="AppTheme" parent="Theme.Material3Expressive.DayNight.NoActionBar">
+        <item name="android:windowAnimationStyle">@style/Animation.PixEz.Activity</item>
         <item name="android:windowActivityTransitions">true</item>
         <item name="android:windowContentTransitions">true</item>
         <item name="android:windowSharedElementEnterTransition">@android:transition/move</item>
@@ -7,7 +8,7 @@
 
         <item name="preferenceTheme">@style/ThemeOverlay.PixEz.Preferences</item>
         <item name="materialCardViewStyle">?attr/materialCardViewFilledStyle</item>
-        <item name="tabStyle">@style/Widget.Material3.TabLayout</item>
+        <item name="tabStyle">@style/Widget.PixEz.TabLayout</item>
         <!-- Keep Expressive toggle-group shapes and use the Material secondary-container colors for checked buttons. -->
         <item name="materialButtonOutlinedStyle">@style/Widget.Material3.Button.OutlinedButton</item>
         <item name="materialButtonStyle">@style/Widget.Material3Expressive.Button</item>

@@ -11,7 +11,6 @@ import com.google.android.material.motion.MotionUtils
 import com.google.android.material.transition.platform.MaterialArcMotion
 import com.google.android.material.transition.platform.MaterialContainerTransform
 import com.google.android.material.transition.platform.MaterialContainerTransformSharedElementCallback
-import com.google.android.material.transition.platform.MaterialFadeThrough
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.appSettings
 import kotlin.math.exp
@@ -29,14 +28,18 @@ internal fun Activity.configureWindowMotion() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, 0, 0)
             overrideActivityTransition(Activity.OVERRIDE_TRANSITION_CLOSE, 0, 0)
-        } else {
-            window.setWindowAnimations(R.style.Animation_PixEz_NoActivityMotion)
         }
+        window.setWindowAnimations(R.style.Animation_PixEz_NoActivityMotion)
         window.enterTransition = null
         window.exitTransition = null
         window.sharedElementEnterTransition = null
         window.sharedElementExitTransition = null
+        window.sharedElementReturnTransition = null
         return
+    }
+
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        window.setWindowAnimations(R.style.Animation_PixEz_Activity)
     }
 
     val effects = MotionUtils.resolveThemeSpringForce(this, MaterialR.attr.motionSpringDefaultEffects, 0)
@@ -48,16 +51,22 @@ internal fun Activity.configureWindowMotion() {
     val progress = springProgress(sqrt(effects.stiffness.toDouble()) * duration / 1000)
     val interpolator = Interpolator { progress(it) }
 
-    window.enterTransition =
-        MaterialFadeThrough().apply {
-            this.duration = duration
-            this.interpolator = interpolator
-        }
-    window.sharedElementEnterTransition?.apply {
-        this.duration = duration
-        this.interpolator = interpolator
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        overrideActivityTransition(
+            Activity.OVERRIDE_TRANSITION_OPEN,
+            R.anim.activity_open_enter,
+            R.anim.activity_hold,
+        )
+        overrideActivityTransition(
+            Activity.OVERRIDE_TRANSITION_CLOSE,
+            R.anim.activity_hold,
+            R.anim.activity_close_exit,
+        )
     }
-    window.sharedElementExitTransition?.apply {
+
+    window.enterTransition = null
+    window.exitTransition = null
+    window.sharedElementEnterTransition?.apply {
         this.duration = duration
         this.interpolator = interpolator
     }
@@ -67,7 +76,6 @@ internal fun Activity.configureWindowMotion() {
     findViewById<View>(android.R.id.content).transitionName = "shared_element_container"
     window.sharedElementReturnTransition =
         MaterialContainerTransform(this, false).apply {
-            addTarget(android.R.id.content)
             this.duration = duration
             this.interpolator = interpolator
             pathMotion = MaterialArcMotion()

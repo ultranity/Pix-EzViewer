@@ -29,6 +29,8 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import com.google.android.material.tabs.TabLayoutMediator
+import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.databinding.FragmentHelloMainBinding
@@ -42,6 +44,14 @@ import com.perol.asdpl.pixivez.ui.common.argument
 class HelloMThFragment : UpToTopFragment() {
     private var TAG: String by argument()
     private lateinit var binding: FragmentHelloMainBinding
+    private var tabLayoutMediator: TabLayoutMediator? = null
+    override val fragmentGetter = { position: Int -> childFragmentManager.findFragmentByTag("f$position") }
+    private val upToTopListener by lazy {
+        UpToTopListener(
+            fragmentGetter = fragmentGetter,
+            tabSelected = { topTab = it },
+        )
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -54,16 +64,36 @@ class HelloMThFragment : UpToTopFragment() {
 
     override fun loadData() {
         val account = AppDataRepo.accountState.value as? AccountState.Ready ?: return
-        binding.tablayout.setupWithViewPager(binding.viewpager)
-        binding.viewpager.adapter = HelloMThViewPager(this, childFragmentManager, account.user.userid)
-        binding.tablayout.clearOnTabSelectedListeners()
-        binding.tablayout.addOnTabSelectedListener(
-            UpToTopListener(this) {
-                binding.viewpager.setCurrentItem(it.position, false)
-                topTab = it
-            },
-        )
+        setupPager(account.user.userid)
+    }
+
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
+        super.onViewCreated(view, savedInstanceState)
+        if (isLoaded) {
+            (AppDataRepo.accountState.value as? AccountState.Ready)?.let { setupPager(it.user.userid) }
+        }
+    }
+
+    private fun setupPager(userId: Int) {
+        binding.viewpager.adapter = HelloMThViewPager(this, userId)
+        tabLayoutMediator =
+            TabLayoutMediator(binding.tablayout, binding.viewpager, false, false) { tab, position ->
+                tab.setText(if (position == 0) R.string.new1 else R.string.painter)
+            }.also { it.attach() }
+        binding.tablayout.addOnTabSelectedListener(upToTopListener)
         topTab = binding.tablayout.getTabAt(binding.viewpager.currentItem)
+    }
+
+    override fun onDestroyView() {
+        tabLayoutMediator?.detach()
+        tabLayoutMediator = null
+        binding.tablayout.removeOnTabSelectedListener(upToTopListener)
+        binding.viewpager.adapter = null
+        topTab = null
+        super.onDestroyView()
     }
 
     companion object {

@@ -56,6 +56,46 @@
                     app:layout_constraintStart_toEndOf="@+id/textview_username"
                     tools:ignore="HardcodedText" />
 
+                <LinearLayout
+                    android:id="@+id/user_stats"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginEnd="8dp"
+                    android:orientation="horizontal"
+                    android:visibility="gone"
+                    app:layout_constraintTop_toBottomOf="@id/textView1">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/button_mypixiv_stats"
+                        style="?attr/materialButtonTonalStyle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="4dp"
+                        android:layout_weight="1"
+                        android:minHeight="64dp"
+                        android:gravity="center"
+                        android:textAllCaps="false"
+                        android:textAlignment="center"
+                        android:visibility="gone"
+                        tools:text="12\nMy pixiv" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/button_following_stats"
+                        style="?attr/materialButtonTonalStyle"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:layout_weight="1"
+                        android:minHeight="64dp"
+                        android:gravity="center"
+                        android:textAllCaps="false"
+                        android:textAlignment="center"
+                        android:visibility="gone"
+                        tools:text="12\nFollowing" />
+                </LinearLayout>
+
                 <com.google.android.material.chip.ChipGroup
                     android:minHeight="0dp"
                     app:chipSpacing="2dp"
@@ -66,7 +106,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     tools:layout_height="20dp"
-                    app:layout_constraintTop_toBottomOf="@id/textView1" />
+                    app:layout_constraintTop_toBottomOf="@id/user_stats" />
             </androidx.constraintlayout.widget.ConstraintLayout>
         </com.google.android.material.card.MaterialCardView>
 

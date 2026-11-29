@@ -26,29 +26,20 @@
 package com.perol.asdpl.pixivez.feature.home.my
 
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.FragmentManager
-import androidx.fragment.app.FragmentStatePagerAdapter
-import com.perol.asdpl.pixivez.R
+import androidx.viewpager2.adapter.FragmentStateAdapter
 import com.perol.asdpl.pixivez.feature.illust.list.ListSource
 import com.perol.asdpl.pixivez.feature.illust.list.PicListFragment
 import com.perol.asdpl.pixivez.feature.user.list.UserListFragment
 
 class HelloMThViewPager(
-    var fragment: Fragment,
-    fragmentManager: FragmentManager,
+    fragment: Fragment,
     private val userId: Int,
-) : FragmentStatePagerAdapter(fragmentManager, BEHAVIOR_RESUME_ONLY_CURRENT_FRAGMENT) {
-    override fun getPageTitle(position: Int): CharSequence =
-        when (position) {
-            0 -> fragment.getString(R.string.new1)
-            else -> fragment.getString(R.string.painter)
-        }
+) : FragmentStateAdapter(fragment) {
+    override fun getItemCount() = 2
 
-    override fun getItem(position: Int) =
+    override fun createFragment(position: Int) =
         when (position) {
             0 -> PicListFragment.newInstance(ListSource.MyFollow())
             else -> UserListFragment.newInstance(userId, true)
         }
-
-    override fun getCount() = 2
 }

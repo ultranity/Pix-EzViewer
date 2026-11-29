@@ -25,7 +25,6 @@
 
 package com.perol.asdpl.pixivez.feature.home
 
-import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Bundle
 import android.text.InputType
@@ -60,6 +59,7 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.app.AppUpdater
 import com.perol.asdpl.pixivez.app.CacheCleaner
 import com.perol.asdpl.pixivez.app.PxEZApp
+import com.perol.asdpl.pixivez.app.open
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.base.systemAnimationsEnabled
 import com.perol.asdpl.pixivez.data.AccountState
@@ -73,13 +73,14 @@ import com.perol.asdpl.pixivez.feature.account.observeAccount
 import com.perol.asdpl.pixivez.feature.account.showAccountLoading
 import com.perol.asdpl.pixivez.feature.download.DownloadManagerActivity
 import com.perol.asdpl.pixivez.feature.download.ImgManagerActivity
-import com.perol.asdpl.pixivez.feature.illust.PictureActivity
 import com.perol.asdpl.pixivez.feature.illust.list.ListSource
 import com.perol.asdpl.pixivez.feature.novel.NovelMainViewPager
 import com.perol.asdpl.pixivez.feature.novel.NovelRankFragment
 import com.perol.asdpl.pixivez.feature.search.SaucenaoActivity
 import com.perol.asdpl.pixivez.feature.search.SearchActivity
 import com.perol.asdpl.pixivez.feature.search.SearchRouter
+import com.perol.asdpl.pixivez.feature.search.clipboardTarget
+import com.perol.asdpl.pixivez.feature.search.detectSearchClipboard
 import com.perol.asdpl.pixivez.feature.settings.SettingsActivity
 import com.perol.asdpl.pixivez.feature.user.UserMActivity
 import com.perol.asdpl.pixivez.feature.web.WebViewActivity
@@ -307,7 +308,7 @@ class MainActivity :
         search: View,
     ) {
         drawer.setOnClickListener { binding.drawerLayout.openDrawer(GravityCompat.START) }
-        search.setOnClickListener { SearchActivity.start(this) }
+        search.setOnClickListener { SearchActivity.start(this, search) }
         TooltipCompat.setTooltipText(drawer, drawer.contentDescription)
         TooltipCompat.setTooltipText(search, search.contentDescription)
     }
@@ -403,60 +404,31 @@ class MainActivity :
     override fun onResume() {
         super.onResume()
         if (!::binding.isInitialized) return
-        // if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S)
         if (appSettings.checkClipboard) {
-            this.window.decorView.post(
-                Runnable {
-                    val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                    if (!clipboard.hasPrimaryClip()) return@Runnable
-                    val clipData = clipboard.primaryClip
-                    if (null != clipData && clipData.itemCount > 0) {
-                        // for (item in 0 until clipData.itemCount){
-                        //    val content = item.text.toString()
-                        // }
-                        // clipboard.addPrimaryClipChangedListener {
-                        val text = clipData.getItemAt(0)?.text ?: return@Runnable
-                        if (text.length > 200) return@Runnable // prevent issues 85
-                        var item =
-                            Regex("""\d{7,9}""")
-                                .find(text)
-                                ?.value ?: Regex(getString(R.string.check_clipboard_policy))
-                                .find(text)
-                                ?.groupValues
-                                ?.last()
-                                ?.trim()
-                                ?: return@Runnable
-
-                        if (item == appSettings.lastClipboard) {
-                            return@Runnable
-                        }
-                        MaterialDialogs(this).show {
-                            setTitle(R.string.clipboard_detected)
-                            setMessage(R.string.jumpto)
-                            setInput {
-                                editText!!.inputType = InputType.TYPE_CLASS_TEXT
-                                editText!!.setText(item)
-                            }
-                            confirmButton { dialog, _ ->
-                                item = getInputField(dialog).text.toString()
-                                if (item.isBlank()) {
-                                    return@confirmButton
-                                }
-                                if ((item).toIntOrNull() != null) {
-                                    PictureActivity.start(this@MainActivity, item.toInt())
-                                } else {
-                                    SearchRouter.startWordSearch(this@MainActivity, item, 1)
-                                }
-                            }
-                            cancelButton()
-                            setOnDismissListener {
-                                appSettings.lastClipboard = item
-                            }
-                        }
-                        // }
+            window.decorView.post {
+                var item = detectSearchClipboard()?.text ?: return@post
+                if (item == appSettings.lastClipboard) return@post
+                MaterialDialogs(this).show {
+                    setTitle(R.string.clipboard_detected)
+                    setMessage(R.string.jumpto)
+                    setInput {
+                        editText!!.inputType = InputType.TYPE_CLASS_TEXT
+                        editText!!.setText(item)
                     }
-                },
-            )
+                    confirmButton { dialog, _ ->
+                        item = getInputField(dialog).text.toString().trim()
+                        if (item.isBlank()) return@confirmButton
+                        val target = clipboardTarget(item)
+                        if (target != null) {
+                            target.open(this@MainActivity)
+                        } else {
+                            SearchRouter.startWordSearch(this@MainActivity, item, 1)
+                        }
+                    }
+                    cancelButton()
+                    setOnDismissListener { appSettings.lastClipboard = item }
+                }
+            }
         }
         if (AppUpdater.need_check_update) {
             AppUpdater.checkUpgrade(this)

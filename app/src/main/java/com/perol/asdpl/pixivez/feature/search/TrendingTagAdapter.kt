@@ -1,6 +1,7 @@
 /*
  * MIT License
  *
+ * Copyright (c) 2020 ultranity
  * Copyright (c) 2019 Perol_Notsfsssf
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -24,21 +25,24 @@
 
 package com.perol.asdpl.pixivez.feature.search
 
+import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.toDrawable
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
-import com.perol.asdpl.pixivez.data.model.TrendTagsBean
+import com.google.android.material.color.MaterialColors
 import com.perol.asdpl.pixivez.databinding.ViewTrendingtagItemBinding
-import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
+import com.google.android.material.R as MaterialR
 
-class TrendingTagAdapter(
-    private val onClick: (TrendTagsBean) -> Unit,
-    private val onLongClick: (TrendTagsBean, Int, android.view.View) -> Unit,
-) : ListAdapter<TrendTagsBean, TrendingTagAdapter.Holder>(Diff) {
+internal class TrendingTagAdapter(
+    private val onClick: (TrendingTag) -> Unit,
+    private val onLongClick: (TrendingTag, Int, View) -> Unit,
+) : ListAdapter<TrendingTag, TrendingTagAdapter.Holder>(Diff) {
     override fun onCreateViewHolder(
         parent: ViewGroup,
         viewType: Int,
@@ -57,41 +61,62 @@ class TrendingTagAdapter(
         position: Int,
     ) = holder.bind(getItem(position))
 
-    class Holder(
+    internal class Holder(
         private val binding: ViewTrendingtagItemBinding,
-        onClick: (TrendTagsBean) -> Unit,
-        onLongClick: (TrendTagsBean, Int, android.view.View) -> Unit,
+        onClick: (TrendingTag) -> Unit,
+        onLongClick: (TrendingTag, Int, View) -> Unit,
     ) : RecyclerView.ViewHolder(binding.root) {
-        private var item: TrendTagsBean? = null
+        private var item: TrendingTag? = null
 
         init {
-            binding.root.setOnClickListener { item?.let(onClick) }
-            binding.root.setOnLongClickListener {
-                item?.let { onLongClick(it, bindingAdapterPosition, binding.root) }
-                item != null
+            binding.trendingTagCard.setOnClickListener { item?.let(onClick) }
+            binding.trendingTagCard.setOnLongClickListener {
+                val position = bindingAdapterPosition
+                val tag = item
+                if (tag != null && position != RecyclerView.NO_POSITION) {
+                    onLongClick(tag, position, binding.trendingTagCard)
+                    true
+                } else {
+                    false
+                }
             }
         }
 
-        fun bind(tag: TrendTagsBean) {
+        fun bind(tag: TrendingTag) {
             item = tag
-            binding.textviewTag.text = tag.tag
+            binding.textviewTag.text = tag.name
+            binding.textviewTagTranslated.text = tag.translatedName.orEmpty()
+            binding.textviewTagTranslated.visibility = if (tag.translatedName.isNullOrBlank()) View.GONE else View.VISIBLE
+            binding.trendingTagCard.contentDescription = listOfNotNull(tag.name, tag.translatedName).joinToString(", ")
+
+            val inverseSurface = MaterialColors.getColor(binding.root, MaterialR.attr.colorSurfaceInverse)
+            binding.scrim.background =
+                GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(
+                        ColorUtils.setAlphaComponent(inverseSurface, 0),
+                        inverseSurface,
+                    ),
+                )
+
+            val placeholder = MaterialColors.getColor(binding.root, MaterialR.attr.colorSurfaceContainerHigh).toDrawable()
             Glide
                 .with(binding.imageviewTrendingtag)
-                .load(tag.illust.meta[0].square_medium)
-                .placeholder(ThemeUtil.HALF_TRANS.toDrawable())
+                .load(tag.imageUrl)
+                .placeholder(placeholder)
                 .into(binding.imageviewTrendingtag)
         }
     }
 
-    private object Diff : DiffUtil.ItemCallback<TrendTagsBean>() {
+    private object Diff : DiffUtil.ItemCallback<TrendingTag>() {
         override fun areItemsTheSame(
-            oldItem: TrendTagsBean,
-            newItem: TrendTagsBean,
-        ) = oldItem.tag == newItem.tag
+            oldItem: TrendingTag,
+            newItem: TrendingTag,
+        ) = oldItem.name == newItem.name
 
         override fun areContentsTheSame(
-            oldItem: TrendTagsBean,
-            newItem: TrendTagsBean,
+            oldItem: TrendingTag,
+            newItem: TrendingTag,
         ) = oldItem == newItem
     }
 }

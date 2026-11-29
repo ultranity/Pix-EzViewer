@@ -40,7 +40,7 @@ internal fun Activity.sharedElementOptions(
         null
     }
 
-internal fun Activity.configureWindowMotion() {
+internal fun Activity.configureWindowMotion(sharedElementTargetId: Int = android.R.id.content) {
     if (!systemAnimationsEnabled()) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, 0, 0)
@@ -83,12 +83,21 @@ internal fun Activity.configureWindowMotion() {
 
     setEnterSharedElementCallback(MaterialContainerTransformSharedElementCallback())
     setExitSharedElementCallback(MaterialContainerTransformSharedElementCallback())
-    findViewById<View>(android.R.id.content).transitionName = SHARED_ELEMENT_CONTAINER
+    if (sharedElementTargetId == android.R.id.content) {
+        findViewById<View>(android.R.id.content).transitionName = SHARED_ELEMENT_CONTAINER
+    } else {
+        window.sharedElementEnterTransition =
+            MaterialContainerTransform(this, true).apply {
+                addTarget(sharedElementTargetId)
+                this.duration = duration
+                this.interpolator = interpolator
+                pathMotion = MaterialArcMotion()
+            }
+    }
     window.sharedElementReturnTransition =
         MaterialContainerTransform(this, false).apply {
-            // Only the window content morphs back into the source; other named views (e.g. the first page's
-            // "mainimage") have no ancestor in the drawing view and would crash the transform.
-            addTarget(android.R.id.content)
+            // Limit the transform to the activity's container, excluding nested shared elements.
+            addTarget(sharedElementTargetId)
             this.duration = duration
             this.interpolator = interpolator
             pathMotion = MaterialArcMotion()

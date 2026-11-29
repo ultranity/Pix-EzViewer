@@ -70,9 +70,7 @@
     <string name="view_comment">查看評論</string>
     <string name="related">相關推薦</string>
     <string name="illustid">插畫ID</string>
-    <string name="searchhistory">搜尋歷史（长按删除）</string>
     <string name="clearhistory">清空歷史</string>
-    <string name="hottags">熱門標簽（长按试试~）</string>
     <string name="newwork">新作</string>
     <string name="oldwork">舊作</string>
     <string name="part">部分</string>
@@ -82,8 +80,6 @@
     <string name="search_by">搜索篩選</string>
     <string name="search">搜索</string>
     <string name="same_as_tag">與標簽一致</string>
-    <string name="painterid">畫師ID</string>
-    <string name="word">綜合</string>
     <string name="goodpfriend">好P友</string>
     <string name="ta">ta的介紹</string>
     <string name="user_info">ta的資料</string>
@@ -395,4 +391,28 @@
     <string name="bookmark_sheet_save">儲存</string>
     <string name="bookmark_sheet_remove">移除收藏</string>
     <string name="bookmark_sheet_load_failed">無法載入收藏詳細資料</string>
+    <string name="search_input_hint">標籤、作品 ID、繪師 ID 或連結</string>
+    <string name="search_back">返回</string>
+    <string name="search_clear_input">清除輸入</string>
+    <string name="search_recent">最近搜尋</string>
+    <string name="search_recent_count">最近搜尋（%1$d）</string>
+    <string name="search_trending">熱門標籤</string>
+    <string name="search_history_all">全部 %1$d</string>
+    <string name="search_clear_all">全部清除</string>
+    <string name="search_history_cleared">已清除搜尋記錄</string>
+    <string name="search_undo">復原</string>
+    <string name="search_delete_history_entry">刪除「%1$s」</string>
+    <string name="search_open">開啟</string>
+    <string name="search_open_work">開啟作品 #%1$s</string>
+    <string name="search_open_artist">開啟繪師 #%1$s</string>
+    <string name="search_open_novel">開啟小說 #%1$s</string>
+    <string name="search_open_profile">開啟 pixiv.me 個人主頁</string>
+    <string name="search_from_link">來自連結</string>
+    <string name="search_clipboard_target">剪貼簿 · %1$s</string>
+    <string name="search_for_word">搜尋「%1$s」</string>
+    <string name="search_fill_tag">填入「%1$s」</string>
+    <string name="search_retry_tags">重試標籤聯想</string>
+    <string name="search_clipboard_work">作品 #%1$d</string>
+    <string name="search_clipboard_artist">繪師 #%1$d</string>
+    <string name="search_clipboard_novel">小說 #%1$d</string>
 </resources>

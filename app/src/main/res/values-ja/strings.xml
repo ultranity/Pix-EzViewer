@@ -70,9 +70,7 @@
     <string name="view_comment">コメントを表示</string>
     <string name="related">関連作品</string>
     <string name="illustid">イラストID</string>
-    <string name="searchhistory">検索履歴 (長押しで削除)</string>
     <string name="clearhistory">履歴を削除</string>
-    <string name="hottags">人気タグ (長押ししてみてね！)</string>
     <string name="newwork">新しい順</string>
     <string name="oldwork">古い順</string>
     <string name="part">部分一致</string>
@@ -82,8 +80,6 @@
     <string name="search_by">検索フィルタ</string>
     <string name="search">検索する</string>
     <string name="same_as_tag">タグ一致</string>
-    <string name="painterid">作者</string>
-    <string name="word">キーワード</string>
     <string name="goodpfriend">P</string>
     <string name="ta">概要</string>
     <string name="user_info">情報</string>
@@ -395,4 +391,28 @@
     <string name="bookmark_sheet_save">保存</string>
     <string name="bookmark_sheet_remove">ブックマークを削除</string>
     <string name="bookmark_sheet_load_failed">ブックマーク情報を読み込めませんでした</string>
+    <string name="search_input_hint">タグ、作品ID、作者ID、リンク</string>
+    <string name="search_back">戻る</string>
+    <string name="search_clear_input">入力をクリア</string>
+    <string name="search_recent">最近の検索</string>
+    <string name="search_recent_count">最近の検索（%1$d 件）</string>
+    <string name="search_trending">人気のタグ</string>
+    <string name="search_history_all">すべて %1$d 件</string>
+    <string name="search_clear_all">すべて削除</string>
+    <string name="search_history_cleared">検索履歴を削除しました</string>
+    <string name="search_undo">元に戻す</string>
+    <string name="search_delete_history_entry">「%1$s」を削除</string>
+    <string name="search_open">開く</string>
+    <string name="search_open_work">作品 #%1$s を開く</string>
+    <string name="search_open_artist">作者 #%1$s を開く</string>
+    <string name="search_open_novel">小説 #%1$s を開く</string>
+    <string name="search_open_profile">pixiv.me のプロフィールを開く</string>
+    <string name="search_from_link">リンクから</string>
+    <string name="search_clipboard_target">クリップボード · %1$s</string>
+    <string name="search_for_word">「%1$s」を検索</string>
+    <string name="search_fill_tag">「%1$s」を入力</string>
+    <string name="search_retry_tags">タグ候補を再取得</string>
+    <string name="search_clipboard_work">作品 #%1$d</string>
+    <string name="search_clipboard_artist">作者 #%1$d</string>
+    <string name="search_clipboard_novel">小説 #%1$d</string>
 </resources>

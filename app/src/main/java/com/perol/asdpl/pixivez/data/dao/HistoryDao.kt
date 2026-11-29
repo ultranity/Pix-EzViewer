@@ -30,25 +30,19 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import com.perol.asdpl.pixivez.data.entity.HistoryEntity
 import com.perol.asdpl.pixivez.data.entity.SearchHistoryEntity
 import kotlinx.coroutines.flow.Flow
 
-/*@Dao
-abstract class DownloadHistoryDao {
-    @Query("SELECT * FROM download WHERE pid=(:pid)")
-    abstract fun getDownloads(pid: Int): List<IllustsEntity>
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    abstract fun insert(query: IllustsEntity)
-    @Query("DELETE FROM download WHERE pid=(:pid)")
-    abstract fun delete(pid:Long)
-}*/
-
 @Dao
 interface SearchHistoryDao {
-    @Query("SELECT * FROM search")
+    @Query("SELECT * FROM search ORDER BY id")
     suspend fun getAll(): List<SearchHistoryEntity>
+
+    @Query("SELECT word FROM search ORDER BY id DESC")
+    fun observeWords(): Flow<List<String>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(query: SearchHistoryEntity)
@@ -56,21 +50,22 @@ interface SearchHistoryDao {
     suspend fun insert(word: String) {
         insert(SearchHistoryEntity(word))
     }
-    /*class UpdateSearchHistory(val word:String, val modifiedAt:Long)
-    @Update(entity = SearchHistoryEntity::class)
-    abstract suspend fun update(query: UpdateSearchHistory)
-    suspend fun update(word: String){
-        update(UpdateSearchHistory(word, System.currentTimeMillis()))
-    }*/
 
     @Query("DELETE FROM search")
     suspend fun clear()
 
-    @Query("DELETE FROM search WHERE word = (:word)")
+    @Query("DELETE FROM search WHERE word = :word")
     suspend fun delete(word: String)
 
-    // @Delete(entity = SearchHistoryEntity::class)
-    // suspend fun deleteHistory(word: String)
+    @Transaction
+    suspend fun clearWithSnapshot(): List<SearchHistoryEntity> {
+        val history = getAll()
+        clear()
+        return history
+    }
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun restore(history: List<SearchHistoryEntity>)
 }
 
 @Dao
@@ -86,9 +81,6 @@ interface ViewHistoryDao {
         id: Int,
         isUser: Boolean = false,
     ): HistoryEntity?
-
-    // @Query("SELECT * FROM history where id=(:id) and NOT user LIMIT 1")
-    // suspend fun getIllust(id: Int): IllustEntity
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(query: HistoryEntity)
@@ -116,7 +108,6 @@ interface ViewHistoryDao {
     @Delete
     suspend fun delete(query: HistoryEntity)
 
-    // @Delete(entity = HistoryEntity::class)
     @Query("DELETE FROM history WHERE id=(:id) and isUser=(:isUser)")
     suspend fun delete(
         id: Int,

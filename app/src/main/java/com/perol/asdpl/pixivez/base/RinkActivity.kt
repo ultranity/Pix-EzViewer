@@ -253,10 +253,12 @@ abstract class RinkActivity : AppCompatActivity() {
             else -> null
         }
 
+    protected open val sharedElementTargetId: Int = android.R.id.content
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ThemeUtil.themeInit(this)
         enableEdgeToEdge()
-        configureWindowMotion()
+        configureWindowMotion(sharedElementTargetId)
     }
 }

@@ -39,9 +39,6 @@ import com.perol.asdpl.pixivez.data.model.ErrorResponse
 import com.perol.asdpl.pixivez.feature.account.observeAccount
 import com.perol.asdpl.pixivez.feature.account.showAccountLoading
 import com.perol.asdpl.pixivez.feature.home.MainActivity
-import com.perol.asdpl.pixivez.feature.illust.PictureActivity
-import com.perol.asdpl.pixivez.feature.user.UserMActivity
-import com.perol.asdpl.pixivez.feature.web.WebViewActivity
 import com.perol.asdpl.pixivez.networks.Pkce
 import com.perol.asdpl.pixivez.networks.RestClient
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
@@ -102,63 +99,11 @@ class IntentActivity : RinkActivity() {
     }
 
     private fun route(uri: Uri) {
-        val segment = uri.pathSegments
-        if (uri.scheme == "pixiv") {
-            when (uri.host) {
-                "users" -> {
-                    openId(segment.firstOrNull()) { UserMActivity.start(this, it) }
-                    return
-                }
-                "illusts" -> {
-                    openId(segment.firstOrNull()) { PictureActivity.start(this, it) }
-                    return
-                }
-            }
+        when (val link = parsePixivLink(uri.toString())) {
+            is PixivTarget -> link.open(this)
+            PixivLink.InvalidId -> Toasty.show(R.string.wrong_id, Toast.LENGTH_LONG, context = this)
+            null -> Unit
         }
-        if (uri.host == "pixiv.me") {
-            startActivity(
-                Intent(this, WebViewActivity::class.java)
-                    .setAction("view.pixiv.me")
-                    .putExtra("url", uri.toString()),
-            )
-            return
-        }
-        val artworkPath = segment.indexOf("artworks")
-        if (artworkPath >= 0) {
-            openId(segment.getOrNull(artworkPath + 1)) { PictureActivity.start(this, it) }
-            return
-        }
-        if (segment.size == 2 || segment.size == 3) {
-            when (segment[segment.size - 2]) {
-                "users", "u" -> {
-                    openId(segment.last()) { UserMActivity.start(this, it) }
-                    return
-                }
-                "i" -> {
-                    openId(segment.last()) { PictureActivity.start(this, it) }
-                    return
-                }
-            }
-        }
-        uri.getQueryParameter("illust_id")?.let {
-            openId(it) { id -> PictureActivity.start(this, id) }
-            return
-        }
-        uri.getQueryParameter("id")?.let {
-            openId(it) { id -> UserMActivity.start(this, id) }
-            return
-        }
-        if (uri.encodedSchemeSpecificPart.contains("/fanbox/creator/")) {
-            openId(segment.getOrNull(segment.indexOf("creator") + 1)) { UserMActivity.start(this, it) }
-        }
-    }
-
-    private inline fun openId(
-        value: String?,
-        open: (Int) -> Unit,
-    ) {
-        val id = value?.toIntOrNull()
-        if (id == null) Toasty.show(R.string.wrong_id, Toast.LENGTH_LONG, context = this) else open(id)
     }
 
     private suspend fun tryLogin(code: String) {

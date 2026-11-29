@@ -71,9 +71,7 @@
     <string name="view_comment">show comment</string>
     <string name="related">related</string>
     <string name="illustid">illust id</string>
-    <string name="searchhistory">search history (long press to delete)</string>
     <string name="clearhistory">clear history</string>
-    <string name="hottags">hot tags (try long press~)</string>
     <string name="newwork">new</string>
     <string name="oldwork">old</string>
     <string name="part">part</string>
@@ -83,8 +81,6 @@
     <string name="search_by">search by</string>
     <string name="search">search for</string>
     <string name="same_as_tag">some as tag</string>
-    <string name="painterid">Artist ID</string>
-    <string name="word">WORD</string>
     <string name="goodpfriend">P</string>
     <string name="ta">about</string>
     <string name="user_info">information</string>
@@ -397,4 +393,28 @@
     <string name="bookmark_sheet_save">Save</string>
     <string name="bookmark_sheet_remove">Remove bookmark</string>
     <string name="bookmark_sheet_load_failed">Could not load bookmark details</string>
+    <string name="search_input_hint">Tags, work ID, artist ID or link</string>
+    <string name="search_back">Back</string>
+    <string name="search_clear_input">Clear input</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_recent_count">Recent searches (%1$d)</string>
+    <string name="search_trending">Trending tags</string>
+    <string name="search_history_all">All %1$d</string>
+    <string name="search_clear_all">Clear all</string>
+    <string name="search_history_cleared">Search history cleared</string>
+    <string name="search_undo">Undo</string>
+    <string name="search_delete_history_entry">Delete “%1$s”</string>
+    <string name="search_open">Open</string>
+    <string name="search_open_work">Open work #%1$s</string>
+    <string name="search_open_artist">Open artist #%1$s</string>
+    <string name="search_open_novel">Open novel #%1$s</string>
+    <string name="search_open_profile">Open pixiv.me profile</string>
+    <string name="search_from_link">From link</string>
+    <string name="search_clipboard_target">Clipboard · %1$s</string>
+    <string name="search_for_word">Search “%1$s”</string>
+    <string name="search_fill_tag">Fill in “%1$s”</string>
+    <string name="search_retry_tags">Retry tag suggestions</string>
+    <string name="search_clipboard_work">Work #%1$d</string>
+    <string name="search_clipboard_artist">Artist #%1$d</string>
+    <string name="search_clipboard_novel">Novel #%1$d</string>
 </resources>

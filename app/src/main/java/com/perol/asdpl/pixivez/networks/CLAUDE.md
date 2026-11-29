@@ -10,25 +10,17 @@ API / OAuth 使用 OkHttp 4 + Retrofit 3。默认使用 ECH。
 - `EchConfigCache.kt`：尊重 DNS TTL（上限一天）、同步共享刷新、失败退避 30 秒；最近有效配置最多保留一天。连接失败或 421 触发限频失效；本层仅对 IOException 重试 GET/HEAD 一次，不重放 POST，421 直接返回，不回退明文 SNI。
 - Conscrypt 2.7.0 的 engine socket 会包装 `X509ExtendedTrustManager` 并丢失 ECH policy。因此 `EchTrustManager` 必须保持普通 `X509TrustManager`，保留反射入口 `getNetworkSecurityPolicy()`（`@Keep`）。不能只设置 `setEchConfigList` 就认定 ECH 已开启。
 - `EchHandshakeInstrumentedTest` 直接检查 Android 发出的 ClientHello：outer SNI 必须是 `cloudflare-ech.com`，必须包含 ECH 扩展。升级 Conscrypt 时必须重跑。
-- ECH 模式自带 DNS、始终验证证书，设置页禁用旧 DNS/证书开关。此模式不使用旧 `apiDirectIPs`。
+- ECH 模式的 API 域名使用 ECH DNS，始终验证证书。连接设置中的 DNS 选择仍对图片生效。
 
-## 旧模式与迁移
+## 连接设置
 
-`NetworkMode.kt` 保留 `DnsMode`（direct/doh/system）及 `SniMode`（ech/replace/empty/plain）。ECH 为默认；旧模式需按当前网络实际验证。
-
-`ApiNetworkMigration.kt` 在 Application 初始化网络客户端前，仅一次迁移旧的内置 DIRECT + REPLACE/EMPTY 配置；显式自定义源站/SNI、SYSTEM/PLAIN 等配置保留。迁移标记写入后，用户仍可切回旧模式。设置保存后重启进程重建单例。
-
-`ReplaceSniSocketFactory` / `RubySSLSocketFactory` 在 OkHttp 已连接的 socket 上建立 TLS，不另开 TCP。旧模式禁用 TLS extensions，兼容会恢复 SNI 的旧 Android 适配器（Android 29+ 的 OkHttp 适配器不会覆盖 SNI，但此旧路径仍统一使用 HTTP/1.1）。ECH 保持 ALPN。
-
-## 图片与普通 DoH
-
-- `DohTransport.kt`：Cloudflare 域名端点 + bootstrap；无 SNI 优先、严格验证的常规 TLS 备用。自定义提供商必须 HTTPS。
-- `RefreshingDns.kt` / `ImageHttpDns.kt`：按主机缓存，5 分钟刷新、失败退避 60 秒、持久最近有效地址最多保留 24 小时；自定义地址 > 动态地址 > 内置备用地址。移除 ICMP 淘汰 IP。
-- `ImageDnsHosts.kt`：限定 pximg 域名，force-IP URL 失败时从原 Host 找回缓存键。其他主机交系统 DNS。
-- `Works.cachedForUrl` 路径仅读快照并启动后台刷新，不在 UI 线程等待 DNS。
-- `RestClient.kt`：API / OAuth 经 `applyApiNetwork()`；图片下载经 `imageProxySocket()`，不使用 ECH。`dnsProxy` 只影响图片。
-- `ServiceFactory.CFDNS` 与 API / WebView 共享严格验证 DoH。`bypass/` 是独立 WebView GET 拦截层，OAuth 登录使用独立 WebView。
+- `NetworkConfig` 统一选择 DNS（系统、DoH、直连源站）和 SNI（ECH、替换、空、明文），按进程取一次配置。保存后通过设置页的重启操作重建 API、OAuth、Glide、Ketch 和 WebView 客户端。
+- API / OAuth 的 ECH 固定使用自己的 DNS 和严格证书校验。图片仍用选中的 DNS。ECH 下图片用明文 SNI，选择直连源站时用空 SNI。Pixiv API 的替换域名不用于图片，替换模式下图片用空 SNI。
+- 图片保留原始 URL 域名做证书校验，通过 DNS 层选择 IP。源站模式优先使用自定义 IP，DoH 模式通过共享解析器动态刷新。自定义镜像保留自己的 Host 和 TLS 校验。
+- 替换/空 SNI 只在目标域名生效，共用 `VerifyConfig`。旧模式禁用 TLS extensions，以免旧 Android 适配器覆盖 SNI。历史实机记录中，部分源站在替换 SNI 下返回 421，空 SNI 下返回 403，当前可达性需在目标网络确认。
+- WebView 的 Pixiv API 域名 GET 复用 API 配置，pximg GET 复用图片客户端。站点和验证码仍可应用各自的规则，见 [bypass/CLAUDE.md](bypass/CLAUDE.md)。
+- 所有应用 OkHttpClient 从同一根 client（`NetworkHttpClient.root`）派生。DoH 用 OkHttp `DnsOverHttps`，但它的 client 使用独立 Dispatcher：`DnsOverHttps` 内部 enqueue 后等待，若共用根 Dispatcher，满载时请求等 DNS、DNS 等 Dispatcher 会死锁。DoH 默认入口保留 bootstrap 地址和两种严格校验的 TLS 路径。
 
 ## 验证
 
-JVM 测试验证缓存、解析、模式迁移、重试限制与旧 socket 行为。Android 测试覆盖实际 ECH ClientHello 与 ICU 小说正则。`PixivConnectivityInstrumentedTest` 必须显式传 `-e liveNetwork true`，在已有登录态的手机上使用正式客户端读取首页、刷新、小说详情和正文；不记录凭据或内容。
+JVM 测试验证缓存、解析、网络模式、身份刷新、重试限制和 socket 行为。Android 测试覆盖实际 ECH ClientHello 与 ICU 小说正则。`PixivConnectivityInstrumentedTest` 必须显式传 `-e liveNetwork true`，在已有登录态的手机上使用正式客户端读取首页、刷新、小说详情和正文；不记录凭据或内容。

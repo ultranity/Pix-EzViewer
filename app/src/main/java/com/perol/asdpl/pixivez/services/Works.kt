@@ -32,7 +32,6 @@ import com.perol.asdpl.pixivez.data.RetrofitRepository
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.ImageUrlsX
 import com.perol.asdpl.pixivez.data.model.UgoiraMetadataBean
-import com.perol.asdpl.pixivez.networks.ImageHttpDns
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
 import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.Entry
@@ -268,23 +267,10 @@ object Works {
     private const val I_PXIMG_NET = "i.pximg.net"
     var mirrorURL = pre.getString("mirrorURL", I_PXIMG_NET)!!
     var mirrorFormat = pre.getString("mirrorFormat", "{host}/{params}")!!
-    var forceIP = pre.getBoolean("forceIP", false)
-    val spximg get() = lookup(I_PXIMG_NET)
-    val smirrorURL get() = lookup(mirrorURL)
-    fun lookup(url: String): String {
-        return if (forceIP and pre.getBoolean("dnsProxy", false)) {
-            ImageHttpDns.cachedForUrl(url).firstOrNull()?.hostAddress ?: url
-        } else {
-            url
-        }
-    }
-
     fun mirrorLink(url: String): String {
-        if (forceIP) {
-            return url.replace(I_PXIMG_NET, spximg)
-        }
+        if (!url.startsWith("https://$I_PXIMG_NET/")) return url
         if (mirrorFormat == "{host}/{params}") {
-            return url.replace(I_PXIMG_NET, smirrorURL)
+            return url.replace(I_PXIMG_NET, mirrorURL)
         }
 
         var params = url.substringAfterLast(I_PXIMG_NET)
@@ -293,7 +279,7 @@ object Works {
         val illustid = pname.substringBeforeLast("_p").toIntOrNull()
         val part = pname.substringAfterLast("_p").substringBeforeLast(".").toIntOrNull()
         val type = "." + pname.substringAfterLast(".")
-        return "https://" + mirrorFormat.replace("{host}", smirrorURL)
+        return "https://" + mirrorFormat.replace("{host}", mirrorURL)
             .replace("{params}", params)
             .replace("{illustid}", illustid.toString())
             .replace("{part}", part.toString())
@@ -310,7 +296,7 @@ object Works {
 
     fun imgD(illust: Illust, part: Int) {
         val single = illust.meta.size == 1
-        var url = mirrorLink(
+        val url = mirrorLink(
             if (!single) {
                 getQualityUrl(illust, part)
             } else {

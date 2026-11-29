@@ -18,7 +18,7 @@ class EchHandshakeInstrumentedTest {
     @Test fun encryptsRealApiHostnameOnTheWire() {
         // Public DNS fixture; only the ClientHello is inspected, no server needs this old key.
         val config = Base64.decode("AEX+DQBBdAAgACBjEPOpr4CoOtieuXOxYlVxZesNpiBFOa5e33U90X77XAAEAAEAAQASY2xvdWRmbGFyZS1lY2guY29tAAA=", Base64.DEFAULT)
-        val trust = EchTrustManager(requireNotNull(systemTrustManagerOrNull()))
+        val trust = EchTrustManager(systemTrustManager)
         val delegate = SSLContext.getInstance("TLS", Conscrypt.newProvider()).apply {
             init(null, arrayOf(trust), null)
         }.socketFactory

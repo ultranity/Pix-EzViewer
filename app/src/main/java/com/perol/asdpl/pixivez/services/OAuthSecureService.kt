@@ -25,18 +25,14 @@ package com.perol.asdpl.pixivez.services
 
 import com.perol.asdpl.pixivez.data.model.PixivOAuthResponse
 import retrofit2.http.Field
-import retrofit2.http.FieldMap
 import retrofit2.http.FormUrlEncoded
 import retrofit2.http.POST
+import retrofit2.Call
 
 const val client_id: String = "MOBrBDS8blbauoSck0ZfDbtuzpyT"
 const val client_secret: String = "lsACyCD94FhDUtGTXi3QzcFE2uU1hqtDaKeqrdwj"
 
 interface OAuthSecureService {
-    @FormUrlEncoded
-    @POST("/auth/token")
-    suspend fun postAuthToken(@FieldMap map: HashMap<String, Any>): PixivOAuthResponse
-
     @FormUrlEncoded
     @POST("/auth/token")
     suspend fun postAuthTokenX(
@@ -51,11 +47,11 @@ interface OAuthSecureService {
 
     @FormUrlEncoded
     @POST("/auth/token")
-    suspend fun postRefreshAuthTokenX(
+    fun postRefreshAuthTokenCall(
         @Field("refresh_token") refresh_token: String,
         @Field("client_id") id: String = client_id,
         @Field("client_secret") secret: String = client_secret,
         @Field("grant_type") grant_type: String = "refresh_token",
         @Field("include_policy") get_secure_url: Boolean = true
-    ): PixivOAuthResponse
+    ): Call<PixivOAuthResponse>
 }

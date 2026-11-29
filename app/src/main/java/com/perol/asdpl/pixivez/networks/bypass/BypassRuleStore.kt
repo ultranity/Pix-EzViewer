@@ -12,7 +12,6 @@ import com.perol.asdpl.pixivez.networks.SniMode
 object BypassRuleStore {
     // 登录/验证码所需、Cealing 表可能未覆盖的内置补充(REPLACE 用 pixiv.me/g.cn)。
     private val builtin: List<BypassRule> = listOf(
-        BypassRule(listOf(HostPattern.Exact("accounts.pixiv.net")), SniMode.REPLACE, "pixiv.me", null),
         BypassRule(listOf(HostPattern.Suffix("recaptcha.net")), SniMode.REPLACE, "g.cn", null),
         BypassRule(listOf(HostPattern.Suffix("gstatic.com")), SniMode.REPLACE, "g.cn", null),
     )

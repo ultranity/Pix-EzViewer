@@ -10,14 +10,11 @@ package com.perol.asdpl.pixivez.networks.bypass
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
-import com.perol.asdpl.pixivez.networks.ReplaceSniSocketFactory
+import com.perol.asdpl.pixivez.networks.NetworkHttpClient
 import com.perol.asdpl.pixivez.networks.RestClient
-import com.perol.asdpl.pixivez.networks.RubySSLSocketFactory
-import com.perol.asdpl.pixivez.networks.RubyX509TrustManager
-import com.perol.asdpl.pixivez.networks.SniMode
-import com.perol.asdpl.pixivez.networks.SniReplaceConfig
-import com.perol.asdpl.pixivez.networks.systemTrustManagerOrNull
-import okhttp3.Dns
+import com.perol.asdpl.pixivez.networks.ImageDnsHosts
+import com.perol.asdpl.pixivez.networks.PixivApiHosts
+import com.perol.asdpl.pixivez.networks.applyApiNetwork
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.ByteArrayInputStream
@@ -28,7 +25,8 @@ class WebViewBypassInterceptor(private val ua: String) {
     private val blocked = setOf(
         "d.pixiv.org", "connect.facebook.net", "platform.twitter.com", "www.google-analytics.com"
     )
-    private val clientCache = ConcurrentHashMap<String, OkHttpClient>()
+    private val clientCache = ConcurrentHashMap<Pair<String, Endpoint>, OkHttpClient>()
+    private val pixivClient by lazy { NetworkHttpClient.root.newBuilder().applyApiNetwork().build() }
 
     fun intercept(request: WebResourceRequest): WebResourceResponse? {
         val host = request.url.host ?: return null
@@ -38,7 +36,8 @@ class WebViewBypassInterceptor(private val ua: String) {
             )
         }
         if (!request.method.equals("GET", true)) return null      // 非 GET:放行(无 body)
-        if (host.endsWith("pximg.net")) return reissue(request, RestClient.imageHttpClient)
+        if (ImageDnsHosts.contains(host)) return reissue(request, RestClient.imageHttpClient)
+        if (host in PixivApiHosts.HOSTS) return reissue(request, pixivClient)
 
         val rule = BypassRuleStore.match(host) ?: return null
         val ep = BypassResolver.resolve(host, rule) ?: return null
@@ -46,27 +45,12 @@ class WebViewBypassInterceptor(private val ua: String) {
     }
 
     private fun clientFor(host: String, ep: Endpoint): OkHttpClient =
-        clientCache.getOrPut(host + "|" + ep.ip.hostAddress + "|" + ep.sni + "|" + ep.verify) {
-            val ip = ep.ip
-            val b = OkHttpClient.Builder()
-                .dns(object : Dns { override fun lookup(hostname: String) = listOf(ip) })
+        clientCache.getOrPut(host to ep) {
+            NetworkHttpClient.root.newBuilder()
+                .applyEndpoint(host, ep)
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(15, TimeUnit.SECONDS)
-            val factory = when (ep.sni) {
-                SniMode.REPLACE -> ReplaceSniSocketFactory(ep.frontSni ?: SniReplaceConfig.host())
-                SniMode.EMPTY -> RubySSLSocketFactory()
-                SniMode.PLAIN -> null
-                SniMode.ECH -> error("ECH is configured by the API transport, not legacy WebView rules")
-            }
-            if (factory != null) {
-                val tm = systemTrustManagerOrNull()
-                // 注:verify=true 配 REPLACE 时,默认主机名校验按 URL host 比对证书 SAN,
-                // 故替换 SNI 的前置域证书须覆盖目标 host,否则校验失败。
-                if (ep.verify && tm != null) b.sslSocketFactory(factory, tm)
-                else b.sslSocketFactory(factory, RubyX509TrustManager())
-                    .hostnameVerifier { _, _ -> true }
-            }
-            b.build()
+                .build()
         }
 
     private fun reissue(request: WebResourceRequest, client: OkHttpClient): WebResourceResponse? =

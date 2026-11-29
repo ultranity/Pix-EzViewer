@@ -72,12 +72,12 @@
         <item>Block list</item>
     </string-array>
     <string-array name="dns_mode_entries">
-        <item>Pixiv origin direct (empty SNI)</item>
-        <item>DoH / Cloudflare (plain mode)</item>
+        <item>Pixiv origin IPs</item>
+        <item>DoH</item>
         <item>System DNS</item>
     </string-array>
     <string-array name="sni_mode_entries">
-        <item>ECH encrypted handshake (recommended)</item>
+        <item>ECH (API)</item>
         <item>Replace SNI (custom hostname)</item>
         <item>Empty SNI</item>
         <item>Plaintext SNI (verified)</item>

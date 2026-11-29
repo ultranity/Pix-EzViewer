@@ -59,7 +59,7 @@ internal class RefreshingDns(
         }
     }
 
-    /** Non-blocking route snapshot for legacy URL rewriting on the UI thread. */
+    /** Non-blocking route snapshot for settings. */
     fun cached(hostname: String): List<InetAddress> {
         val host = hostname.lowercase().removeSuffix(".")
         if (!accepts(host)) return emptyList()
@@ -72,8 +72,6 @@ internal class RefreshingDns(
         // Retain fallback routes so OkHttp can try another address after a connection failure.
         return (preferred() + order(cached) + order(fallback(host))).distinct()
     }
-
-    fun snapshot(): List<InetAddress> = states.values.flatMap { it.saved?.addresses.orEmpty() }.distinct()
 }
 
 /** OkHttp 4.12's Kotlin Dns is not a fun interface. */

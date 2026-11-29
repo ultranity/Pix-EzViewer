@@ -47,7 +47,7 @@ object ImageHttpDns : Dns {
     @Volatile private var customList: List<InetAddress> = emptyList()
 
     private val resolver = RefreshingDns(
-        upstream = DnsLookup { ServiceFactory.CFDNS.lookup(it) },
+        upstream = DnsLookup { DohApiDns.transport.lookup(it) },
         fallback = { defaultList },
         accepts = ImageDnsHosts::contains,
         preferred = { customList },
@@ -68,9 +68,11 @@ object ImageHttpDns : Dns {
         },
     )
 
+    private val imageHosts = listOf("i.pximg.net", "s.pximg.net")
+
     // Settings reads a snapshot; no caller can mutate a pool used by another request.
     internal val addressList: List<InetAddress>
-        get() = (customList + resolver.snapshot() + defaultList).distinct()
+        get() = imageHosts.flatMap(resolver::cached).distinct()
 
     init { setCustomIPs(PxEZApp.instance.pre.getString("customIPs", null)) }
 
@@ -89,20 +91,19 @@ object ImageHttpDns : Dns {
 
     fun fetchIPs() {
         scope.launch {
-            for (host in listOf("i.pximg.net", "s.pximg.net")) {
+            for (host in imageHosts) {
                 resolver.invalidate(host)
                 resolver.lookup(host)
             }
         }
     }
 
-    /** Legacy force-IP URL generation may run from a download button on the main thread. */
-    fun cachedForUrl(host: String): List<InetAddress> {
-        if (!ImageDnsHosts.contains(host)) return emptyList()
-        val cached = resolver.cached(host)
-        scope.launch { resolver.lookup(host) }
-        return cached
-    }
+    fun lookupDirect(hostname: String): List<InetAddress> =
+        if (ImageDnsHosts.contains(hostname)) {
+            (customList + if (shuffleIP) defaultList.shuffled() else defaultList).distinct()
+        } else {
+            Dns.SYSTEM.lookup(hostname)
+        }
 
     override fun lookup(hostname: String): List<InetAddress> = resolver.lookup(hostname)
 }

@@ -36,10 +36,10 @@ import com.perol.asdpl.pixivez.base.KotlinUtil.launchCatching
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.data.RetrofitRepository
 import com.perol.asdpl.pixivez.databinding.ActivitySpotlightBinding
+import com.perol.asdpl.pixivez.networks.NetworkHttpClient
 import com.perol.asdpl.pixivez.objects.Spotlight
 import com.perol.asdpl.pixivez.services.PxEZApp
 import kotlinx.coroutines.launch
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.Jsoup
 import java.util.regex.Matcher
@@ -73,7 +73,7 @@ class SpotlightActivity : RinkActivity() {
             startActivity(intent)
         }
         lifecycleScope.launchCatching({
-            val builder = OkHttpClient.Builder()
+            val builder = NetworkHttpClient.root.newBuilder()
             val okHttpClient = builder.build()
             val request = Request.Builder()
                 .url(pageUrl)

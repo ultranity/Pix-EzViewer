@@ -58,7 +58,7 @@ internal object EchApiTransport {
     })
 
     private val fallbackIps = listOf("104.18.10.118", "104.18.11.118")
-    private val trust by lazy { EchTrustManager(requireNotNull(systemTrustManagerOrNull())) }
+    private val trust by lazy { EchTrustManager(systemTrustManager) }
     private val factory by lazy {
         val delegate = SSLContext.getInstance("TLS", Conscrypt.newProvider()).apply {
             init(null, arrayOf(trust), null)

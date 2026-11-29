@@ -35,7 +35,10 @@ import javax.net.ssl.SSLSocketFactory
  * guarantee HTTP routing: the server can still reject SNI/Host mismatch with 421.
  * The client must disable OkHttp TLS extensions to preserve the chosen SNI.
  */
-class ReplaceSniSocketFactory(private val sniHost: String) : SSLSocketFactory() {
+class ReplaceSniSocketFactory(
+    private val sniHost: String,
+    private val accepts: (String) -> Boolean = { true },
+) : SSLSocketFactory() {
 
     private val delegate = getDefault() as SSLSocketFactory
 
@@ -45,6 +48,8 @@ class ReplaceSniSocketFactory(private val sniHost: String) : SSLSocketFactory() 
 
     override fun createSocket(socket: Socket?, host: String?, port: Int, autoClose: Boolean): Socket {
         // 以对端 IP 作 peerHost:IP 不会被自动当作 SNI 发送,从而由下面的 serverNames 独占控制。
+        requireNotNull(host)
+        if (!accepts(host)) return delegate.createSocket(socket, host, port, autoClose)
         val ip = socket!!.inetAddress.hostAddress
         return (delegate.createSocket(socket, ip, port, autoClose) as SSLSocket).apply {
             sslParameters = sslParameters.apply {

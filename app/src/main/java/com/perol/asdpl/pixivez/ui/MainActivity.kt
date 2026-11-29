@@ -47,6 +47,8 @@ import androidx.core.view.isVisible
 import androidx.core.view.postDelayed
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.withStarted
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
@@ -67,6 +69,8 @@ import com.perol.asdpl.pixivez.objects.MEDIUM_SCREEN_WIDTH_SIZE
 import com.perol.asdpl.pixivez.objects.Storage
 import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.objects.UpToTopFragment
+import com.perol.asdpl.pixivez.networks.RefreshEvent
+import com.perol.asdpl.pixivez.networks.RefreshToken
 import com.perol.asdpl.pixivez.objects.dp
 import com.perol.asdpl.pixivez.objects.screenWidthDp
 import com.perol.asdpl.pixivez.services.AppUpdater
@@ -274,6 +278,21 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
         // retains the normal FragmentManager state.
         val accountReady = AppDataRepo.userInited()
         super.onCreate(if (accountReady) savedInstanceState else null)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                RefreshToken.getInstance().events.collect { event ->
+                    when (event) {
+                        RefreshEvent.LoginRequired -> {
+                            RefreshToken.getInstance().acknowledgeLoginRequired()
+                            Toasty.warning(this@MainActivity, R.string.login_expired)
+                            startActivity(Intent(this@MainActivity, LoginActivity::class.java)
+                                .setAction("login.try"))
+                            finish()
+                        }
+                    }
+                }
+            }
+        }
         if (accountReady) {
             initializeContent()
         } else {

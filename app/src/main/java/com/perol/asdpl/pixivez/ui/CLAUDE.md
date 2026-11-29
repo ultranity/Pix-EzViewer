@@ -8,7 +8,7 @@
 |------|------|
 | `WebViewActivity.kt` | **唯一套壳浏览器**:含 Toolbar + 可编辑地址栏 + 进度条 + 下拉刷新 + 菜单;接入 `WebViewBypassInterceptor` 实现 SNI 绕过拦截。地址栏输入 URL 直达、关键词走搜索引擎。 |
 
-浏览器入口统一使用 `WebViewActivity`。`dnsProxy` 开关只影响图片路径。
+浏览器入口统一使用 `WebViewActivity`，其中 Pixiv 网络请求使用连接设置。
 
 ## OAuth 登录
 

@@ -31,12 +31,15 @@ import javax.net.ssl.SSLSocketFactory
 /** Suppresses automatic SNI while reusing OkHttp's connected socket and timeout. */
 class RubySSLSocketFactory(
     private val delegate: SSLSocketFactory = getDefault() as SSLSocketFactory,
+    private val accepts: (String) -> Boolean = { true },
 ) : SSLSocketFactory() {
     override fun getDefaultCipherSuites(): Array<String> = delegate.defaultCipherSuites
     override fun getSupportedCipherSuites(): Array<String> = delegate.supportedCipherSuites
 
     override fun createSocket(socket: Socket?, host: String?, port: Int, autoClose: Boolean): Socket {
         requireNotNull(socket)
+        requireNotNull(host)
+        if (!accepts(host)) return delegate.createSocket(socket, host, port, autoClose)
         // A literal peer address avoids implicit SNI. OkHttp still verifies the URL hostname.
         // Do not createSocket(address, port): that opens a second, unbounded TCP connection.
         return delegate.createSocket(socket, socket.inetAddress.hostAddress, port, autoClose)

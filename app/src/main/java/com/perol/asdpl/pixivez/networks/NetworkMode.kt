@@ -65,7 +65,7 @@ enum class DnsMode(val code: String) {
 
     companion object {
         const val PREF_KEY = "apiDnsMode"
-        val default = DIRECT
+        val default = SYSTEM
         val displayOrder = listOf(DIRECT, DOH, SYSTEM)
         fun fromCode(code: String?) = entries.firstOrNull { it.code == code } ?: default
         fun current() = fromCode(PxEZApp.instance.pre.getString(PREF_KEY, default.code))
@@ -136,7 +136,7 @@ object SniReplaceConfig {
     // 探测客户端复用同一 dispatcher + 连接池(newBuilder),仅替换 SSLSocketFactory,
     // 避免每次探测各起线程/连接池而泄漏。
     private val probeBase: OkHttpClient by lazy {
-        OkHttpClient.Builder()
+        NetworkHttpClient.root.newBuilder()
             .dns(PixivDirectDns)
             .connectTimeout(6, TimeUnit.SECONDS)
             .readTimeout(6, TimeUnit.SECONDS)
@@ -306,12 +306,8 @@ object DohApiDns : Dns {
  * └──────────────────────────────────────────────────────────────────────────┘
  */
 
-/** 供 bypass 复用系统信任链(校验开启时用);异常返回 null 退化为信任全部。 */
-fun systemTrustManagerOrNull(): javax.net.ssl.X509TrustManager? =
-    try { systemTrustManager } catch (e: Exception) { null }
-
 /** 系统默认信任链(校验开启时用,验证证书链到可信 CA)。 */
-private val systemTrustManager: X509TrustManager by lazy {
+internal val systemTrustManager: X509TrustManager by lazy {
     val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm())
     tmf.init(null as KeyStore?)
     tmf.trustManagers.first { it is X509TrustManager } as X509TrustManager
@@ -322,7 +318,11 @@ private val systemTrustManager: X509TrustManager by lazy {
  * verify=true:保留默认主机名校验(按 URL host 比对证书 SAN)+ 系统信任链;
  * verify=false:信任全部 + 跳过主机名校验(异常网络兜底,有 MITM 风险)。
  */
-private fun OkHttpClient.Builder.applySni(factory: SSLSocketFactory, verify: Boolean) = apply {
+private fun OkHttpClient.Builder.applySni(
+    factory: SSLSocketFactory,
+    verify: Boolean,
+    accepts: (String) -> Boolean = { true },
+) = apply {
     // Preserve chosen SNI on older Android adapters that overwrite it; also disables ALPN.
     connectionSpecs(listOf(ConnectionSpec.Builder(ConnectionSpec.MODERN_TLS)
         .supportsTlsExtensions(false).build(), ConnectionSpec.CLEARTEXT))
@@ -330,30 +330,87 @@ private fun OkHttpClient.Builder.applySni(factory: SSLSocketFactory, verify: Boo
         sslSocketFactory(factory, systemTrustManager)
     } else {
         sslSocketFactory(factory, RubyX509TrustManager())
-        hostnameVerifier { _, _ -> true }
+        val defaultVerifier = NetworkHttpClient.root.hostnameVerifier
+        hostnameVerifier { host, session -> accepts(host) || defaultVerifier.verify(host, session) }
+    }
+}
+
+internal data class NetworkConfig(
+    val dns: DnsMode,
+    val sni: SniMode,
+    val verify: Boolean,
+) {
+    val imageSni: SniMode
+        get() = when (sni) {
+            SniMode.ECH -> if (dns == DnsMode.DIRECT) SniMode.EMPTY else SniMode.PLAIN
+            SniMode.REPLACE -> SniMode.EMPTY // The API replacement hostname is not a pximg endpoint.
+            else -> sni
+        }
+
+    val verifyLegacy: Boolean get() = verify || sni == SniMode.ECH || sni == SniMode.PLAIN
+
+    companion object {
+        // Settings restart the process so API, Glide, Ketch and WebView start with the same profile.
+        val current by lazy { NetworkConfig(DnsMode.current(), SniMode.current(), VerifyConfig.enabled()) }
+    }
+}
+
+internal fun OkHttpClient.Builder.applyLegacySni(
+    mode: SniMode,
+    verify: Boolean,
+    replacementHost: String? = null,
+    accepts: (String) -> Boolean = { true },
+) = apply {
+    when (mode) {
+        SniMode.REPLACE -> applySni(
+            ReplaceSniSocketFactory(replacementHost ?: SniReplaceConfig.host(), accepts),
+            verify,
+            accepts,
+        )
+        SniMode.EMPTY -> applySni(RubySSLSocketFactory(accepts = accepts), verify, accepts)
+        SniMode.PLAIN -> Unit
+        SniMode.ECH -> error("ECH requires EchApiTransport")
     }
 }
 
 fun OkHttpClient.Builder.applyApiNetwork(
-    dnsMode: DnsMode = DnsMode.current(),
-    sniMode: SniMode = SniMode.current(),
-    verify: Boolean = VerifyConfig.enabled(),
+    dnsMode: DnsMode = NetworkConfig.current.dns,
+    sniMode: SniMode = NetworkConfig.current.sni,
+    verify: Boolean = NetworkConfig.current.verify,
 ): OkHttpClient.Builder = apply {
     if (sniMode == SniMode.ECH) {
         EchApiTransport.apply(this)
-        return@apply
+    } else {
+        dns(when (dnsMode) {
+            DnsMode.DIRECT -> PixivDirectDns
+            DnsMode.DOH -> DohApiDns
+            DnsMode.SYSTEM -> Dns.SYSTEM
+        })
+        applyLegacySni(sniMode, verify, accepts = { it in PixivApiHosts.HOSTS })
     }
-    // ── DNS 维度:拿到正确 IP ──
-    when (dnsMode) {
-        DnsMode.DIRECT -> dns(PixivDirectDns)
-        DnsMode.DOH -> dns(DohApiDns)
-        DnsMode.SYSTEM -> Unit
-    }
-    // ── SNI 维度:ClientHello 呈现 ──
-    when (sniMode) {
-        SniMode.REPLACE -> applySni(ReplaceSniSocketFactory(SniReplaceConfig.host()), verify)
-        SniMode.EMPTY -> applySni(RubySSLSocketFactory(), verify)
-        SniMode.PLAIN -> Unit // 默认 TLS:真实 SNI + 证书校验
-        SniMode.ECH -> error("ECH configured above")
+}
+
+internal fun OkHttpClient.Builder.applyImageNetwork(
+    config: NetworkConfig = NetworkConfig.current,
+): OkHttpClient.Builder = apply {
+    dns(when (config.dns) {
+        DnsMode.DIRECT -> DnsLookup { ImageHttpDns.lookupDirect(it) }
+        DnsMode.DOH -> DnsLookup { ImageHttpDns.lookup(it) }
+        DnsMode.SYSTEM -> Dns.SYSTEM
+    })
+    applyLegacySni(config.imageSni, config.verifyLegacy, accepts = ImageDnsHosts::contains)
+    if (config.dns == DnsMode.DOH) {
+        addInterceptor { chain ->
+            val request = chain.request()
+            val host = request.url.host
+            try {
+                chain.proceed(request).also { response ->
+                    if (response.code == 421 && ImageDnsHosts.contains(host)) ImageHttpDns.connectionFailed(host)
+                }
+            } catch (e: java.io.IOException) {
+                if (ImageDnsHosts.contains(host)) ImageHttpDns.connectionFailed(host)
+                throw e
+            }
+        }
     }
 }

@@ -177,7 +177,7 @@ class IntentActivity : RinkActivity() {
 
     private fun tryLogin(code: String) {
         val oAuthSecureService =
-            RestClient.retrofitOauthSecureDirect.create(OAuthSecureService::class.java)
+            RestClient.retrofitOauthSecure.create(OAuthSecureService::class.java)
         Toasty.warning(PxEZApp.instance, R.string.try_to_login)
         try {
             runBlocking {

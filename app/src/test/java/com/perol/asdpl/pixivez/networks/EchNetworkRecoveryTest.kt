@@ -5,6 +5,20 @@ import org.junit.Test
 import java.io.IOException
 
 class EchNetworkRecoveryTest {
+    @Test fun initialAvailabilityCallbackDoesNotTriggerRecovery() {
+        val initial = Any()
+
+        assertFalse(isNetworkChange(initial, initial))
+    }
+
+    @Test fun changedNetworkTriggersRecovery() {
+        val previous = Any()
+        val available = Any()
+
+        assertTrue(isNetworkChange(previous, available))
+        assertTrue(isNetworkChange(null, available))
+    }
+
     @Test fun offlineColdStartCanRetryImmediatelyOnNewNetwork() {
         var online = false
         var loads = 0

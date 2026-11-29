@@ -1,6 +1,7 @@
 package com.perol.asdpl.pixivez.networks
 
 import okhttp3.ConnectionSpec
+import okhttp3.Dispatcher
 import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -8,10 +9,7 @@ import okhttp3.OkHttpClient
 import okhttp3.dnsoverhttps.DnsOverHttps
 import java.net.InetAddress
 import java.net.UnknownHostException
-import java.security.KeyStore
 import java.util.concurrent.TimeUnit
-import javax.net.ssl.TrustManagerFactory
-import javax.net.ssl.X509TrustManager
 
 /** Shared by API, images and WebView. Never inherits API/image trust-all or DNS overrides. */
 internal object DohTransport {
@@ -22,15 +20,16 @@ internal object DohTransport {
         url.toHttpUrlOrNull()?.host == DEFAULT_URL.toHttpUrl().host
 
     fun client(withoutSni: Boolean): OkHttpClient {
-        val builder = OkHttpClient.Builder()
+        // DnsOverHttps enqueues its queries and waits for them. Lookups run inside calls
+        // of the shared root dispatcher, so DoH needs its own to avoid starving itself.
+        val builder = NetworkHttpClient.root.newBuilder()
+            .dispatcher(Dispatcher())
             .connectTimeout(3, TimeUnit.SECONDS)
             .readTimeout(3, TimeUnit.SECONDS)
             .callTimeout(4, TimeUnit.SECONDS)
+            .followSslRedirects(false)
         if (withoutSni) {
-            val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply {
-                init(null as KeyStore?)
-            }.trustManagers.filterIsInstance<X509TrustManager>().first()
-            builder.sslSocketFactory(RubySSLSocketFactory(), trust)
+            builder.sslSocketFactory(RubySSLSocketFactory(), systemTrustManager)
                 // Older Android adapters restore the real SNI after createSocket().
                 // Disabling TLS extensions also disables ALPN; DoH works over HTTP/1.1.
                 .connectionSpecs(listOf(ConnectionSpec.Builder(ConnectionSpec.MODERN_TLS)

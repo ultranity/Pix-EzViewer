@@ -1,11 +1,9 @@
 package com.perol.asdpl.pixivez.networks
 
 import com.perol.asdpl.pixivez.BuildConfig
-import com.perol.asdpl.pixivez.objects.CrashHandler
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
-import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.CallAdapter
 import retrofit2.Converter
 import retrofit2.Retrofit
@@ -28,9 +26,6 @@ object ServiceFactory {
         //namingStrategy = JsonNamingStrategy.SnakeCase
         //useAlternativeNames = false
     }
-
-    // Use the same bootstrapped, certificate-verified resolver as API/WebView.
-    val CFDNS: okhttp3.Dns get() = DohApiDns.transport
 
     /**
      * API declarations([T]) must be interfaces.
@@ -72,24 +67,11 @@ object ServiceFactory {
     }
     object HttpClient {
         val DEFAULT: OkHttpClient by lazy {
-            OkHttpClient.Builder()
-//                .addInterceptor(httpLoggingInterceptor)
+            NetworkHttpClient.root.newBuilder()
                 .connectTimeout(8L, TimeUnit.SECONDS)
                 .readTimeout(8L, TimeUnit.SECONDS)
                 .writeTimeout(8L, TimeUnit.SECONDS)
                 .build()
-        }
-
-        private val httpLoggingInterceptor by lazy {
-            HttpLoggingInterceptor { message ->
-                CrashHandler.instance.d(
-                    "GlideInterceptor",
-                    message
-                )
-            }.apply {
-                level =
-                    if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BODY else HttpLoggingInterceptor.Level.NONE
-            }
         }
     }
 }

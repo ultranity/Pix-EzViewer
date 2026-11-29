@@ -60,12 +60,12 @@
         <item>取消</item>
     </string-array>
     <string-array name="dns_mode_entries">
-        <item>Pixiv 直連源站（空 SNI 用）</item>
-        <item>DoH・Cloudflare（明文模式）</item>
+        <item>Pixiv 源站 IP</item>
+        <item>DoH</item>
         <item>系統 DNS</item>
     </string-array>
     <string-array name="sni_mode_entries">
-        <item>ECH 加密握手（推薦）</item>
+        <item>ECH 加密交握（API）</item>
         <item>替換 SNI（自訂網域）</item>
         <item>空 SNI</item>
         <item>明文 SNI（憑證驗證）</item>

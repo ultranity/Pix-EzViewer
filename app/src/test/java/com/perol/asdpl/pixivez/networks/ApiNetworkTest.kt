@@ -9,7 +9,7 @@ class ApiNetworkTest {
         assertEquals(SniMode.ECH, SniMode.fromCode(null))
         val client = OkHttpClient.Builder()
             .applyApiNetwork(DnsMode.DIRECT, SniMode.EMPTY, verify = true).build()
-        assertFalse(captureHello(client).contains(0))
+        assertFalse(captureHello(client, "app-api.pixiv.net").contains(0))
         assertSame(OkHttpClient().hostnameVerifier, client.hostnameVerifier)
         assertTrue(client.x509TrustManager!!.acceptedIssuers.isNotEmpty())
     }
@@ -19,6 +19,24 @@ class ApiNetworkTest {
         assertEquals(SniMode.PLAIN, SniMode.fromCode("plain"))
         val client = OkHttpClient.Builder()
             .applyApiNetwork(DnsMode.DIRECT, SniMode.PLAIN, verify = true).build()
-        assertTrue(captureHello(client).contains(0))
+        assertTrue(captureHello(client, "app-api.pixiv.net").contains(0))
+    }
+    @Test fun echUsesVerifiedImageTlsWithTheSelectedDns() {
+        val direct = NetworkConfig(DnsMode.DIRECT, SniMode.ECH, verify = false)
+        assertEquals(SniMode.EMPTY, direct.imageSni)
+        assertTrue(direct.verifyLegacy)
+        assertEquals(SniMode.PLAIN, direct.copy(dns = DnsMode.SYSTEM).imageSni)
+        assertEquals(SniMode.PLAIN, direct.copy(dns = DnsMode.DOH).imageSni)
+    }
+
+    @Test fun imageSniAndVerificationAreScopedToPixivImageHosts() {
+        val config = NetworkConfig(DnsMode.DIRECT, SniMode.REPLACE, verify = true)
+        assertEquals(SniMode.EMPTY, config.imageSni)
+        val client = NetworkHttpClient.root.newBuilder().applyImageNetwork(config).build()
+        assertSame(NetworkHttpClient.root.hostnameVerifier, client.hostnameVerifier)
+        assertSame(NetworkHttpClient.root.connectionPool, client.connectionPool)
+        assertSame(NetworkHttpClient.root.dispatcher, client.dispatcher)
+        assertTrue(captureHello(client).contains(0)) // resolver.example is a stand-in for a mirror.
+        assertFalse(captureHello(client, "i.pximg.net").contains(0))
     }
 }

@@ -73,18 +73,10 @@
     </LinearLayout>
 
     <androidx.appcompat.widget.SwitchCompat
-        android:id="@+id/dns_proxy"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_below="@+id/api_net_box"
-        android:text="@string/dns_proxy" />
-
-    <androidx.appcompat.widget.SwitchCompat
         android:id="@+id/shuffle_IP"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_below="@+id/api_net_box"
-        android:layout_toEndOf="@id/dns_proxy"
         android:text="@string/ip_shuffle" />
 
     <Button
@@ -98,7 +90,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_below="@+id/dns_proxy"
+        android:layout_below="@id/refreshDNS"
         android:layout_marginStart="4dp"
         android:layout_marginBottom="8dp"
         android:id="@+id/ip"
@@ -108,25 +100,17 @@
         android:id="@+id/ipInput"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_below="@+id/dns_proxy"
+        android:layout_below="@id/refreshDNS"
         android:layout_toEndOf="@+id/ip"
         android:hint="@string/i_pximg_net_ip_list"
         android:importantForAutofill="no"
         android:inputType="textUri|textNoSuggestions" />
 
     <androidx.appcompat.widget.SwitchCompat
-        android:id="@+id/force_IP"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_below="@+id/ipInput"
-        android:text="@string/ip_download" />
-
-    <androidx.appcompat.widget.SwitchCompat
         android:id="@+id/api_mirror"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_below="@+id/ipInput"
-        android:layout_toEndOf="@id/force_IP"
         android:text="@string/api_mirror" />
 
     <TextView

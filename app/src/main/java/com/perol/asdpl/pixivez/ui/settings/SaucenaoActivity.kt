@@ -42,6 +42,7 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.KotlinUtil.launchCatching
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.databinding.ActivitySaucenaoBinding
+import com.perol.asdpl.pixivez.networks.NetworkHttpClient
 import com.perol.asdpl.pixivez.networks.RestClient
 import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.Storage
@@ -55,7 +56,6 @@ import okhttp3.Dns
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
-import okhttp3.OkHttpClient
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.logging.HttpLoggingInterceptor
 import org.jsoup.Jsoup
@@ -88,7 +88,7 @@ class SaucenaoActivity : RinkActivity() {
         httpLoggingInterceptor.level = HttpLoggingInterceptor.Level.BODY
         setSupportActionBar(binding.toolbar)
         supportActionBar!!.setDisplayHomeAsUpEnabled(true)
-        val builder1 = OkHttpClient.Builder()
+        val builder1 = NetworkHttpClient.root.newBuilder()
         builder1.addInterceptor(Interceptor { chain ->
             val original = chain.request()
             val requestBuilder = original.newBuilder()

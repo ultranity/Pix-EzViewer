@@ -195,6 +195,7 @@ dependencies {
     implementation(libs.roaringBitmap)
 
     testImplementation(libs.junit)
+    testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.room.testing)
     androidTestImplementation(libs.androidx.test.ext.junit)

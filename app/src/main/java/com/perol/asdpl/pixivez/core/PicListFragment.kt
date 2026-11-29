@@ -34,8 +34,10 @@ import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.view.children
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.MaterialDialogs
@@ -43,7 +45,7 @@ import com.perol.asdpl.pixivez.base.checkUpdate
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.FragmentListFabBinding
 import com.perol.asdpl.pixivez.databinding.HeaderFilterBinding
-import com.perol.asdpl.pixivez.networks.observeNetworkRecovery
+import com.perol.asdpl.pixivez.networks.NetworkRecovery
 import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.DataHolder
 import com.perol.asdpl.pixivez.objects.ToastQ
@@ -335,11 +337,15 @@ open class PicListFragment : Fragment() {
         ) {
             showListState(ListState.Failed)
         }
-        observeNetworkRecovery(viewLifecycleOwner, requireContext()) {
-            if (isLoaded && viewModel.data.value == null && picListAdapter.mData.isEmpty()
-                && !viewModel.isRefreshing.value
-            ) {
-                requestFirstLoad()
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                NetworkRecovery.events.collect {
+                    if (isLoaded && viewModel.data.value == null && picListAdapter.mData.isEmpty()
+                        && !viewModel.isRefreshing.value
+                    ) {
+                        requestFirstLoad()
+                    }
+                }
             }
         }
     }

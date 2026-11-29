@@ -9,7 +9,6 @@ import java.io.DataInputStream
 import java.io.IOException
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import okhttp3.Dns
 import okhttp3.Request
 
 class DohTransportTest {
@@ -43,10 +42,14 @@ class DohTransportTest {
         assertTrue(captureHello(DohTransport.client(false)).contains(0)) // server_name extension
         assertFalse(captureHello(DohTransport.client(true)).contains(0))
     }
+    @Test fun dohUsesItsOwnDispatcherSoLookupsCannotStarveTheSharedOne() {
+        assertNotSame(NetworkHttpClient.root.dispatcher, DohTransport.client(false).dispatcher)
+        assertNotSame(NetworkHttpClient.root.dispatcher, DohTransport.client(true).dispatcher)
+    }
 
 }
 
-internal fun captureHello(baseClient: okhttp3.OkHttpClient): Set<Int> {
+internal fun captureHello(baseClient: okhttp3.OkHttpClient, host: String = "resolver.example"): Set<Int> {
         ServerSocket(0, 1, InetAddress.getLoopbackAddress()).use { server ->
             server.soTimeout = 5000
             val pool = Executors.newSingleThreadExecutor()
@@ -64,7 +67,7 @@ internal fun captureHello(baseClient: okhttp3.OkHttpClient): Set<Int> {
                     .dns(DnsLookup { listOf(server.inetAddress) })
                     .retryOnConnectionFailure(false).build()
                 try {
-                    client.newCall(Request.Builder().url("https://resolver.example:${server.localPort}/").build())
+                    client.newCall(Request.Builder().url("https://$host:${server.localPort}/").build())
                         .execute().close()
                     fail("The capture server supplies no certificate")
                 } catch (_: IOException) { }

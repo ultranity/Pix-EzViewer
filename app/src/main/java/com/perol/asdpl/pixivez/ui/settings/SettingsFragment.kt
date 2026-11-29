@@ -565,8 +565,6 @@ class SettingsFragment : PreferenceFragmentCompat() {
         val urlInput = binding.urlInput
         val formatInput = binding.formatInput
         PxEZApp.instance.pre.run {
-            binding.dnsProxy.isChecked = getBoolean("dnsProxy", false)
-            binding.forceIP.isChecked = getBoolean("forceIP", false)
             binding.shuffleIP.isChecked = getBoolean("shuffleIP", true)
             binding.apiMirror.isChecked = getBoolean("enableMirror", false)
             binding.verifyCert.isChecked = getBoolean(VerifyConfig.PREF_KEY, true)
@@ -582,37 +580,25 @@ class SettingsFragment : PreferenceFragmentCompat() {
 
         val sniOrder = SniMode.displayOrder
         binding.sniModeSpinner.adapter = spinnerAdapter(R.array.sni_mode_entries)
-        val initialSniIndex = sniOrder.indexOf(SniMode.current()).coerceAtLeast(0)
-        var selectedSniMode = sniOrder.getOrNull(initialSniIndex) ?: SniMode.default
-        var sniSelectionInitialized = false
-        fun updateSniControls(mode: SniMode, announce: Boolean) {
-            val ech = mode == SniMode.ECH
-            binding.dnsModeSpinner.isEnabled = !ech
-            binding.dohProvider.isEnabled = !ech
-            binding.autoSni.isEnabled = !ech
-            binding.verifyCert.isEnabled = !ech
-            if (ech) {
-                // ECH owns API DNS and always validates the server certificate.
-                binding.verifyCert.isChecked = true
-                if (announce) {
-                    ToastQ.post(getString(R.string.ech_mode_description))
-                }
-            }
+        binding.sniModeSpinner.setSelection(sniOrder.indexOf(SniMode.current()))
+        fun updateNetworkControls() {
+            val dns = dnsOrder[binding.dnsModeSpinner.selectedItemPosition]
+            val sni = sniOrder[binding.sniModeSpinner.selectedItemPosition]
+            binding.verifyCert.isEnabled = sni == SniMode.EMPTY || sni == SniMode.REPLACE
+            binding.shuffleIP.isEnabled = dns != DnsMode.SYSTEM
+            binding.ipInput.isEnabled = dns != DnsMode.SYSTEM
+            binding.refreshDNS.isEnabled = dns == DnsMode.DOH
         }
-        binding.sniModeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+        val modeListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
-                val mode = sniOrder.getOrNull(position) ?: return
-                val changed = mode != selectedSniMode
-                selectedSniMode = mode
-                updateSniControls(mode, announce = sniSelectionInitialized && changed)
-                sniSelectionInitialized = true
+                updateNetworkControls()
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
-        binding.sniModeSpinner.setSelection(initialSniIndex)
-        updateSniControls(selectedSniMode, announce = false)
-        sniSelectionInitialized = true
+        binding.sniModeSpinner.onItemSelectedListener = modeListener
+        binding.dnsModeSpinner.onItemSelectedListener = modeListener
+        updateNetworkControls()
 
         binding.dohProvider.setText(DohConfig.provider())
         // 自动选 SNI:读源站证书 SAN → 逐个实测(握手/421)→ 选当前网络可用的并落库,
@@ -653,7 +639,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
         }
         binding.refreshDNS.setOnLongClickListener {
             MaterialDialogs(requireContext()).show {
-                setTitle(R.string.dns_proxy)
+                setTitle(R.string.i_pximg_net_ip_list)
                 setMessage(ImageHttpDns.addressList.joinToString { it.hostAddress })
                 confirmButton()
             }
@@ -669,12 +655,11 @@ class SettingsFragment : PreferenceFragmentCompat() {
         val dialog =
             MaterialDialog(requireContext(), BottomSheet(LayoutMode.WRAP_CONTENT))
         dialog.show {
-            title(R.string.saveformat)
+            title(R.string.api_config)
             customView(view = binding.root, scrollable = true, horizontalPadding = true)
-            positiveButton(R.string.save) { dialog ->
+            positiveButton(R.string.save) {
                 Works.mirrorURL = "${urlInput.text}"
                 Works.mirrorFormat = "${formatInput.text}"
-                Works.forceIP = binding.forceIP.isChecked
                 ImageHttpDns.shuffleIP = binding.shuffleIP.isChecked
                 ImageHttpDns.setCustomIPs(binding.ipInput.text.toString())
                 Works.apiMirror = binding.apiMirror.isChecked
@@ -684,7 +669,6 @@ class SettingsFragment : PreferenceFragmentCompat() {
                 PxEZApp.instance.pre.edit {
                     putString("mirrorURL", Works.mirrorURL)
                     putString("mirrorFormat", Works.mirrorFormat)
-                    putBoolean("dnsProxy", binding.dnsProxy.isChecked)
                     putString(
                         DnsMode.PREF_KEY,
                         dnsOrder[binding.dnsModeSpinner.selectedItemPosition].code
@@ -698,10 +682,8 @@ class SettingsFragment : PreferenceFragmentCompat() {
                         binding.dohProvider.text.toString().trim().ifBlank { DohConfig.DEFAULT }
                     )
                     putBoolean(VerifyConfig.PREF_KEY, binding.verifyCert.isChecked)
-                    putBoolean("forceIP", Works.forceIP)
                     putBoolean("shuffleIP", ImageHttpDns.shuffleIP)
                     putString("customIPs", ImageHttpDns.customIPs.joinToString())
-                    putBoolean("apiMirror", Works.apiMirror)
                     putBoolean("enableMirror", Works.apiMirror)
                 }
                 snackbarForceRestart()

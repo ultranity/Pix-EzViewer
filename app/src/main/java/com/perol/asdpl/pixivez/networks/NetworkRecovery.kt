@@ -6,40 +6,54 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
-/** The registration is removed when the view stops, including when it is destroyed. */
-internal fun observeNetworkRecovery(owner: LifecycleOwner, context: Context, retry: () -> Unit) {
-    val manager = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE)
-        as ConnectivityManager
-    owner.lifecycleScope.launch {
-        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            callbackFlow {
-                val callback = object : ConnectivityManager.NetworkCallback() {
-                    override fun onAvailable(network: Network) { trySend(Unit) }
+internal fun <T> isNetworkChange(previous: T?, available: T): Boolean = previous != available
+
+object NetworkRecovery {
+    private val mutableEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val events = mutableEvents.asSharedFlow()
+
+    fun register(context: Context, applicationScope: CoroutineScope) {
+        val manager = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE)
+            as ConnectivityManager
+        var currentNetwork = when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.M -> manager.activeNetwork
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP -> manager.allNetworks
+                .firstOrNull { network ->
+                    manager.getNetworkCapabilities(network)
+                        ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
                 }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    manager.registerDefaultNetworkCallback(callback)
-                } else {
-                    manager.registerNetworkCallback(NetworkRequest.Builder()
-                        .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), callback)
+            else -> null
+        }
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                if (!isNetworkChange(currentNetwork, network)) return
+                currentNetwork = network
+                applicationScope.launch {
+                    if (NetworkConfig.current.sni == SniMode.ECH) {
+                        EchApiTransport.configs.onNetworkAvailable()
+                    }
+                    mutableEvents.emit(Unit)
                 }
-                awaitClose { manager.unregisterNetworkCallback(callback) }
-            }.collect {
-                // get() may hold the cache monitor during DNS IO; never wait on it on Main.
-                if (SniMode.current() == SniMode.ECH) {
-                    withContext(Dispatchers.IO) { EchApiTransport.configs.onNetworkAvailable() }
-                }
-                retry()
             }
+
+            override fun onLost(network: Network) {
+                if (currentNetwork == network) currentNetwork = null
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            manager.registerDefaultNetworkCallback(callback)
+        } else {
+            manager.registerNetworkCallback(
+                NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .build(),
+                callback
+            )
         }
     }
 }

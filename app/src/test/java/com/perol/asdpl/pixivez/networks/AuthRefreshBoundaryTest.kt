@@ -1,84 +1,284 @@
 package com.perol.asdpl.pixivez.networks
 
-import okhttp3.Protocol
+import com.perol.asdpl.pixivez.data.entity.UserEntity
+import com.perol.asdpl.pixivez.services.OAuthSecureService
+import kotlinx.coroutines.runBlocking
+import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.Response
-import okhttp3.ResponseBody
-import okhttp3.ResponseBody.Companion.toResponseBody
-import okio.Buffer
-import okio.BufferedSource
-import org.junit.Assert.*
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import retrofit2.HttpException
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class AuthRefreshBoundaryTest {
-    private class TrackingBody : ResponseBody() {
-        var closed = false
-        override fun contentType() = null
-        override fun contentLength() = 0L
-        override fun source(): BufferedSource = Buffer()
-        override fun close() { closed = true }
-    }
-    private fun response(body: ResponseBody) = Response.Builder()
-        .request(Request.Builder().url("https://app-api.pixiv.net/test").build())
-        .protocol(Protocol.HTTP_1_1).code(401).message("Unauthorized").body(body).build()
-
-    @Test fun oauth405BecomesIoFailureAndClosesOriginalResponse() {
-        val body = TrackingBody()
-        val error = HttpException(retrofit2.Response.error<Any>(405, "".toResponseBody()))
-        try {
-            refreshAuthentication(response(body)) { throw error }
-            fail("must not report refresh success")
-        } catch (e: IOException) {
-            assertSame(error, e.cause)
+    @Test fun nonTokenBadRequestDoesNotRefresh() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(400)
+            .setBody("""{"errors":{"system":{"message":"Bad request"}}}"""))
+        server.start()
+        var refreshes = 0
+        val response = client(AtomicReference("Bearer old")) { refreshes++ }
+            .newCall(request(server)).execute()
+        response.use {
+            assertEquals(400, it.code)
+            assertTrue(it.body!!.string().contains("Bad request"))
         }
-        assertTrue(body.closed)
+        assertEquals(0, refreshes)
+        assertEquals(1, server.requestCount)
+        server.shutdown()
     }
 
-    @Test fun asyncOkHttpDelivers405RefreshFailureToCallback() {
-        val completed = java.util.concurrent.CountDownLatch(1)
-        val failure = java.util.concurrent.atomic.AtomicReference<IOException>()
-        val body = TrackingBody()
-        val client = okhttp3.OkHttpClient.Builder().addInterceptor {
-            refreshAuthentication(response(body)) {
-                throw HttpException(retrofit2.Response.error<Any>(405, "".toResponseBody()))
+    @Test fun expiredAccessTokenRefreshesAndReplaysOnce() {
+        val server = MockWebServer()
+        server.enqueue(tokenExpired())
+        server.enqueue(MockResponse().setResponseCode(200).setBody("ok"))
+        server.start()
+        val authorization = AtomicReference("Bearer old")
+        var refreshes = 0
+        val response = client(authorization) {
+            refreshes++
+            authorization.set("Bearer new")
+        }.newCall(request(server)).execute()
+        response.close()
+        assertEquals(1, refreshes)
+        assertEquals(2, server.requestCount)
+        assertEquals("Bearer old", server.takeRequest().getHeader("Authorization"))
+        assertEquals("Bearer new", server.takeRequest().getHeader("Authorization"))
+        server.shutdown()
+    }
+
+    @Test fun concurrentRequestsShareOneRefresh() {
+        val count = 8
+        val server = MockWebServer()
+        val apiRequests = AtomicInteger()
+        val refreshes = AtomicInteger()
+        val initialRequests = CountDownLatch(count)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.path == "/token") {
+                    refreshes.incrementAndGet()
+                    return MockResponse().setResponseCode(200).setBody("ok")
+                }
+                if (apiRequests.incrementAndGet() <= count) {
+                    initialRequests.countDown()
+                    assertTrue(initialRequests.await(5, TimeUnit.SECONDS))
+                    return tokenExpired()
+                }
+                return MockResponse().setResponseCode(200).setBody("ok")
             }
-            error("failed refresh must not replay request")
-        }.build()
+        }
+        server.start()
+        val authorization = AtomicReference("Bearer old")
+        val coordinator = AuthRefreshCoordinator()
+        val dispatcher = okhttp3.Dispatcher().apply { maxRequestsPerHost = count }
+        val root = OkHttpClient.Builder().dispatcher(dispatcher).build()
+        val oauth = root.newBuilder().build()
+        val client = root.newBuilder().addInterceptor(
+            AuthUpdateInterceptor(
+                addAuthHeaders = { it.newBuilder().header("Authorization", authorization.get()).build() },
+                currentAuthorization = authorization::get,
+                refreshIfCurrent = { failed ->
+                    runBlocking {
+                        coordinator.refreshIfCurrent(failed, authorization::get) {
+                            oauth.newCall(request(server, "/token")).execute().use {
+                                assertTrue(it.isSuccessful)
+                            }
+                            authorization.set("Bearer new")
+                        }
+                    }
+                },
+            ),
+        ).build()
+        val completed = CountDownLatch(count)
+        val failures = AtomicInteger()
+        (1..count).forEach { index ->
+            client.newCall(request(server, "/resource/$index")).enqueue(object : okhttp3.Callback {
+                override fun onFailure(call: okhttp3.Call, e: IOException) {
+                    failures.incrementAndGet()
+                    completed.countDown()
+                }
+
+                override fun onResponse(call: okhttp3.Call, response: okhttp3.Response) {
+                    if (!response.isSuccessful) failures.incrementAndGet()
+                    response.close()
+                    completed.countDown()
+                }
+            })
+        }
         try {
-            client.newCall(Request.Builder().url("https://app-api.pixiv.net/test").build())
-                .enqueue(object : okhttp3.Callback {
-                    override fun onFailure(call: okhttp3.Call, e: IOException) {
-                        failure.set(e)
-                        completed.countDown()
-                    }
-                    override fun onResponse(call: okhttp3.Call, response: Response) {
-                        response.close()
-                        completed.countDown()
-                    }
-                })
-            assertTrue(completed.await(5, java.util.concurrent.TimeUnit.SECONDS))
-            assertEquals(405, (failure.get()?.cause as? HttpException)?.code())
-            assertTrue(body.closed)
+            assertTrue(completed.await(10, TimeUnit.SECONDS))
+            assertEquals(0, failures.get())
+            assertEquals(1, refreshes.get())
+            assertEquals(count * 2 + 1, server.requestCount)
         } finally {
-            client.dispatcher.executorService.shutdownNow()
-            client.connectionPool.evictAll()
+            dispatcher.executorService.shutdownNow()
+            server.shutdown()
         }
     }
 
-    @Test fun offlineFailureClosesResponseAndLaterRefreshCanSucceed() {
-        val body = TrackingBody()
-        val error = IOException("offline")
-        try {
-            refreshAuthentication(response(body)) { throw error }
-            fail("must fail offline")
-        } catch (e: IOException) { assertSame(error, e) }
-        assertTrue(body.closed)
-        val retryBody = TrackingBody()
-        var refreshed = false
-        refreshAuthentication(response(retryBody)) { refreshed = true }
-        assertTrue(refreshed)
-        assertTrue(retryBody.closed)
+    @Test fun apiRefreshTokenRejectionEmitsLoginEventWithoutRetry() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(401)
+            .setBody("""{"errors":{"system":{"message":"Invalid refresh token"}}}"""))
+        server.start()
+        val authorization = AtomicReference("Bearer old")
+        var loginRequired = false
+        val client = OkHttpClient.Builder().addInterceptor(
+            AuthUpdateInterceptor(
+                addAuthHeaders = { it.newBuilder().header("Authorization", authorization.get()).build() },
+                currentAuthorization = authorization::get,
+                refreshIfCurrent = { throw AssertionError("must not refresh") },
+                onRefreshTokenRejected = { loginRequired = true },
+            ),
+        ).build()
+        val response = client.newCall(request(server)).execute()
+        assertEquals(401, response.code)
+        response.close()
+        assertTrue(loginRequired)
+        assertEquals(1, server.requestCount)
+        server.shutdown()
     }
+
+    @Test fun methodNotAllowedResponseIsReturnedWithoutRefresh() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(405).setBody("method not allowed"))
+        server.start()
+        var refreshes = 0
+        val response = client(AtomicReference("Bearer old")) { refreshes++ }
+            .newCall(request(server)).execute()
+        assertEquals(405, response.code)
+        response.close()
+        assertEquals(0, refreshes)
+        assertEquals(1, server.requestCount)
+        server.shutdown()
+    }
+
+    @Test fun rejectedRefreshPublishesLoginEventWithoutRetryingEitherRequest() {
+        MockWebServer().use { server ->
+            server.enqueue(tokenExpired())
+            server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":"invalid_grant"}"""))
+            val root = OkHttpClient()
+            val service = ServiceFactory.build(server.url("/").toString(), root)
+                .create(OAuthSecureService::class.java)
+            val events = RefreshTokenEvents()
+            val authorization = "Bearer old"
+            val refreshToken = "expired-refresh"
+            val client = root.newBuilder().addInterceptor(
+                AuthUpdateInterceptor(
+                    addAuthHeaders = { it.newBuilder().header("Authorization", authorization).build() },
+                    currentAuthorization = { authorization },
+                    refreshIfCurrent = {
+                        runBlocking {
+                            executeOAuthRefresh(
+                                service.postRefreshAuthTokenCall(refreshToken),
+                                currentUser = null,
+                                onRefreshTokenRejected = { events.loginRequired(refreshToken) },
+                            ) { throw AssertionError("rejected credentials must not be saved") }
+                        }
+                    },
+                ),
+            ).build()
+            try {
+                client.newCall(request(server)).execute().close()
+                throw AssertionError("invalid refresh token must fail")
+            } catch (_: RefreshTokenExpiredException) {
+                assertEquals(RefreshEvent.LoginRequired, events.flow.replayCache.single())
+                assertTrue(events.isRejected(refreshToken))
+            }
+            assertEquals(2, server.requestCount)
+        }
+    }
+
+    @Test fun refresh405PropagatesWithoutLoginEvent() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(405).setBody("method not allowed"))
+        server.start()
+        val service = ServiceFactory.build(server.url("/").toString(), OkHttpClient())
+            .create(OAuthSecureService::class.java)
+        var loginRequired = false
+        try {
+            runBlocking {
+                executeOAuthRefresh(
+                    service.postRefreshAuthTokenCall("refresh"),
+                    currentUser = null,
+                    onRefreshTokenRejected = { loginRequired = true },
+                ) { throw AssertionError("failed refresh must not be saved") }
+            }
+            throw AssertionError("405 must fail")
+        } catch (error: retrofit2.HttpException) {
+            assertEquals(405, error.code())
+        }
+        assertFalse(loginRequired)
+        assertEquals(1, server.requestCount)
+        server.shutdown()
+    }
+
+    @Test fun rotatedRefreshTokenIsPassedToStorage() {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setResponseCode(200).setBody(oauthSuccess()))
+        server.start()
+        val oldUser = UserEntity(7, "old", "old@example.com", false, 0, "image", "OAuth2",
+            "old-refresh", "Bearer old", 9)
+        val service = ServiceFactory.build(server.url("/").toString(), OkHttpClient())
+            .create(OAuthSecureService::class.java)
+        var savedUser: UserEntity? = null
+        runBlocking {
+            executeOAuthRefresh(
+                service.postRefreshAuthTokenCall("old-refresh"),
+                currentUser = oldUser,
+                onRefreshTokenRejected = { throw AssertionError("successful refresh needs no login") },
+            ) { savedUser = it }
+        }
+        val saved = requireNotNull(savedUser)
+        assertEquals("rotated-refresh", saved.Refresh_token)
+        assertEquals("Bearer fresh-access", saved.Authorization)
+        assertEquals(oldUser.Id, saved.Id)
+        assertEquals(1, server.requestCount)
+        server.shutdown()
+    }
+
+    @Test fun onlyPixivTokenErrorMessagesTriggerRefresh() {
+        assertFalse(PixivAuthErrors.isAccessTokenExpired(
+            400, """{"errors":{"system":{"message":"Bad request"}}}"""
+        ))
+        assertTrue(PixivAuthErrors.isAccessTokenExpired(
+            401, """{"errors":{"system":{"message":"Invalid access token"}}}"""
+        ))
+        assertTrue(PixivAuthErrors.isAccessTokenExpired(
+            400, """{"error":{"message":"Error occurred at the OAuth process. Error Message: invalid_grant"}}"""
+        ))
+        assertFalse(PixivAuthErrors.isAccessTokenExpired(
+            421, """{"message":"Invalid access token"}"""
+        ))
+    }
+
+    private fun client(authorization: AtomicReference<String>, refresh: () -> Unit) =
+        OkHttpClient.Builder().addInterceptor(
+            AuthUpdateInterceptor(
+                addAuthHeaders = { it.newBuilder().header("Authorization", authorization.get()).build() },
+                currentAuthorization = authorization::get,
+                refreshIfCurrent = { refresh(); authorization.set("Bearer new") },
+            ),
+        ).build()
+
+    private fun request(server: MockWebServer, path: String = "/resource") =
+        Request.Builder().url(server.url(path)).build()
+
+    private fun tokenExpired() = MockResponse().setResponseCode(401)
+        .setBody("""{"has_error":true,"errors":{"system":{"message":"Invalid access token"}}}""")
+
+    private fun oauthSuccess() = """{"access_token":"fresh-access","expires_in":3600,
+        "token_type":"bearer","scope":null,"refresh_token":"rotated-refresh",
+        "user":{"id":7,"name":"new","account":"new-account","mail_address":"new@example.com",
+        "is_premium":false,"x_restrict":0,"is_mail_authorized":true,
+        "profile_image_urls":{"px_16x16":null,"px_50x50":null,"px_170x170":"new-image"}}}"""
 }

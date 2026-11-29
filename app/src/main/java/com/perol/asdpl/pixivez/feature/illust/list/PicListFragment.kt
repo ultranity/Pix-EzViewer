@@ -229,6 +229,7 @@ open class PicListFragment : Fragment() {
                     selection?.tracker?.select(work.id.toLong())
                 },
                 slideIn = animateGridEntries,
+                singleAuthor = viewModel.source is ListSource.UserWorks,
             )
         val header =
             SingleViewAdapter(

@@ -117,6 +117,7 @@ internal class IllustGridAdapter(
     private val isSelecting: () -> Boolean,
     private val onSelectWork: (Illust) -> Unit,
     private val slideIn: Boolean,
+    private val singleAuthor: Boolean,
 ) : ListAdapter<WorkRow, IllustGridAdapter.Holder>(IllustGridDiff) {
     private var submittedRows: List<WorkRow>? = null
     var hasPendingRows = false
@@ -125,14 +126,17 @@ internal class IllustGridAdapter(
     private var lastAnimatedPosition = RecyclerView.NO_POSITION
     var selectionTracker: SelectionTracker<Long>? = null
 
-    private var style = appSettings.cardStyle.value
+    private var style = appSettings.cardStyle.value.forList()
     private var downloads = WorkDownloadStates.states.value
 
     fun updateStyle(style: CardStyle) {
-        if (this.style == style) return
-        this.style = style
+        val listStyle = style.forList()
+        if (this.style == listStyle) return
+        this.style = listStyle
         notifyItemRangeChanged(0, itemCount, GridPayload.Style)
     }
+
+    private fun CardStyle.forList(): CardStyle = if (singleAuthor && avatarVisible) copy(avatarVisible = false) else this
 
     fun updateDownloads(states: Map<Int, WorkDownloadState>) {
         val previous = downloads

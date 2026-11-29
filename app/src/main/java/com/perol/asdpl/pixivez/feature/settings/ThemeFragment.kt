@@ -9,6 +9,7 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.AppSettings
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.feature.settings.ThemeUtil.showColorThemeDialog
+import com.perol.asdpl.pixivez.ui.common.FragmentActivity
 
 class ThemeFragment : PreferenceFragmentCompat() {
     override fun onCreatePreferences(
@@ -36,6 +37,10 @@ class ThemeFragment : PreferenceFragmentCompat() {
             }
         findPreference<Preference>("theme")!!.setOnPreferenceClickListener {
             showColorThemeDialog(this, it)
+            true
+        }
+        findPreference<Preference>("card_style_screen")!!.setOnPreferenceClickListener {
+            FragmentActivity.start(requireContext(), "CardStyle")
             true
         }
         updateColorControls()

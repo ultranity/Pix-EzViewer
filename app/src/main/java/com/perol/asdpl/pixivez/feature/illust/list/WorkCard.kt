@@ -11,14 +11,16 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.motion.MotionUtils
 import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.data.CardCorner
 import com.perol.asdpl.pixivez.data.CardDownloadStyle
+import com.perol.asdpl.pixivez.data.CardSize
 import com.perol.asdpl.pixivez.data.CardStyle
 import com.perol.asdpl.pixivez.databinding.ViewIllustCardBinding
 import com.perol.asdpl.pixivez.feature.download.WorkDownloadState
 import com.perol.asdpl.pixivez.ui.common.dp
 import kotlin.math.roundToInt
+import com.google.android.material.R as MaterialR
 
 internal class WorkCard(
     private val views: ViewIllustCardBinding,
@@ -36,49 +38,123 @@ internal class WorkCard(
         ColorStateList.valueOf(
             MaterialColors.getColor(views.root, com.google.android.material.R.attr.colorOnPrimary),
         )
+    private val surface = MaterialColors.getColor(views.root, MaterialR.attr.colorSurface)
+    private val onSurface = MaterialColors.getColor(views.root, MaterialR.attr.colorOnSurface)
+    private val dark = if (MaterialColors.isColorLight(surface)) onSurface else surface
+    private val light = if (MaterialColors.isColorLight(surface)) surface else onSurface
+    private val badgeGap = 4.dp
     private var style = CardStyle()
-    private var placement: CardPlacement? = null
+    private var styleApplied = false
     private var downloadState: WorkDownloadState? = null
 
     init {
         views.content.addOnLayoutChangeListener { _, left, _, right, _, oldLeft, _, oldRight, _ ->
-            if (placement != null && right - left != oldRight - oldLeft) updatePlacement()
+            if (right - left != oldRight - oldLeft) updateSizes()
+            placeOverlays()
         }
     }
 
     fun applyStyle(style: CardStyle) {
-        if (this.style == style && placement != null) return
+        val previous = this.style.takeIf { styleApplied }
+        if (previous == style) return
         this.style = style
-        views.avatar.isVisible = style.avatarVisible
-        views.bookmark.isVisible = style.bookmarkVisible
-        views.downloadStatus.setBackgroundResource(if (style.bookmarkVisible) 0 else R.drawable.card_badge_background)
-        views.title.isVisible = style.titleVisible
-        views.authorName.isVisible = style.authorVisible
-        views.authorName.setPadding(8.dp, if (style.titleVisible) 0 else 4.dp, 8.dp, 4.dp)
-        placement = null
-        updatePlacement()
-        renderDownload(animate = false)
+        styleApplied = true
+        if (previous?.avatarVisible != style.avatarVisible) views.avatar.isVisible = style.avatarVisible
+        if (previous?.bookmarkVisible != style.bookmarkVisible) {
+            views.bookmark.isVisible = style.bookmarkVisible
+            views.downloadStatus.setBackgroundResource(if (style.bookmarkVisible) 0 else R.drawable.card_badge_background)
+            views.downloadCheck.updateLayoutParams<FrameLayout.LayoutParams> {
+                gravity = if (style.bookmarkVisible) Gravity.BOTTOM or Gravity.END else Gravity.CENTER
+            }
+        }
+        if (previous?.titleVisible != style.titleVisible) {
+            views.title.isVisible = style.titleVisible
+            views.authorName.setPadding(8.dp, if (style.titleVisible) 0 else 4.dp, 8.dp, 4.dp)
+        }
+        if (previous?.authorVisible != style.authorVisible) views.authorName.isVisible = style.authorVisible
+        if (previous?.avatarOpacity != style.avatarOpacity) views.avatar.alpha = style.avatarOpacity / 100f
+        if (previous?.bookmarkOpacity != style.bookmarkOpacity) {
+            val opacity = style.bookmarkOpacity / 100f
+            val iconOpacity = (style.bookmarkOpacity.toFloat() / CardStyle.DEFAULT_BOOKMARK_OPACITY).coerceAtMost(1f)
+            views.bookmark.backgroundTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(dark, (255 * opacity).roundToInt()))
+            views.bookmark.iconTint = ColorStateList.valueOf(ColorUtils.setAlphaComponent(light, (255 * iconOpacity).roundToInt()))
+        }
+        if (previous?.avatarSize != style.avatarSize ||
+            previous.avatarVisible != style.avatarVisible ||
+            previous.bookmarkSize != style.bookmarkSize ||
+            previous.bookmarkVisible != style.bookmarkVisible
+        ) {
+            updateSizes()
+        }
+        if (previous?.bookmarkVisible != style.bookmarkVisible || previous.downloadStyle != style.downloadStyle) {
+            renderDownload(animate = false)
+        }
+        if (previous?.avatarPosition != style.avatarPosition ||
+            previous.bookmarkPosition != style.bookmarkPosition ||
+            previous.avatarVisible != style.avatarVisible ||
+            previous.bookmarkVisible != style.bookmarkVisible
+        ) {
+            placeOverlays()
+        }
     }
 
-    private fun updatePlacement() {
-        val width = views.content.width
-        val widthDp = if (width > 0) (width / context.resources.displayMetrics.density).toInt() else Int.MAX_VALUE
-        val next = style.resolvePlacement(widthDp)
-        if (placement == next) return
-        placement = next
-        val statusSize = next.statusSize.dp
-        views.avatar.atCorner(style.avatarCorner, next.avatarSize.dp, CARD_INSET.dp)
-        views.bookmark.atCorner(style.bookmarkCorner, statusSize, next.statusInset.dp)
+    private fun updateSizes() {
+        val width = views.content.width.takeIf { it > 0 } ?: Int.MAX_VALUE
+        val avatarSize = style.avatarSize.pixels(24).coerceAtMost(width)
+        val statusSize = (if (style.bookmarkVisible) style.bookmarkSize.pixels(32) else 20.dp).coerceAtMost(width)
+        views.avatar.resize(avatarSize)
+        views.bookmark.resize(statusSize)
         views.bookmark.iconSize = (statusSize * 0.6f).roundToInt()
-        views.downloadStatus.atCorner(style.bookmarkCorner, statusSize, next.statusInset.dp)
+        views.downloadStatus.resize(statusSize)
         views.downloadRing.indicatorSize = statusSize
-        views.downloadCheck.updateLayoutParams<FrameLayout.LayoutParams> {
-            gravity = if (style.bookmarkVisible) Gravity.BOTTOM or Gravity.END else Gravity.CENTER
+        val minHeight = maxOf(if (style.avatarVisible) avatarSize else 0, statusSize) + 2 * badgeGap
+        if (views.image.minimumHeight != minHeight) {
+            views.image.minimumHeight = minHeight
+            views.image.updateLayoutParams<ConstraintLayout.LayoutParams> { matchConstraintMinHeight = minHeight }
         }
-        views.count.atCorner(next.countCorner, horizontalInset = CARD_INSET.dp, verticalInset = next.countInset.dp)
-        views.image.updateLayoutParams<ConstraintLayout.LayoutParams> {
-            matchConstraintMinHeight = next.imageMinHeight.dp
+    }
+
+    private fun CardSize.pixels(small: Int) = (small + ordinal * 8).dp
+
+    private fun View.resize(size: Int) {
+        if (layoutParams.width == size && layoutParams.height == size) return
+        updateLayoutParams {
+            width = size
+            height = size
         }
+    }
+
+    private fun placeOverlays() {
+        val image = views.image
+        if (image.width == 0 || image.height == 0) return
+
+        val avatar = if (style.avatarVisible) style.avatarPosition.overlayRect(image.width, image.height, views.avatar.width) else null
+        if (avatar != null) views.avatar.moveTo(avatar)
+        val status = style.bookmarkPosition.overlayRect(image.width, image.height, views.downloadStatus.width)
+        views.bookmark.moveTo(status)
+        views.downloadStatus.moveTo(status)
+        val visibleStatus = status.takeIf { style.bookmarkVisible || views.downloadStatus.isVisible }
+
+        val count = views.count
+        if (count.isVisible && count.width > 0 && count.height > 0) {
+            val topEnd = count.imageRect()
+            val badge = topEnd.avoidOverlays(image.width, image.height, badgeGap, avatar, visibleStatus)
+            count.alpha = if (badge == null) 0f else 1f
+            if (badge != null) count.moveTo(badge)
+        }
+
+        val check = views.selectionCheck
+        if (check.isVisible && check.width > 0 && check.height > 0) {
+            val center = check.imageRect()
+            check.moveTo(center.avoidOverlays(image.width, image.height, badgeGap, avatar, visibleStatus) ?: center)
+        }
+    }
+
+    private fun View.imageRect() = CardRect(left - views.image.left, top - views.image.top, width, height)
+
+    private fun View.moveTo(rect: CardRect) {
+        translationX = (views.image.left + rect.left - left).toFloat()
+        translationY = (views.image.top + rect.top - top).toFloat()
     }
 
     fun bindText(
@@ -106,6 +182,7 @@ internal class WorkCard(
 
     fun bindSelection(selected: Boolean) {
         views.selectionOverlay.isVisible = selected
+        views.selectionCheck.isVisible = selected
         if (selected) {
             views.selectionOverlay.setBackgroundColor(selectionScrim)
             views.selectionCheck.imageTintList = selectionCheckTint
@@ -130,6 +207,7 @@ internal class WorkCard(
         // needed when there is no such ring.
         val showCheck = done && !(showRing && style.bookmarkVisible)
         val wasChecked = views.downloadCheck.isVisible
+        val statusWasVisible = views.downloadStatus.isVisible
 
         // Keep the constraints in the layout when the indicator is hidden.
         views.downloadStatus.visibility = if (showRing || showCheck) View.VISIBLE else View.INVISIBLE
@@ -167,12 +245,13 @@ internal class WorkCard(
                     alpha = 0f
                     animate()
                         .alpha(1f)
-                        .setDuration(180)
+                        .setDuration(MotionUtils.resolveThemeDuration(context, MaterialR.attr.motionDurationShort4, 200).toLong())
                         .setInterpolator(DecelerateInterpolator())
                         .start()
                 }
             }
         }
+        if (statusWasVisible != views.downloadStatus.isVisible) placeOverlays()
         val description =
             when {
                 done -> context.getString(R.string.downloaded)
@@ -183,25 +262,5 @@ internal class WorkCard(
                 else -> null
             }
         ViewCompat.setStateDescription(views.root, description)
-    }
-
-    private fun View.atCorner(
-        corner: CardCorner,
-        size: Int? = null,
-        horizontalInset: Int,
-        verticalInset: Int = CARD_INSET.dp,
-    ) = updateLayoutParams<ConstraintLayout.LayoutParams> {
-        if (size != null) {
-            width = size
-            height = size
-        }
-        startToStart = if (corner.isStart) R.id.image else ConstraintLayout.LayoutParams.UNSET
-        endToEnd = if (corner.isStart) ConstraintLayout.LayoutParams.UNSET else R.id.image
-        topToTop = if (corner.isTop) R.id.image else ConstraintLayout.LayoutParams.UNSET
-        bottomToBottom = if (corner.isTop) ConstraintLayout.LayoutParams.UNSET else R.id.image
-        marginStart = if (corner.isStart) horizontalInset else 0
-        marginEnd = if (corner.isStart) 0 else horizontalInset
-        topMargin = if (corner.isTop) verticalInset else 0
-        bottomMargin = if (corner.isTop) 0 else verticalInset
     }
 }

@@ -260,10 +260,12 @@ class AppSettingsTest {
         val style =
             CardStyle(
                 avatarVisible = false,
-                avatarCorner = CardCorner.BOTTOM_END,
+                avatarPosition = CardPosition(0.38f, 0.76f),
+                avatarOpacity = 71,
                 avatarSize = CardSize.LARGE,
                 bookmarkVisible = false,
-                bookmarkCorner = CardCorner.TOP_END,
+                bookmarkPosition = CardPosition(0.71f, 0.29f),
+                bookmarkOpacity = 29,
                 bookmarkSize = CardSize.SMALL,
                 titleVisible = true,
                 authorVisible = true,

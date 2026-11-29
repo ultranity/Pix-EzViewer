@@ -1,65 +1,110 @@
 package com.perol.asdpl.pixivez.feature.illust.list
 
-import com.perol.asdpl.pixivez.data.CardCorner
-import com.perol.asdpl.pixivez.data.CardSize
-import com.perol.asdpl.pixivez.data.CardStyle
+import com.perol.asdpl.pixivez.data.CardPosition
 import kotlin.math.roundToInt
 
-internal val CardCorner.isTop: Boolean
-    get() = this == CardCorner.TOP_START || this == CardCorner.TOP_END
+internal fun CardPosition.clampCenter(
+    width: Int,
+    height: Int,
+    size: Int,
+): CardPosition {
+    val minX = (size / (2f * width)).coerceAtMost(0.5f)
+    val minY = (size / (2f * height)).coerceAtMost(0.5f)
+    return CardPosition(x.coerceIn(minX, 1f - minX), y.coerceIn(minY, 1f - minY))
+}
 
-internal val CardCorner.isStart: Boolean
-    get() = this == CardCorner.TOP_START || this == CardCorner.BOTTOM_START
-
-internal data class CardPlacement(
-    val avatarSize: Int,
-    val statusSize: Int,
-    val statusInset: Int,
-    val countCorner: CardCorner,
-    val countInset: Int,
-    val imageMinHeight: Int,
+internal data class CardSnap(
+    val position: CardPosition,
+    val anchor: CardPosition?,
 )
 
-internal fun CardStyle.resolvePlacement(widthDp: Int): CardPlacement {
-    var avatar = if (avatarVisible) avatarSize.step(24) else 0
-    var status = if (bookmarkVisible) bookmarkSize.step(32) else 20
-    val available = (widthDp - 2 * CARD_INSET).coerceAtLeast(0)
-    if (avatar > 0 && avatarCorner.isTop == bookmarkCorner.isTop) {
-        val total = avatar + status
-        if (total + CARD_INSET > available) {
-            val space = (available - CARD_INSET).coerceAtLeast(0)
-            avatar = (space * (avatar.toFloat() / total)).roundToInt()
-            status = space - avatar
+internal fun CardPosition.snapCenter(
+    width: Int,
+    height: Int,
+    size: Int,
+    threshold: Int,
+): CardSnap {
+    val center = clampCenter(width, height, size)
+    var nearest = CardSnap(center, null)
+    var distanceLimit = threshold * threshold.toFloat()
+    for (anchor in snapAnchors) {
+        val target = anchor.clampCenter(width, height, size)
+        val dx = (center.x - target.x) * width
+        val dy = (center.y - target.y) * height
+        val distance = dx * dx + dy * dy
+        if (distance <= distanceLimit) {
+            nearest = CardSnap(target, anchor)
+            distanceLimit = distance
         }
-    } else {
-        avatar = avatar.coerceAtMost(available)
-        status = status.coerceAtMost(available)
+    }
+    return nearest
+}
+
+private val snapAnchors =
+    listOf(0f, 0.5f, 1f).flatMap { x ->
+        listOf(0f, 0.5f, 1f).map { y -> CardPosition(x, y) }
     }
 
-    val sameCorner = avatar > 0 && avatarCorner == bookmarkCorner
-    val topStart =
-        maxOf(
-            if (avatarCorner == CardCorner.TOP_START) avatar else 0,
-            if (bookmarkCorner == CardCorner.TOP_START) status else 0,
-        )
-    val topEnd =
-        maxOf(
-            if (avatarCorner == CardCorner.TOP_END) avatar else 0,
-            if (bookmarkCorner == CardCorner.TOP_END) status else 0,
-        )
-    val bottom = maxOf(if (avatarCorner.isTop) 0 else avatar, if (bookmarkCorner.isTop) 0 else status)
-    val countCorner = if (topEnd > topStart) CardCorner.TOP_START else CardCorner.TOP_END
-    val countSize = minOf(topStart, topEnd)
-    return CardPlacement(
-        avatarSize = avatar,
-        statusSize = status,
-        statusInset = if (sameCorner) avatar + 2 * CARD_INSET else CARD_INSET,
-        countCorner = countCorner,
-        countInset = if (countSize == 0) CARD_INSET else countSize + 2 * CARD_INSET,
-        imageMinHeight = maxOf(topStart, topEnd) + bottom + 3 * CARD_INSET,
+internal data class CardRect(
+    val left: Int,
+    val top: Int,
+    val width: Int,
+    val height: Int,
+) {
+    val right get() = left + width
+    val bottom get() = top + height
+
+    fun overlaps(other: CardRect): Boolean = left < other.right && right > other.left && top < other.bottom && bottom > other.top
+}
+
+internal fun CardPosition.overlayRect(
+    width: Int,
+    height: Int,
+    size: Int,
+): CardRect {
+    val center = clampCenter(width, height, size)
+    return CardRect(
+        ((center.x * width) - (size / 2f)).roundToInt(),
+        ((center.y * height) - (size / 2f)).roundToInt(),
+        size,
+        size,
     )
 }
 
-internal const val CARD_INSET = 4
+internal fun CardRect.avoidOverlays(
+    imageWidth: Int,
+    imageHeight: Int,
+    gap: Int,
+    avatar: CardRect?,
+    status: CardRect?,
+): CardRect? {
+    if (avatar?.overlaps(this) != true && status?.overlaps(this) != true) return this
 
-private fun CardSize.step(small: Int) = small + ordinal * 8
+    // The closest free position lies at the original coordinate or alongside an overlay.
+    val xPositions = mutableListOf(left)
+    val yPositions = mutableListOf(top)
+    for (overlay in listOfNotNull(avatar, status)) {
+        xPositions += overlay.left - width - gap
+        xPositions += overlay.right + gap
+        yPositions += overlay.top - height - gap
+        yPositions += overlay.bottom + gap
+    }
+
+    var closest: CardRect? = null
+    var distanceLimit = Int.MAX_VALUE
+    for (y in yPositions) {
+        for (x in xPositions) {
+            val candidate = copy(left = x, top = y)
+            if (x < 0 || y < 0 || candidate.right > imageWidth || candidate.bottom > imageHeight) continue
+            if (avatar?.overlaps(candidate) == true || status?.overlaps(candidate) == true) continue
+            val dx = x - left
+            val dy = y - top
+            val distance = dx * dx + dy * dy
+            if (distance < distanceLimit) {
+                closest = candidate
+                distanceLimit = distance
+            }
+        }
+    }
+    return closest
+}

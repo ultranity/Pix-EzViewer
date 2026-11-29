@@ -1,15 +1,10 @@
 <resources>
     <string name="card_style">カードのスタイル</string>
-    <string name="card_style_preview">プレビュー</string>
     <string name="card_style_avatar">作者のアイコン</string>
     <string name="card_style_bookmark">ブックマークボタン</string>
     <string name="card_style_show_author">作者名を表示</string>
     <string name="card_style_show_title">作品名を表示</string>
     <string name="card_style_download">ダウンロード状態</string>
-    <string name="card_corner_top_start">上・始点側</string>
-    <string name="card_corner_top_end">上・終点側</string>
-    <string name="card_corner_bottom_start">下・始点側</string>
-    <string name="card_corner_bottom_end">下・終点側</string>
     <string name="card_size_small">小</string>
     <string name="card_size_medium">中</string>
     <string name="card_size_large">大</string>
@@ -17,4 +12,9 @@
     <string name="card_download_done_only">完了マークのみ</string>
     <string name="card_preview_title">ピンクのリボン</string>
     <string name="card_preview_author">青木</string>
+    <string name="card_style_drag">アバターやブックマークボタンをドラッグ</string>
+    <string name="card_style_reset_positions">位置をリセット</string>
+    <string name="card_style_opacity">不透明度</string>
+    <string name="card_style_avatar_opacity">アバターの不透明度</string>
+    <string name="card_style_bookmark_opacity">ブックマークボタンの不透明度</string>
 </resources>

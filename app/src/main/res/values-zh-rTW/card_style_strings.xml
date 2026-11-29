@@ -1,15 +1,10 @@
 <resources>
     <string name="card_style">卡片樣式</string>
-    <string name="card_style_preview">預覽</string>
     <string name="card_style_avatar">作者頭像</string>
     <string name="card_style_bookmark">收藏按鈕</string>
     <string name="card_style_show_author">顯示作者名稱</string>
     <string name="card_style_show_title">顯示作品標題</string>
     <string name="card_style_download">下載狀態</string>
-    <string name="card_corner_top_start">上方起始</string>
-    <string name="card_corner_top_end">上方末端</string>
-    <string name="card_corner_bottom_start">下方起始</string>
-    <string name="card_corner_bottom_end">下方末端</string>
     <string name="card_size_small">小</string>
     <string name="card_size_medium">中</string>
     <string name="card_size_large">大</string>
@@ -17,4 +12,9 @@
     <string name="card_download_done_only">僅顯示完成標記</string>
     <string name="card_preview_title">粉色蝴蝶結</string>
     <string name="card_preview_author">青木</string>
+    <string name="card_style_drag">拖曳頭像或收藏按鈕</string>
+    <string name="card_style_reset_positions">重設位置</string>
+    <string name="card_style_opacity">不透明度</string>
+    <string name="card_style_avatar_opacity">頭像不透明度</string>
+    <string name="card_style_bookmark_opacity">收藏按鈕不透明度</string>
 </resources>

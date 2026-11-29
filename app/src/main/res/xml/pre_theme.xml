@@ -18,6 +18,9 @@
         android:title="@string/harmonize_color" />
 
     <PreferenceCategory app:title="@string/layout_config">
+        <Preference
+            app:key="card_style_screen"
+            app:title="@string/card_style" />
         <SwitchPreferenceCompat
             android:summary="@string/needstatusbar_subtext"
             app:key="needstatusbar"

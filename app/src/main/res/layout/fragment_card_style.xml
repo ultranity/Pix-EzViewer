@@ -15,13 +15,13 @@
         android:paddingEnd="16dp">
 
         <TextView
-            style="?attr/textAppearanceTitleMedium"
+            android:textAppearance="?attr/textAppearanceTitleMedium"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:layout_marginBottom="8dp"
             android:gravity="center_horizontal"
-            android:text="@string/card_style_preview" />
+            android:text="@string/card_style_drag" />
 
         <FrameLayout
             android:id="@+id/preview_container"
@@ -33,6 +33,14 @@
                 android:id="@+id/preview_card"
                 layout="@layout/view_illust_card" />
         </FrameLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/reset_positions"
+            style="?attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:text="@string/card_style_reset_positions" />
 
     </LinearLayout>
 
@@ -58,59 +66,6 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:text="@string/card_style_avatar" />
-
-            <com.google.android.material.button.MaterialButtonToggleGroup
-                android:id="@+id/avatar_corner"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                app:selectionRequired="true"
-                app:singleSelection="true">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/avatar_top_start"
-                    style="?attr/materialButtonOutlinedStyle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minWidth="0dp"
-                    android:paddingStart="1dp"
-                    android:paddingEnd="1dp"
-                    android:text="@string/card_corner_top_start" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/avatar_top_end"
-                    style="?attr/materialButtonOutlinedStyle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minWidth="0dp"
-                    android:paddingStart="1dp"
-                    android:paddingEnd="1dp"
-                    android:text="@string/card_corner_top_end" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/avatar_bottom_start"
-                    style="?attr/materialButtonOutlinedStyle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minWidth="0dp"
-                    android:paddingStart="1dp"
-                    android:paddingEnd="1dp"
-                    android:text="@string/card_corner_bottom_start" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/avatar_bottom_end"
-                    style="?attr/materialButtonOutlinedStyle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minWidth="0dp"
-                    android:paddingStart="1dp"
-                    android:paddingEnd="1dp"
-                    android:text="@string/card_corner_bottom_end" />
-            </com.google.android.material.button.MaterialButtonToggleGroup>
 
             <com.google.android.material.button.MaterialButtonToggleGroup
                 android:id="@+id/avatar_size"
@@ -145,65 +100,30 @@
                     android:text="@string/card_size_large" />
             </com.google.android.material.button.MaterialButtonToggleGroup>
 
+            <TextView
+                android:id="@+id/avatar_opacity_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:labelFor="@id/avatar_opacity"
+                android:text="@string/card_style_opacity"
+                android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/avatar_opacity"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:stepSize="1"
+                android:valueFrom="10"
+                android:valueTo="100"
+                android:value="100"
+                app:tickVisibilityMode="hidden" />
+
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/bookmark_visible"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:text="@string/card_style_bookmark" />
-
-            <com.google.android.material.button.MaterialButtonToggleGroup
-                android:id="@+id/bookmark_corner"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                app:selectionRequired="true"
-                app:singleSelection="true">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/bookmark_top_start"
-                    style="?attr/materialButtonOutlinedStyle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minWidth="0dp"
-                    android:paddingStart="1dp"
-                    android:paddingEnd="1dp"
-                    android:text="@string/card_corner_top_start" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/bookmark_top_end"
-                    style="?attr/materialButtonOutlinedStyle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minWidth="0dp"
-                    android:paddingStart="1dp"
-                    android:paddingEnd="1dp"
-                    android:text="@string/card_corner_top_end" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/bookmark_bottom_start"
-                    style="?attr/materialButtonOutlinedStyle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minWidth="0dp"
-                    android:paddingStart="1dp"
-                    android:paddingEnd="1dp"
-                    android:text="@string/card_corner_bottom_start" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/bookmark_bottom_end"
-                    style="?attr/materialButtonOutlinedStyle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:minWidth="0dp"
-                    android:paddingStart="1dp"
-                    android:paddingEnd="1dp"
-                    android:text="@string/card_corner_bottom_end" />
-            </com.google.android.material.button.MaterialButtonToggleGroup>
 
             <com.google.android.material.button.MaterialButtonToggleGroup
                 android:id="@+id/bookmark_size"
@@ -238,6 +158,24 @@
                     android:text="@string/card_size_large" />
             </com.google.android.material.button.MaterialButtonToggleGroup>
 
+            <TextView
+                android:id="@+id/bookmark_opacity_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:labelFor="@id/bookmark_opacity"
+                android:text="@string/card_style_opacity"
+                android:textAppearance="?attr/textAppearanceLabelLarge" />
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/bookmark_opacity"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:stepSize="1"
+                android:valueFrom="10"
+                android:valueTo="100"
+                android:value="100"
+                app:tickVisibilityMode="hidden" />
+
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/author_visible"
                 android:layout_width="match_parent"
@@ -252,7 +190,7 @@
                 android:text="@string/card_style_show_title" />
 
             <TextView
-                style="?attr/textAppearanceTitleMedium"
+                android:textAppearance="?attr/textAppearanceTitleMedium"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"

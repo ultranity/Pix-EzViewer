@@ -28,7 +28,7 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
-        <FrameLayout
+        <View
             android:id="@+id/selection_overlay"
             android:layout_width="0dp"
             android:layout_height="0dp"
@@ -37,18 +37,7 @@
             app:layout_constraintBottom_toBottomOf="@id/image"
             app:layout_constraintEnd_toEndOf="@id/image"
             app:layout_constraintStart_toStartOf="@id/image"
-            app:layout_constraintTop_toTopOf="@id/image">
-
-            <ImageView
-                android:id="@+id/selection_check"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_gravity="center"
-                android:background="@drawable/card_selection_check"
-                android:importantForAccessibility="no"
-                android:padding="12dp"
-                android:src="@drawable/ic_done_black" />
-        </FrameLayout>
+            app:layout_constraintTop_toTopOf="@id/image" />
 
         <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/avatar"
@@ -107,7 +96,7 @@
                 android:id="@+id/download_check"
                 android:layout_width="16dp"
                 android:layout_height="16dp"
-                android:layout_gravity="bottom|end"
+                android:layout_gravity="center"
                 android:background="@drawable/card_badge_background"
                 android:importantForAccessibility="no"
                 android:padding="2dp"
@@ -129,6 +118,20 @@
             android:textColor="?attr/colorOnSurfaceInverse"
             android:textAppearance="?attr/textAppearanceLabelMedium"
             app:layout_constraintEnd_toEndOf="@id/image"
+            app:layout_constraintTop_toTopOf="@id/image" />
+
+        <ImageView
+            android:id="@+id/selection_check"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/card_selection_check"
+            android:importantForAccessibility="no"
+            android:padding="12dp"
+            android:src="@drawable/ic_done_black"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="@id/image"
+            app:layout_constraintEnd_toEndOf="@id/image"
+            app:layout_constraintStart_toStartOf="@id/image"
             app:layout_constraintTop_toTopOf="@id/image" />
 
         <TextView

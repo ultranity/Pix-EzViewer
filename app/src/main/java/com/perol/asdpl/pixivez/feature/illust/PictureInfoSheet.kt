@@ -21,7 +21,6 @@ import com.google.android.material.color.MaterialColors
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.sharedElementOptions
 import com.perol.asdpl.pixivez.data.entity.BlockTagEntity
-import com.perol.asdpl.pixivez.data.model.CommentsResponse
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.Tag
 import com.perol.asdpl.pixivez.data.workHighlightColor
@@ -63,24 +62,10 @@ internal class PictureInfoSheet(
     private val caption = ViewPicturexDetailBinding.inflate(inflater, binding.infoList, false)
     private val captionText = HtmlCompat.fromHtml(work.caption, HtmlCompat.FROM_HTML_MODE_LEGACY)
     private val commentControls = ViewPicturexCommentsBinding.inflate(inflater, binding.infoList, false)
-    private val commentsHeading = heading(R.string.detail_comments)
     private val related = PictureRelatedAdapter(activity, model::onLoadMoreRelated)
-    private val comments =
-        CommentAdapter(
-            onCommentClick = { comment ->
-                if (comment.comment.isNotBlank()) {
-                    MaterialDialogs(context).show { setMessage(comment.comment) }
-                }
-            },
-            onUserClick = { comment, view ->
-                UserMActivity.start(context, comment.user.id, activity.sharedElementOptions(view))
-            },
-        )
     private val details = ConcatAdapter(SingleViewAdapter(caption.root))
     private val expandedAdapters =
         listOf(
-            SingleViewAdapter(commentsHeading),
-            comments,
             SingleViewAdapter(commentControls.root),
             SingleViewAdapter(heading(R.string.related)),
             related.grid,
@@ -101,8 +86,7 @@ internal class PictureInfoSheet(
     init {
         bindHeader()
         bindCaption()
-        commentControls.allComments.setOnClickListener { openComments() }
-        commentControls.retryComments.setOnClickListener { model.loadComments(retry = true) }
+        commentControls.root.setOnClickListener { openComments() }
         grid.spanSizeLookup =
             object : GridLayoutManager.SpanSizeLookup() {
                 override fun getSpanSize(position: Int): Int =
@@ -210,7 +194,6 @@ internal class PictureInfoSheet(
         expanded = show
         if (show) {
             expandedAdapters.forEach { details.addAdapter(it) }
-            model.loadComments()
             model.getRelated()
             scheduleRelatedLoad()
         } else {
@@ -225,24 +208,6 @@ internal class PictureInfoSheet(
             ColorStateList.valueOf(
                 if (followed) context.workHighlightColor() else MaterialColors.getColor(binding.root, MaterialR.attr.colorOutlineVariant),
             )
-    }
-
-    fun renderComments(result: Result<CommentsResponse>?) {
-        val page = result?.getOrNull()
-        comments.submitList(page?.comments.orEmpty())
-        commentsHeading.text =
-            if (page == null) {
-                context.getString(R.string.detail_comments)
-            } else {
-                context.getString(
-                    R.string.detail_comment_count,
-                    context.getString(R.string.detail_comments),
-                    numberFormat.format(page.total_comments),
-                )
-            }
-        commentControls.commentLoading.isVisible = result == null
-        commentControls.retryComments.isVisible = result?.isFailure == true
-        commentControls.noComments.isVisible = page?.comments?.isEmpty() == true
     }
 
     fun renderRelated(state: PagerState<Illust>) {

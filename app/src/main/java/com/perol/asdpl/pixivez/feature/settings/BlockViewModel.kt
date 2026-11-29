@@ -16,9 +16,11 @@ object BlockViewModel {
     private var allTagString: MutableSet<String>? = null
     private var allUIDs: MutableSet<Int>? = null
 
-    fun getBlockTagString(): Set<String> =
+    fun getBlockTagString(): Set<String> = allTagString ?: runBlocking(Dispatchers.IO) { loadBlockTags() }
+
+    suspend fun loadBlockTags(): Set<String> =
         allTagString ?: run {
-            runBlocking(Dispatchers.IO) { fetchAllTags() }
+            fetchAllTags()
             allTagString!!
         }
 
@@ -47,11 +49,9 @@ object BlockViewModel {
             }
         }
 
-    fun getBlockUIDs(): Set<Int> =
-        allUIDs ?: run {
-            runBlocking(Dispatchers.IO) { fetchAllUIDs() }
-            allUIDs!!
-        }
+    fun getBlockUIDs(): Set<Int> = allUIDs ?: runBlocking(Dispatchers.IO) { loadBlockUsers() }
+
+    suspend fun loadBlockUsers(): Set<Int> = allUIDs ?: fetchAllUIDs()
 
     suspend fun fetchAllUIDs(): Set<Int> =
         withContext(Dispatchers.IO) {

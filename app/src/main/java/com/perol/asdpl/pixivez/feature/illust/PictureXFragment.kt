@@ -186,7 +186,6 @@ class PictureXFragment : BaseFragment() {
                 }
                 launch { model.followUser.collect { infoSheet?.renderFollow(it) } }
                 launch { model.related.collect { infoSheet?.renderRelated(it) } }
-                launch { model.comments.collect { infoSheet?.renderComments(it) } }
                 launch { model.progress.collect { pageAdapter?.setProgress(it) } }
                 launch { model.ugoiraLoadState.collect { pageAdapter?.renderAnimationState(it) } }
             }
@@ -250,7 +249,6 @@ class PictureXFragment : BaseFragment() {
                 ).apply {
                     renderFollow(model.followUser.value)
                     renderRelated(model.related.value)
-                    renderComments(model.comments.value)
                 }
         }
         sheetLayout?.setAvailable(true)

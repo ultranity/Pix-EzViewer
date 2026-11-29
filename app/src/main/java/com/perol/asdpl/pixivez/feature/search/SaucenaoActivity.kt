@@ -32,6 +32,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
+import android.webkit.WebView
 import android.widget.Toast
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -50,17 +51,14 @@ import com.perol.asdpl.pixivez.networks.api.SaucenaoService
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.util.KotlinUtil.launchCatching
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import okhttp3.Dns
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.logging.HttpLoggingInterceptor
 import org.jsoup.Jsoup
 import retrofit2.Retrofit
-import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.InetAddress
@@ -80,13 +78,26 @@ class SaucenaoActivity : RinkActivity() {
         binding.fab.setOnClickListener {
             pickImage.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
-        val httpLoggingInterceptor =
-            HttpLoggingInterceptor { message ->
-                Timber.tag("aaa").d("a:$message")
-            }
-        httpLoggingInterceptor.level = HttpLoggingInterceptor.Level.BODY
         setSupportActionBar(binding.toolbar)
         supportActionBar!!.setDisplayHomeAsUpEnabled(true)
+        binding.ssl.isChecked = false
+
+        if (intent != null) {
+            val action = intent.action
+            val type = intent.type
+            if (action != null && type != null) {
+                if (action == Intent.ACTION_SEND && type.startsWith("image/")) {
+                    intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)?.let(::search)
+                }
+            }
+        }
+    }
+
+    private val resultWebView by lazy {
+        WebView(this).also { binding.resultContainer.addView(it) }
+    }
+
+    private val api: SaucenaoService by lazy {
         val builder1 = NetworkHttpClient.root.newBuilder()
         builder1
             .addInterceptor(
@@ -100,8 +111,7 @@ class SaucenaoActivity : RinkActivity() {
                     val request = requestBuilder.build()
                     chain.proceed(request)
                 },
-            ).addInterceptor(httpLoggingInterceptor)
-            .dns(
+            ).dns(
                 object : Dns {
                     override fun lookup(hostname: String): List<InetAddress> {
                         val list = ArrayList<InetAddress>()
@@ -125,21 +135,8 @@ class SaucenaoActivity : RinkActivity() {
                     "https://saucenao.com",
                 ).client(client)
                 .build()
-        binding.ssl.isChecked = false
-        api = service.create(SaucenaoService::class.java)
-
-        if (intent != null) {
-            val action = intent.action
-            val type = intent.type
-            if (action != null && type != null) {
-                if (action == Intent.ACTION_SEND && type.startsWith("image/")) {
-                    intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)?.let(::search)
-                }
-            }
-        }
+        service.create(SaucenaoService::class.java)
     }
-
-    lateinit var api: SaucenaoService
 
     /** Re-encodes the picked/shared image as JPEG and uploads it. */
     private fun search(uri: Uri) {
@@ -161,43 +158,41 @@ class SaucenaoActivity : RinkActivity() {
                     .setType(MultipartBody.FORM)
                     .addFormDataPart("file", "${Date().time}.jpg", jpeg.toRequestBody("image/jpeg".toMediaTypeOrNull()))
                     .build()
-            api.search(body.part(0))
-        }, {
+            api.search(body.part(0)).use { it.string() }
+        }, { html ->
             Toasty.show(R.string.saucenao_upload_success, context = this)
-            tryToParseHtml(it.string())
+            showResults(html)
         }, {
             Toasty.show(getString(R.string.saucenao_upload_error) + it.message, Toast.LENGTH_LONG, context = this)
         })
     }
 
-    private fun tryToParseHtml(string: String) {
-        val arrayList = ArrayList<Int>()
-        runBlocking {
-            val doc = Jsoup.parse(string)
-            val el = doc.select("a[href]")
-            for (i in el.indices) {
-                val url = el[i].attr("href")
-                Timber.tag("w").d(url)
-                if (url.startsWith("https://www.pixiv.net/member_illust.php")) {
-                    url
-                        .toUri()
-                        .getQueryParameter("illust_id")
-                        ?.toIntOrNull()
-                        ?.let { arrayList.add(it) }
-                } else if (url.startsWith("https://www.pixiv.net/artworks/")) {
-                    url
-                        .replace("https://www.pixiv.net/artworks/", "")
-                        .toIntOrNull()
-                        ?.let { arrayList.add(it) }
+    private suspend fun showResults(html: String) {
+        val ids =
+            withContext(Dispatchers.Default) {
+                val ids = ArrayList<Int>()
+                val doc = Jsoup.parse(html)
+                val el = doc.select("a[href]")
+                for (i in el.indices) {
+                    val url = el[i].attr("href")
+                    if (url.startsWith("https://www.pixiv.net/member_illust.php")) {
+                        url
+                            .toUri()
+                            .getQueryParameter("illust_id")
+                            ?.toIntOrNull()
+                            ?.let { ids.add(it) }
+                    } else if (url.startsWith("https://www.pixiv.net/artworks/")) {
+                        url
+                            .replace("https://www.pixiv.net/artworks/", "")
+                            .toIntOrNull()
+                            ?.let { ids.add(it) }
+                    }
                 }
+                ids.toIntArray()
             }
-        }
-        val bundle = Bundle()
-
-        if (arrayList.isNotEmpty()) {
-            val it = arrayList.toIntArray()
-            Toasty.show("id: " + it[0].toString(), context = this)
-            PictureActivity.start(this, it, 0)
+        if (ids.isNotEmpty()) {
+            Toasty.show("id: " + ids[0].toString(), context = this)
+            PictureActivity.start(this, ids, 0)
         } else {
             Glide
                 .with(this)
@@ -208,17 +203,14 @@ class SaucenaoActivity : RinkActivity() {
                     ),
                 ).into(binding.imageview)
             // prevent CORS
-            binding.webview.loadDataWithBaseURL(
+            resultWebView.loadDataWithBaseURL(
                 "https://saucenao.com",
-                string,
+                html,
                 "text/html",
                 "UTF-8",
                 "",
             )
-            binding.webview.settings.blockNetworkImage = false
-            // webview.settings.javaScriptEnabled = true
-            binding.webview.settings.userAgentString
-            binding.webview.visibility = View.VISIBLE
+            binding.resultContainer.visibility = View.VISIBLE
         }
     }
 

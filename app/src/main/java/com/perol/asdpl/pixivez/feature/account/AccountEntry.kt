@@ -6,11 +6,11 @@ import android.util.Log
 import android.view.Gravity
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
-import android.widget.ProgressBar
 import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.google.android.material.loadingindicator.LoadingIndicator
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.base.RinkActivity
@@ -34,7 +34,7 @@ internal fun Activity.showAccountLoading() {
     setContentView(
         FrameLayout(this).apply {
             addView(
-                ProgressBar(this@showAccountLoading).apply {
+                LoadingIndicator(this@showAccountLoading).apply {
                     contentDescription = getString(R.string.loading)
                 },
                 FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER),

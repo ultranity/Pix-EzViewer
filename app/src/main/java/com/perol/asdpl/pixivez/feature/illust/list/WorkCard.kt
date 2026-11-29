@@ -85,6 +85,7 @@ internal class WorkCard(
         }
         views.count.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placeOverlays() }
         views.image.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placeOverlays() }
+        views.textBar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> placeOverlays() }
     }
 
     fun applyStyle(style: CardStyle) {
@@ -365,8 +366,6 @@ internal class WorkCard(
                 WorkDownloadState.Failed -> error
                 else -> primary
             }
-        // Keep the coloured progress distinct from both its track and the underlying artwork.
-        val track = if (MaterialColors.isColorLight(color)) dark else light
-        views.downloadRing.render(downloadState, color, track, animate)
+        views.downloadRing.render(downloadState, color, animate)
     }
 }

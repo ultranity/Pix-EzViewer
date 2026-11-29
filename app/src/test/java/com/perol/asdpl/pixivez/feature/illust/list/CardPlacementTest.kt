@@ -52,13 +52,17 @@ class CardPlacementTest {
     }
 
     @Test
-    fun snapsToDockTargetsAndKeepsDockIdentity() {
-        val target = CardDockTarget(CardDock.AVATAR_START, CardPosition(0.2f, 1.3f))
-        val dragged = CardPosition(0.21f, 1.31f)
-        assertEquals(
-            CardSnap(target.center, null, CardDock.AVATAR_START),
-            dragged.snapCenter(200, 100, 40, 40, threshold = 6, dockTargets = listOf(target)),
-        )
+    fun docksBothActionsAnywhereInsideTheVisibleTextBar() {
+        val bar = CardRect(0, 100, 200, 40)
+        val inside = cardPositionOf(100f, 120f, 200, 100, 40, 40)
+        val outside = cardPositionOf(100f, 90f, 200, 100, 40, 40)
+
+        for (dock in CardDock.entries) {
+            val target = CardDockTarget(dock, bar)
+            assertEquals(dock, inside.snapCenter(200, 100, 40, 40, threshold = 8, dockTarget = target).dock)
+            assertNull(outside.snapCenter(200, 100, 40, 40, threshold = 8, dockTarget = target).dock)
+        }
+        assertNull(inside.snapCenter(200, 100, 40, 40, threshold = 8).dock)
     }
 
     @Test

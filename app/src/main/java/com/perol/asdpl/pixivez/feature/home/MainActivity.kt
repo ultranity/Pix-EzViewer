@@ -100,8 +100,9 @@ import com.google.android.material.R as MaterialR
 class MainActivity :
     RinkActivity(),
     NavigationView.OnNavigationItemSelectedListener {
+    private var closeDrawerOnStop = false
+
     override fun onNavigationItemSelected(item: MenuItem): Boolean {
-        // Handle navigation view item clicks here.
         when (item.itemId) {
             R.id.nav_gallery -> {
                 FragmentActivity.start(this, ListSource.WalkThrough.tag)
@@ -118,6 +119,8 @@ class MainActivity :
             R.id.nav_novel_mode -> {
                 appSettings.novelMode = !appSettings.novelMode
                 switchMainMode()
+                binding.drawerLayout.closeDrawer(GravityCompat.START, systemAnimationsEnabled())
+                return true
             }
 
             R.id.nav_search_pic -> {
@@ -131,6 +134,8 @@ class MainActivity :
 
             R.id.nav_cache_clean -> {
                 clean()
+                binding.drawerLayout.closeDrawer(GravityCompat.START, systemAnimationsEnabled())
+                return true
             }
 
             R.id.nav_settings -> {
@@ -171,9 +176,19 @@ class MainActivity :
             R.id.nav_blocklist -> {
                 FragmentActivity.start(this, "Block")
             }
+
+            else -> return false
         }
-        binding.drawerLayout.closeDrawer(GravityCompat.START)
+        closeDrawerOnStop = true
         return true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (closeDrawerOnStop) {
+            binding.drawerLayout.closeDrawer(GravityCompat.START, false)
+            closeDrawerOnStop = false
+        }
     }
 
     private var exitTime = 0L
@@ -446,7 +461,7 @@ class MainActivity :
             .into(header.imageView)
         header.imageView.setOnClickListener {
             UserMActivity.start(this@MainActivity)
-            binding.drawerLayout.close()
+            closeDrawerOnStop = true
         }
 
         header.headtext.text = user.username

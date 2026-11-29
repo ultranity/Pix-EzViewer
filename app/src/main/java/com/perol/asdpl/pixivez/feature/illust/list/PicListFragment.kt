@@ -75,7 +75,6 @@ import com.perol.asdpl.pixivez.feature.illust.WORK_ACTION_TRANSITION
 import com.perol.asdpl.pixivez.feature.illust.WorkActionFabMenu
 import com.perol.asdpl.pixivez.feature.illust.actionLabel
 import com.perol.asdpl.pixivez.feature.illust.springForce
-import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
 import com.perol.asdpl.pixivez.feature.user.TagsShowDialog
 import com.perol.asdpl.pixivez.feature.user.UserMActivity
 import com.perol.asdpl.pixivez.networks.NetworkRecovery
@@ -191,7 +190,7 @@ open class PicListFragment : Fragment() {
     ) {
         super.onViewCreated(view, savedInstanceState)
         filterModel.spanNum = 2 * resources.configuration.orientation
-        filterModel.updateBlocked(BlockViewModel.getBlockTagString(), BlockViewModel.getBlockUIDs())
+        viewModel.refreshBlockFilters()
         val owner = viewLifecycleOwner
         _workActionUndo =
             WorkActionUndo(binding.coordinatorlayout) {

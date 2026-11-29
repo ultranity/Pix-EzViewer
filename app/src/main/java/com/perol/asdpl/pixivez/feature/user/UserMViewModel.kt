@@ -41,6 +41,7 @@ import com.perol.asdpl.pixivez.feature.illust.list.Restrict
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -52,14 +53,13 @@ import okhttp3.RequestBody.Companion.toRequestBody
 class UserMViewModel : BaseViewModel() {
     private val _userDetail = MutableStateFlow<UserDetail?>(null)
     val userDetail = _userDetail.asStateFlow()
-    private val _userDetailLoading = MutableStateFlow(false)
-    val userDetailLoading = _userDetailLoading.asStateFlow()
     private val _follow = MutableStateFlow(false)
     val follow = _follow.asStateFlow()
     private val _privateFollowed = MutableStateFlow(false)
     val privateFollowed = _privateFollowed.asStateFlow()
     val currentTab = MutableStateFlow<Int?>(null)
     private var userId: Int? = null
+    private var userDetailRequest: Job? = null
 
     init {
         viewModelScope.launch {
@@ -78,26 +78,24 @@ class UserMViewModel : BaseViewModel() {
     }
 
     fun getData(userid: Int) {
-        if (_userDetailLoading.value) return
-        _userDetailLoading.value = true
-        viewModelScope.launch {
-            try {
-                retrofit.api.getUserDetail(userid).let {
-                    showUser(it.user)
-                    _userDetail.value = it
-                    if (_follow.value) {
-                        retrofit.api.getFollowDetail(userid).let {
-                            _privateFollowed.value = _follow.value &&
-                                it.follow_detail.restrict == Restrict.Private.apiValue
+        if (userDetailRequest?.isActive == true) return
+        userDetailRequest =
+            viewModelScope.launch {
+                try {
+                    retrofit.api.getUserDetail(userid).let {
+                        showUser(it.user)
+                        _userDetail.value = it
+                        if (_follow.value) {
+                            retrofit.api.getFollowDetail(userid).let {
+                                _privateFollowed.value = _follow.value &&
+                                    it.follow_detail.restrict == Restrict.Private.apiValue
+                            }
                         }
                     }
+                } catch (e: Exception) {
+                    e.printStackTrace()
                 }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            } finally {
-                _userDetailLoading.value = false
             }
-        }
     }
 
     fun onFabClick() {

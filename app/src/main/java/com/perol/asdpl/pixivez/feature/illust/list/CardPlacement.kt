@@ -56,7 +56,7 @@ internal enum class CardDock {
 
 internal data class CardDockTarget(
     val dock: CardDock,
-    val center: CardPosition,
+    val bounds: CardRect,
 )
 
 internal fun CardPosition.snapCenter(
@@ -65,24 +65,19 @@ internal fun CardPosition.snapCenter(
     overlayWidth: Int,
     overlayHeight: Int,
     threshold: Int,
-    dockTargets: List<CardDockTarget> = emptyList(),
+    dockTarget: CardDockTarget? = null,
 ): CardSnap {
     val requested = this
     val center = clampToImage(width, height, overlayWidth, overlayHeight)
     val travelX = (width - overlayWidth).coerceAtLeast(1)
     val travelY = (height - overlayHeight).coerceAtLeast(1)
+    val centerX = requested.x * travelX + overlayWidth / 2f
+    val centerY = requested.y * travelY + overlayHeight / 2f
+    if (dockTarget?.bounds?.contains(centerX, centerY) == true) {
+        return CardSnap(center, null, dockTarget.dock)
+    }
     var nearest = CardSnap(center, null)
     var distanceLimit = threshold * threshold.toFloat()
-    for (target in dockTargets) {
-        val dx = (requested.x - target.center.x) * travelX
-        val dy = (requested.y - target.center.y) * travelY
-        val distance = dx * dx + dy * dy
-        if (distance <= distanceLimit) {
-            nearest = CardSnap(target.center, null, target.dock)
-            distanceLimit = distance
-        }
-    }
-    if (nearest.dock != null) return nearest
     if (requested.x <= 0f || requested.x >= 1f || requested.y <= 0f || requested.y >= 1f) return nearest
     for (anchor in snapAnchors) {
         val dx = (center.x - anchor.x) * travelX
@@ -111,6 +106,11 @@ internal data class CardRect(
     val bottom get() = top + height
 
     fun overlaps(other: CardRect): Boolean = left < other.right && right > other.left && top < other.bottom && bottom > other.top
+
+    fun contains(
+        x: Float,
+        y: Float,
+    ): Boolean = x >= left && x <= right && y >= top && y <= bottom
 }
 
 internal fun CardPosition.overlayRect(

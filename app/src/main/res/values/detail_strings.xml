@@ -1,13 +1,10 @@
 <resources>
     <string name="detail_back">返回</string>
     <string name="detail_more">更多操作</string>
-    <string name="detail_all_comments">查看全部评论</string>
     <string name="detail_comments">评论</string>
-    <string name="detail_no_comments">暂无评论</string>
     <string name="detail_views">%1$s 次浏览</string>
     <string name="detail_bookmarks">%1$s 次收藏</string>
     <string name="detail_show_artwork">显示作品</string>
     <string name="detail_page_counter" translatable="false">%1$d / %2$d</string>
-    <string name="detail_comment_count" translatable="false">%1$s %2$s</string>
     <string name="detail_comment_stamp">评论贴图</string>
 </resources>

@@ -2,27 +2,29 @@ package com.perol.asdpl.pixivez.feature.settings
 
 import android.annotation.SuppressLint
 import android.os.Bundle
-import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.size
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.textfield.TextInputLayout
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.entity.BlockTagEntity
 import com.perol.asdpl.pixivez.databinding.FragmentBlockTagBinding
-import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
 import com.perol.asdpl.pixivez.feature.user.UserMActivity
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
 import com.perol.asdpl.pixivez.ui.common.dialog.getInputField
 import com.perol.asdpl.pixivez.ui.common.dialog.setInput
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class BlockTagFragment : Fragment() {
     private val viewModel = BlockViewModel
+    private val updates = Mutex()
 
     @SuppressLint("SetTextI18n")
     private fun getChip(blockTagEntity: BlockTagEntity): Chip {
@@ -40,11 +42,11 @@ class BlockTagFragment : Fragment() {
             MaterialDialogs(requireContext()).show {
                 setTitle("Delete Tag")
                 setMessage("Are you sure to delete ${blockTagEntity.name}?")
-                confirmButton { dialog, text ->
-                    runBlocking {
+                confirmButton { _, _ ->
+                    updateBlockList {
                         viewModel.deleteBlockTag(blockTagEntity)
+                        getTagList()
                     }
-                    getTagList()
                 }
                 cancelButton()
             }
@@ -62,11 +64,11 @@ class BlockTagFragment : Fragment() {
             MaterialDialogs(requireContext()).show {
                 setTitle("Delete UID")
                 setMessage("Are you sure to delete $uid?")
-                confirmButton { dialog, text ->
-                    runBlocking {
+                confirmButton { _, _ ->
+                    updateBlockList {
                         viewModel.deleteBlockUser(uid)
+                        getUserList()
                     }
-                    getUserList()
                 }
                 cancelButton()
             }
@@ -92,8 +94,8 @@ class BlockTagFragment : Fragment() {
         savedInstanceState: Bundle?,
     ) {
         super.onViewCreated(view, savedInstanceState)
-        getTagList()
-        getUserList()
+        viewLifecycleOwner.lifecycleScope.launch { getTagList() }
+        viewLifecycleOwner.lifecycleScope.launch { getUserList() }
     }
 
     private fun createChipForAdd(
@@ -108,16 +110,22 @@ class BlockTagFragment : Fragment() {
             MaterialDialogs(requireContext()).show {
                 setTitle(title)
                 setInput(true, config)
-                confirmButton { dialog, text ->
-                    val text = getInputField(dialog).text
-                    if (text.isNullOrBlank().not()) {
-                        runBlocking { action(text.toString()) }
+                confirmButton { dialog, _ ->
+                    val text = getInputField(dialog).text.toString()
+                    if (text.isNotBlank()) {
+                        updateBlockList { action(text) }
                     }
                 }
                 cancelButton()
             }
         }
         chipGroup.addView(chip)
+    }
+
+    private fun updateBlockList(action: suspend () -> Unit) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            updates.withLock { action() }
+        }
     }
 
     private lateinit var blockTag: MutableList<BlockTagEntity>
@@ -154,11 +162,8 @@ class BlockTagFragment : Fragment() {
         return chip
     }
 
-    private fun getTagList() {
-        blockTag =
-            runBlocking {
-                viewModel.fetchAllTags()
-            }
+    private suspend fun getTagList() {
+        blockTag = viewModel.fetchAllTags()
         binding.blockTags.removeAllViews()
         createChipForAdd(
             binding.blockTags,
@@ -175,24 +180,10 @@ class BlockTagFragment : Fragment() {
         }
     }
 
-    private fun getUserList() {
-        val it =
-            runBlocking {
-                viewModel.fetchAllUIDs()
-            }
-        createChipForAdd(
-            binding.blockUsers,
-            getString(R.string.block_user),
-            config = {
-                hint = "UID"
-                editText!!.inputType = InputType.TYPE_CLASS_NUMBER
-            },
-        ) {
-            viewModel.insertBlockUser(it.toInt())
-            getUserList()
-        }
+    private suspend fun getUserList() {
+        val users = viewModel.fetchAllUIDs()
         binding.blockUsers.removeAllViews()
-        it.forEach { v ->
+        users.forEach { v ->
             val chip = getChip(v)
             chip.setOnClickListener {
                 UserMActivity.start(requireContext(), v)

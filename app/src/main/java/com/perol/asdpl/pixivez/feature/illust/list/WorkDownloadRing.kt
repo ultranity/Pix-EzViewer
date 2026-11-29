@@ -3,12 +3,14 @@ package com.perol.asdpl.pixivez.feature.illust.list
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PathMeasure
 import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.View
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import com.google.android.material.motion.MotionUtils
 import com.perol.asdpl.pixivez.base.systemAnimationsEnabled
@@ -48,11 +50,10 @@ internal class WorkDownloadRing(
     fun render(
         state: WorkDownloadState?,
         color: Int,
-        trackColor: Int,
         animate: Boolean,
     ) {
         strokeColor = color
-        this.trackColor = trackColor
+        trackColor = ColorUtils.setAlphaComponent(color, (Color.alpha(color) * 0.24f).toInt())
         if (this.state == state) {
             invalidate()
             return
@@ -135,11 +136,10 @@ internal class WorkDownloadRing(
     }
 
     override fun onDraw(canvas: Canvas) {
-        paint.strokeWidth = strokeWidth * 2
+        paint.strokeWidth = strokeWidth
         paint.color = trackColor
         canvas.drawPath(outline, paint)
 
-        paint.strokeWidth = strokeWidth
         paint.color = strokeColor
         if (progress >= 1f) {
             canvas.drawPath(outline, paint)

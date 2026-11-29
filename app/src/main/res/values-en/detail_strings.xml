@@ -1,9 +1,7 @@
 <resources>
     <string name="detail_back">Back</string>
     <string name="detail_more">More actions</string>
-    <string name="detail_all_comments">View all comments</string>
     <string name="detail_comments">Comments</string>
-    <string name="detail_no_comments">No comments yet</string>
     <string name="detail_views">%1$s views</string>
     <string name="detail_bookmarks">%1$s bookmarks</string>
     <string name="detail_show_artwork">Show artwork</string>

@@ -6,11 +6,13 @@ import com.perol.asdpl.pixivez.data.cache.IllustCacheRepo
 import com.perol.asdpl.pixivez.data.cache.UserCacheRepo
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.feature.download.FileUtil
+import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
 import com.perol.asdpl.pixivez.ui.common.paging.EmptyPageGuard
 import com.perol.asdpl.pixivez.ui.common.paging.LoadState
 import com.perol.asdpl.pixivez.ui.common.paging.NextUrlPager
 import com.perol.asdpl.pixivez.ui.common.paging.Page
 import com.perol.asdpl.pixivez.ui.common.paging.PagerSessionRegistry
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -45,9 +47,22 @@ open class PicListViewModel(
         filters.init(initialSource.tag)
     }
 
+    private var blockFilterUpdate: Job? = null
+
+    internal fun refreshBlockFilters() {
+        blockFilterUpdate?.cancel()
+        blockFilterUpdate =
+            viewModelScope.launch {
+                filters.updateBlocked(BlockViewModel.loadBlockTags(), BlockViewModel.loadBlockUsers())
+            }
+    }
+
     private val pager =
         NextUrlPager(
-            firstPage = { source.firstPage(retrofit) },
+            firstPage = {
+                blockFilterUpdate?.join()
+                source.firstPage(retrofit)
+            },
             nextPage = { url ->
                 val requestSource = source
                 val page = retrofit.getIllustNext(url).toPage()

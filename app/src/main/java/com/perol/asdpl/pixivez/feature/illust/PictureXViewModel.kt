@@ -34,7 +34,6 @@ import com.perol.asdpl.pixivez.data.InteractionUtil
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.cache.IllustCacheRepo
 import com.perol.asdpl.pixivez.data.cache.UserCacheRepo
-import com.perol.asdpl.pixivez.data.model.CommentsResponse
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.UgoiraMetadataBean
 import com.perol.asdpl.pixivez.data.storage.Storage
@@ -44,10 +43,8 @@ import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.paging.LoadState
 import com.perol.asdpl.pixivez.ui.common.paging.NextUrlPager
 import com.perol.asdpl.pixivez.util.KotlinUtil.launchCatching
-import com.perol.asdpl.pixivez.util.KotlinUtil.runSuspendCatching
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -79,9 +76,6 @@ class PictureXViewModel : BaseViewModel() {
     val likeIllust = _likeIllust.asStateFlow()
     private val _followUser = MutableStateFlow(false)
     val followUser = _followUser.asStateFlow()
-    private val _comments = MutableStateFlow<Result<CommentsResponse>?>(null)
-    internal val comments = _comments.asStateFlow()
-    private var commentsJob: Job? = null
     private val _progress = MutableStateFlow(0)
     val progress = _progress.asStateFlow()
     private val _ugoiraLoadState = MutableStateFlow(UgoiraLoadState.Idle)
@@ -270,15 +264,6 @@ class PictureXViewModel : BaseViewModel() {
         ) {
             viewModelScope.launch { relatedPager.refresh() }
         }
-    }
-
-    fun loadComments(retry: Boolean = false) {
-        if (commentsJob?.isActive == true || (!retry && comments.value != null)) return
-        _comments.value = null
-        commentsJob =
-            viewModelScope.launch {
-                _comments.value = runSuspendCatching { retrofit.api.getIllustComments(illust.id, 0, true) }
-            }
     }
 
     fun likeUser() {

@@ -242,11 +242,6 @@ class UserMActivity : RinkActivity() {
                     }
                 }
                 launch {
-                    viewModel.userDetailLoading.collect { loading ->
-                        binding.userDetailLoading.visibility = if (loading) View.VISIBLE else View.GONE
-                    }
-                }
-                launch {
                     combine(viewModel.follow, viewModel.privateFollowed, ::Pair)
                         .collect { (followed, private) ->
                             binding.fab.setIconResource(

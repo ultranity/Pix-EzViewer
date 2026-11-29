@@ -25,8 +25,8 @@
                 app:titleTextColor="?attr/colorOnSurface" />
         </com.google.android.material.appbar.AppBarLayout>
 
-        <WebView
-            android:id="@+id/webview"
+        <FrameLayout
+            android:id="@+id/result_container"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:visibility="gone" />

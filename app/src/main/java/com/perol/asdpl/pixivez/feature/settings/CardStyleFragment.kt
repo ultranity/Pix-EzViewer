@@ -33,6 +33,7 @@ import com.perol.asdpl.pixivez.databinding.ViewIllustCardBinding
 import com.perol.asdpl.pixivez.feature.download.WorkDownloadState
 import com.perol.asdpl.pixivez.feature.illust.list.CardDock
 import com.perol.asdpl.pixivez.feature.illust.list.CardDockTarget
+import com.perol.asdpl.pixivez.feature.illust.list.CardRect
 import com.perol.asdpl.pixivez.feature.illust.list.WorkCard
 import com.perol.asdpl.pixivez.feature.illust.list.cardPositionOf
 import com.perol.asdpl.pixivez.feature.illust.list.snapCenter
@@ -255,7 +256,6 @@ class CardStyleFragment : Fragment(R.layout.fragment_card_style) {
         var anchor: CardPosition? = null
         var dock: CardDock? = null
         var position: CardPosition? = null
-        var activeDockTargets = emptyList<CardDockTarget>()
         overlay.setOnTouchListener { view, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -270,7 +270,6 @@ class CardStyleFragment : Fragment(R.layout.fragment_card_style) {
                     anchor = null
                     dock = null
                     position = null
-                    activeDockTargets = dockTargets(target, appSettings.cardStyle.value)
                     view.parent.requestDisallowInterceptTouchEvent(true)
                 }
 
@@ -304,7 +303,7 @@ class CardStyleFragment : Fragment(R.layout.fragment_card_style) {
                                 view.width,
                                 view.height,
                                 snapDistance,
-                                activeDockTargets,
+                                dockTarget(target),
                             )
                         if ((snap.anchor != null && snap.anchor != anchor) || (snap.dock != null && snap.dock != dock)) {
                             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -334,63 +333,17 @@ class CardStyleFragment : Fragment(R.layout.fragment_card_style) {
         }
     }
 
-    private fun dockTargets(
-        target: Overlay,
-        style: CardStyle,
-    ): List<CardDockTarget> {
-        if ((!style.authorVisible && !style.titleVisible) || target == Overlay.BADGE) return emptyList()
-        val image = binding.previewCard.image
+    private fun dockTarget(target: Overlay): CardDockTarget? {
+        val dock =
+            when (target) {
+                Overlay.AVATAR -> CardDock.AVATAR_START
+                Overlay.BOOKMARK -> CardDock.BOOKMARK_END
+                Overlay.BADGE -> return null
+            }
         val bar = binding.previewCard.textBar
-        if (bar.width == 0 || bar.height == 0) return emptyList()
-        val rtl = bar.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        val barPosition = IntArray(2)
-        val imagePosition = IntArray(2)
-        bar.getLocationInWindow(barPosition)
-        image.getLocationInWindow(imagePosition)
-        val startPadding = if (rtl) bar.paddingRight else bar.paddingLeft
-        val endPadding = if (rtl) bar.paddingLeft else bar.paddingRight
-        val avatarCenterX =
-            barPosition[0] +
-                if (rtl) {
-                    bar.width - startPadding - binding.previewCard.avatar.width / 2f
-                } else {
-                    startPadding +
-                        binding.previewCard.avatar.width / 2f
-                }
-        val bookmarkSize = binding.previewCard.bookmarkSlot.width
-        val bookmarkCenterX = barPosition[0] + if (rtl) endPadding + bookmarkSize / 2f else bar.width - endPadding - bookmarkSize / 2f
-        val centerY = barPosition[1] + bar.height / 2f
-        return when (target) {
-            Overlay.AVATAR ->
-                listOf(
-                    CardDockTarget(
-                        CardDock.AVATAR_START,
-                        cardPositionOf(
-                            avatarCenterX - imagePosition[0],
-                            centerY - imagePosition[1],
-                            image.width,
-                            image.height,
-                            binding.previewCard.avatar.width,
-                            binding.previewCard.avatar.height,
-                        ),
-                    ),
-                )
-            Overlay.BOOKMARK ->
-                listOf(
-                    CardDockTarget(
-                        CardDock.BOOKMARK_END,
-                        cardPositionOf(
-                            bookmarkCenterX - imagePosition[0],
-                            centerY - imagePosition[1],
-                            image.width,
-                            image.height,
-                            bookmarkSize,
-                            bookmarkSize,
-                        ),
-                    ),
-                )
-            Overlay.BADGE -> emptyList()
-        }
+        if (!bar.isVisible || bar.width == 0 || bar.height == 0) return null
+        val image = binding.previewCard.image
+        return CardDockTarget(dock, CardRect(bar.left - image.left, bar.top - image.top, bar.width, bar.height))
     }
 
     private fun CardStyle.withOverlay(

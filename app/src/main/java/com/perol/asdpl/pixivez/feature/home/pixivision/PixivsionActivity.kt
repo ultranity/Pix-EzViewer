@@ -39,6 +39,7 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.base.factory.sharedViewModel
 import com.perol.asdpl.pixivez.databinding.ActivityPixivisionBinding
+import com.perol.asdpl.pixivez.feature.illust.list.workGridColumns
 import com.perol.asdpl.pixivez.feature.web.WebViewActivity
 import com.perol.asdpl.pixivez.ui.common.paging.LoadState
 import com.perol.asdpl.pixivez.ui.common.paging.PagerFooterAdapter
@@ -80,8 +81,9 @@ class PixivsionActivity : RinkActivity() {
     }
 
     private fun initbind() {
+        val columns = workGridColumns()
         pixiVisionAdapter =
-            PixiVisionAdapter { article ->
+            PixiVisionAdapter({ columns }, viewmodel.viewed) { article ->
                 startActivity(
                     Intent(this, WebViewActivity::class.java)
                         .setAction("your.custom.action")
@@ -116,7 +118,7 @@ class PixivsionActivity : RinkActivity() {
             }
         }
         binding.recyclerviewPixivision.layoutManager =
-            GridLayoutManager(this, resources.configuration.orientation).apply {
+            GridLayoutManager(this, columns).apply {
                 spanSizeLookup =
                     object : GridLayoutManager.SpanSizeLookup() {
                         override fun getSpanSize(position: Int) = if (position >= pixiVisionAdapter.itemCount) spanCount else 1

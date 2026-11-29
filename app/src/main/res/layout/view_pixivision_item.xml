@@ -1,48 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
-
+<!-- One pixivision card for the home carousel and the article list. Same style and gutters as the work card. -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="?attr/materialCardViewElevatedStyle"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="5dp"
-    app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-    app:shapeAppearance="?attr/shapeAppearanceCornerMedium">
+    android:layout_marginStart="@dimen/work_card_margin_start"
+    android:layout_marginTop="@dimen/work_card_margin_top"
+    android:layout_marginEnd="@dimen/work_card_margin_end">
 
-    <LinearLayout
+    <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:orientation="vertical">
+        android:layout_height="wrap_content">
+
+        <!-- The aspect ratio is set in code (PixivisionCards.kt) together with the Glide request size. -->
+        <ImageView
+            android:id="@+id/imageView_pixivision"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:importantForAccessibility="no"
+            android:scaleType="centerCrop"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <TextView
+            android:id="@+id/textView_pixivision_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:lines="2"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="6dp"
+            android:textAppearance="?attr/textAppearanceTitleSmall"
+            android:textColor="?attr/colorOnSurface"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/imageView_pixivision"
+            tools:text="膝枕を描いたイラスト特集" />
 
         <View
             android:id="@+id/pixivision_viewed"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="4dp"
-            android:background="?attr/colorPrimary" />
-
-        <ImageView
-            android:id="@+id/imageView_pixivision"
-            android:layout_width="match_parent"
-            android:layout_height="240dp"
-            android:adjustViewBounds="true"
-            android:scaleType="centerCrop"
-            android:src="@drawable/h" />
-
-        <androidx.constraintlayout.widget.ConstraintLayout
-            android:layout_width="match_parent"
-            android:layout_height="60dp">
-
-            <TextView
-                android:id="@+id/textView_pixivision_title"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="8dp"
-                android:text="膝枕を描いたイラスト特集"
-                android:textAppearance="?attr/textAppearanceTitleMedium"
-                app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent" />
-        </androidx.constraintlayout.widget.ConstraintLayout>
-    </LinearLayout>
+            android:background="?attr/colorPrimary"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/textView_pixivision_title" />
+    </androidx.constraintlayout.widget.ConstraintLayout>
 </com.google.android.material.card.MaterialCardView>

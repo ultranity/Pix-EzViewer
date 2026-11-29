@@ -39,6 +39,9 @@ class PixivisionModel : BaseViewModel() {
             },
         )
 
+    /** Article URLs opened in this session; the home carousel and the article list mark them alike. */
+    val viewed = mutableSetOf<String>()
+
     fun onLoadMoreBannerRequested() {
         launchUI { pager.loadMore() }
     }

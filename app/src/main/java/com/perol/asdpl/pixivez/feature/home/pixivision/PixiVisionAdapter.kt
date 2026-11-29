@@ -24,151 +24,38 @@
  */
 package com.perol.asdpl.pixivez.feature.home.pixivision
 
-import android.animation.ObjectAnimator
-import android.animation.PropertyValuesHolder
-import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
-import android.widget.ImageView
-import android.widget.TextView
 import androidx.core.graphics.drawable.toDrawable
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
-import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade
 import com.google.android.material.color.MaterialColors
-import com.google.android.material.motion.MotionUtils
-import com.perol.asdpl.pixivez.base.systemAnimationsEnabled
 import com.perol.asdpl.pixivez.data.model.SpotlightArticlesBean
 import com.perol.asdpl.pixivez.databinding.ViewPixivisionItemBinding
-import com.perol.asdpl.pixivez.databinding.ViewPixivisionItemSmallBinding
 import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
 
+/**
+ * Pixivision article cards for the home carousel and the article list.
+ *
+ * [columns] is the column count the cards are laid out in; it sets the thumbnail request size.
+ * [viewed] holds the article URLs opened in this session, shared by both screens.
+ */
 class PixiVisionAdapter(
-    private val banner: Boolean = false,
+    private val columns: () -> Int,
+    private val viewed: MutableSet<String>,
     private val onArticleClick: (SpotlightArticlesBean) -> Unit,
 ) : ListAdapter<SpotlightArticlesBean, PixiVisionAdapter.Holder>(Diff) {
-    private val viewed = mutableSetOf<String>()
-    private var lastAnimatedPosition = RecyclerView.NO_POSITION
-
     override fun onCreateViewHolder(
         parent: ViewGroup,
         viewType: Int,
-    ): Holder {
-        val inflater = LayoutInflater.from(parent.context)
-        return if (banner) {
-            val binding = ViewPixivisionItemSmallBinding.inflate(inflater, parent, false)
-            Holder(binding.root, binding.imageViewPixivision, binding.textViewPixivisionTitle, binding.pixivisionViewed)
-        } else {
-            val binding = ViewPixivisionItemBinding.inflate(inflater, parent, false)
-            Holder(binding.root, binding.imageViewPixivision, binding.textViewPixivisionTitle, binding.pixivisionViewed)
-        }
-    }
+    ) = Holder(inflatePixivisionCard(parent))
 
     override fun onBindViewHolder(
         holder: Holder,
         position: Int,
     ) = holder.bind(getItem(position))
-
-    override fun onViewAttachedToWindow(holder: Holder) {
-        super.onViewAttachedToWindow(holder)
-        val position = holder.bindingAdapterPosition
-        if (holder.itemView.context.systemAnimationsEnabled() && position > lastAnimatedPosition) {
-            lastAnimatedPosition = position
-            holder.animateEntry()
-        }
-    }
-
-    // A detached or recycled card must never keep a half-finished entry scale.
-    override fun onViewDetachedFromWindow(holder: Holder) {
-        holder.finishEntry()
-        super.onViewDetachedFromWindow(holder)
-    }
-
-    override fun onViewRecycled(holder: Holder) {
-        holder.finishEntry()
-        holder.recycle()
-        super.onViewRecycled(holder)
-    }
-
-    inner class Holder(
-        root: View,
-        private val image: ImageView,
-        private val title: TextView,
-        private val viewedIndicator: View,
-    ) : RecyclerView.ViewHolder(root) {
-        private var article: SpotlightArticlesBean? = null
-        private val primaryColor = MaterialColors.getColor(root, androidx.appcompat.R.attr.colorPrimary)
-        private val viewedColor = MaterialColors.getColor(root, com.google.android.material.R.attr.colorSecondary)
-
-        // Owned by the holder: RecyclerView's item animator cancels View.animate(), which would
-        // leave the card stuck at a partial scale.
-        private val entry =
-            ObjectAnimator
-                .ofPropertyValuesHolder(
-                    root,
-                    PropertyValuesHolder.ofFloat(View.SCALE_X, 0.5f, 1f),
-                    PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.5f, 1f),
-                ).apply {
-                    duration =
-                        MotionUtils
-                            .resolveThemeDuration(
-                                root.context,
-                                com.google.android.material.R.attr.motionDurationMedium2,
-                                300,
-                            ).toLong()
-                    interpolator =
-                        MotionUtils.resolveThemeInterpolator(
-                            root.context,
-                            com.google.android.material.R.attr.motionEasingEmphasizedDecelerateInterpolator,
-                            DecelerateInterpolator(),
-                        )
-                }
-
-        fun animateEntry() = entry.start()
-
-        fun finishEntry() {
-            if (entry.isRunning) entry.end()
-        }
-
-        init {
-            (if (banner) root else image).setOnClickListener {
-                val item = article ?: return@setOnClickListener
-                if (bindingAdapterPosition == RecyclerView.NO_POSITION) return@setOnClickListener
-                val url = item.article_url ?: return@setOnClickListener
-                if (banner && viewed.add(url)) {
-                    notifyItemChanged(bindingAdapterPosition, Viewed)
-                    showViewed(item)
-                }
-                onArticleClick(item)
-            }
-        }
-
-        fun bind(item: SpotlightArticlesBean) {
-            article = item
-            title.text = item.title
-            showViewed(item)
-            Glide
-                .with(image)
-                .load(item.thumbnail)
-                .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
-                .placeholder(ThemeUtil.HALF_TRANS.toDrawable())
-                .transition(withCrossFade())
-                .into(image)
-        }
-
-        fun showViewed(item: SpotlightArticlesBean) {
-            viewedIndicator.setBackgroundColor(if (item.article_url in viewed) viewedColor else primaryColor)
-        }
-
-        fun recycle() {
-            article = null
-            Glide.with(image.context.applicationContext).clear(image)
-        }
-    }
 
     override fun onBindViewHolder(
         holder: Holder,
@@ -179,6 +66,54 @@ class PixiVisionAdapter(
             holder.showViewed(getItem(position))
         } else {
             onBindViewHolder(holder, position)
+        }
+    }
+
+    override fun onViewRecycled(holder: Holder) {
+        holder.recycle()
+        super.onViewRecycled(holder)
+    }
+
+    /** Repaints the viewed markers after articles were opened from the other screen. */
+    fun refreshViewed() = notifyItemRangeChanged(0, itemCount, Viewed)
+
+    inner class Holder(
+        private val card: ViewPixivisionItemBinding,
+    ) : RecyclerView.ViewHolder(card.root) {
+        private var article: SpotlightArticlesBean? = null
+        private val primaryColor = MaterialColors.getColor(card.root, androidx.appcompat.R.attr.colorPrimary)
+        private val viewedColor = MaterialColors.getColor(card.root, com.google.android.material.R.attr.colorSecondary)
+
+        init {
+            card.root.setOnClickListener {
+                val item = article ?: return@setOnClickListener
+                val url = item.article_url ?: return@setOnClickListener
+                if (viewed.add(url)) showViewed(item)
+                onArticleClick(item)
+            }
+        }
+
+        fun bind(item: SpotlightArticlesBean) {
+            article = item
+            card.textViewPixivisionTitle.text = item.title
+            showViewed(item)
+            val image = card.imageViewPixivision
+            Glide
+                .with(image)
+                .pixivisionThumbnail(image.context, item.thumbnail, columns())
+                .placeholder(ThemeUtil.HALF_TRANS.toDrawable())
+                .transition(withCrossFade())
+                .into(image)
+        }
+
+        fun showViewed(item: SpotlightArticlesBean) {
+            card.pixivisionViewed.setBackgroundColor(if (item.article_url in viewed) viewedColor else primaryColor)
+        }
+
+        fun recycle() {
+            article = null
+            // The application manager: recycling can run while the activity is being destroyed.
+            Glide.with(card.root.context.applicationContext).clear(card.imageViewPixivision)
         }
     }
 

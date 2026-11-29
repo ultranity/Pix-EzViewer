@@ -26,6 +26,8 @@ package com.perol.asdpl.pixivez.feature.illust.list
 
 import android.annotation.SuppressLint
 import android.app.DatePickerDialog
+import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -191,7 +193,7 @@ open class PicListFragment : Fragment() {
         savedInstanceState: Bundle?,
     ) {
         super.onViewCreated(view, savedInstanceState)
-        filterModel.spanNum = 2 * resources.configuration.orientation
+        filterModel.spanNum = requireContext().workGridColumns()
         viewModel.refreshBlockFilters()
         val owner = viewLifecycleOwner
         _workActionUndo =
@@ -488,7 +490,14 @@ open class PicListFragment : Fragment() {
         if (manager.spanCount == spanCount) return
         workGrid.stopScroll()
         manager.spanCount = spanCount
+        onWorkGridColumnsChanged()
     }
+
+    /** Current column count of the work grid. */
+    protected val workGridSpanCount get() = (workGrid.layoutManager as StaggeredGridLayoutManager).spanCount
+
+    /** Called after the user changed the column count; content laid out on the same columns follows it here. */
+    protected open fun onWorkGridColumnsChanged() = Unit
 
     protected fun prependWorkHeader(view: View) {
         headerBinding.root.addView(view, 0)
@@ -765,3 +774,6 @@ open class PicListFragment : Fragment() {
         }
     }
 }
+
+/** Default column count of the work grid. Other grids of cards (pixivision) use the same columns. */
+internal fun Context.workGridColumns() = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) 4 else 2

@@ -24,42 +24,36 @@
 
 package com.perol.asdpl.pixivez.feature.home.recom
 
-import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.AnimationUtils
 import android.view.animation.LayoutAnimationController
-import androidx.core.view.setPadding
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.ConcatAdapter
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.factory.sharedViewModel
 import com.perol.asdpl.pixivez.base.sharedElementOptions
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.HeaderPixivisionBinding
+import com.perol.asdpl.pixivez.feature.home.pixivision.PIXIVISION_HEADER_TRANSITION
 import com.perol.asdpl.pixivez.feature.home.pixivision.PixiVisionAdapter
+import com.perol.asdpl.pixivez.feature.home.pixivision.PixivisionLogoAdapter
 import com.perol.asdpl.pixivez.feature.home.pixivision.PixivisionModel
 import com.perol.asdpl.pixivez.feature.home.pixivision.PixivsionActivity
 import com.perol.asdpl.pixivez.feature.illust.list.ListSource
 import com.perol.asdpl.pixivez.feature.illust.list.PicListFragment
 import com.perol.asdpl.pixivez.feature.web.WebViewActivity
-import com.perol.asdpl.pixivez.ui.common.dp
 import com.perol.asdpl.pixivez.ui.common.paging.LoadState
 import com.perol.asdpl.pixivez.ui.common.paging.PagerFooterAdapter
-import com.perol.asdpl.pixivez.ui.common.paging.SingleViewAdapter
 import com.perol.asdpl.pixivez.ui.common.paging.loadMoreNearEnd
-import com.perol.asdpl.pixivez.ui.common.screenWidthPx
-import com.perol.asdpl.pixivez.ui.common.view.LinearItemDecoration
+import com.perol.asdpl.pixivez.ui.common.view.ColumnLayoutManager
 import com.perol.asdpl.pixivez.ui.common.view.RepeatLayoutManager
+import com.perol.asdpl.pixivez.ui.common.view.StartSnapHelper
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
@@ -67,55 +61,17 @@ class RecomFragment : PicListFragment() {
     override val initialSource = ListSource.Recommend()
     override val animateGridEntries = true
 
-    private fun initViewModel() {
-        pagerFooterAdapter =
-            PagerFooterAdapter {
-                if (pixivisionModel.pager.state.value.loadState is LoadState.Error) {
-                    pixivisionModel.retry()
-                } else {
-                    pixivisionModel.onLoadMoreBannerRequested()
-                }
-            }
-        val loadMoreNearEnd =
-            spotlightView.loadMoreNearEnd(
-                preload = 1,
-                canLoad = {
-                    !appSettings.bannerAutoLoop &&
-                        pixivisionModel.pager.state.value.loadState == LoadState.Idle &&
-                        pixivisionModel.pager.state.value.nextUrl != null
-                },
-                loadMore = pixivisionModel::onLoadMoreBannerRequested,
-            )
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                pixivisionModel.pager.state.collect { state ->
-                    if (state.items.isNotEmpty()) {
-                        spotlightView.setPadding(0)
-                        if (appSettings.bannerAutoLoop && spotlightView.layoutManager !is RepeatLayoutManager) {
-                            spotlightView.layoutManager =
-                                RepeatLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL)
-                        }
-                    }
-                    pixiVisionAdapter.submitList(state.items) {
-                        pagerFooterAdapter.render(state)
-                        loadMoreNearEnd()
-                    }
-                }
-            }
-        }
-    }
-
     private val pixivisionModel: PixivisionModel by sharedViewModel("pixivision")
+
+    // The pixivision carousel: one card per work-grid column, lined up with the grid below it.
+    private lateinit var spotlightView: RecyclerView
+    private lateinit var pixiVisionAdapter: PixiVisionAdapter
+    private lateinit var pagerFooterAdapter: PagerFooterAdapter
 
     override fun requestFirstLoad() {
         pixivisionModel.onRefreshListener()
         super.requestFirstLoad()
     }
-
-    private lateinit var headerLogo: View
-    private lateinit var spotlightView: RecyclerView
-    private lateinit var pixiVisionAdapter: PixiVisionAdapter
-    private lateinit var pagerFooterAdapter: PagerFooterAdapter
 
     override fun configSourceControls() {
         val current = viewModel.source as ListSource.Recommend
@@ -131,71 +87,50 @@ class RecomFragment : PicListFragment() {
         }
     }
 
+    override fun onWorkGridColumnsChanged() {
+        spotlightView.requestLayout()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Articles opened from the article list are marked here too.
+        pixiVisionAdapter.refreshViewed()
+    }
+
     override fun onViewCreated(
         view: View,
         savedInstanceState: Bundle?,
     ) {
         super.onViewCreated(view, savedInstanceState)
-        // pixivision
         val spotlightHeader = HeaderPixivisionBinding.inflate(layoutInflater)
         spotlightView = spotlightHeader.pixivisionList
-        headerLogo =
-            LayoutInflater.from(requireContext()).inflate(R.layout.header_banner_empty, null)
-        headerLogo.setOnClickListener {
-            val options =
-                (context as Activity).sharedElementOptions(headerLogo.findViewById(R.id.header_logo), "pixivision_header")
-            startActivity(
-                Intent(
-                    context,
-                    PixivsionActivity::class.java,
-                ).setAction("your.custom.action"),
-                options,
-            )
-        }
+        val logoAdapter =
+            PixivisionLogoAdapter { logo ->
+                startActivity(
+                    Intent(context, PixivsionActivity::class.java),
+                    requireActivity().sharedElementOptions(logo, PIXIVISION_HEADER_TRANSITION),
+                )
+            }
         pixiVisionAdapter =
-            PixiVisionAdapter(banner = true) { article ->
-                val intent =
+            PixiVisionAdapter(::workGridSpanCount, pixivisionModel.viewed) { article ->
+                startActivity(
                     Intent(context, WebViewActivity::class.java)
                         .setAction("your.custom.action")
-                        .putExtra("url", article.article_url)
-                startActivity(intent)
+                        .putExtra("url", article.article_url),
+                )
             }
-        initViewModel()
+        pagerFooterAdapter =
+            PagerFooterAdapter {
+                if (pixivisionModel.pager.state.value.loadState is LoadState.Error) {
+                    pixivisionModel.retry()
+                } else {
+                    pixivisionModel.onLoadMoreBannerRequested()
+                }
+            }
         prependWorkHeader(spotlightHeader.root)
-        // }
-        spotlightView.addItemDecoration(LinearItemDecoration(4.dp))
-        // spotlightView.setHasFixedSize(true)
-        PagerSnapHelper().attachToRecyclerView(spotlightView)
-        spotlightView.adapter =
-            ConcatAdapter(SingleViewAdapter(headerLogo, ViewGroup.LayoutParams.WRAP_CONTENT), pixiVisionAdapter, pagerFooterAdapter)
-        spotlightView.layoutManager =
-            LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
-        // if (pixivisionModel.banners.value.isNullOrEmpty()){
-        //    spotlightView.visibility = View.GONE
-        // } else {
-        //    headerLogo.visibility = View.GONE
-        if (pixivisionModel.pager.state.value.items
-                .isEmpty()
-        ) {
-            headerLogo.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-            val padding: Int = (screenWidthPx() - headerLogo.measuredWidth) / 2 - 20.dp
-            spotlightView.setPadding(padding, 0, padding, 0)
-        }
-        /* reset layoutManager after data loaded to prevent flicker loop
-        if (autoLoop) {
-            // spotlightView.layoutManager = LoopingLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL)
-            spotlightView.addItemDecoration(LinearItemDecoration(4.dp))
-            PagerSnapHelper().attachToRecyclerView(spotlightView)
-            // spotlightView.addItemDecoration(LinePagerIndicatorDecoration(headerNum = 0))
-            // LoopingSnapHelper().attachToRecyclerView(spotlightView)
-        } else {
-            spotlightView.addItemDecoration(LinearItemDecoration(4.dp))
-            PagerSnapHelper().attachToRecyclerView(spotlightView)
-            LinearSnapHelper().attachToRecyclerView(spotlightView)
-             CardScaleper(true).run{
-                mCurrentItemOffset=393
-                attachToRecyclerView(spotlightView)
-             }*/
+        spotlightView.layoutManager = ColumnLayoutManager(requireContext(), ::workGridSpanCount)
+        spotlightView.adapter = ConcatAdapter(logoAdapter, pixiVisionAdapter, pagerFooterAdapter)
+        StartSnapHelper().attachToRecyclerView(spotlightView)
         spotlightView.layoutAnimation =
             LayoutAnimationController(
                 AnimationUtils.loadAnimation(context, R.anim.right_in),
@@ -204,5 +139,33 @@ class RecomFragment : PicListFragment() {
                 delay = 1f
                 interpolator = AccelerateInterpolator(0.5f)
             }
+        observePixivision()
+    }
+
+    private fun observePixivision() {
+        val loadMoreNearEnd =
+            spotlightView.loadMoreNearEnd(
+                preload = 1,
+                canLoad = {
+                    !appSettings.bannerAutoLoop &&
+                        pixivisionModel.pager.state.value.loadState == LoadState.Idle &&
+                        pixivisionModel.pager.state.value.nextUrl != null
+                },
+                loadMore = pixivisionModel::onLoadMoreBannerRequested,
+            )
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                pixivisionModel.pager.state.collect { state ->
+                    // Loop only once there are articles, so the loading row is never repeated.
+                    if (state.items.isNotEmpty() && appSettings.bannerAutoLoop && spotlightView.layoutManager !is RepeatLayoutManager) {
+                        spotlightView.layoutManager = RepeatLayoutManager(requireContext(), ::workGridSpanCount)
+                    }
+                    pixiVisionAdapter.submitList(state.items) {
+                        pagerFooterAdapter.render(state)
+                        loadMoreNearEnd()
+                    }
+                }
+            }
+        }
     }
 }

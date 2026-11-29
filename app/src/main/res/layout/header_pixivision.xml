@@ -2,12 +2,11 @@
 <com.perol.asdpl.pixivez.ui.common.view.NestedScrollableHost
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="220dp">
+    android:layout_height="wrap_content">
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/pixivisionList"
-        android:orientation="horizontal"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:paddingTop="4dp" />
+        android:layout_height="wrap_content"
+        android:orientation="horizontal" />
 </com.perol.asdpl.pixivez.ui.common.view.NestedScrollableHost>

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.drawerlayout.widget.DrawerLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/drawer_layout"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -11,111 +12,86 @@
         android:layout_height="match_parent"
         android:background="?attr/colorSurface">
 
-        <!-- The app bar never scrolls, so a plain column keeps every layout pass exact. -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:orientation="vertical">
+            android:baselineAligned="false"
+            android:orientation="horizontal">
 
-            <com.google.android.material.appbar.AppBarLayout
-                android:id="@+id/app_bar_layout"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="?attr/colorSurface"
-                android:fitsSystemWindows="true"
-                app:elevation="0dp">
+            <!-- Use the narrow and short Material dimensions with the Expressive rail style. -->
+            <com.google.android.material.navigationrail.NavigationRailView
+                android:id="@+id/nav_rail"
+                android:layout_width="@dimen/nav_rail_width"
+                android:layout_height="match_parent"
+                android:saveEnabled="false"
+                android:visibility="gone"
+                app:collapsedItemMinHeight="@dimen/nav_rail_item_height"
+                app:contentMarginTop="0dp"
+                app:headerLayout="@layout/nav_header_rail"
+                app:headerMarginBottom="0dp"
+                app:labelVisibilityMode="unlabeled"
+                app:menu="@menu/main_destinations"
+                app:paddingBottomSystemWindowInsets="false"
+                app:paddingTopSystemWindowInsets="false"
+                tools:ignore="PrivateResource" />
 
-                <LinearLayout
+            <FrameLayout
+                android:id="@+id/main_pages"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1">
+
+                <androidx.viewpager2.widget.ViewPager2
+                    android:id="@+id/content_view"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:baselineAligned="false"
-                    android:gravity="center_vertical"
-                    android:minHeight="?attr/actionBarSize"
-                    android:orientation="horizontal"
-                    android:paddingStart="4dp"
-                    android:paddingEnd="4dp">
+                    android:layout_height="match_parent" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/open_drawer"
-                        style="?attr/materialIconButtonStyle"
-                        android:layout_width="?attr/minTouchTargetSize"
-                        android:layout_height="?attr/minTouchTargetSize"
-                        android:contentDescription="@string/menu"
-                        app:icon="@drawable/ic_drawer_menu"
-                        app:iconGravity="textStart" />
-
-                    <FrameLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1">
-
-                        <com.google.android.material.search.SearchBar
-                            android:id="@+id/main_search_bar"
-                            style="@style/Widget.Material3Expressive.SearchBar.CenteredText.AppBarWithSearch"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:hint="@string/main_search_hint"
-                            app:liftOnScroll="false" />
-                    </FrameLayout>
-
-                    <ImageButton
-                        android:id="@+id/account_avatar"
-                        android:layout_width="?attr/minTouchTargetSize"
-                        android:layout_height="?attr/minTouchTargetSize"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="@string/main_profile"
-                        android:padding="8dp"
-                        android:scaleType="fitCenter"
-                        app:srcCompat="@mipmap/ic_noimage_foreground" />
-                </LinearLayout>
-            </com.google.android.material.appbar.AppBarLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
-                android:baselineAligned="false"
-                android:orientation="horizontal">
-
-                <com.google.android.material.navigationrail.NavigationRailView
-                    android:id="@+id/nav_rail"
-                    android:layout_width="wrap_content"
+                <androidx.viewpager2.widget.ViewPager2
+                    android:id="@+id/novel_content_view"
+                    android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:saveEnabled="false"
-                    android:visibility="gone"
-                    app:menu="@menu/main_destinations"
-                    app:paddingBottomSystemWindowInsets="false"
-                    app:paddingTopSystemWindowInsets="false" />
-
-                <FrameLayout
-                    android:id="@+id/main_pages"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1">
-
-                    <androidx.viewpager2.widget.ViewPager2
-                        android:id="@+id/content_view"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent" />
-
-                    <androidx.viewpager2.widget.ViewPager2
-                        android:id="@+id/novel_content_view"
-                        android:layout_width="match_parent"
-                        android:layout_height="match_parent"
-                        android:visibility="gone" />
-                </FrameLayout>
-            </LinearLayout>
+                    android:visibility="gone" />
+            </FrameLayout>
         </LinearLayout>
 
-        <com.google.android.material.bottomnavigation.BottomNavigationView
-            android:id="@+id/bottom_navigation"
+        <LinearLayout
+            android:id="@+id/main_bottom_bar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
-            android:saveEnabled="false"
-            app:labelVisibilityMode="labeled"
-            app:layout_behavior="com.google.android.material.behavior.HideViewOnScrollBehavior"
-            app:menu="@menu/main_destinations" />
+            android:background="?attr/colorSurfaceContainer"
+            android:baselineAligned="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/bottom_open_drawer"
+                style="?attr/materialIconButtonStyle"
+                android:layout_width="?attr/minTouchTargetSize"
+                android:layout_height="?attr/minTouchTargetSize"
+                android:contentDescription="@string/menu"
+                app:icon="@drawable/ic_drawer_menu" />
+
+            <com.google.android.material.bottomnavigation.BottomNavigationView
+                android:id="@+id/bottom_navigation"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@android:color/transparent"
+                app:backgroundTint="@android:color/transparent"
+                android:saveEnabled="false"
+                app:elevation="0dp"
+                app:labelVisibilityMode="unlabeled"
+                app:menu="@menu/main_destinations" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/bottom_search"
+                style="?attr/materialIconButtonStyle"
+                android:layout_width="?attr/minTouchTargetSize"
+                android:layout_height="?attr/minTouchTargetSize"
+                android:contentDescription="@string/search"
+                app:icon="@drawable/ic_action_search" />
+        </LinearLayout>
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 
     <com.google.android.material.navigation.NavigationView

@@ -3,6 +3,7 @@ package com.perol.asdpl.pixivez.feature.novel
 import android.os.Bundle
 import android.view.View
 import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -12,6 +13,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseVBFragment
 import com.perol.asdpl.pixivez.databinding.FragmentNovelListBinding
+import com.perol.asdpl.pixivez.feature.home.MainActivity
 import com.perol.asdpl.pixivez.ui.common.argument
 import com.perol.asdpl.pixivez.ui.common.argumentNullable
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
@@ -57,6 +59,10 @@ class NovelListFragment : BaseVBFragment<FragmentNovelListBinding>() {
         binding.recyclerview.apply {
             adapter = ConcatAdapter(novelListAdapter, footerAdapter)
             layoutManager = LinearLayoutManager(requireContext())
+            val initialBottomPadding = paddingBottom
+            (activity as? MainActivity)?.bindMainList(this, viewLifecycleOwner) { inset ->
+                updatePadding(bottom = initialBottomPadding + inset)
+            }
         }
         scheduleLoadMore =
             binding.recyclerview.loadMoreNearEnd(

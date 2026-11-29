@@ -238,7 +238,12 @@ abstract class RinkActivity : AppCompatActivity() {
                 ?: appBar.materialShapeBackground?.fillColor?.defaultColor
                 ?: MaterialColors.getColor(appBar, MaterialR.attr.colorSurface)
         appBar.setStatusBarForegroundColor(color)
-        WindowCompat.getInsetsController(window, appBar).isAppearanceLightStatusBars = MaterialColors.isColorLight(color)
+        paintStatusBar(color)
+    }
+
+    /** Sets status bar icon contrast for a surface already drawn behind the bar. */
+    protected fun paintStatusBar(color: Int) {
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = MaterialColors.isColorLight(color)
     }
 
     private fun View.findAppBar(): AppBarLayout? =

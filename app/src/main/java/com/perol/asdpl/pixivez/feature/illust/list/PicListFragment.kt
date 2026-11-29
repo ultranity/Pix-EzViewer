@@ -41,6 +41,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
 import androidx.core.view.get
 import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
 import androidx.dynamicanimation.animation.DynamicAnimation
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.fragment.app.Fragment
@@ -63,6 +64,7 @@ import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.FragmentListFabBinding
 import com.perol.asdpl.pixivez.databinding.HeaderFilterBinding
 import com.perol.asdpl.pixivez.feature.download.WorkDownloadStates
+import com.perol.asdpl.pixivez.feature.home.MainActivity
 import com.perol.asdpl.pixivez.feature.home.trend.CalendarViewModel
 import com.perol.asdpl.pixivez.feature.illust.PictureActivity
 import com.perol.asdpl.pixivez.feature.illust.WORK_ACTION_TRANSITION
@@ -128,6 +130,7 @@ open class PicListFragment : Fragment() {
     private var selectionToolbarShowing = false
     private var selectionToolbarAnimation: SpringAnimation? = null
     private var workGridBottomPadding = 0
+    private var mainListBottomInset = 0
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -153,6 +156,7 @@ open class PicListFragment : Fragment() {
         _binding = null
         _headerBinding = null
         workGridBottomPadding = 0
+        mainListBottomInset = 0
     }
 
     override fun onPause() {
@@ -188,6 +192,10 @@ open class PicListFragment : Fragment() {
         pinFloatingButtonsToViewport()
         val grid = workGrid
         workGridBottomPadding = grid.paddingBottom
+        (activity as? MainActivity)?.bindMainList(grid, viewLifecycleOwner) { inset ->
+            mainListBottomInset = inset
+            updateWorkGridBottomPadding()
+        }
         val glide = Glide.with(this)
         grid.apply {
             layoutManager =
@@ -540,14 +548,14 @@ open class PicListFragment : Fragment() {
     private fun pinFloatingButtonsToViewport() {
         val viewport = binding.coordinatorlayout
         val buttons = binding.listFloatingButtons
-        val fab = binding.workActionFab.root
-        val bottomBar = requireActivity().findViewById<View>(R.id.bottom_navigation)
+        val toolbar = binding.workSelectionToolbar
+        val bottomBar = requireActivity().findViewById<View>(R.id.main_bottom_bar)
         val visible = Rect()
         val location = IntArray(2)
         // Use the visible viewport, including when a collapsing header clips the pager.
         val listener =
             ViewTreeObserver.OnPreDrawListener {
-                if (fab.isVisible && viewport.getLocalVisibleRect(visible)) {
+                if (viewport.isShown && viewport.getLocalVisibleRect(visible)) {
                     viewport.getLocationInWindow(location)
                     val bottomInset =
                         ViewCompat
@@ -562,14 +570,13 @@ open class PicListFragment : Fragment() {
                     }
                     val bottom = minOf(visible.bottom, safeBottom - viewportTop)
                     val translation = (bottom - viewport.height).coerceAtMost(0).toFloat()
-                    if (buttons.translationY != translation) buttons.translationY = translation
-                } else if (buttons.translationY != 0f) {
-                    buttons.translationY = 0f
+                    buttons.translationY = translation
+                    toolbar.translationY = translation
                 }
                 true
             }
         viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 val observer = viewport.viewTreeObserver
                 observer.addOnPreDrawListener(listener)
                 try {
@@ -635,52 +642,30 @@ open class PicListFragment : Fragment() {
 
         if (!requireContext().workActionAnimationsEnabled()) {
             toolbar.isVisible = show
-            toolbar.translationY = 0f
+            toolbar.alpha = 1f
             if (show) {
-                toolbar.doOnLayout {
-                    if (selectionToolbarShowing) updateWorkGridBottomPadding(it)
-                }
+                toolbar.doOnLayout { updateWorkGridBottomPadding() }
             } else {
-                restoreWorkGridBottomPadding()
+                updateWorkGridBottomPadding()
             }
             return
         }
 
         if (show) {
+            if (!toolbar.isVisible) toolbar.alpha = 0f
             toolbar.isVisible = true
-            toolbar.doOnLayout {
-                if (selectionToolbarShowing) {
-                    updateWorkGridBottomPadding(it)
-                    startSelectionToolbarAnimation(it, show = true)
-                }
-            }
-            return
+            toolbar.doOnLayout { updateWorkGridBottomPadding() }
         }
-        if (toolbar.height == 0) {
-            toolbar.isVisible = false
-            restoreWorkGridBottomPadding()
-            return
-        }
-        startSelectionToolbarAnimation(toolbar, show = false)
-    }
-
-    private fun startSelectionToolbarAnimation(
-        toolbar: View,
-        show: Boolean,
-    ) {
-        if (show && toolbar.translationY == 0f) toolbar.translationY = toolbar.height.toFloat()
-        val finalPosition = if (show) 0f else toolbar.height.toFloat()
         val animation =
-            SpringAnimation(toolbar, DynamicAnimation.TRANSLATION_Y).apply {
+            SpringAnimation(toolbar, DynamicAnimation.ALPHA).apply {
                 spring =
-                    requireContext().springForce(com.google.android.material.R.attr.motionSpringDefaultSpatial).apply {
-                        this.finalPosition = finalPosition
+                    requireContext().springForce(com.google.android.material.R.attr.motionSpringFastEffects).apply {
+                        finalPosition = if (show) 1f else 0f
                     }
                 addEndListener { _, canceled, _, _ ->
                     if (!canceled && !show) {
                         toolbar.isVisible = false
-                        toolbar.translationY = 0f
-                        restoreWorkGridBottomPadding()
+                        updateWorkGridBottomPadding()
                     }
                 }
             }
@@ -688,23 +673,15 @@ open class PicListFragment : Fragment() {
         animation.start()
     }
 
-    private fun updateWorkGridBottomPadding(toolbar: View) {
-        val marginBottom = (toolbar.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
-        workGrid.setPadding(
-            workGrid.paddingLeft,
-            workGrid.paddingTop,
-            workGrid.paddingRight,
-            workGridBottomPadding + toolbar.height + marginBottom,
-        )
-    }
-
-    private fun restoreWorkGridBottomPadding() {
-        workGrid.setPadding(
-            workGrid.paddingLeft,
-            workGrid.paddingTop,
-            workGrid.paddingRight,
-            workGridBottomPadding,
-        )
+    private fun updateWorkGridBottomPadding() {
+        val toolbar = binding.workSelectionToolbar
+        val toolbarPadding =
+            if (toolbar.isVisible) {
+                toolbar.height + (toolbar.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
+            } else {
+                0
+            }
+        workGrid.updatePadding(bottom = workGridBottomPadding + mainListBottomInset + toolbarPadding)
     }
 
     private fun downloadSelected() {

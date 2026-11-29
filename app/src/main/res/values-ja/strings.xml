@@ -263,8 +263,6 @@
     <string name="main_destination_home">ホーム</string>
     <string name="main_destination_ranking">ランキング</string>
     <string name="main_destination_following">フォロー</string>
-    <string name="main_search_hint">pixivを検索</string>
-    <string name="main_profile">マイページ</string>
     <string name="use_picX_layout_main">ホーム画面に新しいカードレイアウトを使用</string>
     <string name="use_picX_layout_subtext">イラスト鑑賞に集中できる、シンプルで快適な表示</string>
     <string name="dynamicColorAPIAlert">ダイナミックカラーには Android 12 以降が必要です</string>

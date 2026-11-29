@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     tools:showIn="navigation_view">
 
@@ -7,14 +8,17 @@
         <item
             android:id="@+id/nav_main"
             android:icon="@drawable/ic_action_home"
-            android:title="@string/main_destination_home" />
+            android:title="@string/main_destination_home"
+            app:tooltipText="@string/main_destination_home" />
         <item
             android:id="@+id/nav_trend"
             android:icon="@drawable/ic_action_rank"
-            android:title="@string/main_destination_ranking" />
+            android:title="@string/main_destination_ranking"
+            app:tooltipText="@string/main_destination_ranking" />
         <item
             android:id="@+id/nav_follow"
             android:icon="@drawable/ic_action_user"
-            android:title="@string/main_destination_following" />
+            android:title="@string/main_destination_following"
+            app:tooltipText="@string/main_destination_following" />
     </group>
 </menu>

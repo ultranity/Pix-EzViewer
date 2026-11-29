@@ -36,12 +36,19 @@ import android.view.View
 import android.view.animation.LinearInterpolator
 import android.widget.Toast
 import androidx.activity.addCallback
+import androidx.appcompat.widget.TooltipCompat
+import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.view.GravityCompat
 import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
+import androidx.core.view.ViewGroupCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import com.bumptech.glide.Glide
@@ -61,6 +68,7 @@ import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.entity.UserEntity
 import com.perol.asdpl.pixivez.databinding.AppMainBinding
 import com.perol.asdpl.pixivez.databinding.NavHeaderMainBinding
+import com.perol.asdpl.pixivez.databinding.NavHeaderRailBinding
 import com.perol.asdpl.pixivez.feature.account.observeAccount
 import com.perol.asdpl.pixivez.feature.account.showAccountLoading
 import com.perol.asdpl.pixivez.feature.download.DownloadManagerActivity
@@ -83,6 +91,8 @@ import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
 import com.perol.asdpl.pixivez.ui.common.dialog.getInputField
 import com.perol.asdpl.pixivez.ui.common.dialog.setInput
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import com.google.android.material.R as MaterialR
 
@@ -170,6 +180,21 @@ class MainActivity :
     private lateinit var binding: AppMainBinding
     private var displayedUser: UserEntity? = null
     private lateinit var navigation: NavigationBarView
+    private val listBottomInset = MutableStateFlow(0)
+    private val bottomBarBehavior =
+        object : HideViewOnScrollBehavior<View>(HideViewOnScrollBehavior.EDGE_BOTTOM) {
+            // Observe the active list directly, including flings and scroll-to-top without a gesture.
+            override fun onStartNestedScroll(
+                coordinatorLayout: CoordinatorLayout,
+                child: View,
+                directTargetChild: View,
+                target: View,
+                nestedScrollAxes: Int,
+                type: Int,
+            ) = false
+
+            override fun slideIn(child: View) = slideIn(child, animationsEnabled())
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Restore the home fragments only after the account is available.
@@ -187,12 +212,6 @@ class MainActivity :
         }
         if (displayedUser !== user) {
             initNavDrawerHeader(NavHeaderMainBinding.bind(binding.navView.getHeaderView(0)), user)
-            Glide
-                .with(this)
-                .load(user.userimage)
-                .circleCrop()
-                .placeholder(R.mipmap.ic_noimage_foreground)
-                .into(binding.accountAvatar)
             displayedUser = user
         }
     }
@@ -200,6 +219,7 @@ class MainActivity :
     private fun initializeContent() {
         if (::binding.isInitialized || isFinishing || isDestroyed) return
         binding = AppMainBinding.inflate(layoutInflater)
+        ViewGroupCompat.installCompatInsetsDispatch(binding.root)
         setContentView(binding.root)
         onBackPressedDispatcher.addCallback(this) {
             if (binding.drawerLayout.isDrawerVisible(GravityCompat.START)) {
@@ -213,12 +233,16 @@ class MainActivity :
         }
         val useRail = resources.configuration.screenWidthDp >= MEDIUM_SCREEN_WIDTH_SIZE
         binding.navRail.isVisible = useRail
-        binding.bottomNavigation.isVisible = !useRail
+        binding.mainBottomBar.isVisible = !useRail
         navigation = if (useRail) binding.navRail else binding.bottomNavigation
+        if (useRail) {
+            val header = NavHeaderRailBinding.bind(requireNotNull(binding.navRail.headerView))
+            configureNavigationButtons(header.railOpenDrawer, header.railSearch)
+        } else {
+            binding.mainBottomBar.updateLayoutParams<CoordinatorLayout.LayoutParams> { behavior = bottomBarBehavior }
+            configureNavigationButtons(binding.bottomOpenDrawer, binding.bottomSearch)
+        }
         configureMainInsets()
-        binding.openDrawer.setOnClickListener { binding.drawerLayout.openDrawer(GravityCompat.START) }
-        binding.mainSearchBar.setOnClickListener { SearchActivity.start(this) }
-        binding.accountAvatar.setOnClickListener { UserMActivity.start(this) }
         binding.navView.setNavigationItemSelectedListener(this)
         val novelMode = appSettings.novelMode
         binding.navView.menu.findItem(R.id.nav_novel_mode)?.setTitle(
@@ -238,7 +262,10 @@ class MainActivity :
             activePager().setCurrentItem(MainDestination.fromMenuItem(item.itemId).ordinal, animationsEnabled())
             true
         }
-        navigation.setOnItemReselectedListener { scrollActivePageToTop() }
+        navigation.setOnItemReselectedListener {
+            showBottomNavigation()
+            scrollActivePageToTop()
+        }
         listOf(binding.contentView, binding.novelContentView).forEach { pager ->
             pager.registerOnPageChangeCallback(
                 object : ViewPager2.OnPageChangeCallback() {
@@ -275,42 +302,90 @@ class MainActivity :
         }
     }
 
+    private fun configureNavigationButtons(
+        drawer: View,
+        search: View,
+    ) {
+        drawer.setOnClickListener { binding.drawerLayout.openDrawer(GravityCompat.START) }
+        search.setOnClickListener { SearchActivity.start(this) }
+        TooltipCompat.setTooltipText(drawer, drawer.contentDescription)
+        TooltipCompat.setTooltipText(search, search.contentDescription)
+    }
+
     private fun showBottomNavigation() {
-        val bottom = binding.bottomNavigation
-        if (bottom.visibility != View.GONE && bottom.isLaidOut) {
-            HideViewOnScrollBehavior.from(bottom).slideIn(bottom)
+        bottomBarBehavior.slideIn(binding.mainBottomBar)
+    }
+
+    internal fun bindMainList(
+        list: RecyclerView,
+        owner: LifecycleOwner,
+        applyBottomInset: (Int) -> Unit,
+    ) {
+        list.clipToPadding = false
+        owner.lifecycleScope.launch {
+            owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                listBottomInset.collect(applyBottomInset)
+            }
+        }
+        if (binding.navRail.isVisible) return
+
+        fun isActiveList() = list.isShown && generateSequence(list.parent) { it.parent }.any { it === activePager() }
+
+        val listener =
+            object : RecyclerView.OnScrollListener() {
+                override fun onScrolled(
+                    recyclerView: RecyclerView,
+                    dx: Int,
+                    dy: Int,
+                ) {
+                    if (!isActiveList()) return
+                    when (mainBottomBarVisibility(dy, list.canScrollVertically(-1))) {
+                        true -> showBottomNavigation()
+                        false -> bottomBarBehavior.slideOut(binding.mainBottomBar, animationsEnabled())
+                        null -> Unit
+                    }
+                }
+            }
+        owner.lifecycleScope.launch {
+            owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                if (isActiveList()) showBottomNavigation()
+                list.addOnScrollListener(listener)
+                try {
+                    awaitCancellation()
+                } finally {
+                    list.removeOnScrollListener(listener)
+                }
+            }
         }
     }
 
     override fun applyContentInsets(content: View) {
-        if (::binding.isInitialized && content === binding.root) {
-            ViewCompat.requestApplyInsets(content)
-        } else {
+        if (!::binding.isInitialized || content !== binding.root) {
             super.applyContentInsets(content)
         }
     }
 
     private fun configureMainInsets() {
-        val bottomNav = binding.bottomNavigation
-        val behavior = HideViewOnScrollBehavior.from(bottomNav)
-        var systemBottom = 0
-        val updateBottomPadding = {
-            // BottomNavigationView includes the system inset in its measured height.
-            val visibleNavHeight = if (bottomNav.isVisible && behavior.isScrolledIn) bottomNav.height else 0
-            binding.mainPages.updatePadding(bottom = maxOf(systemBottom, visibleNavHeight))
-            binding.navRail.updatePadding(bottom = systemBottom)
+        val bar = binding.mainBottomBar
+        val surface = MaterialColors.getColor(binding.mainChrome, MaterialR.attr.colorSurface)
+        paintStatusBar(surface)
+        bar.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            val height = bottom - top
+            if (height != oldBottom - oldTop) {
+                bottomBarBehavior.setAdditionalHiddenOffset(bar, 0)
+                listBottomInset.value = height
+            }
         }
-        bottomNav.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateBottomPadding() }
-        behavior.addOnScrollStateChangedListener { _, _ -> updateBottomPadding() }
-        val surface = MaterialColors.getColor(binding.appBarLayout, MaterialR.attr.colorSurface)
-        paintStatusBar(binding.appBarLayout, surface)
-        WindowCompat.getInsetsController(window, binding.root).isAppearanceLightStatusBars = MaterialColors.isColorLight(surface)
         ViewCompat.setOnApplyWindowInsetsListener(binding.mainChrome) { view, insets ->
             val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            systemBottom = safe.bottom
-            view.updatePadding(left = safe.left, right = safe.right)
-            updateBottomPadding()
-            insets.inset(safe.left, 0, safe.right, 0)
+            view.updatePadding(left = safe.left, top = safe.top, right = safe.right)
+            if (binding.navRail.isVisible) {
+                binding.navRail.updatePadding(bottom = safe.bottom)
+                listBottomInset.value = safe.bottom
+            } else {
+                bar.updatePadding(bottom = safe.bottom)
+            }
+            insets.inset(safe.left, safe.top, safe.right, safe.bottom)
         }
         ViewCompat.requestApplyInsets(binding.root)
     }
@@ -447,3 +522,13 @@ class MainActivity :
     private fun animationsEnabled() =
         appSettings.animation && (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled())
 }
+
+internal fun mainBottomBarVisibility(
+    dy: Int,
+    canScrollUp: Boolean,
+): Boolean? =
+    when {
+        !canScrollUp || dy < 0 -> true
+        dy > 0 -> false
+        else -> null
+    }

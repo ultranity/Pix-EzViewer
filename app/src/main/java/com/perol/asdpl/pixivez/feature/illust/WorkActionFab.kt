@@ -189,7 +189,13 @@ internal class WorkActionFabMenu(
         val observer = parent.viewTreeObserver
         val visibilityListener =
             ViewTreeObserver.OnPreDrawListener {
-                if (!fab.isShown) removeOverlay(menuOverlay)
+                if (fab.isShown) {
+                    fab.getLocationOnScreen(fabLocation)
+                    parent.getLocationOnScreen(parentLocation)
+                    menuOverlay.actionScroll.translationY = (fabLocation[1] - parentLocation[1] - fabTop).toFloat()
+                } else {
+                    removeOverlay(menuOverlay)
+                }
                 true
             }
         observer.addOnPreDrawListener(visibilityListener)

@@ -262,8 +262,6 @@
     <string name="main_destination_home">首頁</string>
     <string name="main_destination_ranking">排行</string>
     <string name="main_destination_following">關注</string>
-    <string name="main_search_hint">搜尋 Pixiv</string>
-    <string name="main_profile">我的主頁</string>
     <string name="use_picX_layout_main">首頁使用新式卡片佈局</string>
     <string name="use_picX_layout_subtext">簡明體驗，只為看圖</string>
     <string name="dynamicColorAPIAlert">動態取色需要 Android 12 或更新版本</string>

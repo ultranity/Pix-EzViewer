@@ -3,14 +3,10 @@
     <color name="ic_launcher_background">#1894ED</color>
     <color name="cyanea_primary_reference">#0288D1</color>
     <color name="cyanea_accent_reference">#FFA000</color>
-    <color name="colorPrimary">#39BAE8</color>
-    <color name="colorPrimaryDark">#1c99c6</color>
-    <color name="colorAccent">#066FA5</color>
     <color name="gray">#c6c2c3</color>
     <color name="grayx">#f4f4f4e5</color>
     <color name="bg">#F0F0F0</color>
     <color name="white">#FFFFFF</color>
-    <color name="yellow">#FFEA00</color>
     <color name="orange">#ff503c</color>
     <color name="orangeDark">#e63a27</color>
     <color name="black_overlay">#66000000</color>

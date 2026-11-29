@@ -94,10 +94,7 @@ internal class BackupSettings(
         fragment.viewLifecycleOwner.lifecycleScope.launch {
             try {
                 when (Backup.restore(uri, sections)) {
-                    BackupRestoreResult.RESTART_REQUIRED -> {
-                        ThemeUtil.resetColor()
-                        restart()
-                    }
+                    BackupRestoreResult.RESTART_REQUIRED -> restart()
                     BackupRestoreResult.SETTINGS_APPLIED -> {
                         Toasty.show(R.string.backup_imported)
                         ThemeUtil.applyNightMode()

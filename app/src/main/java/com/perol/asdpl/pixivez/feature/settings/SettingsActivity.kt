@@ -59,7 +59,10 @@ class SettingsActivity : RinkActivity() {
         binding = ActivitySettingBinding.inflate(layoutInflater)
         setContentView(binding.root)
         setSupportActionBar(binding.toolbar)
-        supportActionBar!!.setDisplayHomeAsUpEnabled(true)
+        supportActionBar!!.apply {
+            setDisplayHomeAsUpEnabled(true)
+            setDisplayShowTitleEnabled(false)
+        }
         binding.viewpager.offscreenPageLimit = 3
         if (resources.configuration.screenWidthDp > 840) {
             // double pannel from:https://blog.csdn.net/GuoXuan_CHN/article/details/124060216
@@ -89,7 +92,7 @@ class SettingsActivity : RinkActivity() {
             tab.text =
                 when (position) {
                     0 -> getString(R.string.setting)
-                    1 -> "UI"
+                    1 -> getString(R.string.theme)
                     2 -> getString(R.string.supporttitle)
                     else -> getString(R.string.abouts)
                 }

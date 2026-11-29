@@ -1,19 +1,20 @@
 <resources>
+    <style name="AppTheme" parent="Theme.Material3Expressive.DayNight.NoActionBar">
+        <item name="android:windowActivityTransitions">true</item>
+        <item name="android:windowContentTransitions">true</item>
+        <item name="android:windowSharedElementEnterTransition">@android:transition/move</item>
+        <item name="android:windowSharedElementExitTransition">@android:transition/move</item>
 
-    <style name="AppThemeBase.NoActionBar">
-        <item name="windowActionBar">false</item>
-        <item name="windowNoTitle">true</item>
+        <item name="preferenceTheme">@style/ThemeOverlay.PixEz.Preferences</item>
+        <item name="materialCardViewStyle">?attr/materialCardViewFilledStyle</item>
+        <item name="materialButtonStyle">@style/Widget.Material3Expressive.Button</item>
+        <item name="materialIconButtonStyle">@style/Widget.Material3Expressive.Button.IconButton.Standard</item>
+        <item name="chipStyle">@style/Widget.Material3.Chip.Assist</item>
+        <item name="textInputStyle">?attr/textInputOutlinedStyle</item>
+        <item name="toolbarStyle">@style/Widget.Material3Expressive.Toolbar</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Material3Expressive.MaterialAlertDialog</item>
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Material3.BottomSheetDialog</item>
+        <item name="materialSwitchStyle">@style/Widget.Material3.CompoundButton.MaterialSwitch</item>
+        <item name="sliderStyle">@style/Widget.Material3Expressive.Slider.Xsmall</item>
     </style>
-
-    <style name="AppThemeBase.AppBarOverlay" parent="ThemeOverlay.AppCompat.Dark.ActionBar" />
-
-    <style name="AppThemeBase.PopupOverlay" parent="ThemeOverlay.AppCompat.Light" />
-
-    <!--style name="ThemeOverlay.Material3.HarmonizedColors" parent="">
-        <item name="colorOnPrimary">@color/design_default_color_on_primary</item>
-        <item name="colorError">@color/material_harmonized_color_error</item>
-        <item name="colorOnError">@color/material_harmonized_color_on_error</item>
-        <item name="colorErrorContainer">@color/material_harmonized_color_error_container</item>
-        <item name="colorOnErrorContainer">@color/material_harmonized_color_on_error_container</item>
-    </style-->
 </resources>

@@ -25,22 +25,21 @@
 
 package com.perol.asdpl.pixivez.feature.search
 
-import android.annotation.SuppressLint
-import android.app.DatePickerDialog
 import android.view.View
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModelProvider
+import com.google.android.material.datepicker.CalendarConstraints
+import com.google.android.material.datepicker.DateValidatorPointBackward
+import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayout
+import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseDialogFragment
 import com.perol.asdpl.pixivez.databinding.DialogSearchSectionBinding
 import java.util.Calendar
+import java.util.TimeZone
 
 class SearchSectionDialog : BaseDialogFragment<DialogSearchSectionBinding>() {
-    private val tms: Calendar = Calendar.getInstance()
-    val thisMonth01 = "${tms.get(Calendar.YEAR)}-${tms.get(Calendar.MONTH) + 1}-01"
-    val halfYear01 = "${tms.get(Calendar.YEAR)}-${tms.get(Calendar.MONTH) + 1}-01"
-
-    @SuppressLint("SetTextI18n")
     override fun onCreateDialogBinding(builder: MaterialAlertDialogBuilder) {
         val word = requireNotNull(requireArguments().getString("word"))
         val viewModel =
@@ -81,70 +80,32 @@ class SearchSectionDialog : BaseDialogFragment<DialogSearchSectionBinding>() {
         }
 
         binding.toggle.apply {
-            setOnCheckedChangeListener { buttonView, isChecked ->
+            setOnCheckedChangeListener { _, isChecked ->
                 binding.pickDateLayout.visibility = if (isChecked) View.VISIBLE else View.GONE
             }
             isChecked = viewModel.endDate.value != null && viewModel.startDate.value != null
         }
         binding.pickButton.apply {
-            var calendar = Calendar.getInstance()
-            if (viewModel.startDate.value != null) {
-                calendar = viewModel.startDate.value!!
-                this.text = viewModel.startDate.value.generateDateString()
-            }
+            viewModel.startDate.value?.let { text = it.generateDateString() }
             setOnClickListener {
-                val year = calendar.get(Calendar.YEAR)
-                val month = calendar.get(Calendar.MONTH)
-                val day = calendar.get(Calendar.DAY_OF_MONTH)
-                val dateDialog =
-                    DatePickerDialog(
-                        requireActivity(),
-                        { p0, year1, month1, day1 ->
-                            val monthR = month1 + 1
-                            text = "$year1-$monthR-$day1"
-                            val calendar1 = Calendar.getInstance()
-                            calendar1.set(year1, month1, day1)
-                            viewModel.startDate.value = calendar1
-                        },
-                        year,
-                        month,
-                        day,
-                    )
-                dateDialog.datePicker.maxDate = System.currentTimeMillis()
-                dateDialog.show()
+                showDatePicker(R.string.start_date, viewModel.startDate.value) { date ->
+                    text = date.generateDateString()
+                    viewModel.startDate.value = date
+                }
             }
         }
         binding.pickEndButton.apply {
-            var calendar = Calendar.getInstance()
-            if (viewModel.endDate.value != null) {
-                calendar = viewModel.endDate.value!!
-                this.text = viewModel.endDate.value.generateDateString()
-            }
+            viewModel.endDate.value?.let { text = it.generateDateString() }
             setOnClickListener {
-                val year = calendar.get(Calendar.YEAR)
-                val month = calendar.get(Calendar.MONTH)
-                val day = calendar.get(Calendar.DAY_OF_MONTH)
-
-                val dateDialog =
-                    DatePickerDialog(
-                        requireActivity(),
-                        { p0, year1, month1, day1 ->
-                            val monthR = month1 + 1
-                            val calendar1 = Calendar.getInstance()
-                            calendar1.set(year1, month1, day1)
-                            text = "$year1-$monthR-$day1"
-                            viewModel.endDate.value = calendar1
-                        },
-                        year,
-                        month,
-                        day,
-                    )
-                dateDialog.datePicker.maxDate = System.currentTimeMillis()
-                dateDialog.show()
+                showDatePicker(R.string.end_date, viewModel.endDate.value) { date ->
+                    text = date.generateDateString()
+                    viewModel.endDate.value = date
+                }
             }
         }
 
         builder
+            .setTitle(R.string.search_by)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 viewModel.sort = sorti
@@ -152,4 +113,39 @@ class SearchSectionDialog : BaseDialogFragment<DialogSearchSectionBinding>() {
                 viewModel.search(word)
             }
     }
+
+    private fun showDatePicker(
+        @StringRes title: Int,
+        selected: Calendar?,
+        onDateSelected: (Calendar) -> Unit,
+    ) {
+        val constraints =
+            CalendarConstraints
+                .Builder()
+                .setValidator(DateValidatorPointBackward.now())
+                .build()
+        val picker =
+            MaterialDatePicker.Builder
+                .datePicker()
+                .setTitleText(title)
+                .setCalendarConstraints(constraints)
+                .setSelection(selected?.utcDateSelection() ?: MaterialDatePicker.todayInUtcMilliseconds())
+                .build()
+        picker.addOnPositiveButtonClickListener { millis ->
+            onDateSelected(Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = millis })
+        }
+        picker.show(childFragmentManager, "search_date")
+    }
 }
+
+internal fun Calendar.utcDateSelection(): Long =
+    Calendar
+        .getInstance(TimeZone.getTimeZone("UTC"))
+        .apply {
+            clear()
+            set(
+                this@utcDateSelection.get(Calendar.YEAR),
+                this@utcDateSelection.get(Calendar.MONTH),
+                this@utcDateSelection.get(Calendar.DAY_OF_MONTH),
+            )
+        }.timeInMillis

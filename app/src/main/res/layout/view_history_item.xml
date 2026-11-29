@@ -7,10 +7,7 @@
     android:layout_height="wrap_content"
     android:layout_gravity="center"
     android:layout_margin="4dp"
-    android:foreground="?android:attr/selectableItemBackground"
-    app:cardCornerRadius="2dp"
-    app:cardElevation="3dp"
-    app:cardPreventCornerOverlap="true">
+    android:foreground="?android:attr/selectableItemBackground">
 
     <ImageView
         android:id="@+id/item_img"

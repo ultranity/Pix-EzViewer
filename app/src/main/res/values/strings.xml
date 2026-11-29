@@ -173,6 +173,7 @@
     <string name="title_save_path">保存路径</string>
     <string name="title_change_icon">更换图标</string>
     <string name="title_theme_color">主题颜色</string>
+    <string name="custom_theme_color">自定义颜色</string>
     <string name="action_apply">应用</string>
     <string name="action_select">选择</string>
     <string name="action_change">更换</string>
@@ -298,7 +299,7 @@
     <string name="use_picX_layout_main">首页使用新式卡片布局</string>
     <string name="use_picX_layout_subtext">简明体验，只为看图</string>
     <string name="fractional" translatable="false">%d/%d</string>
-    <string name="dynamicColorAPIAlert">Material3 动态颜色系统要求 Android 12/S+ (API 31+)</string>
+    <string name="dynamicColorAPIAlert">动态取色需要 Android 12 或更高版本</string>
     <string name="hold_to_delete">长按删除</string>
     <string name="bookmarked">已收藏</string>
     <string name="not_bookmarked">未收藏</string>
@@ -330,7 +331,7 @@
     <string name="recommend">推荐</string>
     <string name="show_block">显示过滤内容占位</string>
     <string name="harmonize_color">色彩和谐化</string>
-    <string name="harmonizeColorAPIAlert">色彩和谐化要求 Android 11/R+ (API 30+)</string>
+    <string name="harmonizeColorAPIAlert">协调色需要 Android 11 或更高版本</string>
     <string name="changeing_icon_tip">正在尝试更换，等待启动器刷新</string>
     <string name="max_sanity">SAN值保护</string>
     <string name="check_clipboard">剪贴板id检测</string>

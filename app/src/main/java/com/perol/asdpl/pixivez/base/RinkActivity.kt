@@ -27,6 +27,8 @@ package com.perol.asdpl.pixivez.base
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -39,16 +41,16 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
-import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.appbar.AppBarLayout
-import com.google.android.material.transition.platform.MaterialArcMotion
-import com.google.android.material.transition.platform.MaterialContainerTransform
-import com.google.android.material.transition.platform.MaterialContainerTransformSharedElementCallback
+import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.shape.MaterialShapeDrawable
 import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.storage.Storage
@@ -62,6 +64,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import com.google.android.material.R as MaterialR
 
 // base activity with i18n +Theme support
 abstract class RinkActivity : AppCompatActivity() {
@@ -219,10 +222,23 @@ abstract class RinkActivity : AppCompatActivity() {
      */
     protected fun paintStatusBar(
         appBar: AppBarLayout,
-        color: Int = ThemeUtil.getColorPrimary(this),
+        explicit: Int? = null,
     ) {
         appBar.fitsSystemWindows = true
+        val toolbar = appBar.getChildAt(0) as? MaterialToolbar
+        val toolbarColor =
+            when (val background = toolbar?.background) {
+                is ColorDrawable -> background.color
+                is MaterialShapeDrawable -> background.fillColor?.defaultColor
+                else -> null
+            }
+        val color =
+            explicit
+                ?: toolbarColor?.takeIf { Color.alpha(it) == 255 }
+                ?: appBar.materialShapeBackground?.fillColor?.defaultColor
+                ?: MaterialColors.getColor(appBar, MaterialR.attr.colorSurface)
         appBar.setStatusBarForegroundColor(color)
+        WindowCompat.getInsetsController(window, appBar).isAppearanceLightStatusBars = MaterialColors.isColorLight(color)
     }
 
     private fun View.findAppBar(): AppBarLayout? =
@@ -232,45 +248,10 @@ abstract class RinkActivity : AppCompatActivity() {
             else -> null
         }
 
-    protected fun buildContainerTransform(
-        entering: Boolean,
-        contentTarget: Boolean = true,
-        duration: Long = 300,
-    ): MaterialContainerTransform {
-        val transform = MaterialContainerTransform(this, entering)
-        // Use all 3 container layer colors since this transform can be configured using any fade mode
-        // and some of the start views don't have a background and the end view doesn't have a
-        // background.
-        // transform.setAllContainerColors(
-        //    MaterialColors.getColor(findViewById(R.id.content), com.google.android.material.R.attr.colorSurface)
-        // )
-        if (contentTarget) {
-            transform.addTarget(android.R.id.content)
-        }
-        transform.duration = duration
-        transform.interpolator = FastOutSlowInInterpolator()
-        transform.pathMotion = MaterialArcMotion()
-        transform.fadeMode = MaterialContainerTransform.FADE_MODE_IN
-        return transform
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Enable Activity Transitions. Optionally enable Activity transitions in your
-        // theme with <item name=”android:windowActivityTransitions”>true</item>.
-        // window.requestFeature(Window.FEATURE_ACTIVITY_TRANSITIONS)
-        // set false to kKeep system bars (status bar, navigation bar) persistent throughout the transition.
-        // window.sharedElementsUseOverlay = false
-        setEnterSharedElementCallback(MaterialContainerTransformSharedElementCallback())
-        setExitSharedElementCallback(MaterialContainerTransformSharedElementCallback())
-        findViewById<View>(android.R.id.content).transitionName = "shared_element_container"
-        // Set this Activity’s enter and return transition to a MaterialContainerTransform
-        window.sharedElementReturnTransition =
-            MaterialContainerTransform().apply {
-                addTarget(android.R.id.content)
-                duration = 250L
-            }
         super.onCreate(savedInstanceState)
         ThemeUtil.themeInit(this)
         enableEdgeToEdge()
+        configureWindowMotion()
     }
 }

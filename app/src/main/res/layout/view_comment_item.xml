@@ -19,7 +19,7 @@
             android:layout_height="50dp"
             android:layout_gravity="center"
             android:layout_marginStart="8dp"
-            android:src="@color/colorPrimary"
+            android:src="?attr/colorPrimary"
             app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.PixEz.Circle"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintStart_toStartOf="parent"

@@ -33,13 +33,12 @@
 
     <com.google.android.material.appbar.AppBarLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurface">
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:theme="@style/MyToolbar"
-            android:background="?attr/colorPrimary"
             android:layout_height="?attr/actionBarSize">
 
             <androidx.appcompat.widget.SearchView
@@ -50,7 +49,6 @@
 
             <com.google.android.material.tabs.TabLayout
                 android:id="@+id/tablayout_search"
-                style="@style/Widget.MaterialComponents.TabLayout.Colored"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="end"

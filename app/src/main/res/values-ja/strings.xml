@@ -156,6 +156,7 @@
     <string name="title_save_path">保存パス</string>
     <string name="title_change_icon">アイコンの変更</string>
     <string name="title_theme_color">テーマの色</string>
+    <string name="custom_theme_color">カスタムカラー</string>
     <string name="action_apply">適用</string>
     <string name="action_select">選択</string>
     <string name="action_change">置き換え</string>
@@ -266,7 +267,7 @@
     <string name="main_profile">マイページ</string>
     <string name="use_picX_layout_main">ホーム画面に新しいカードレイアウトを使用</string>
     <string name="use_picX_layout_subtext">イラスト鑑賞に集中できる、シンプルで快適な表示</string>
-    <string name="dynamicColorAPIAlert">Material3 カラーチェンジ機能 Android 12/S+ (API31+)</string>
+    <string name="dynamicColorAPIAlert">ダイナミックカラーには Android 12 以降が必要です</string>
     <string name="hold_to_delete">長押しで削除</string>
     <string name="bookmarked">ブックマークしました！</string>
     <string name="not_bookmarked">ブックマークされていません</string>
@@ -296,7 +297,7 @@
     <string name="walk_through">ディスカバリー</string>
     <string name="show_block">フィルター済みコンテンツを表示</string>
     <string name="harmonize_color">UIカラーの調和</string>
-    <string name="harmonizeColorAPIAlert">UIカラーの調和機能には、Android 11 (API 30) 以降が必要です。</string>
+    <string name="harmonizeColorAPIAlert">配色の調和には Android 11 以降が必要です</string>
     <string name="changeing_icon_tip">アイコンを変更しています。ランチャーに反映されるまでお待ちください。</string>
     <string name="max_sanity">SAN値保護</string>
     <string name="recommend">おすすめ</string>

@@ -42,7 +42,7 @@
         android:layout_height="wrap_content"
         tools:text="363"
         android:textSize="20sp"
-        android:textColor="@color/colorPrimaryDark"/>
+        android:textColor="?attr/colorPrimary"/>
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -54,7 +54,7 @@
         android:layout_height="wrap_content"
         tools:text="363"
         android:textSize="20sp"
-        android:textColor="@color/colorPrimaryDark"/>
+        android:textColor="?attr/colorPrimary"/>
 </LinearLayout>
 
 <LinearLayout
@@ -71,7 +71,7 @@
         android:layout_width="100dp"
         android:layout_height="wrap_content"
         android:text="363"
-        android:textColor="@color/colorPrimaryDark"
+        android:textColor="?attr/colorPrimary"
         android:textSize="20sp" />
 </LinearLayout>
     </LinearLayout>

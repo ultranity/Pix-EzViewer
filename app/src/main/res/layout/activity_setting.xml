@@ -9,48 +9,27 @@
 
     <com.google.android.material.appbar.AppBarLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurface">
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
-            android:theme="@style/MyToolbar"
             android:layout_width="match_parent"
-            android:background="?attr/colorPrimary"
-            android:layout_height="?attr/actionBarSize"
-            app:title="@string/setting">
+            android:layout_height="?attr/actionBarSize">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="?attr/colorPrimary"
+                android:background="?attr/colorSurface"
                 android:orientation="horizontal">
 
                 <com.google.android.material.tabs.TabLayout
                     android:id="@+id/tablayout"
-                    style="@style/Widget.MaterialComponents.TabLayout.Colored"
                     android:layout_width="0dp"
                     android:layout_weight="1"
                     android:layout_height="wrap_content"
-                    app:tabIndicatorFullWidth="true"
-                    app:tabIndicatorHeight="0dp"
                     app:tabMode="auto"
-                    app:tabGravity="fill">
-
-                    <com.google.android.material.tabs.TabItem
-                        android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
-                        android:text="@string/setting" />
-
-                    <com.google.android.material.tabs.TabItem
-                        android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
-                        android:text="@string/supporttitle" />
-
-                    <com.google.android.material.tabs.TabItem
-                        android:layout_width="wrap_content"
-                        android:layout_height="match_parent"
-                        android:text="@string/abouts" />
-                </com.google.android.material.tabs.TabLayout>
+                    app:tabGravity="fill" />
 
                 <ImageView
                     android:id="@+id/help"
@@ -60,7 +39,7 @@
                     android:src="@drawable/ic_action_question"
                     android:background="?attr/selectableItemBackground"
                     android:contentDescription="@string/app_help"
-                    app:tint="?attr/colorControlNormal" />
+                    app:tint="?attr/colorOnSurfaceVariant" />
             </LinearLayout>
         </com.google.android.material.appbar.MaterialToolbar>
     </com.google.android.material.appbar.AppBarLayout>

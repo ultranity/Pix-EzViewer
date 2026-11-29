@@ -44,7 +44,6 @@ class AppSettingsTest {
         assertEquals(0, settings.imageQuality)
         assertFalse(settings.adultContent)
         assertTrue(settings.loadRelatedIllust)
-        assertTrue(settings.material3)
         assertTrue(settings.dynamicColor)
         assertTrue(settings.harmonizeColor)
         assertEquals(-16738310, settings.seedColor)

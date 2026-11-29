@@ -21,8 +21,8 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="PxEz"
-        android:textColor="?attr/colorPrimaryDark"
-        android:textSize="80sp"
+        android:textColor="?attr/colorPrimary"
+        android:textAppearance="?attr/textAppearanceDisplayLargeEmphasized"
         app:layout_constraintBottom_toTopOf="@id/accountTextInputLayout"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -32,7 +32,6 @@
 
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/accountTextInputLayout"
-        style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox.Dense"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="16dp"
@@ -53,14 +52,12 @@
             android:hint="@string/account"
             android:imeOptions="actionNext"
             android:inputType="text"
-            android:maxLines="1"
-            android:textSize="16sp" />
+            android:maxLines="1" />
 
     </com.google.android.material.textfield.TextInputLayout>
 
     <com.google.android.material.textfield.TextInputLayout
         android:id="@+id/passwordTextInputLayout"
-        style="@style/Widget.MaterialComponents.TextInputLayout.FilledBox.Dense"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
@@ -78,8 +75,7 @@
             android:hint="@string/password"
             android:imeOptions="actionDone"
             android:inputType="textPassword"
-            android:maxLines="1"
-            android:textSize="16sp" />
+            android:maxLines="1" />
 
     </com.google.android.material.textfield.TextInputLayout>
 
@@ -88,9 +84,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:background="?attr/colorPrimary"
         android:text="@string/login"
-        android:textSize="18sp"
         app:icon="@drawable/ic_done_black"
         app:iconGravity="textStart"
         app:layout_constraintBottom_toTopOf="@id/textview_help"
@@ -100,13 +94,12 @@
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/textview_help"
-        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+        style="?attr/materialButtonOutlinedStyle"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:text="@string/login_help"
-        android:textColor="@color/md_red_500"
-        android:textSize="18sp"
+        android:textColor="?attr/colorError"
         android:visibility="gone"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="@id/loginBtn"

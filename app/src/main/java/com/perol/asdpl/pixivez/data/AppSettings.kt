@@ -62,7 +62,6 @@ internal class AppSettings(
     var adultContent by boolean(ADULT_CONTENT, false)
     var loadRelatedIllust by boolean(LOAD_RELATED, true)
 
-    var material3 by boolean(MATERIAL3, true)
     var dynamicColor by boolean(DYNAMIC_COLOR, true)
     var harmonizeColor by boolean(HARMONIZE_COLOR, true)
     var seedColor by integer(SEED_COLOR, -16738310)
@@ -361,7 +360,6 @@ internal class AppSettings(
         const val IMAGE_QUALITY = "quality"
         const val DOWNLOAD_QUALITY = "qualityDownload"
         const val CRASH_REPORT = "crashreport"
-        const val MATERIAL3 = "material3"
         const val DYNAMIC_COLOR = "dynamicColor"
         const val HARMONIZE_COLOR = "harmonizeColor"
         const val PICTURE_STATUS_BAR = "needstatusbar"

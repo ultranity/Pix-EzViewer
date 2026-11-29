@@ -24,8 +24,7 @@
         android:localeConfig="@xml/locales_config"
         android:supportsRtl="true"
         android:enableOnBackInvokedCallback="true"
-        android:theme="@style/AppThemeBase"
-        tools:replace="android:theme">
+        android:theme="@style/AppTheme">
 
         <meta-data
             android:name="com.perol.asdpl.pixivez.app.image.CustomGlideModule"
@@ -101,7 +100,6 @@
             android:name=".ui.common.FragmentActivity"
             android:exported="true"
             android:resizeableActivity="true"
-            android:theme="@style/AppThemeBase.NoActionBar"
             tools:ignore="UnusedAttribute" />
         <activity
             android:name=".feature.account.NewUserActivity"
@@ -113,8 +111,7 @@
             android:name=".feature.user.UserMActivity"
             android:exported="true" />
         <activity
-            android:name=".feature.novel.NovelActivity"
-            android:theme="@style/AppThemeBase.NoActionBar" />
+            android:name=".feature.novel.NovelActivity" />
         <activity android:name=".feature.novel.NovelSearchResultActivity" />
         <activity android:name=".feature.download.DownloadManagerActivity" />
         <activity

@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pix-EzViewer · 外观与作品卡片交互稿</title>
+<style>
+  :root {
+    --spring: cubic-bezier(.25,1.1,.35,1); --spring-fast: cubic-bezier(.3,1.25,.4,1);
+    font-family: "Google Sans", "Roboto", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  }
+  .light {
+    --primary: #45599a; --on-primary: #fff; --primary-container: #dce1ff; --on-primary-container: #001550;
+    --secondary-container: #dee1f9; --on-secondary-container: #171b2c;
+    --surface: #faf8ff; --surface-c-low: #f4f3fa; --surface-c: #eeedf4; --surface-c-high: #e8e7ef; --surface-c-highest: #e3e1e9;
+    --on-surface: #1a1b21; --on-surface-variant: #45464f; --outline: #757780; --outline-variant: #c5c6d0; --error: #ba1a1a;
+  }
+  .dark {
+    --primary: #b6c4ff; --on-primary: #14296a; --primary-container: #2c4181; --on-primary-container: #dce1ff;
+    --secondary-container: #3f4759; --on-secondary-container: #dee1f9;
+    --surface: #121318; --surface-c-low: #1a1b21; --surface-c: #1e1f25; --surface-c-high: #292a2f; --surface-c-highest: #34343a;
+    --on-surface: #e3e1e9; --on-surface-variant: #c5c6d0; --outline: #8f909a; --outline-variant: #45464f; --error: #ffb4ab;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: #e9e9ef; color: #1a1b21; display: flex; gap: 32px; justify-content: center; align-items: flex-start; padding: 28px; min-height: 100vh; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  svg { width: 24px; height: 24px; fill: currentColor; display: block; flex: none; }
+  .notes { width: 400px; max-height: calc(100vh - 56px); overflow: auto; position: sticky; top: 28px; }
+  .notes h1 { font-size: 20px; margin: 0 0 4px; }
+  .notes .sub { color: #45464f; font-size: 13px; margin-bottom: 16px; }
+  .card-note { background: #faf8ff; border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; font-size: 13.5px; line-height: 1.6; }
+  .card-note h2 { font-size: 15px; margin: 0 0 6px; }
+  .card-note ul { margin: 4px 0 0; padding-left: 18px; } .card-note li { margin: 2px 0; }
+  .card-note .q { border-top: 1px solid #c5c6d0; margin-top: 10px; padding-top: 8px; }
+  .card-note .q b { color: #45599a; }
+  .opt { display: flex; gap: 6px; margin: 6px 0 2px; flex-wrap: wrap; }
+  .opt button { font-size: 12.5px; padding: 5px 10px; border-radius: 8px; border: 1px solid #c5c6d0; }
+  .opt button.on { background: #45599a; color: #fff; border-color: #45599a; }
+
+  .phone { width: 390px; height: 844px; border-radius: 44px; background: #111; padding: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.25); flex: none; }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 34px; overflow: clip; background: var(--surface); color: var(--on-surface); user-select: none; transition: background .3s; }
+  .status { position: absolute; top: 0; left: 0; right: 0; height: 36px; display: flex; justify-content: space-between; align-items: center; padding: 0 26px; font-size: 13px; font-weight: 600; z-index: 50; pointer-events: none; }
+  .page { position: absolute; inset: 0; padding-top: 36px; display: flex; flex-direction: column; background: var(--surface); transition: transform .4s var(--spring); }
+  #cardPage { transform: translateX(100%); box-shadow: -8px 0 24px rgba(0,0,0,.12); }
+  .oncard #cardPage { transform: none; } .oncard #themePage { transform: translateX(-25%); }
+  .appbar { height: 56px; display: flex; align-items: center; padding: 0 4px; gap: 2px; flex: none; }
+  .appbar h1 { flex: 1; font-size: 22px; font-weight: 400; margin: 0 0 0 4px; }
+  .iconbtn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--on-surface-variant); flex: none; }
+  .iconbtn:active { background: var(--surface-c-high); }
+  .iconbtn:disabled { opacity: .38; }
+  .scroll { flex: 1; overflow-y: auto; scrollbar-width: none; padding-bottom: 32px; }
+  .scroll::-webkit-scrollbar { display: none; }
+
+  /* theme page */
+  .group { margin: 4px 16px 12px; background: var(--surface-c-low); border-radius: 20px; overflow: hidden; }
+  .glabel { font-size: 13px; font-weight: 600; color: var(--primary); margin: 16px 32px 8px; }
+  .item { display: flex; align-items: center; gap: 16px; min-height: 60px; padding: 10px 16px; width: 100%; text-align: left; }
+  .item + .item { border-top: 1px solid var(--surface-c-high); }
+  .item .t { flex: 1; min-width: 0; font-size: 15.5px; } .item .t small { display: block; font-size: 13px; color: var(--on-surface-variant); margin-top: 1px; }
+  .item svg { color: var(--on-surface-variant); }
+  .item.disabled { opacity: .38; pointer-events: none; }
+  .seg { display: flex; gap: 2px; padding: 4px; }
+  .seg button { flex: 1; height: 40px; background: var(--surface-c-high); font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 6px; transition: border-radius .3s var(--spring-fast), background .2s; }
+  .seg button:first-child { border-radius: 20px 6px 6px 20px; } .seg button:last-child { border-radius: 6px 20px 20px 6px; }
+  .seg button.on { background: var(--primary); color: var(--on-primary); border-radius: 20px; }
+  .seg button svg { width: 18px; height: 18px; color: inherit; }
+  .seg button:disabled { opacity: .38; }
+  .swatches { display: flex; gap: 10px; padding: 4px 16px 14px; overflow-x: auto; scrollbar-width: none; }
+  .swatches.disabled { opacity: .38; pointer-events: none; }
+  .sw { width: 44px; height: 44px; border-radius: 50%; flex: none; position: relative; display: grid; place-items: center; transition: border-radius .3s var(--spring-fast); }
+  .sw.on { border-radius: 14px; }
+  .sw.on::after { content: "✓"; color: #fff; font-weight: 700; font-size: 18px; text-shadow: 0 1px 2px rgba(0,0,0,.4); }
+  .sw.theme { background: conic-gradient(from 45deg, var(--primary) 0 50%, var(--primary-container) 0); }
+  .switch { width: 52px; height: 32px; border-radius: 16px; background: var(--surface-c-highest); border: 2px solid var(--outline); position: relative; flex: none; transition: background .2s; }
+  .switch::after { content: ""; position: absolute; left: 6px; top: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--outline); transition: all .25s var(--spring); }
+  .switch.on { background: var(--primary); border-color: var(--primary); }
+  .switch.on::after { left: 22px; top: 2px; width: 24px; height: 24px; background: var(--on-primary); }
+  .mini { width: 44px; height: 60px; border-radius: 10px; position: relative; overflow: hidden; flex: none; background: linear-gradient(160deg, #f8c8d8, #9fb3ee); }
+  .mini i { position: absolute; border-radius: 50%; }
+  .chev { color: var(--on-surface-variant); }
+
+  /* card page */
+  .stage { flex: none; background: var(--surface-c); padding: 12px 0 10px; display: flex; flex-direction: column; align-items: center; gap: 10px; position: relative; z-index: 2; }
+  .stage.scrolled { box-shadow: 0 4px 10px rgba(0,0,0,.08); }
+  .wcard { width: 170px; border-radius: 16px; background: var(--surface-c-lowest, var(--surface)); overflow: hidden; position: relative; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .wimg { width: 170px; height: 220px; position: relative; background: linear-gradient(160deg, #fbd3e0 0%, #f2a9c4 40%, #9fb3ee 100%); overflow: hidden; touch-action: none; }
+  .wimg::before { content: ""; position: absolute; left: 35px; top: 40px; width: 100px; height: 120px; border-radius: 50% 50% 40% 40%; background: radial-gradient(circle at 40% 35%, #fff6 0 20%, transparent 21%), #e88aa8; opacity: .55; }
+  .ov { position: absolute; touch-action: none; cursor: grab; display: grid; place-items: center; transition: outline-color .15s; outline: 2px solid transparent; outline-offset: 2px; }
+  .ov.sel { outline-color: var(--primary); }
+  .ov.dragging { cursor: grabbing; transition: none; }
+  .ov.anim { transition: left .3s var(--spring), top .3s var(--spring), width .3s var(--spring), height .3s var(--spring), border-radius .3s var(--spring-fast); }
+  .avatar { background: linear-gradient(135deg, #ffd59e, #e98b6d); border: 2px solid; }
+  .heart { color: #fff; }
+  .heart svg { width: 60%; height: 60%; }
+  .badge { color: #fff; font-size: 11px; font-weight: 600; }
+  .ring { position: absolute; inset: 0; border-radius: inherit; border: 2px solid; pointer-events: none; }
+  .tbar { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 10px; min-height: 44px; cursor: pointer; outline: 2px solid transparent; outline-offset: -2px; border-radius: 0 0 16px 16px; }
+  .tbar.sel { outline-color: var(--primary); }
+  .tbar .tx { flex: 1; min-width: 0; font-size: 12px; line-height: 1.35; }
+  .tbar .tx b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tbar .tx span { display: block; color: var(--on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tbar .slot { flex: none; position: relative; }
+  .dockhint { position: absolute; border: 2px dashed var(--primary); border-radius: 50%; opacity: 0; pointer-events: none; transition: opacity .15s; }
+  .dockhint.show { opacity: .8; }
+  .states { display: flex; gap: 6px; }
+  .fchip { height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--outline-variant); font-size: 12.5px; display: inline-flex; align-items: center; gap: 5px; color: var(--on-surface-variant); }
+  .fchip svg { width: 16px; height: 16px; }
+  .fchip.on { background: var(--secondary-container); color: var(--on-secondary-container); border-color: transparent; }
+
+  .presets { display: flex; gap: 8px; padding: 14px 16px 4px; }
+  .chip { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--outline-variant); display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+  .chip.on { background: var(--secondary-container); color: var(--on-secondary-container); border-color: transparent; font-weight: 600; }
+  .chip.on::before { content: "✓"; font-size: 12px; }
+  .chip.custom { border-style: dashed; color: var(--on-surface-variant); pointer-events: none; }
+  .tabs { display: flex; margin: 8px 0 0; border-bottom: 1px solid var(--surface-c-highest); position: sticky; top: 0; background: var(--surface); z-index: 1; }
+  .tabs button { flex: 1; height: 44px; font-size: 14px; font-weight: 600; color: var(--on-surface-variant); position: relative; }
+  .tabs button.on { color: var(--primary); }
+  .tabs button.on::after { content: ""; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 40px; height: 3px; border-radius: 3px 3px 0 0; background: var(--primary); }
+  .panel { padding: 6px 16px 0; }
+  .panel.enter { animation: fade .25s; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } }
+  .prow { display: flex; align-items: center; gap: 12px; min-height: 52px; font-size: 15px; }
+  .prow > span:not(.switch) { flex: 1; text-align: left; }
+  .plabel { font-size: 13px; color: var(--on-surface-variant); margin: 10px 0 4px; display: flex; justify-content: space-between; }
+  .plabel b { color: var(--on-surface); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .posbox { display: flex; gap: 14px; align-items: center; }
+  .pad { display: grid; grid-template-columns: repeat(3, 28px); grid-template-rows: repeat(3, 28px); gap: 4px; padding: 6px; border-radius: 14px; background: var(--surface-c-high); flex: none; }
+  .pad button { border-radius: 50%; display: grid; place-items: center; }
+  .pad button::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--outline); transition: all .2s var(--spring-fast); }
+  .pad button.on::after { width: 18px; height: 18px; background: var(--primary); border-radius: 6px; }
+  .sliders { flex: 1; min-width: 0; }
+  .srow { display: flex; align-items: center; gap: 2px; }
+  .srow .ax { width: 18px; font-size: 13px; font-weight: 600; color: var(--on-surface-variant); }
+  .srow .step { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: var(--on-surface-variant); font-size: 18px; flex: none; }
+  .srow .step:active { background: var(--surface-c-high); }
+  .srow .val { width: 44px; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .slider { flex: 1; position: relative; height: 40px; touch-action: none; cursor: pointer; }
+  .slider .track { position: absolute; left: 0; right: 0; top: 16px; height: 8px; border-radius: 4px; background: var(--secondary-container); overflow: hidden; }
+  .slider .out { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in srgb, var(--on-surface-variant) 25%, transparent) 3px 5px); }
+  .slider .fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--primary); border-radius: 4px; }
+  .slider .tick { position: absolute; top: 18px; width: 4px; height: 4px; border-radius: 2px; background: var(--on-surface-variant); opacity: .6; transform: translateX(-2px); pointer-events: none; }
+  .slider .thumb { position: absolute; top: 6px; width: 4px; height: 28px; border-radius: 2px; background: var(--primary); transform: translateX(-2px); box-shadow: 0 0 0 4px var(--surface); }
+  .slider .bubble { position: absolute; bottom: 38px; transform: translateX(-50%); background: var(--on-surface); color: var(--surface); font-size: 12px; padding: 4px 8px; border-radius: 12px; opacity: 0; transition: opacity .15s; pointer-events: none; white-space: nowrap; }
+  .slider.active .bubble { opacity: 1; }
+  .textlink { color: var(--primary); font-weight: 600; font-size: 14px; padding: 10px 0; }
+  .colors { padding: 4px 16px 0; }
+  .crow { display: flex; align-items: center; gap: 10px; margin: 6px 0 2px; font-size: 14px; color: var(--on-surface-variant); }
+  .crow svg { width: 18px; height: 18px; }
+  .colors .swatches { padding: 4px 0 10px; }
+  .colors .sw { width: 36px; height: 36px; }
+  .colors .sw.on { border-radius: 12px; }
+  .toast { position: absolute; left: 50%; top: 45%; transform: translate(-50%,-50%); background: rgba(0,0,0,.75); color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 13px; opacity: 0; transition: opacity .2s; z-index: 60; pointer-events: none; white-space: nowrap; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="phone"><div class="screen light" id="screen">
+  <div class="status"><span>9:41</span><span>▮▮ ◔</span></div>
+
+  <section class="page" id="themePage">
+    <div class="appbar">
+      <button class="iconbtn"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2Z"/></svg></button>
+      <h1>外观</h1>
+    </div>
+    <div class="scroll">
+      <div class="group">
+        <div class="seg" id="darkSeg">
+          <button data-v="system"><svg viewBox="0 0 24 24"><path d="M20 15.3 23.3 12 20 8.7V4h-4.7L12 .7 8.7 4H4v4.7L.7 12 4 15.3V20h4.7l3.3 3.3 3.3-3.3H20v-4.7ZM12 18V6a6 6 0 0 1 0 12Z"/></svg>跟随系统</button>
+          <button data-v="light"><svg viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10ZM2 13h2a1 1 0 0 0 0-2H2a1 1 0 0 0 0 2Zm18 0h2a1 1 0 0 0 0-2h-2a1 1 0 0 0 0 2ZM11 2v2a1 1 0 0 0 2 0V2a1 1 0 0 0-2 0Zm0 18v2a1 1 0 0 0 2 0v-2a1 1 0 0 0-2 0Z"/></svg>浅色</button>
+          <button data-v="dark"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8A9.4 9.4 0 0 0 12 3Z"/></svg>深色</button>
+        </div>
+      </div>
+      <div class="glabel">颜色</div>
+      <div class="group">
+        <button class="item" id="dynRow"><span class="t">壁纸取色</span><span class="switch" id="dynSw"></span></button>
+        <div class="swatches" id="accent"></div>
+        <button class="item" id="harmRow"><span class="t">协调颜色<small>报错用的红色向主题色靠拢</small></span><span class="switch" id="harmSw"></span></button>
+      </div>
+      <div class="group">
+        <button class="item" id="openCard">
+          <span class="mini" id="miniCard"><i style="left:4px;top:4px;width:12px;height:12px;background:#ffd59e"></i><i id="miniHeart" style="right:4px;bottom:4px;width:14px;height:14px"></i></span>
+          <span class="t">作品卡片<small>布局、元素和状态颜色</small></span>
+          <svg class="chev" viewBox="0 0 24 24"><path d="M10 6 8.6 7.4 13.2 12l-4.6 4.6L10 18l6-6z"/></svg>
+        </button>
+      </div>
+      <div class="group">
+        <button class="item"><svg viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17A15.7 15.7 0 0 1 9 11.35 15.6 15.6 0 0 1 6.69 8h-2a17.6 17.6 0 0 0 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04ZM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12Zm-2.62 7 1.62-4.33L19.12 17h-3.24Z"/></svg><span class="t">语言<small>跟随系统</small></span></button>
+        <button class="item"><svg viewBox="0 0 24 24"><path d="M4 8h4V4H4v4Zm6 12h4v-4h-4v4Zm-6 0h4v-4H4v4Zm0-6h4v-4H4v4Zm6 0h4v-4h-4v4Zm6-10v4h4V4h-4Zm-6 4h4V4h-4v4Zm6 6h4v-4h-4v4Zm0 6h4v-4h-4v4Z"/></svg><span class="t">桌面图标<small>绘：你主人(探姬)；HK流星(MD)</small></span></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="page" id="cardPage">
+    <div class="appbar">
+      <button class="iconbtn" id="backCard"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2Z"/></svg></button>
+      <h1>作品卡片</h1>
+      <button class="iconbtn" id="undoBtn" title="撤销" disabled><svg viewBox="0 0 24 24"><path d="M12.5 8c-2.65 0-5.05 1-6.9 2.6L2 7v9h9l-3.62-3.62A7.95 7.95 0 0 1 20.1 16l2.37-.78A10.5 10.5 0 0 0 12.5 8Z"/></svg></button>
+    </div>
+    <div class="stage" id="stage">
+      <div class="wcard" id="wcard">
+        <div class="wimg" id="wimg"></div>
+        <div class="tbar" id="tbar">
+          <span class="slot" id="slotStart"></span>
+          <div class="tx" id="tx"><b id="tTitle">Pink bow</b><span id="tAuthor">Aoki</span></div>
+          <span class="slot" id="slotEnd"></span>
+        </div>
+      </div>
+      <div class="states">
+        <button class="fchip on" data-st="bookmarked"><svg viewBox="0 0 24 24"><path d="m12 21.35-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09A6 6 0 0 1 16.5 3C19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35Z"/></svg>已收藏</button>
+        <button class="fchip on" data-st="followed"><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>已关注</button>
+        <button class="fchip" data-st="downloaded"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7ZM5 18v2h14v-2H5Z"/></svg>已下载</button>
+      </div>
+    </div>
+    <div class="scroll" id="cardScroll">
+      <div class="presets" id="presets"></div>
+      <div class="tabs" id="elTabs">
+        <button data-el="avatar">头像</button><button data-el="bookmark">收藏</button><button data-el="badge">页数</button><button data-el="text">信息栏</button>
+      </div>
+      <div id="panel"></div>
+      <div class="glabel" style="margin-left:16px">状态颜色</div>
+      <div class="colors" id="colors"></div>
+    </div>
+  </section>
+  <div class="toast" id="toast"></div>
+</div></div>
+
+<aside class="notes">
+  <h1>外观 · 作品卡片 交互稿</h1>
+  <div class="sub">左侧“外观”页点“作品卡片”进入编辑。预览卡片上的头像、收藏、页数都能拖，也能用下面的位置格和滑动条精确调。</div>
+  <div class="card-note">
+    <h2>两页怎么分</h2>
+    <ul>
+      <li><b>外观</b>只放全应用的东西：深浅色、主题色（壁纸取色 / 色板 / 协调颜色）、语言、桌面图标。</li>
+      <li><b>作品卡片</b>放所有改变卡片样子的东西，包括原来在外观页的“作品强调色”和“收藏爱心颜色”，改了马上在预览里看到。</li>
+      <li>外观页原来那张卡片预览去掉，换成“作品卡片”入口上的缩略样子。</li>
+      <li>深色模式从下拉列表改成三段按钮；主题色从对话框改成页面上的一排色板，打开壁纸取色时色板变灰（和现在“打开动态颜色时主题色不可选”一致）。</li>
+      <li>“详情页状态栏”“详情页操作栏”两个开关移到 设置 › 浏览，新建“详情页”分组：它们改的是详情页的行为，不是外观。</li>
+    </ul>
+    <div class="q"><b>待定</b>：两个状态颜色放在哪？
+      <div class="opt" data-q="colors"><button class="on" data-v="card">作品卡片页（推荐）</button><button data-v="theme">留在外观页</button></div>
+      <div style="font-size:12.5px;color:#45464f">“强调色”不只用在卡片上：已关注的按钮（用户列表、详情页）、浏览历史里的用户名、已下载标记也用它。放卡片页时，预览里用头像描边（已关注）和下载环（已下载）把它展示出来。</div></div>
+  </div>
+  <div class="card-note">
+    <h2>作品卡片页</h2>
+    <ul>
+      <li>预览固定在顶部，下面的设置怎么滚动预览都在。预览下方三个小开关切换“已收藏 / 已关注 / 已下载”，用来看状态颜色。</li>
+      <li>预设：默认 / 极简 / 信息栏。改过任何一项后显示虚线的“自定义”，点预设随时回到预设；右上角撤销键回到上一步。</li>
+      <li>四个标签页对应四个元素；在预览上点某个元素也会切到它的标签页，选中的元素有描边。</li>
+    </ul>
+  </div>
+  <div class="card-note">
+    <h2>位置：拖动 + 位置格 + 滑动条</h2>
+    <ul>
+      <li>位置格（3×3）：一点即贴到四角、四边中点或正中，对应拖动时会吸附的九个点。</li>
+      <li>水平、垂直两个滑动条，单位是“从一边到另一边”的百分比：0% 贴左（上）边，100% 贴右（下）边；两端的斜纹区是超出图片边缘的部分，最多到元素中心压在边上，和现在拖动允许的范围一样。</li>
+      <li>滑动条两端的 − / + 每次移动 1%；拖滑块时在 0、50%、100% 附近会吸附。</li>
+      <li>拖动、位置格、滑动条三者实时同步。</li>
+      <li>头像和收藏多一个“图上 / 信息栏”选择，直接切换是否停靠在信息栏里，不用靠拖进去；拖动停靠仍然可用。信息栏关着时选“信息栏”会自动打开作者行。</li>
+    </ul>
+  </div>
+  <div class="card-note">
+    <h2>和现在相比的改动</h2>
+    <ul>
+      <li>作品强调色、收藏爱心颜色从外观页移到作品卡片页（如果选推荐方案），选色从对话框改成页面上的色板。</li>
+      <li>详情页状态栏 / 操作栏开关从外观移到 设置 › 浏览 › 详情页。</li>
+      <li>外观页去掉卡片预览；“布局设置”分组随之取消。</li>
+      <li>卡片页新增：位置格、水平 / 垂直滑动条、停靠选择、预览状态开关、撤销；“重置位置”改名为“恢复默认位置”，保留。</li>
+      <li>元素选择从按钮组改成标签页，其余（显示、大小、不透明度、圆角、作者 / 标题开关）保留。</li>
+      <li>宽屏或横屏：左右两栏，预览在左、设置在右。</li>
+    </ul>
+    <div class="q"><b>实现提示</b>：现在改颜色会重建所有页面（<code>ThemeUtil.applyColors</code>）。卡片页改状态颜色时，预览应直接换色，离开页面再统一生效，否则每点一次色板页面就闪一次。</div>
+  </div>
+</aside>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const SIZES = { avatar: [22, 30, 38], bookmark: [30, 38, 46], badge: [20, 24, 30] };
+const DEFAULT = () => ({
+  avatar: { visible: true, x: 0, y: 0, size: 1, opacity: 85, radius: 100, docked: false },
+  bookmark: { visible: true, x: 1, y: 1, size: 1, opacity: 40, radius: 100, docked: false },
+  badge: { visible: true, x: 1, y: 0, size: 1, opacity: 40, radius: 50 },
+  author: false, title: false,
+});
+const PRESETS = {
+  默认: DEFAULT,
+  极简: () => { const s = DEFAULT(); s.avatar.visible = false; s.badge.visible = false; s.bookmark.size = 0; return s; },
+  信息栏: () => { const s = DEFAULT(); s.author = s.title = true; s.avatar.docked = s.bookmark.docked = true; return s; },
+};
+const COLORS = [['theme', '主题'], ['#d32f2f', '红'], ['#e65100', '橙'], ['#f9a825', '黄'], ['#2e7d32', '绿'], ['#1565c0', '蓝'], ['#6a1b9a', '紫']];
+const ACCENTS = [['#45599a', '#dce1ff', '#dee1f9'], ['#1565c0', '#d6e3ff', '#dae2f9'], ['#b4236e', '#ffd9e4', '#fbdce5'], ['#00838f', '#c9f0f5', '#d0e8ec'], ['#6a4c9c', '#ebddff', '#e8def8'], ['#2e7d32', '#c8f0c4', '#d7e8d0'], ['#b3261e', '#ffdad5', '#f8dcd8'], ['#8a5a00', '#ffddb3', '#f3e0c8']];
+let style = DEFAULT(), history = [], sel = 'avatar', state = { bookmarked: true, followed: true, downloaded: false };
+let colors = { bookmark: 'theme', highlight: 'theme' }, accent = 0, dyn = false, harm = false, dark = 'system';
+const W = 170, H = 220;
+
+const cssVar = n => getComputedStyle($('#screen')).getPropertyValue(n).trim();
+const resolve = (c, fallback) => c === 'theme' ? fallback : c;
+const heartColor = () => resolve(colors.bookmark, '#e8476c');
+const hlColor = () => resolve(colors.highlight, cssVar('--primary') === '#45599a' ? '#f4b400' : cssVar('--primary'));
+const outside = (len, ov) => len > ov ? ov / (2 * (len - ov)) : 0;
+const px = el => SIZES[el][style[el].size];
+
+function commit(mut, keep) {
+  if (!keep) history.push(JSON.stringify(style));
+  mut(style); render();
+}
+function presetName() { return Object.keys(PRESETS).find(k => JSON.stringify(PRESETS[k]()) === JSON.stringify(style)); }
+
+function render() {
+  const textOn = style.author || style.title;
+  $('#tbar').style.display = textOn || style.avatar.docked || style.bookmark.docked ? 'flex' : 'none';
+  $('#tTitle').style.display = style.title ? '' : 'none';
+  $('#tAuthor').style.display = style.author ? '' : 'none';
+  $('#tbar').classList.toggle('sel', sel === 'text');
+  ['avatar', 'bookmark', 'badge'].forEach(renderOverlay);
+  const name = presetName();
+  $('#presets').innerHTML = Object.keys(PRESETS).map(k => `<button class="chip ${k === name ? 'on' : ''}" data-p="${k}">${k}</button>`).join('') + (name ? '' : '<span class="chip custom">自定义</span>');
+  $$('#elTabs button').forEach(b => b.classList.toggle('on', b.dataset.el === sel));
+  $('#undoBtn').disabled = !history.length;
+  $('#miniHeart').style.background = heartColor();
+  if (!dragging) renderPanel();
+}
+
+function overlayEl(el) {
+  let n = $('#ov-' + el);
+  if (!n) {
+    n = document.createElement('div'); n.id = 'ov-' + el; n.className = 'ov ' + (el === 'bookmark' ? 'heart' : el);
+    if (el === 'bookmark') n.innerHTML = '<svg viewBox="0 0 24 24"><path d="m12 21.35-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09A6 6 0 0 1 16.5 3C19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35Z"/></svg><span class="ring"></span>';
+    if (el === 'badge') n.textContent = '4';
+    bindDrag(n, el);
+  }
+  return n;
+}
+function renderOverlay(el) {
+  const o = style[el], n = overlayEl(el), s = px(el);
+  n.style.display = o.visible ? '' : 'none';
+  n.classList.toggle('sel', sel === el);
+  n.style.width = (el === 'badge' ? s + 8 : s) + 'px'; n.style.height = s + 'px';
+  n.style.borderRadius = (o.radius / 100 * s / 2) + 'px';
+  if (el === 'avatar') { n.style.opacity = o.opacity / 100; n.style.borderColor = state.followed ? hlColor() : cssVar('--primary'); }
+  if (el === 'bookmark') {
+    n.style.background = `rgba(0,0,0,${o.opacity / 100})`;
+    n.querySelector('svg').style.color = state.bookmarked ? heartColor() : '#fff';
+    n.querySelector('svg').innerHTML = state.bookmarked ? '<path d="m12 21.35-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09A6 6 0 0 1 16.5 3C19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35Z"/>' : '<path d="M16.5 3c-1.74 0-3.41.81-4.5 2.09A6 6 0 0 0 7.5 3C4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3Zm-4.4 15.55-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05Z"/>';
+    n.querySelector('.ring').style.borderColor = state.downloaded ? hlColor() : 'transparent';
+  }
+  if (el === 'badge') n.style.background = `rgba(0,0,0,${o.opacity / 100})`;
+  const docked = o.docked && el !== 'badge';
+  const parent = docked ? $(el === 'avatar' ? '#slotStart' : '#slotEnd') : $('#wimg');
+  if (n.parentElement !== parent) parent.appendChild(n);
+  if (docked) { n.style.position = 'relative'; n.style.left = n.style.top = '0'; }
+  else {
+    n.style.position = 'absolute';
+    const w = parseFloat(n.style.width);
+    n.style.left = (o.x * (W - w)) + 'px'; n.style.top = (o.y * (H - s)) + 'px';
+  }
+}
+
+/* drag on preview */
+let dragging = null;
+function bindDrag(n, el) {
+  n.addEventListener('pointerdown', e => {
+    e.preventDefault(); sel = el; render();
+    const wr = $('#wimg').getBoundingClientRect(), r = n.getBoundingClientRect();
+    dragging = { el, dx: e.clientX - (r.left + r.width / 2), dy: e.clientY - (r.top + r.height / 2), moved: false, start: JSON.stringify(style) };
+    n.classList.add('dragging');
+  });
+  window.addEventListener('pointermove', e => {
+    if (!dragging || dragging.el !== el) return;
+    const wr = $('#wimg').getBoundingClientRect(), s = px(el), w = parseFloat(n.style.width);
+    const cx = e.clientX - dragging.dx - wr.left, cy = e.clientY - dragging.dy - wr.top;
+    dragging.moved = true;
+    let x = (cx - w / 2) / (W - w), y = (cy - s / 2) / (H - s);
+    // dock targets: the text bar slots
+    const dockTarget = el === 'badge' ? null : $(el === 'avatar' ? '#slotStart' : '#slotEnd');
+    let dock = false;
+    const tbarRect = $('#tbar').getBoundingClientRect();
+    if (dockTarget && e.clientY > wr.bottom - 4 && e.clientY < wr.bottom + 60) dock = true;
+    const ox = outside(W, w), oy = outside(H, s);
+    x = Math.min(1 + ox, Math.max(-ox, x)); y = Math.min(1 + oy, Math.max(-oy, y));
+    // snap to the nine anchors within 10px
+    for (const a of [0, .5, 1]) { if (Math.abs((x - a) * (W - w)) < 8) x = a; if (Math.abs((y - a) * (H - s)) < 8) y = a; }
+    const o = style[el];
+    if (dock) { o.docked = true; if (!(style.author || style.title)) style.author = true; }
+    else { o.docked = false; o.x = +x.toFixed(3); o.y = +y.toFixed(3); }
+    render(); syncSliders();
+  });
+  const end = () => {
+    if (!dragging || dragging.el !== el) return;
+    n.classList.remove('dragging');
+    if (dragging.moved && dragging.start !== JSON.stringify(style)) history.push(dragging.start);
+    dragging = null; render();
+  };
+  window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+}
+$('#tbar').addEventListener('click', e => { if (e.target.closest('.ov')) return; sel = 'text'; render(); });
+
+/* panel */
+const pct = v => Math.round(v * 100);
+function sliderHTML(id, min, max, val, ticks, outsideL, outsideR) {
+  const pos = v => ((v - min) / (max - min) * 100) + '%';
+  return `<div class="slider" id="${id}" data-min="${min}" data-max="${max}">
+    <div class="track">${outsideL ? `<div class="out" style="left:0;width:${pos(0)}"></div><div class="out" style="left:${pos(1)};right:0"></div>` : ''}<div class="fill" style="width:${pos(val)}"></div></div>
+    ${ticks.map(t => `<span class="tick" style="left:${pos(t)}"></span>`).join('')}
+    <span class="thumb" style="left:${pos(val)}"></span><span class="bubble" style="left:${pos(val)}"></span></div>`;
+}
+let panelFor = null;
+function renderPanel() {
+  const p = $('#panel');
+  const enter = panelFor !== sel ? ' enter' : ''; panelFor = sel;
+  if (sel === 'text') {
+    p.innerHTML = `<div class="panel${enter}">
+      <button class="prow" style="width:100%" data-tg="author"><span>作者</span><span class="switch ${style.author ? 'on' : ''}"></span></button>
+      <button class="prow" style="width:100%" data-tg="title"><span>标题</span><span class="switch ${style.title ? 'on' : ''}"></span></button></div>`;
+    return;
+  }
+  const o = style[sel], s = px(sel), w = sel === 'badge' ? s + 8 : s;
+  const ox = outside(W, w), oy = outside(H, s);
+  const canDock = sel !== 'badge';
+  const onImage = !o.docked;
+  p.innerHTML = `<div class="panel${enter}">
+    <button class="prow" style="width:100%" data-tg="visible"><span>显示</span><span class="switch ${o.visible ? 'on' : ''}"></span></button>
+    <div style="${o.visible ? '' : 'opacity:.38;pointer-events:none'}">
+    ${canDock ? `<div class="seg" style="padding:0 0 8px" id="dockSeg"><button data-d="0" class="${onImage ? 'on' : ''}">图上</button><button data-d="1" class="${onImage ? '' : 'on'}">信息栏</button></div>` : ''}
+    ${onImage ? `<div class="posbox">
+      <div class="pad" id="pad">${[0, .5, 1].map(y => [0, .5, 1].map(x => `<button data-x="${x}" data-y="${y}" class="${o.x === x && o.y === y ? 'on' : ''}"></button>`).join('')).join('')}</div>
+      <div class="sliders">
+        <div class="srow"><span class="ax">↔</span><button class="step" data-step="x,-1">−</button>${sliderHTML('sx', -ox, 1 + ox, o.x, [0, .5, 1], true)}<button class="step" data-step="x,1">+</button><span class="val" id="vx">${pct(o.x)}%</span></div>
+        <div class="srow"><span class="ax">↕</span><button class="step" data-step="y,-1">−</button>${sliderHTML('sy', -oy, 1 + oy, o.y, [0, .5, 1], true)}<button class="step" data-step="y,1">+</button><span class="val" id="vy">${pct(o.y)}%</span></div>
+      </div></div>` : ''}
+    <div class="plabel" style="margin-top:14px">大小</div>
+    <div class="seg" style="padding:0" id="sizeSeg">${['小', '中', '大'].map((l, i) => `<button data-s="${i}" class="${o.size === i ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="plabel">不透明度<b id="vo">${o.opacity}%</b></div>
+    ${sliderHTML('so', 0, 100, o.opacity, [], false)}
+    <div class="plabel">圆角<b id="vr">${o.radius}%</b></div>
+    ${sliderHTML('sr', 0, 100, o.radius, [], false)}
+    <button class="textlink" id="resetPos">恢复默认位置</button>
+    </div></div>`;
+}
+function syncSliders() {
+  if (sel === 'text') return;
+  const o = style[sel];
+  [['sx', o.x, 'vx'], ['sy', o.y, 'vy']].forEach(([id, v, vid]) => {
+    const sl = $('#' + id); if (!sl) return;
+    const min = +sl.dataset.min, max = +sl.dataset.max, pos = ((v - min) / (max - min) * 100) + '%';
+    sl.querySelector('.fill').style.width = pos; sl.querySelector('.thumb').style.left = pos; sl.querySelector('.bubble').style.left = pos;
+    sl.querySelector('.bubble').textContent = pct(v) + '%'; $('#' + vid).textContent = pct(v) + '%';
+  });
+  $$('#pad button').forEach(b => b.classList.toggle('on', +b.dataset.x === o.x && +b.dataset.y === o.y));
+}
+// slider dragging
+let sdrag = null;
+$('#panel').addEventListener('pointerdown', e => {
+  const sl = e.target.closest('.slider'); if (!sl) return;
+  sdrag = { sl, start: JSON.stringify(style) }; sl.classList.add('active'); sl.setPointerCapture(e.pointerId); slide(e);
+});
+$('#panel').addEventListener('pointermove', e => { if (sdrag) slide(e); });
+$('#panel').addEventListener('pointerup', () => {
+  if (!sdrag) return; sdrag.sl.classList.remove('active');
+  if (sdrag.start !== JSON.stringify(style)) history.push(sdrag.start);
+  sdrag = null; render();
+});
+function slide(e) {
+  const sl = sdrag.sl, r = sl.getBoundingClientRect(), min = +sl.dataset.min, max = +sl.dataset.max;
+  let v = min + Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (max - min);
+  const o = style[sel];
+  if (sl.id === 'sx' || sl.id === 'sy') {
+    for (const a of [0, .5, 1]) if (Math.abs(v - a) < .025) v = a;
+    o[sl.id === 'sx' ? 'x' : 'y'] = +v.toFixed(2);
+    renderOverlay(sel); syncSliders(); renderPresetsOnly();
+  } else {
+    v = Math.round(v);
+    if (sl.id === 'so') o.opacity = v; else o.radius = v;
+    const pos = ((v - min) / (max - min) * 100) + '%';
+    sl.querySelector('.fill').style.width = pos; sl.querySelector('.thumb').style.left = pos; sl.querySelector('.bubble').style.left = pos; sl.querySelector('.bubble').textContent = v + '%';
+    $(sl.id === 'so' ? '#vo' : '#vr').textContent = v + '%';
+    renderOverlay(sel); renderPresetsOnly();
+  }
+}
+function renderPresetsOnly() {
+  const name = presetName();
+  $('#presets').innerHTML = Object.keys(PRESETS).map(k => `<button class="chip ${k === name ? 'on' : ''}" data-p="${k}">${k}</button>`).join('') + (name ? '' : '<span class="chip custom">自定义</span>');
+}
+$('#panel').addEventListener('click', e => {
+  const t = e.target.closest('[data-tg]');
+  if (t) { const k = t.dataset.tg; commit(s => { if (k === 'visible') s[sel].visible = !s[sel].visible; else { s[k] = !s[k]; if (!s.author && !s.title) { s.avatar.docked = false; s.bookmark.docked = false; } } }); return; }
+  const d = e.target.closest('[data-d]');
+  if (d) { commit(s => { s[sel].docked = d.dataset.d === '1'; if (s[sel].docked && !s.author && !s.title) s.author = true; }); return; }
+  const pad = e.target.closest('#pad button');
+  if (pad) { commit(s => { s[sel].x = +pad.dataset.x; s[sel].y = +pad.dataset.y; }); return; }
+  const st = e.target.closest('[data-step]');
+  if (st) { const [ax, dir] = st.dataset.step.split(','); const sl = $(ax === 'x' ? '#sx' : '#sy');
+    commit(s => { s[sel][ax] = +Math.min(+sl.dataset.max, Math.max(+sl.dataset.min, s[sel][ax] + dir / 100)).toFixed(2); }); return; }
+  const sz = e.target.closest('[data-s]');
+  if (sz) { commit(s => { s[sel].size = +sz.dataset.s; }); return; }
+  if (e.target.closest('#resetPos')) { const d0 = DEFAULT()[sel]; commit(s => { s[sel].x = d0.x; s[sel].y = d0.y; s[sel].docked = false; }); }
+});
+$('#elTabs').onclick = e => { const b = e.target.closest('[data-el]'); if (b) { sel = b.dataset.el; render(); } };
+$('#presets').onclick = e => { const b = e.target.closest('[data-p]'); if (b) commit(s => Object.assign(s, PRESETS[b.dataset.p]())); };
+$('#undoBtn').onclick = () => { if (history.length) { style = JSON.parse(history.pop()); render(); } };
+$$('[data-st]').forEach(b => b.onclick = () => { state[b.dataset.st] = !state[b.dataset.st]; b.classList.toggle('on', state[b.dataset.st]); render(); });
+$('#cardScroll').addEventListener('scroll', e => $('#stage').classList.toggle('scrolled', e.target.scrollTop > 4));
+
+/* colours */
+function swatchRow(kind) {
+  return `<div class="swatches">${COLORS.map(([c, l]) => `<button class="sw ${c === 'theme' ? 'theme' : ''} ${colors[kind] === c ? 'on' : ''}" title="${l}" data-c="${kind},${c}" style="${c === 'theme' ? '' : 'background:' + c}"></button>`).join('')}</div>`;
+}
+function renderColors() {
+  const html = `<div class="crow"><svg viewBox="0 0 24 24"><path d="m12 21.35-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09A6 6 0 0 1 16.5 3C19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35Z"/></svg>收藏</div>${swatchRow('bookmark')}
+    <div class="crow"><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>已关注 · 已下载</div>${swatchRow('highlight')}`;
+  $('#colors').innerHTML = colorsOnCard ? html : '';
+  $('#themeColors').innerHTML = colorsOnCard ? '' : `<div class="colors">${html}</div>`;
+  $('#themeColors').style.display = colorsOnCard ? 'none' : '';
+  $$('.glabel').forEach(g => { if (g.textContent === '状态颜色') g.style.display = colorsOnCard ? '' : 'none'; });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-c]'); if (!b) return;
+  const [kind, c] = b.dataset.c.split(',');
+  colors[kind] = c;
+  if (kind === 'bookmark') { state.bookmarked = true; } else { state.followed = true; state.downloaded = true; }
+  $$('[data-st]').forEach(x => x.classList.toggle('on', state[x.dataset.st]));
+  renderColors(); render();
+});
+let colorsOnCard = true;
+
+/* theme page */
+function renderTheme() {
+  $$('#darkSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === dark));
+  $('#screen').className = 'screen ' + (dark === 'dark' ? 'dark' : 'light') + ($('#screen').classList.contains('oncard') ? ' oncard' : '');
+  $('#dynSw').classList.toggle('on', dyn); $('#harmSw').classList.toggle('on', harm);
+  $('#harmRow').classList.toggle('disabled', dyn);
+  $('#accent').classList.toggle('disabled', dyn);
+  $('#accent').innerHTML = ACCENTS.map((a, i) => `<button class="sw ${i === accent ? 'on' : ''}" data-a="${i}" style="background:conic-gradient(from 45deg, ${a[0]} 0 50%, ${a[1]} 0)"></button>`).join('');
+  if (dark !== 'dark') {
+    const a = dyn ? ['#7b5800', '#ffdea6', '#f1e1c6'] : ACCENTS[accent];
+    $('#screen').style.setProperty('--primary', a[0]); $('#screen').style.setProperty('--primary-container', a[1]); $('#screen').style.setProperty('--secondary-container', a[2]);
+  } else { ['--primary', '--primary-container', '--secondary-container'].forEach(v => $('#screen').style.removeProperty(v)); }
+  render();
+}
+$('#darkSeg').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { dark = b.dataset.v; renderTheme(); } };
+$('#dynRow').onclick = () => { dyn = !dyn; renderTheme(); };
+$('#harmRow').onclick = () => { harm = !harm; renderTheme(); };
+$('#accent').onclick = e => { const b = e.target.closest('[data-a]'); if (b) { accent = +b.dataset.a; renderTheme(); } };
+$('#openCard').onclick = () => $('#screen').classList.add('oncard');
+$('#backCard').onclick = () => $('#screen').classList.remove('oncard');
+$$('.opt[data-q="colors"] button').forEach(b => b.onclick = () => {
+  $$('.opt[data-q="colors"] button').forEach(x => x.classList.toggle('on', x === b));
+  colorsOnCard = b.dataset.v === 'card'; renderColors();
+  if (!colorsOnCard) $('#screen').classList.remove('oncard');
+});
+// theme-page colour slot for the alternative
+const slot = document.createElement('div'); slot.id = 'themeColors'; slot.className = 'group';
+$('#openCard').parentElement.before(slot);
+let st; function toast(t) { $('#toast').textContent = t; $('#toast').classList.add('show'); clearTimeout(st); st = setTimeout(() => $('#toast').classList.remove('show'), 1400); }
+renderColors(); renderTheme();
+</script>
+</body>
+</html>

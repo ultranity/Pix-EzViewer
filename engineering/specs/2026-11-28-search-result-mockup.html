@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pix-EzViewer · 搜索结果页交互稿</title>
+<style>
+  :root {
+    --primary: #45599a; --on-primary: #fff; --primary-container: #dce1ff; --on-primary-container: #001550;
+    --secondary-container: #dee1f9; --on-secondary-container: #171b2c;
+    --surface: #faf8ff; --surface-c-low: #f4f3fa; --surface-c: #eeedf4; --surface-c-high: #e8e7ef; --surface-c-highest: #e3e1e9;
+    --on-surface: #1a1b21; --on-surface-variant: #45464f; --outline: #757780; --outline-variant: #c5c6d0;
+    --spring: cubic-bezier(.25,1.1,.35,1); --spring-fast: cubic-bezier(.3,1.25,.4,1);
+    font-family: "Google Sans", "Roboto", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: #e9e9ef; color: var(--on-surface); display: flex; gap: 32px; justify-content: center; align-items: flex-start; padding: 28px; min-height: 100vh; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  svg { width: 24px; height: 24px; fill: currentColor; display: block; flex: none; }
+  .notes { width: 420px; max-height: calc(100vh - 56px); overflow: auto; position: sticky; top: 28px; }
+  .notes h1 { font-size: 20px; margin: 0 0 4px; }
+  .notes .sub { color: var(--on-surface-variant); font-size: 13px; margin-bottom: 16px; }
+  .card-note { background: var(--surface); border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; font-size: 13.5px; line-height: 1.6; }
+  .card-note h2 { font-size: 15px; margin: 0 0 6px; }
+  .card-note ul { margin: 4px 0 0; padding-left: 18px; } .card-note li { margin: 2px 0; }
+  .card-note .q { border-top: 1px solid var(--outline-variant); margin-top: 10px; padding-top: 8px; }
+  .card-note .q b { color: var(--primary); }
+  .opt { display: flex; gap: 6px; margin: 6px 0 2px; flex-wrap: wrap; }
+  .opt button { font-size: 12.5px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--outline-variant); }
+  .opt button.on { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+
+  .phone { width: 390px; height: 844px; border-radius: 44px; background: #111; padding: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.25); flex: none; }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 34px; overflow: hidden; background: var(--surface); user-select: none; }
+  .status { position: absolute; top: 0; left: 0; right: 0; height: 36px; display: flex; justify-content: space-between; align-items: center; padding: 0 26px; font-size: 13px; font-weight: 600; z-index: 50; pointer-events: none; background: var(--surface); }
+
+  /* results */
+  .content { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; padding: 0 6px; }
+  .content::-webkit-scrollbar { display: none; }
+  .content .pad-top { height: var(--top, 132px); transition: height .3s var(--spring); }
+  .content .pad-bottom { height: 110px; }
+  .grid { columns: 2; column-gap: 6px; }
+  .tile { break-inside: avoid; margin-bottom: 6px; border-radius: 16px; position: relative; overflow: hidden; cursor: pointer; }
+  .tile .av { position: absolute; left: 6px; top: 6px; width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,.8); }
+  .tile .pg { position: absolute; right: 6px; top: 6px; min-width: 22px; height: 20px; padding: 0 6px; border-radius: 10px; background: rgba(0,0,0,.45); color: #fff; font-size: 11px; display: grid; place-items: center; }
+  .tile .heart { position: absolute; right: 6px; bottom: 6px; width: 34px; height: 34px; border-radius: 50%; background: rgba(0,0,0,.35); color: #fff; display: grid; place-items: center; }
+  .tile .heart svg { width: 20px; height: 20px; }
+  .tile .heart.on { color: #ff6b8b; }
+
+  .users { display: flex; flex-direction: column; gap: 8px; padding: 0 6px; }
+  .ucard { background: var(--surface-c-low); border-radius: 20px; padding: 12px; cursor: pointer; }
+  .ucard .head { display: flex; align-items: center; gap: 12px; }
+  .ucard .uav { width: 44px; height: 44px; border-radius: 50%; flex: none; }
+  .ucard .nm { flex: 1; min-width: 0; } .ucard .nm b { display: block; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ucard .nm small { color: var(--on-surface-variant); font-size: 12.5px; }
+  .follow { height: 36px; padding: 0 16px; border-radius: 18px; background: var(--primary); color: var(--on-primary); font-size: 13.5px; font-weight: 600; transition: background .2s, color .2s; }
+  .follow.on { background: var(--secondary-container); color: var(--on-secondary-container); }
+  .ucard .thumbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 10px; }
+  .ucard .thumbs div { aspect-ratio: 1; border-radius: 12px; }
+
+  .novels { display: flex; flex-direction: column; gap: 2px; padding: 0 6px; }
+  .nrow { display: flex; gap: 12px; padding: 10px 6px; border-radius: 16px; cursor: pointer; }
+  .nrow .cover { width: 64px; height: 88px; border-radius: 10px; flex: none; }
+  .nrow b { display: block; font-size: 15px; font-weight: 600; } .nrow small { display: block; color: var(--on-surface-variant); font-size: 12.5px; margin-top: 2px; }
+  .nrow .tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; } .nrow .tags span { font-size: 11.5px; color: var(--primary); }
+
+  /* header: tabs + filter chips (hides on scroll down, returns on scroll up) */
+  .header { position: absolute; left: 0; right: 0; top: 36px; z-index: 20; background: var(--surface); transition: transform .3s var(--spring); }
+  .hidebars .header { transform: translateY(calc(-100% - 2px)); }
+  .tabs { display: flex; height: 48px; align-items: stretch; padding: 0 8px; }
+  .tabs button { flex: 1; font-size: 14px; font-weight: 600; color: var(--on-surface-variant); position: relative; }
+  .tabs button.on { color: var(--primary); }
+  .tabs button.on::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 48px; height: 3px; border-radius: 3px 3px 0 0; background: var(--primary); transform: translateX(-50%); }
+  .chiprow { display: flex; gap: 8px; overflow-x: auto; padding: 8px 12px; scrollbar-width: none; align-items: center; transition: height .25s, padding .25s, opacity .2s; height: 48px; }
+  .chiprow::-webkit-scrollbar { display: none; }
+  .chiprow.gone { height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; pointer-events: none; }
+  .fchip { height: 32px; padding: 0 8px 0 12px; border-radius: 8px; border: 1px solid var(--outline-variant); display: inline-flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; flex: none; background: var(--surface); transition: background .2s, border-color .2s; }
+  .fchip svg { width: 18px; height: 18px; }
+  .fchip .ck { display: none; margin-left: -4px; } .fchip.on .ck { display: block; }
+  .fchip.on { background: var(--secondary-container); color: var(--on-secondary-container); border-color: transparent; }
+  .fchip.count { padding: 0 12px 0 8px; gap: 6px; }
+  .fchip.count.on { background: var(--secondary-container); }
+  .fchip.reset { padding: 0 6px; border-color: transparent; color: var(--primary); font-weight: 600; }
+  .fchip.reset.hide { display: none; }
+
+  /* bottom query bar */
+  .qbar { position: absolute; left: 12px; right: 12px; bottom: 22px; height: 56px; border-radius: 28px; background: var(--surface-c-highest); color: var(--on-surface-variant); display: flex; align-items: center; z-index: 30;
+          transition: transform .32s var(--spring), bottom .38s var(--spring), top .38s var(--spring), left .38s var(--spring), right .38s var(--spring); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .qbar .icon { width: 48px; height: 48px; display: grid; place-items: center; flex: none; border-radius: 50%; }
+  .qbar .text { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; font-size: 16px; color: var(--on-surface); cursor: text; white-space: nowrap; overflow: hidden; }
+  .qbar .text .extra { color: var(--primary); margin-left: 6px; font-size: 14px; }
+  .qbar input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 16px; color: var(--on-surface); outline: none; display: none; }
+  .editing .qbar input { display: block; } .editing .qbar .text { display: none; }
+  .hidebars .qbar { transform: translateY(calc(100% + 30px)); }
+  .editing .qbar { transform: none; bottom: 278px; }
+
+  .fab { position: absolute; right: 16px; bottom: 90px; width: 56px; height: 56px; border-radius: 16px; background: var(--primary-container); color: var(--on-primary-container); display: grid; place-items: center; z-index: 29; box-shadow: 0 3px 8px rgba(0,0,0,.18); transition: transform .32s var(--spring), opacity .2s; }
+  .hidebars .fab { transform: translateY(68px); }
+  .editing .fab { opacity: 0; pointer-events: none; }
+
+  /* alternative: query bar at the top */
+  .alt .qbar { top: 44px; bottom: auto; left: 12px; right: 12px; }
+  .alt .header { top: 108px; }
+  .alt .hidebars .qbar, .alt.hidebars .qbar { transform: translateY(-80px); }
+  .alt .fab { bottom: 24px; }
+  .alt.hidebars .fab { transform: none; }
+  .alt.hidebars .header { transform: translateY(-220px); }
+  .nofab .fab { display: none; }
+  .alt.editing .qbar { top: auto; bottom: 278px; transform: none; }
+
+  /* editing overlay = the search page opened on top of the results */
+  .edit { position: absolute; inset: 0; background: var(--surface); opacity: 0; pointer-events: none; transition: opacity .22s; z-index: 25; padding: 44px 16px 0; display: flex; flex-direction: column; justify-content: flex-end; }
+  .editing .edit { opacity: 1; pointer-events: auto; }
+  .edit .list { padding-bottom: 350px; display: flex; flex-direction: column-reverse; }
+  .row { display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 0 4px; border-radius: 12px; cursor: pointer; font-size: 15px; }
+  .row .ic { width: 40px; height: 40px; border-radius: 50%; background: var(--surface-c-high); display: grid; place-items: center; color: var(--on-surface-variant); flex: none; }
+  .row small { display: block; color: var(--on-surface-variant); font-size: 12.5px; }
+  .kbd { position: absolute; left: 0; right: 0; bottom: 0; height: 270px; background: #d6d7de; z-index: 26; transform: translateY(100%); transition: transform .32s var(--spring); padding: 10px 4px 30px; display: flex; flex-direction: column; gap: 9px; }
+  .editing .kbd { transform: none; }
+  .kbd .r { display: flex; gap: 5px; justify-content: center; }
+  .kbd .k { height: 42px; flex: 0 0 33px; border-radius: 6px; background: #fff; display: grid; place-items: center; font-size: 15px; box-shadow: 0 1px 0 rgba(0,0,0,.2); }
+  .kbd .k.w { flex: 0 0 170px; } .kbd .k.g { background: #b9bbc5; flex: 0 0 48px; cursor: pointer; }
+
+  /* menus and sheets */
+  .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.32); opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 40; }
+  .scrim.show { opacity: 1; pointer-events: auto; }
+  .scrim.clear { background: transparent; }
+  .menu { position: absolute; z-index: 41; min-width: 200px; background: var(--surface-c); border-radius: 16px; padding: 6px; box-shadow: 0 4px 16px rgba(0,0,0,.18); transform-origin: top left; transform: scale(.9); opacity: 0; pointer-events: none; transition: transform .25s var(--spring-fast), opacity .15s; }
+  .menu.show { transform: none; opacity: 1; pointer-events: auto; }
+  .menu button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 6px 12px; border-radius: 10px; text-align: left; font-size: 14px; }
+  .menu button:hover { background: var(--surface-c-high); }
+  .menu button.on { background: var(--secondary-container); color: var(--on-secondary-container); font-weight: 600; }
+  .menu button svg { width: 20px; height: 20px; visibility: hidden; } .menu button.on svg { visibility: visible; }
+  .menu button small { display: block; font-weight: 400; color: var(--on-surface-variant); font-size: 12px; }
+  .menu hr { border: 0; border-top: 1px solid var(--outline-variant); margin: 4px 8px; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface-c-low); border-radius: 28px 28px 0 0; z-index: 41; transform: translateY(100%); transition: transform .38s var(--spring); padding: 0 20px 28px; max-height: 80%; overflow-y: auto; scrollbar-width: none; }
+  .sheet.show { transform: none; }
+  .sheet .handle { width: 32px; height: 4px; border-radius: 2px; background: var(--outline); opacity: .4; margin: 14px auto 10px; }
+  .sheet h3 { margin: 0 0 12px; font-size: 16px; }
+  .sheet .lbl { font-size: 13px; color: var(--on-surface-variant); margin: 14px 0 6px; }
+  .seg { display: flex; } .seg button { flex: 1; height: 40px; border: 1px solid var(--outline); margin-left: -1px; font-size: 13px; }
+  .seg button:first-child { border-radius: 20px 0 0 20px; margin-left: 0; } .seg button:last-child { border-radius: 0 20px 20px 0; }
+  .seg button.on { background: var(--secondary-container); color: var(--on-secondary-container); font-weight: 600; }
+  .dates { display: flex; gap: 10px; } .dates button { flex: 1; height: 56px; border-radius: 12px; border: 1px solid var(--outline); text-align: left; padding: 6px 12px; font-size: 15px; }
+  .dates button small { display: block; font-size: 11.5px; color: var(--on-surface-variant); }
+  .sheet .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+  .btn { height: 40px; padding: 0 20px; border-radius: 20px; font-weight: 600; font-size: 14px; }
+  .btn.filled { background: var(--primary); color: var(--on-primary); } .btn.text { color: var(--primary); }
+  .linkrow { display: flex; align-items: center; gap: 12px; min-height: 52px; border-radius: 12px; font-size: 14.5px; cursor: pointer; }
+  .linkrow span { flex: 1; } .linkrow small { color: var(--on-surface-variant); }
+  .switch { width: 52px; height: 32px; border-radius: 16px; background: var(--surface-c-highest); border: 2px solid var(--outline); position: relative; flex: none; }
+  .switch::after { content: ""; position: absolute; left: 6px; top: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--outline); transition: left .2s, width .2s; }
+  .switch.on { background: var(--primary); border-color: var(--primary); } .switch.on::after { left: 22px; top: 2px; width: 24px; height: 24px; background: #fff; }
+
+  .toast { position: absolute; left: 50%; top: 45%; transform: translate(-50%,-50%); background: rgba(0,0,0,.75); color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 13px; opacity: 0; transition: opacity .2s; z-index: 60; pointer-events: none; white-space: nowrap; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="phone"><div class="screen" id="screen">
+  <div class="status"><span>9:41</span><span>▮▮ ◔</span></div>
+
+  <div class="content" id="content">
+    <div class="pad-top"></div>
+    <div id="results"></div>
+    <div class="pad-bottom"></div>
+  </div>
+
+  <header class="header" id="header">
+    <div class="tabs" id="tabs"></div>
+    <div class="chiprow" id="chips"></div>
+  </header>
+
+  <div class="edit" id="edit"><div class="list" id="editList"></div></div>
+
+  <div class="qbar" id="qbar">
+    <button class="icon" id="back" title="返回"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2Z"/></svg></button>
+    <div class="text" id="qtext"></div>
+    <input id="q" autocomplete="off" placeholder="标签、作品 ID、画师 ID 或链接">
+    <button class="icon" id="clear" title="清除"><svg viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg></button>
+  </div>
+  <button class="fab" id="fab" title="快捷操作：收藏"><svg viewBox="0 0 24 24"><path d="m12 21.4-1.5-1.3C5.4 15.4 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.9-8.5 11.6L12 21.4Z"/></svg></button>
+
+  <div class="kbd" id="kbd">
+    <div class="r"><span class="k">q</span><span class="k">w</span><span class="k">e</span><span class="k">r</span><span class="k">t</span><span class="k">y</span><span class="k">u</span><span class="k">i</span><span class="k">o</span><span class="k">p</span></div>
+    <div class="r"><span class="k">a</span><span class="k">s</span><span class="k">d</span><span class="k">f</span><span class="k">g</span><span class="k">h</span><span class="k">j</span><span class="k">k</span><span class="k">l</span></div>
+    <div class="r"><span class="k g">⇧</span><span class="k">z</span><span class="k">x</span><span class="k">c</span><span class="k">v</span><span class="k">b</span><span class="k">n</span><span class="k">m</span><span class="k g">⌫</span></div>
+    <div class="r"><span class="k g">123</span><span class="k w">空格</span><span class="k g" id="kbdGo">搜索</span></div>
+  </div>
+
+  <div class="scrim" id="scrim"></div>
+  <div class="menu" id="menu"></div>
+  <div class="sheet" id="sheet"></div>
+  <div class="toast" id="toast"></div>
+</div></div>
+
+<aside class="notes">
+  <h1>搜索结果页 交互稿</h1>
+  <div class="sub">左侧可直接操作：切换标签页、点筛选条件、上下滑动、点底部的搜索词。</div>
+
+  <div class="card-note">
+    <h2>方案</h2>
+    <div class="opt" data-q="layout"><button class="on" data-v="bottom">A 搜索词在底部（推荐）</button><button data-v="top">B 搜索词在顶部</button></div>
+    <ul>
+      <li><b>A</b>：搜索页的输入框在底部，结果页的搜索词也在同一位置。从搜索页到结果页，搜索框原地不动，只有内容在换；点搜索词回去改，也是原地展开。和首页底栏一样，下滑时收起，上滑时出现。</li>
+      <li><b>B</b>：常见的顶部搜索栏。缺点是搜索框要在底部和顶部之间来回跳，点搜索词修改时会从顶部飞到键盘上方，单手也够不着。</li>
+      <li>推荐 A：和刚做好的搜索页、首页底栏是同一套位置关系。</li>
+    </ul>
+  </div>
+
+  <div class="card-note">
+    <h2>顶部：结果类型 + 筛选条件</h2>
+    <ul>
+      <li>标签页“插画 / 用户”放在顶部，和首页“插画 / 画师”一致；再点一次当前标签回到顶部（沿用）。</li>
+      <li>插画页下面是一排筛选条件，每个直接显示<b>当前值</b>：排序、匹配方式、时间、收藏数。改过的条件变成填充样式并带勾，一眼能看出哪些在生效；有生效条件时末尾出现“重置”。</li>
+      <li>最后一个是本地筛选“58/60”（显示数 / 已加载数），点开是现有的筛选面板，长按仍是暂停或继续自动加载。被本地筛选隐藏了作品时它也变成填充样式。</li>
+      <li>标签页和筛选条件随下滑一起收起，上滑出现。</li>
+    </ul>
+  </div>
+
+  <div class="card-note">
+    <h2>筛选条件的内容</h2>
+    <ul>
+      <li><b>排序</b>：最新 / 最早 / 热门。原来同一个排序出现在两处（“Sort by”和对话框里），合成这一个。</li>
+      <li><b>匹配方式</b>：标签部分一致 / 标签完全一致 / 标题和说明。</li>
+      <li><b>时间</b>：任意时间 / 最近一天 / 一周 / 一个月 / 半年 / 一年 / 自定义…。原来只能手动选起止日期，现在多了几档常用范围；自定义打开起止日期面板。</li>
+      <li><b>收藏数</b>：原来右下角那个放大镜按钮（“users入り”），改成这里的一档档选项（100+ 到 50000+）。请求里仍是在搜索词后加“1000users入り”这类标签，但输入框里的词不再被悄悄改写，只在后面显示“· 1000+”。原来列表里的两项“users入り”（不带数字）和“000”去掉。</li>
+    </ul>
+    <div class="q"><b>待定 1</b>：非会员选“热门”时，接口拿不到真正的热门排序（现在的代码不区分会员）。建议非会员改用接口里已有、但没用上的“热门预览”（只有前约 30 张），菜单里注明。
+      <div class="opt" data-q="premium"><button class="on" data-v="free">按非会员显示</button><button data-v="premium">按会员显示</button></div></div>
+  </div>
+
+  <div class="card-note">
+    <h2>底部：搜索词</h2>
+    <ul>
+      <li>显示当前搜索词。点它进入编辑：搜索框原地升到键盘上方，结果淡出，换成联想和历史（与搜索页同一套）。</li>
+      <li>编辑后搜索：在本页换成新结果，筛选条件保留。直接返回：回到原来的结果，什么都不变。</li>
+      <li>右侧 ×：清空搜索词，进入编辑。左侧 ←：离开结果页。</li>
+      <li>右下的快捷操作按钮（收藏或下载模式）跟着搜索框一起收起和出现。</li>
+    </ul>
+    <div class="q"><b>待定 2</b>：现在点搜索词会<b>关闭</b>结果页回到搜索页。上面的做法改成在结果页上叠一层编辑，返回时结果还在。是否这样改？</div>
+  </div>
+
+  <div class="card-note">
+    <h2>用户结果</h2>
+    <ul>
+      <li>去掉粗边框卡片，改成浅底圆角卡：头像、名字、@账号、关注按钮在一行，下面三张作品缩略图。</li>
+      <li>点卡片进用户页，点缩略图进作品；关注按钮直接切换。</li>
+    </ul>
+  </div>
+
+  <div class="card-note">
+    <h2>小说模式</h2>
+    <div class="opt" data-q="mode"><button class="on" data-v="illust">插画模式</button><button data-v="novel">小说模式</button></div>
+    <ul>
+      <li>同一个页面：标签页变成“小说 / 用户”，匹配方式换成小说的四种（标签部分一致 / 标签完全一致 / 正文 / 关键词），排序、时间、收藏数照用。</li>
+      <li>现在小说搜索结果只有一个标题栏加列表，没有任何筛选，接口其实都支持。小说列表没有本地筛选，所以没有“58/60”；也没有快捷操作按钮。</li>
+    </ul>
+    <div class="q"><b>待定 3</b>：小说模式下是否也给“用户”标签页？（同一个用户搜索接口）</div>
+  </div>
+
+  <div class="card-note">
+    <h2>挪动和删掉的</h2>
+    <ul>
+      <li>删掉：残留的“Pix-EzViewer”大标题；搜索词下方那行可编辑文字和右侧看不懂的图标按钮（它打开的对话框拆成上面的筛选条件）；重复的“Sort by”。</li>
+      <li>挪动：顶栏的“屏蔽标签”图标移进本地筛选面板，和“显示已屏蔽”放在一起；右下的“users入り”按钮变成“收藏数”筛选。</li>
+    </ul>
+  </div>
+</aside>
+
+<script>
+const $ = s => document.querySelector(s);
+const screen = $('#screen');
+const ICON = {
+  drop: '<svg viewBox="0 0 24 24"><path d="m7 10 5 5 5-5H7Z"/></svg>',
+  check: '<svg class="ck" viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2Z"/></svg>',
+  menuCheck: '<svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2Z"/></svg>',
+  tune: '<svg viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3ZM3 5v2h10V5H3Zm10 16v-2h8v-2h-8v-2h-2v6h2ZM7 9v2H3v2h4v2h2V9H7Zm14 4v-2H11v2h10Zm-6-4h2V7h4V5h-4V3h-2v6Z"/></svg>',
+  heart: '<svg viewBox="0 0 24 24"><path d="M16.5 3c-1.7 0-3.4.8-4.5 2.1C10.9 3.8 9.2 3 7.5 3 4.4 3 2 5.4 2 8.5c0 3.8 3.4 6.9 8.5 11.5L12 21.4l1.5-1.3C18.6 15.4 22 12.3 22 8.5 22 5.4 19.6 3 16.5 3Zm-4.4 15.5-.1.1-.1-.1C7.1 14.2 4 11.4 4 8.5 4 6.5 5.5 5 7.5 5c1.5 0 3 1 3.6 2.4h1.9C13.5 6 15 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.9-3.1 5.7-7.9 10Z"/></svg>',
+  heartOn: '<svg viewBox="0 0 24 24"><path d="m12 21.4-1.5-1.3C5.4 15.4 2 12.3 2 8.5 2 5.4 4.4 3 7.5 3c1.7 0 3.4.8 4.5 2.1C13.1 3.8 14.8 3 16.5 3 19.6 3 22 5.4 22 8.5c0 3.8-3.4 6.9-8.5 11.6L12 21.4Z"/></svg>',
+  history: '<svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.9 3.9L9 12H6a7 7 0 1 1 2.1 5l-1.4 1.4A9 9 0 1 0 13 3Zm-1 5v5l4.3 2.5.7-1.2-3.5-2.1V8H12Z"/></svg>',
+  tag: '<svg viewBox="0 0 24 24"><path d="M21.4 11.6 12.4 2.6A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7c0 .6.2 1.1.6 1.4l9 9a2 2 0 0 0 2.8 0l7-7a2 2 0 0 0 0-2.8ZM5.5 7A1.5 1.5 0 1 1 7 5.5 1.5 1.5 0 0 1 5.5 7Z"/></svg>',
+  chev: '<svg viewBox="0 0 24 24"><path d="M10 6 8.6 7.4 13.2 12l-4.6 4.6L10 18l6-6-6-6Z"/></svg>',
+};
+const PAL = [['#a0e7e5','#7fc8f8'],['#ffc6ff','#bdb2ff'],['#caffbf','#9bf6ff'],['#ffd6a5','#ff9f9f'],['#bde0fe','#a2d2ff'],['#d0f4de','#a9def9'],['#e4c1f9','#f694c1'],['#fcf6bd','#d0f4de'],['#9bf6ff','#a0c4ff'],['#ffadad','#ffd6a5']];
+const g = (i, a = 150) => `linear-gradient(${a}deg,${PAL[i % PAL.length][0]},${PAL[i % PAL.length][1]})`;
+
+/* ---------- state ---------- */
+const st = { tab: 0, mode: 'illust', layout: 'bottom', premium: false, query: 'ミク', sort: 0, match: 0, time: 0, pop: 0, custom: null, localHidden: 2 };
+const SORT = ['最新', '最早', '热门'];
+const MATCH = { illust: ['标签部分一致', '标签完全一致', '标题和说明'], novel: ['标签部分一致', '标签完全一致', '正文', '关键词'] };
+const TIME = ['任意时间', '最近一天', '最近一周', '最近一个月', '最近半年', '最近一年', '自定义…'];
+const POP = ['任意收藏数', '100+', '250+', '500+', '1000+', '5000+', '10000+', '20000+', '30000+', '50000+'];
+const USERS = [['品川ミクズakaアサいた', 'mikusu30', true], ['女王ミク', 'user_jpxk4233', false], ['森永ミク(新刊10/15発売)', 'sjtdrmk', false], ['ミクロナ', 'okuyama3967', true], ['ミクさん大好き', 'miku_love39', false], ['みくのこ', 'mikunoko', false]];
+const NOVELS = [['歌姫の夜', '月見そば', '12,480 字', ['初音ミク', 'VOCALOID']], ['ミクと過ごす夏', 'tanuki', '8,302 字', ['初音ミク', '日常']], ['電子の海で', 'N.K', '30,115 字', ['ボカロ小説', 'SF']], ['39の約束', 'さくら', '5,920 字', ['初音ミク']], ['Re:メロディ', 'ことり', '18,770 字', ['VOCALOID', '恋愛']]];
+
+const tabNames = () => st.mode === 'novel' ? ['小说', '用户'] : ['插画', '用户'];
+const timeLabel = () => st.time === 6 && st.custom ? `${st.custom[0]} ~ ${st.custom[1]}` : TIME[st.time];
+const anyActive = () => st.sort || st.match || st.time || st.pop;
+
+function renderTabs() {
+  $('#tabs').innerHTML = tabNames().map((t, i) => `<button class="${i === st.tab ? 'on' : ''}" data-tab="${i}">${t}</button>`).join('');
+}
+function chip(key, label, on) { return `<button class="fchip${on ? ' on' : ''}" data-chip="${key}">${ICON.check}${label}${ICON.drop}</button>`; }
+function renderChips() {
+  const row = $('#chips');
+  row.classList.toggle('gone', st.tab === 1);
+  const shown = 60 - st.localHidden;
+  row.innerHTML = chip('sort', SORT[st.sort], st.sort) + chip('match', MATCH[st.mode][st.match], st.match) + chip('time', timeLabel(), st.time) + chip('pop', POP[st.pop], st.pop)
+    + (st.mode === 'novel' ? '' : `<button class="fchip count${st.localHidden ? ' on' : ''}" data-chip="local">${ICON.tune}${shown}/60</button>`)
+    + `<button class="fchip reset${anyActive() ? '' : ' hide'}" data-chip="reset">重置</button>`;
+  // keep the result list clear of the header
+  requestAnimationFrame(() => $('#content').style.setProperty('--top', ($('#header').offsetHeight + (st.layout === 'top' ? 108 : 36)) + 'px'));
+}
+function renderQuery() {
+  $('#qtext').innerHTML = `${st.query}${st.pop ? `<span class="extra">· ${POP[st.pop]}</span>` : ''}`;
+}
+function renderResults() {
+  const box = $('#results');
+  if (st.tab === 1) {
+    box.innerHTML = '<div class="users">' + USERS.map(([n, a, f], i) => `<div class="ucard" data-user="${n}"><div class="head"><span class="uav" style="background:${g(i + 3, 120)}"></span><span class="nm"><b>${n}</b><small>@${a}</small></span><button class="follow${f ? ' on' : ''}">${f ? '已关注' : '关注'}</button></div><div class="thumbs"><div style="background:${g(i)}"></div><div style="background:${g(i + 1)}"></div><div style="background:${g(i + 2)}"></div></div></div>`).join('') + '</div>';
+  } else if (st.mode === 'novel') {
+    box.innerHTML = '<div class="novels">' + NOVELS.concat(NOVELS).map(([t, a, l, tags], i) => `<div class="nrow" data-work="${t}"><span class="cover" style="background:${g(i, 170)}"></span><span><b>${t}</b><small>${a} · ${l}</small><span class="tags">${tags.map(x => `<span>#${x}</span>`).join('')}</span></span></div>`).join('') + '</div>';
+  } else {
+    const hs = [300, 200, 260, 230, 180, 280, 210, 250, 300, 190, 240, 220, 270, 200];
+    const seed = st.sort * 3 + st.match * 5 + st.time * 7 + st.pop * 11;
+    box.innerHTML = '<div class="grid">' + hs.map((h, i) => { const k = i + seed; return `<div class="tile" data-work="${i}" style="height:${h}px;background:${g(k)}"><span class="av" style="background:${g(k + 4, 60)}"></span>${k % 4 === 1 ? `<span class="pg">${k % 9 + 2}</span>` : ''}<button class="heart${k % 5 === 2 ? ' on' : ''}">${k % 5 === 2 ? ICON.heartOn : ICON.heart}</button></div>`; }).join('') + '</div>';
+  }
+}
+function render() { screen.classList.toggle('nofab', st.tab === 1 || st.mode === 'novel'); renderTabs(); renderChips(); renderQuery(); renderResults(); }
+
+/* ---------- tabs ---------- */
+$('#tabs').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const i = +b.dataset.tab;
+  if (i === st.tab) { $('#content').scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  st.tab = i; $('#content').scrollTop = 0; showBars(); render();
+};
+
+/* ---------- menus ---------- */
+function closeAll() { $('#menu').classList.remove('show'); $('#sheet').classList.remove('show'); $('#scrim').classList.remove('show', 'clear'); }
+$('#scrim').onclick = closeAll;
+function openMenu(anchor, items, sel, onPick) {
+  const m = $('#menu'), s = screen.getBoundingClientRect(), a = anchor.getBoundingClientRect();
+  m.innerHTML = items.map((it, i) => it === '-' ? '<hr>' : `<button class="${i === sel ? 'on' : ''}" data-i="${i}">${ICON.menuCheck}<span>${it.t}${it.s ? `<small>${it.s}</small>` : ''}</span></button>`).join('');
+  m.style.left = Math.min(a.left - s.left, s.width - 230) + 'px';
+  m.style.top = (a.bottom - s.top + 4) + 'px';
+  m.style.bottom = 'auto';
+  $('#scrim').classList.add('show', 'clear'); m.classList.add('show');
+  // keep the menu on screen (the top layout pushes it down)
+  requestAnimationFrame(() => { const r = m.getBoundingClientRect(); if (r.bottom > s.bottom - 10) m.style.top = Math.max(40, s.height - r.height - 10) + 'px'; });
+  m.onclick = e => { const b = e.target.closest('button'); if (!b) return; closeAll(); onPick(+b.dataset.i); };
+}
+function applied(msg) { renderChips(); renderQuery(); renderResults(); $('#content').scrollTop = 0; toast(msg); }
+$('#chips').onclick = e => {
+  const c = e.target.closest('.fchip'); if (!c) return;
+  const k = c.dataset.chip;
+  if (k === 'sort') openMenu(c, [{ t: '最新' }, { t: '最早' }, { t: '热门', s: st.premium ? '' : '非会员：热门预览，约前 30 张' }], st.sort, i => { st.sort = i; applied(`按${SORT[i]}重新搜索`); });
+  if (k === 'match') openMenu(c, MATCH[st.mode].map(t => ({ t })), st.match, i => { st.match = i; applied(`按“${MATCH[st.mode][i]}”重新搜索`); });
+  if (k === 'time') openMenu(c, TIME.map((t, i) => ({ t: i === 6 && st.custom ? `自定义：${st.custom[0]} ~ ${st.custom[1]}` : t })), st.time, i => { if (i === 6) openDates(); else { st.time = i; applied(`时间：${TIME[i]}`); } });
+  if (k === 'pop') openMenu(c, POP.map((t, i) => ({ t: i ? `${t} 收藏` : t })), st.pop, i => { st.pop = i; applied(i ? `只看 ${POP[i]} 收藏` : '不限收藏数'); });
+  if (k === 'local') openLocal();
+  if (k === 'reset') { st.sort = st.match = st.time = st.pop = 0; st.custom = null; applied('筛选条件已重置'); }
+};
+let lp; $('#chips').addEventListener('pointerdown', e => { if (e.target.closest('[data-chip=local]')) lp = setTimeout(() => { lp = null; toast('已暂停自动加载'); }, 500); });
+$('#chips').addEventListener('pointerup', () => clearTimeout(lp));
+
+/* ---------- sheets ---------- */
+function openSheet(html) { const sh = $('#sheet'); sh.innerHTML = '<div class="handle"></div>' + html; $('#scrim').classList.remove('clear'); $('#scrim').classList.add('show'); sh.classList.add('show'); return sh; }
+function openDates() {
+  let a = st.custom ? st.custom[0] : '2026-10-01', b = st.custom ? st.custom[1] : '2026-11-28';
+  const sh = openSheet(`<h3>自定义时间</h3><div class="dates"><button id="d1"><small>开始</small>${a}</button><button id="d2"><small>结束</small>${b}</button></div><div class="actions"><button class="btn text" id="dCancel">取消</button><button class="btn filled" id="dOk">确定</button></div>`);
+  sh.querySelector('#d1').onclick = () => toast('打开日期选择器（不晚于今天）');
+  sh.querySelector('#d2').onclick = () => toast('打开日期选择器（不晚于今天）');
+  sh.querySelector('#dCancel').onclick = closeAll;
+  sh.querySelector('#dOk').onclick = () => { st.custom = [a.slice(5), b.slice(5)]; st.time = 6; closeAll(); applied(`时间：${a} ~ ${b}`); };
+}
+function openLocal() {
+  const seg = (name, opts, on) => `<div class="lbl">${name}</div><div class="seg">${opts.map((o, i) => `<button class="${i === on ? 'on' : ''}">${o}</button>`).join('')}</div>`;
+  const sh = openSheet(`<h3>本地筛选 <small style="font-weight:400;color:var(--on-surface-variant)">只影响已加载的作品</small></h3>`
+    + seg('收藏', ['全部', '已收藏', '未收藏'], st.localHidden ? 2 : 0) + seg('下载', ['全部', '已下载', '未下载'], 0) + seg('类型', ['全部', '插画', '漫画', '动图'], 0) + seg('AI', ['全部', '非 AI', 'AI'], 0)
+    + `<div class="lbl">屏蔽</div><div class="linkrow" id="showBlocked"><span>显示已屏蔽的作品</span><span class="switch"></span></div>`
+    + `<div class="linkrow" id="blockTags"><span>管理屏蔽标签</span><small>23 个</small>${ICON.chev}</div>`
+    + `<div class="lbl">其他（沿用现有面板）</div><div class="linkrow"><span>年龄分级上限、列数、多选…</span></div>`);
+  sh.querySelectorAll('.seg').forEach((s, si) => s.onclick = e => { const b = e.target.closest('button'); if (!b) return; [...s.children].forEach(x => x.classList.toggle('on', x === b));
+    if (si === 0) { st.localHidden = b.textContent === '未收藏' ? 2 : b.textContent === '已收藏' ? 51 : 0; renderChips(); } });
+  sh.querySelector('#showBlocked').onclick = e => e.currentTarget.querySelector('.switch').classList.toggle('on');
+  sh.querySelector('#blockTags').onclick = () => toast('打开屏蔽标签页（原来在顶栏）');
+}
+
+/* ---------- results interaction ---------- */
+$('#results').onclick = e => {
+  const f = e.target.closest('.follow'); if (f) { f.classList.toggle('on'); f.textContent = f.classList.contains('on') ? '已关注' : '关注'; return; }
+  const h = e.target.closest('.heart'); if (h) { const on = h.classList.toggle('on'); h.innerHTML = on ? ICON.heartOn : ICON.heart; toast(on ? '已收藏' : '已取消收藏'); return; }
+  const th = e.target.closest('.thumbs div'); if (th) { toast('打开作品'); return; }
+  const u = e.target.closest('.ucard'); if (u) { toast(`打开 ${u.dataset.user} 的主页`); return; }
+  if (e.target.closest('[data-work]')) toast('打开作品详情');
+};
+$('#fab').onclick = () => toast('快捷操作模式（沿用列表的收藏/下载切换）');
+
+/* ---------- hide on scroll ---------- */
+let lastY = 0;
+function showBars() { screen.classList.remove('hidebars'); }
+$('#content').addEventListener('scroll', e => {
+  const y = e.target.scrollTop, d = y - lastY; lastY = y;
+  if (y < 40) showBars(); else if (d > 4) screen.classList.add('hidebars'); else if (d < -4) showBars();
+});
+
+/* ---------- editing the query ---------- */
+const SUGG = { 'ミク': [['初音ミク', 'Hatsune Miku'], ['ミクの日', 'Miku day'], ['ミクさんマジ天使', ''], ['ミク', 'miku']] };
+function renderEdit() {
+  const q = $('#q').value.trim(), l = $('#editList');
+  const items = q ? [[ICON.history, q, ''], ...((SUGG[q] || [[q + ' 10000users入り', ''], [q + ' オリジナル', '']]).map(([a, b]) => [ICON.tag, a, b]))] : [[ICON.history, 'ミク', ''], [ICON.history, '風景', ''], [ICON.history, 'ブルーアーカイブ', '']];
+  l.innerHTML = items.map(([ic, a, b]) => `<div class="row" data-go="${a}"><span class="ic">${ic}</span><span>${a}${b ? `<small>${b}</small>` : ''}</span></div>`).join('');
+}
+function startEdit(clear) {
+  closeAll(); showBars(); screen.classList.add('editing');
+  $('#q').value = clear ? '' : st.query; renderEdit();
+  setTimeout(() => { $('#q').focus({ preventScroll: true }); if (!clear) $('#q').select(); }, 120);
+}
+function endEdit() { screen.classList.remove('editing'); $('#q').blur(); }
+function submit(word) { if (!word) return; st.query = word; endEdit(); applied(`搜索“${word}”，筛选条件保留`); }
+$('#qtext').onclick = () => startEdit(false);
+$('#clear').onclick = () => { if (screen.classList.contains('editing')) { $('#q').value = ''; renderEdit(); $('#q').focus(); } else startEdit(true); };
+$('#back').onclick = () => { if (screen.classList.contains('editing')) { endEdit(); toast('回到原来的结果'); } else toast('离开结果页'); };
+$('#q').addEventListener('input', renderEdit);
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') submit($('#q').value.trim()); if (e.key === 'Escape') endEdit(); });
+$('#kbdGo').onclick = () => submit($('#q').value.trim());
+$('#editList').onclick = e => { const r = e.target.closest('[data-go]'); if (r) submit(r.dataset.go); };
+
+/* ---------- notes controls ---------- */
+document.querySelectorAll('.opt').forEach(o => o.onclick = e => {
+  const b = e.target.closest('button'); if (!b) return; [...o.children].forEach(x => x.classList.toggle('on', x === b));
+  const v = b.dataset.v; closeAll(); endEdit(); showBars();
+  if (o.dataset.q === 'layout') { st.layout = v; screen.classList.toggle('alt', v === 'top'); }
+  if (o.dataset.q === 'premium') st.premium = v === 'premium';
+  if (o.dataset.q === 'mode') { st.mode = v; st.match = 0; st.tab = 0; }
+  $('#content').scrollTop = 0; render(); $('#chips').scrollLeft = 0;
+});
+
+let tt; function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('show'), 1400); }
+render();
+</script>
+</body>
+</html>

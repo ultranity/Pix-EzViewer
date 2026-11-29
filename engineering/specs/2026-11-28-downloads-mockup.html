@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pix-EzViewer · 下载页交互稿</title>
+<style>
+  :root {
+    --primary: #45599a; --on-primary: #fff; --primary-container: #dce1ff; --on-primary-container: #001550;
+    --secondary-container: #dee1f9; --on-secondary-container: #171b2c;
+    --tertiary: #73547a; --error: #ba1a1a; --error-container: #ffdad6; --highlight: #2e7d32;
+    --surface: #faf8ff; --surface-c-low: #f4f3fa; --surface-c: #eeedf4; --surface-c-high: #e8e7ef; --surface-c-highest: #e3e1e9;
+    --on-surface: #1a1b21; --on-surface-variant: #45464f; --outline: #757780; --outline-variant: #c5c6d0;
+    --spring: cubic-bezier(.25,1.1,.35,1); --spring-fast: cubic-bezier(.3,1.25,.4,1);
+    font-family: "Google Sans", "Roboto", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: #e9e9ef; color: var(--on-surface); display: flex; gap: 32px; justify-content: center; align-items: flex-start; padding: 28px; min-height: 100vh; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  svg { width: 24px; height: 24px; fill: currentColor; display: block; flex: none; }
+  .notes { width: 400px; max-height: calc(100vh - 56px); overflow: auto; position: sticky; top: 28px; }
+  .notes h1 { font-size: 20px; margin: 0 0 4px; }
+  .notes .sub { color: var(--on-surface-variant); font-size: 13px; margin-bottom: 16px; }
+  .card-note { background: var(--surface); border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; font-size: 13.5px; line-height: 1.6; }
+  .card-note h2 { font-size: 15px; margin: 0 0 6px; }
+  .card-note ul { margin: 4px 0 0; padding-left: 18px; } .card-note li { margin: 2px 0; }
+  .card-note .q { border-top: 1px solid var(--outline-variant); margin-top: 10px; padding-top: 8px; }
+  .card-note .q b { color: var(--primary); }
+  .opt { display: flex; gap: 6px; margin: 6px 0 2px; flex-wrap: wrap; }
+  .opt button { font-size: 12.5px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--outline-variant); }
+  .opt button.on { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+  .try button { font-size: 12.5px; padding: 5px 10px; border-radius: 8px; background: var(--surface-c-high); margin: 3px 4px 0 0; }
+
+  .phone { width: 390px; height: 844px; border-radius: 44px; background: #111; padding: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.25); flex: none; }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 34px; overflow: clip; background: var(--surface); user-select: none; display: flex; flex-direction: column; }
+  .status { height: 36px; display: flex; justify-content: space-between; align-items: center; padding: 0 26px; font-size: 13px; font-weight: 600; flex: none; }
+
+  .appbar { height: 56px; display: flex; align-items: center; padding: 0 4px; gap: 2px; flex: none; }
+  .appbar h1 { flex: 1; font-size: 22px; font-weight: 400; margin: 0 0 0 4px; }
+  .iconbtn { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--on-surface-variant); flex: none; }
+  .iconbtn:active { background: var(--surface-c-high); }
+  .tabs { display: flex; flex: none; border-bottom: 1px solid var(--surface-c-highest); }
+  .tabs button { flex: 1; height: 48px; font-size: 14px; font-weight: 600; color: var(--on-surface-variant); position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .tabs button.on { color: var(--primary); }
+  .tabs button.on::after { content: ""; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 56px; height: 3px; border-radius: 3px 3px 0 0; background: var(--primary); }
+  .tabs .badge { min-width: 18px; height: 18px; border-radius: 9px; background: var(--primary); color: var(--on-primary); font-size: 11px; display: grid; place-items: center; padding: 0 5px; }
+  .tabs .count { font-weight: 400; color: var(--on-surface-variant); font-size: 13px; }
+  .single .tabs { display: none; }
+
+  .body { flex: 1; position: relative; overflow: hidden; }
+  .pane { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; padding-bottom: 40px; }
+  .pane::-webkit-scrollbar { display: none; }
+  .pane[hidden] { display: none; }
+
+  .chips { display: flex; gap: 8px; padding: 10px 16px 6px; overflow-x: auto; scrollbar-width: none; }
+  .chip { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--outline-variant); display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; flex: none; }
+  .chip.on { background: var(--secondary-container); color: var(--on-secondary-container); border-color: transparent; font-weight: 600; }
+  .chip.on::before { content: "✓"; font-size: 12px; }
+  .chip small { color: var(--on-surface-variant); font-weight: 400; }
+  .bulk { display: flex; align-items: center; justify-content: space-between; padding: 2px 16px 4px 20px; font-size: 13px; color: var(--on-surface-variant); min-height: 40px; }
+  .tonal { height: 36px; padding: 0 16px; border-radius: 18px; background: var(--secondary-container); color: var(--on-secondary-container); font-size: 13.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  .tonal svg { width: 18px; height: 18px; }
+
+  .task { display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 16px; cursor: pointer; position: relative; }
+  .task:active { background: var(--surface-c); }
+  .thumb { width: 56px; height: 56px; border-radius: 12px; flex: none; position: relative; overflow: hidden; }
+  .thumb .done { position: absolute; right: 2px; bottom: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--highlight); color: #fff; display: grid; place-items: center; }
+  .thumb .done svg { width: 14px; height: 14px; }
+  .task .t { flex: 1; min-width: 0; }
+  .task .t b { display: block; font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .task .t small { display: block; font-size: 12.5px; color: var(--on-surface-variant); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .task.failed .t small { color: var(--error); }
+  .bar { height: 4px; border-radius: 2px; background: var(--secondary-container); margin-top: 8px; position: relative; overflow: hidden; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--primary); transition: width .4s var(--spring); }
+  .task.active .bar i { background: repeating-linear-gradient(90deg, var(--primary) 0 8px, #6d80c4 8px 16px); animation: wave 0.9s linear infinite; }
+  @keyframes wave { to { background-position: 16px 0; } }
+  .task.paused .bar i { background: var(--outline); }
+  .task.queued .bar i { width: 30% !important; animation: indet 1.2s ease-in-out infinite; }
+  @keyframes indet { 0% { left: -30%; } 100% { left: 100%; } }
+  .task .act { color: var(--on-surface-variant); }
+  .task.failed .act { color: var(--error); }
+  .empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding-top: 140px; color: var(--on-surface-variant); font-size: 14px; }
+  .empty svg { width: 56px; height: 56px; opacity: .5; }
+
+  /* files */
+  .crumbs { display: flex; align-items: center; gap: 4px; padding: 8px 8px 4px 16px; }
+  .crumbs .path { flex: 1; display: flex; gap: 2px; align-items: center; overflow-x: auto; scrollbar-width: none; font-size: 13.5px; white-space: nowrap; }
+  .crumbs .path button { padding: 6px 8px; border-radius: 8px; color: var(--on-surface-variant); }
+  .crumbs .path button:last-child { color: var(--on-surface); font-weight: 600; }
+  .crumbs .sep { color: var(--outline); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; padding: 4px 4px 96px; }
+  .tile { aspect-ratio: 1; border-radius: 10px; position: relative; overflow: hidden; cursor: pointer; }
+  .tile small { position: absolute; right: 5px; bottom: 5px; font-size: 11px; color: #fff; background: rgba(0,0,0,.45); border-radius: 6px; padding: 1px 5px; }
+  .tile.folder { background: var(--surface-c-high); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; color: var(--on-surface-variant); }
+  .tile.folder svg { width: 36px; height: 36px; color: var(--primary); }
+  .fab { position: absolute; right: 16px; bottom: 24px; height: 56px; border-radius: 16px; padding: 0 20px 0 16px; background: var(--primary-container); color: var(--on-primary-container); display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; box-shadow: 0 3px 8px rgba(0,0,0,.18); z-index: 5; transition: transform .3s var(--spring), opacity .2s; }
+  .fab.hide { transform: translateY(120px); opacity: 0; }
+
+  .review-head { display: flex; align-items: center; gap: 4px; padding: 6px 8px 6px 4px; background: var(--surface-c); }
+  .review-head span { flex: 1; font-size: 16px; font-weight: 500; }
+  .scanbar { padding: 14px 20px; font-size: 13.5px; color: var(--on-surface-variant); }
+  .rrow { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; }
+  .rrow .thumb { width: 44px; height: 44px; border-radius: 10px; }
+  .rrow .t { flex: 1; min-width: 0; font-size: 13px; }
+  .rrow .t s { display: block; color: var(--on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rrow .t b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rrow.same .t b { font-weight: 400; color: var(--on-surface-variant); }
+  .check { width: 22px; height: 22px; border-radius: 4px; border: 2px solid var(--outline); display: grid; place-items: center; margin-right: 10px; flex: none; }
+  .check.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .check.on::after { content: "✓"; font-size: 14px; font-weight: 700; }
+  .rrow.same .check { visibility: hidden; }
+  .dock { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px 26px; background: var(--surface-c); display: flex; gap: 8px; z-index: 6; }
+  .dock[hidden] { display: none; }
+  .dock button { flex: 1; height: 48px; border-radius: 24px; font-weight: 600; font-size: 15px; }
+  .filled { background: var(--primary); color: var(--on-primary); }
+  .filled:disabled { opacity: .38; }
+  .outlined { border: 1px solid var(--outline) !important; color: var(--primary); }
+
+  .menu { position: absolute; right: 8px; top: 84px; width: 220px; background: var(--surface-c); border-radius: 16px; box-shadow: 0 6px 20px rgba(0,0,0,.2); padding: 6px 0; z-index: 45; transform-origin: top right; transform: scale(.9); opacity: 0; pointer-events: none; transition: transform .25s var(--spring), opacity .15s; }
+  .menu.show { transform: none; opacity: 1; pointer-events: auto; }
+  .menu button { display: flex; align-items: center; gap: 12px; width: 100%; height: 48px; padding: 0 16px; font-size: 14.5px; text-align: left; }
+  .menu button:active { background: var(--surface-c-highest); }
+  .menu svg { width: 20px; height: 20px; color: var(--on-surface-variant); }
+  .menu hr { border: 0; border-top: 1px solid var(--outline-variant); margin: 6px 0; }
+  .menu .danger { color: var(--error); } .menu .danger svg { color: var(--error); }
+
+  .scrim { position: absolute; inset: 0; background: rgba(0,0,0,.32); opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 40; }
+  .scrim.show { opacity: 1; pointer-events: auto; }
+  .scrim.clear { background: transparent; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface-c-low); border-radius: 28px 28px 0 0; z-index: 41; transform: translateY(105%); transition: transform .38s var(--spring); padding-bottom: 24px; }
+  .sheet.show { transform: none; }
+  .sheet .handle { width: 32px; height: 4px; border-radius: 2px; background: var(--outline); opacity: .4; margin: 14px auto 10px; }
+  .sheet h3 { margin: 0; padding: 0 24px 4px; font-size: 16px; font-weight: 600; }
+  .sheet .meta { padding: 0 24px 10px; font-size: 12.5px; color: var(--on-surface-variant); }
+  .sheet .meta.err { color: var(--error); }
+  .srow { display: flex; align-items: center; gap: 16px; min-height: 52px; padding: 0 24px; font-size: 15px; cursor: pointer; width: 100%; text-align: left; }
+  .srow:active { background: var(--surface-c-high); }
+  .srow svg { color: var(--on-surface-variant); }
+  .srow .t { flex: 1; } .srow .t small { display: block; font-size: 12.5px; color: var(--on-surface-variant); }
+  .switch { width: 52px; height: 32px; border-radius: 16px; background: var(--surface-c-highest); border: 2px solid var(--outline); position: relative; flex: none; transition: background .2s; }
+  .switch::after { content: ""; position: absolute; left: 6px; top: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--outline); transition: all .25s var(--spring); }
+  .switch.on { background: var(--primary); border-color: var(--primary); }
+  .switch.on::after { left: 22px; top: 2px; width: 24px; height: 24px; background: #fff; }
+  .sheet .actions { padding: 12px 24px 0; }
+  .sheet .actions button { width: 100%; height: 48px; border-radius: 24px; font-weight: 600; }
+  .snack { position: absolute; left: 12px; right: 12px; bottom: 20px; background: #2f3036; color: #f1f0f7; border-radius: 8px; padding: 0 8px 0 16px; height: 48px; display: flex; align-items: center; font-size: 14px; z-index: 60; transform: translateY(90px); opacity: 0; transition: transform .3s var(--spring), opacity .2s; }
+  .snack.show { transform: none; opacity: 1; }
+  .snack span { flex: 1; } .snack button { color: #b6c4ff; font-weight: 600; padding: 8px; }
+  .toast { position: absolute; left: 50%; top: 45%; transform: translate(-50%,-50%); background: rgba(0,0,0,.75); color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 13px; opacity: 0; transition: opacity .2s; z-index: 60; pointer-events: none; white-space: nowrap; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="phone"><div class="screen" id="screen">
+  <div class="status"><span>9:41</span><span>▮▮ ◔</span></div>
+  <div class="appbar" id="appbar">
+    <button class="iconbtn"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20v-2Z"/></svg></button>
+    <h1 id="title">下载</h1>
+    <button class="iconbtn" id="pauseAll" title="全部暂停"><svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14Zm8-14v14h4V5h-4Z"/></svg></button>
+    <button class="iconbtn" id="more"><svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg></button>
+  </div>
+  <div class="tabs" id="tabs">
+    <button class="on" data-tab="queue">队列 <span class="badge" id="activeBadge">3</span></button>
+    <button data-tab="files">文件 <span class="count" id="fileCount"></span></button>
+  </div>
+  <div class="body">
+    <section class="pane" id="queue">
+      <div class="chips" id="filters"></div>
+      <div class="bulk" id="bulk"></div>
+      <div id="tasks"></div>
+    </section>
+    <section class="pane" id="files" hidden>
+      <div id="browse">
+        <div class="crumbs">
+          <div class="path" id="path"></div>
+          <button class="iconbtn" id="pickFolder" title="选择文件夹"><svg viewBox="0 0 24 24"><path d="M20 6h-8l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2Zm-1 8h-3v3h-2v-3h-3v-2h3V9h2v3h3v2Z"/></svg></button>
+        </div>
+        <div class="grid" id="grid"></div>
+      </div>
+      <div id="review" hidden>
+        <div class="review-head">
+          <button class="iconbtn" id="closeReview"><svg viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6z"/></svg></button>
+          <span id="reviewTitle"></span>
+          <button class="iconbtn" id="selectAll" title="全选"><svg viewBox="0 0 24 24"><path d="M3 5h2V3a2 2 0 0 0-2 2Zm0 8h2v-2H3v2Zm4 8h2v-2H7v2ZM3 9h2V7H3v2Zm10-6h-2v2h2V3Zm6 0v2h2a2 2 0 0 0-2-2ZM5 21v-2H3a2 2 0 0 0 2 2Zm-2-4h2v-2H3v2ZM9 3H7v2h2V3Zm2 18h2v-2h-2v2Zm8-8h2v-2h-2v2Zm0 8a2 2 0 0 0 2-2h-2v2Zm0-12h2V7h-2v2Zm0 8h2v-2h-2v2Zm-4 4h2v-2h-2v2Zm0-16h2V3h-2v2ZM7 17h10V7H7v10Zm2-8h6v6H9V9Z"/></svg></button>
+        </div>
+        <div class="scanbar" id="scanbar"></div>
+        <div class="bar" style="margin:0 20px 8px" id="scanProgressWrap"><i id="scanProgress" style="width:0"></i></div>
+        <div id="rlist" style="padding-bottom:100px"></div>
+      </div>
+      <button class="fab" id="renameFab"><svg viewBox="0 0 24 24"><path d="M15 16 11 20h10v-4h-6ZM12.1 7.2 3 16.2V20h3.8l9.1-9.1-3.8-3.7Zm6.6-.5L16.9 4.9a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8 1.8-1.8a1 1 0 0 0 0-1.4l-.6-.6Z"/></svg>整理文件名</button>
+    </section>
+  </div>
+  <div class="dock" id="dock" hidden>
+    <button class="outlined" id="cancelRename">取消</button>
+    <button class="filled" id="doRename">改名</button>
+  </div>
+
+  <div class="scrim" id="scrim"></div>
+  <div class="menu" id="menu">
+    <button data-m="clearDone"><svg viewBox="0 0 24 24"><path d="M5 13h14v-2H5v2Zm-2 4h14v-2H3v2ZM7 7v2h14V7H7Z"/></svg>移除已完成</button>
+    <button data-m="export"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7ZM5 18v2h14v-2H5Z"/></svg>导出记录</button>
+    <button data-m="import"><svg viewBox="0 0 24 24"><path d="M9 16h6v-6h4l-7-7-7 7h4v6Zm-4 2h14v2H5v-2Z"/></svg>导入记录</button>
+    <button data-m="settings"><svg viewBox="0 0 24 24"><path d="M19.1 12.9a7 7 0 0 0 0-1.8l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.5-.9L14.8 3h-4l-.4 2.6c-.5.2-1 .5-1.5.9l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 1.8l-2 1.6 2 3.4 2.4-1c.5.4 1 .7 1.5.9l.4 2.6h4l.4-2.6c.5-.2 1-.5 1.5-.9l2.4 1 2-3.4-2-1.6ZM12.8 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg>下载设置</button>
+    <hr>
+    <button data-m="clearAll" class="danger"><svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12ZM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4Z"/></svg>清空队列</button>
+  </div>
+
+  <div class="sheet" id="taskSheet">
+    <div class="handle"></div>
+    <h3 id="tsTitle"></h3>
+    <div class="meta" id="tsMeta"></div>
+    <div id="tsRows"></div>
+  </div>
+
+  <div class="sheet" id="renameSheet">
+    <div class="handle"></div>
+    <h3>整理文件名</h3>
+    <div class="meta">按作品信息把文件改成命名格式；先列出改动，确认后再改。</div>
+    <button class="srow" id="fmtRow"><svg viewBox="0 0 24 24"><path d="M3 17.2V21h3.8l11-11-3.8-3.8-11 11ZM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.8 3.8L20.7 7Z"/></svg><span class="t">命名格式<small id="fmtText">{title}_{id}_p{part} · 标签用 _ 分隔</small></span></button>
+    <button class="srow" data-sw="skipLong"><svg viewBox="0 0 24 24"><path d="M3 4h18v2H3V4Zm0 7h12v2H3v-2Zm0 7h6v2H3v-2Z"/></svg><span class="t">只处理短文件名<small>跳过 50 字符及以上的文件名</small></span><span class="switch on" id="swSkipLong"></span></button>
+    <button class="srow" data-sw="direct"><svg viewBox="0 0 24 24"><path d="M13 3 4 14h7l-1 7 9-11h-7l1-7Z"/></svg><span class="t">扫描后直接改名<small>不再逐个确认</small></span><span class="switch" id="swDirect"></span></button>
+    <div class="actions"><button class="filled" id="startScan">开始扫描</button></div>
+  </div>
+
+  <div class="snack" id="snack"><span id="snackText"></span><button id="snackUndo">撤销</button></div>
+  <div class="toast" id="toast"></div>
+</div></div>
+
+<aside class="notes">
+  <h1>下载页 交互稿</h1>
+  <div class="sub">左侧可直接点：任务右侧按钮、长按任务、右上角菜单、“文件”标签页和“整理文件名”。</div>
+  <div class="card-note">
+    <h2>“下载”和“图片”合成一页</h2>
+    <ul>
+      <li>侧栏的“下载”和“图片”合并成一个“下载”入口，两个标签页：<b>队列</b>（原下载管理）和<b>文件</b>（原图片管理）。</li>
+      <li>依据：两页管的是同一批文件，一个看下载过程，一个看下载结果。浏览器、Seal 这类下载工具都把进行中和已完成放在同一个页面。</li>
+      <li>队列标签上的数字是未完成的任务数，原来标题旁的“1/1”去掉。</li>
+    </ul>
+    <div class="q"><b>待定</b>：合并还是分开？
+      <div class="opt" data-q="merge"><button class="on" data-v="merge">合并为两个标签页（推荐）</button><button data-v="split">保持两个入口</button></div>
+      <div style="font-size:12.5px;color:var(--on-surface-variant)">选“分开”时，两页仍用同一套行样式和菜单，只是各自一个侧栏入口。</div></div>
+  </div>
+  <div class="card-note">
+    <h2>队列</h2>
+    <ul>
+      <li>每行：作品缩略图、标题和分页、一行状态（进度 · 大小 · 速度 · 剩余时间），下面是进度条（下载中是波浪进度条，和现在一样）。</li>
+      <li>右侧按钮随状态变：下载中是暂停，暂停时是继续，失败时是重试，完成后不显示。原来要点“⋮”再在对话框里选，现在一步完成。</li>
+      <li>失败原因直接显示在状态行（红色），不用再点“详情”查看。</li>
+      <li>点按打开作品（不变）。长按打开操作面板：详情（失败原因 / 元数据）、重试、暂停或继续、移除任务；移除后可撤销。</li>
+      <li>顶部筛选：全部 / 下载中 / 失败 / 已完成，带数量。选“失败”时出现“全部重试”；下拉刷新仍是重试全部失败任务。</li>
+      <li>右上角暂停键 = 全部暂停，全部暂停后变成继续键 = 全部继续（原菜单里两项）。</li>
+      <li>菜单：移除已完成、导出记录、导入记录（格式选择照旧：URL / 文件名 / 完整信息）、下载设置（跳到 设置 › 下载），清空队列放最后、标红、要确认。</li>
+      <li>完成标记的颜色、下载中的主色、失败的红色，和作品卡片上的下载进度环一致（“作品强调色”）。</li>
+    </ul>
+    <div class="try">试试：<button id="tryFail">让一个任务失败</button><button id="tryFinish">全部完成</button><button id="tryEmpty">清空看空状态</button><button id="tryReset">恢复</button></div>
+  </div>
+  <div class="card-note">
+    <h2>文件</h2>
+    <ul>
+      <li>默认是三列缩略图网格，图片管理原来的长列表信息（作品 ID、分页、大小、时间）放到改名确认列表里显示。</li>
+      <li>顶部是路径，点上一级即可返回；右侧按钮重新选择文件夹（系统文件夹选择器，和现在一样）。</li>
+      <li>点图片打开作品，前后 30 个文件可左右切换（不变）。下拉刷新重建文件索引（不变）。</li>
+      <li><b>整理文件名</b>（原来底部的搜索 / 播放两用按钮 + 两个开关 + 设置按钮）收进一个面板：命名格式、只处理短文件名（原“Only 50-”，默认开）、扫描后直接改名（原“rename without check”）。</li>
+      <li>扫描时显示进度；扫描完列出“旧名 → 新名”，有变化的默认勾选，确认后改名。原来同一个按钮先变播放图标再点一次才改名，不好理解。</li>
+    </ul>
+  </div>
+  <div class="card-note">
+    <h2>和现在相比的改动</h2>
+    <ul>
+      <li>两个侧栏入口合成一个（如果选合并）。</li>
+      <li>任务的暂停 / 继续 / 重试从对话框移到行内按钮；“取消”改名为“移除任务”，并可撤销。</li>
+      <li>菜单里的“全部继续 / 全部暂停”合成顶栏一个按钮；新增“下载设置”入口。</li>
+      <li>删除“重启”菜单项：它只是重建页面来刷新列表，列表本来就实时更新。</li>
+      <li>任务行要显示缩略图：下载记录的元数据里要加上作品缩略图地址（现在只有 ID、分页、标题）；没有地址的旧记录显示占位色块。</li>
+    </ul>
+    <div class="q"><b>待定</b>：图片管理有自己的一套命名格式，和下载用的“文件保存格式”分开保存。要不要合并成一套？合并后“整理文件名”就是“把旧文件改成现在的下载命名”。</div>
+  </div>
+</aside>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const G = ['#b9c7f3,#7f8fd6', '#f6c6d6,#d98aa8', '#c8e6c9,#81b784', '#ffe0b2,#e8a65d', '#d1c4e9,#9a84c9', '#b2ebf2,#5fb7c4', '#f8bbd0,#c97a9a', '#dcedc8,#9cc26f', '#e1bee7,#b07cc0'];
+const grad = i => `linear-gradient(135deg, ${G[i % G.length]})`;
+const ICON = {
+  pause: '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14Zm8-14v14h4V5h-4Z"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',
+  retry: '<svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35Z"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>',
+  info: '<svg viewBox="0 0 24 24"><path d="M11 7h2v2h-2V7Zm0 4h2v6h-2v-6Zm1-9a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16Z"/></svg>',
+  remove: '<svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12ZM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4Z"/></svg>',
+  open: '<svg viewBox="0 0 24 24"><path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2v7ZM14 3v2h3.6l-9.8 9.8 1.4 1.4L19 6.4V10h2V3h-7Z"/></svg>',
+  folder: '<svg viewBox="0 0 24 24"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2Z"/></svg>',
+  dl: '<svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7 7-7ZM5 18v2h14v-2H5Z"/></svg>',
+};
+const BASE = [
+  { id: 145094642, t: 'たんぷりまとめ1', p: 14, s: 'active', pr: 47, size: '0.75 MB', sp: '4.6 KB/s', eta: '剩 1 分 29 秒' },
+  { id: 145094642, t: 'たんぷりまとめ1', p: 15, s: 'queued', pr: 0, size: '1.9 MB' },
+  { id: 144810233, t: '聖夜に舞い降りし、天使みたいな女の子。', p: 0, s: 'paused', pr: 62, size: '3.2 MB' },
+  { id: 144733021, t: '摸了黍黍', p: 0, s: 'done', pr: 100, size: '2.28 MB', time: '01:52' },
+  { id: 144700112, t: 'Which one is real?', p: 1, s: 'done', pr: 100, size: '1.64 MB', time: '01:50' },
+  { id: 144700112, t: 'Which one is real?', p: 0, s: 'done', pr: 100, size: '1.88 MB', time: '01:50' },
+  { id: 144655001, t: 'おばけソーダ、一杯どうぞ', p: 0, s: 'done', pr: 100, size: '2.56 MB', time: '昨天' },
+];
+let tasks, filter = 'all', allPaused = false, undo = null;
+const clone = () => BASE.map((x, i) => ({ ...x, k: i }));
+tasks = clone();
+const LABEL = { all: '全部', active: '下载中', failed: '失败', done: '已完成' };
+const inFilter = (t, f) => f === 'all' || (f === 'done' ? t.s === 'done' : f === 'failed' ? t.s === 'failed' : ['active', 'queued', 'paused'].includes(t.s));
+
+function statusLine(t) {
+  switch (t.s) {
+    case 'active': return `${t.pr}% · ${t.size} · ${t.sp} · ${t.eta}`;
+    case 'queued': return `排队中 · ${t.size}`;
+    case 'paused': return `已暂停 · ${t.pr}% · ${t.size}`;
+    case 'failed': return `失败：HTTP 403 · 点右侧重试`;
+    default: return `${t.size} · ${t.time}`;
+  }
+}
+function renderQueue() {
+  $('#filters').innerHTML = Object.keys(LABEL).map(f => `<button class="chip ${f === filter ? 'on' : ''}" data-f="${f}">${LABEL[f]} <small>${tasks.filter(t => inFilter(t, f)).length}</small></button>`).join('');
+  const shown = tasks.filter(t => inFilter(t, filter));
+  const failed = tasks.filter(t => t.s === 'failed').length;
+  $('#bulk').innerHTML = filter === 'failed' && failed ? `<span>${failed} 个任务失败</span><button class="tonal" id="retryAll">${ICON.retry}全部重试</button>`
+    : filter === 'done' && shown.length ? `<span>${shown.length} 个已完成</span><button class="tonal" id="clearDone2">移除已完成</button>` : '';
+  $('#bulk').style.display = $('#bulk').innerHTML ? '' : 'none';
+  $('#tasks').innerHTML = shown.length ? shown.map(t => `
+    <div class="task ${t.s}" data-k="${t.k}">
+      <div class="thumb" style="background:${grad(t.k)}">${t.s === 'done' ? `<span class="done">${ICON.check}</span>` : ''}</div>
+      <div class="t"><b>${t.t}${t.p ? ` · p${t.p}` : ''}</b><small>${statusLine(t)}</small>
+        ${t.s !== 'done' ? `<div class="bar"><i style="width:${t.pr}%"></i></div>` : ''}</div>
+      ${t.s === 'done' ? '' : `<button class="iconbtn act" data-act="${t.k}" title="${{ active: '暂停', queued: '暂停', paused: '继续', failed: '重试' }[t.s]}">${{ active: ICON.pause, queued: ICON.pause, paused: ICON.play, failed: ICON.retry }[t.s]}</button>`}
+    </div>`).join('')
+    : `<div class="empty">${ICON.dl}<span>${filter === 'all' ? '没有下载任务' : '这里没有任务'}</span></div>`;
+  const active = tasks.filter(t => t.s !== 'done').length;
+  $('#activeBadge').textContent = active; $('#activeBadge').style.display = active ? '' : 'none';
+  allPaused = tasks.some(t => t.s === 'paused') && !tasks.some(t => t.s === 'active' || t.s === 'queued');
+  $('#pauseAll').innerHTML = allPaused ? ICON.play : ICON.pause;
+  $('#pauseAll').title = allPaused ? '全部继续' : '全部暂停';
+  $('#pauseAll').style.visibility = $('#queue').hidden || !active ? 'hidden' : 'visible';
+}
+const byK = k => tasks.find(t => t.k == k);
+function toggleTask(t) {
+  if (t.s === 'active' || t.s === 'queued') t.s = 'paused';
+  else if (t.s === 'paused') t.s = t.pr ? 'active' : 'queued';
+  else if (t.s === 'failed') { t.s = 'queued'; setTimeout(() => { if (t.s === 'queued') { t.s = 'active'; t.sp = '120 KB/s'; t.eta = '剩 8 秒'; renderQueue(); } }, 900); }
+  if (t.s === 'active' && !t.sp) { t.sp = '310 KB/s'; t.eta = '剩 4 秒'; }
+  renderQueue();
+}
+// progress ticker
+setInterval(() => {
+  let changed = false;
+  for (const t of tasks) if (t.s === 'active') { t.pr = Math.min(100, t.pr + 3); changed = true; if (t.pr >= 100) { t.s = 'done'; t.time = '刚刚'; } }
+  const q = tasks.find(t => t.s === 'queued' && !tasks.some(x => x.s === 'active'));
+  if (q) { q.s = 'active'; q.sp = '210 KB/s'; q.eta = '剩 9 秒'; changed = true; }
+  if (changed) renderQueue();
+}, 900);
+
+$('#filters').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { filter = c.dataset.f; renderQueue(); } });
+$('#tasks').addEventListener('click', e => {
+  const a = e.target.closest('[data-act]'); if (a) { toggleTask(byK(a.dataset.act)); return; }
+  const row = e.target.closest('.task'); if (row && !row.dataset.long) toast(`打开作品 #${byK(row.dataset.k).id}`);
+  if (row) delete row.dataset.long;
+});
+let pressTimer;
+$('#tasks').addEventListener('pointerdown', e => { const row = e.target.closest('.task'); if (!row || e.target.closest('[data-act]')) return; pressTimer = setTimeout(() => { row.dataset.long = 1; openTaskSheet(byK(row.dataset.k)); }, 450); });
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => $('#tasks').addEventListener(ev, () => clearTimeout(pressTimer)));
+$('#tasks').addEventListener('contextmenu', e => { const row = e.target.closest('.task'); if (row) { e.preventDefault(); row.dataset.long = 1; openTaskSheet(byK(row.dataset.k)); } });
+$('#bulk').addEventListener('click', e => {
+  if (e.target.closest('#retryAll')) { tasks.filter(t => t.s === 'failed').forEach(toggleTask); toast('已重试全部失败任务'); }
+  if (e.target.closest('#clearDone2')) clearDone();
+});
+
+function openTaskSheet(t) {
+  $('#tsTitle').textContent = `${t.t}${t.p ? ` · p${t.p}` : ''}`;
+  $('#tsMeta').textContent = t.s === 'failed' ? '失败原因：HTTP 403 Forbidden（i.pximg.net 拒绝了请求，检查连接设置后重试）' : `作品 #${t.id} · ${t.size}`;
+  $('#tsMeta').className = 'meta' + (t.s === 'failed' ? ' err' : '');
+  const rows = [['open', ICON.open, '打开作品']];
+  if (t.s === 'active' || t.s === 'queued') rows.push(['toggle', ICON.pause, '暂停']);
+  if (t.s === 'paused') rows.push(['toggle', ICON.play, '继续']);
+  if (t.s === 'failed' || t.s === 'done') rows.push(['retry', ICON.retry, t.s === 'done' ? '重新下载' : '重试']);
+  rows.push(['info', ICON.info, '详细信息'], ['remove', ICON.remove, '移除任务']);
+  $('#tsRows').innerHTML = rows.map(([a, i, l]) => `<button class="srow" data-ts="${a}">${i}<span class="t">${l}</span></button>`).join('');
+  $('#tsRows').onclick = e => {
+    const b = e.target.closest('[data-ts]'); if (!b) return; closeAll();
+    const a = b.dataset.ts;
+    if (a === 'open') toast(`打开作品 #${t.id}`);
+    if (a === 'toggle') toggleTask(t);
+    if (a === 'retry') { t.s = 'failed'; toggleTask(t); }
+    if (a === 'info') toast('对话框：文件名、地址、元数据');
+    if (a === 'remove') { const i = tasks.indexOf(t); tasks.splice(i, 1); renderQueue(); snack('已移除 1 个任务', () => { tasks.splice(i, 0, t); renderQueue(); }); }
+  };
+  open('#taskSheet');
+}
+function clearDone() {
+  const before = tasks.slice(); tasks = tasks.filter(t => t.s !== 'done'); renderQueue();
+  snack(`已移除 ${before.length - tasks.length} 个已完成任务`, () => { tasks = before; renderQueue(); });
+}
+$('#pauseAll').onclick = () => {
+  if (allPaused) tasks.filter(t => t.s === 'paused').forEach(t => t.s = t.pr ? 'active' : 'queued');
+  else tasks.filter(t => t.s === 'active' || t.s === 'queued').forEach(t => t.s = 'paused');
+  renderQueue();
+};
+$('#more').onclick = () => { $('#menu').classList.add('show'); $('#scrim').classList.add('show', 'clear'); };
+$('#menu').onclick = e => {
+  const b = e.target.closest('[data-m]'); if (!b) return; closeAll();
+  const m = b.dataset.m;
+  if (m === 'clearDone') clearDone();
+  if (m === 'export') toast('选择格式：URL / 文件名 / 完整信息 → 系统保存对话框');
+  if (m === 'import') toast('系统文件选择器 → 选择格式');
+  if (m === 'settings') toast('打开 设置 › 下载');
+  if (m === 'clearAll') { if (confirm('清空全部下载任务？已下载的文件不会删除。')) { tasks = []; renderQueue(); } }
+};
+
+/* files */
+let folder = ['下载根目录'];
+const FILES = Array.from({ length: 24 }, (_, i) => ({ k: i, id: 145094642 - i * 9173, p: i % 5, name: i % 3 ? `${145094642 - i * 9173}_p${i % 5}.jpg` : `${145094642 - i * 9173}(100024478)_たんぷりまとめ1_${i % 5}.jpg` }));
+const FOLDERS = ['なつねこ', '川口イッサ', 'R-18'];
+function renderFiles() {
+  $('#path').innerHTML = folder.map((f, i) => `${i ? '<span class="sep">›</span>' : ''}<button data-up="${i}">${f}</button>`).join('');
+  const sub = folder.length === 1 ? FOLDERS : [];
+  const files = folder.length === 1 ? FILES : FILES.slice(0, 7);
+  $('#grid').innerHTML = sub.map(f => `<div class="tile folder" data-dir="${f}">${ICON.folder}${f}</div>`).join('')
+    + files.map(f => `<div class="tile" data-file="${f.k}" style="background:${grad(f.k + 2)}"><small>p${f.p}</small></div>`).join('');
+  $('#fileCount').textContent = files.length;
+}
+$('#path').onclick = e => { const b = e.target.closest('[data-up]'); if (b) { folder = folder.slice(0, +b.dataset.up + 1); renderFiles(); } };
+$('#grid').onclick = e => {
+  const d = e.target.closest('[data-dir]'); if (d) { folder.push(d.dataset.dir); renderFiles(); return; }
+  const f = e.target.closest('[data-file]'); if (f) toast(`打开作品 #${FILES[f.dataset.file].id}（前后文件可左右切换）`);
+};
+$('#pickFolder').onclick = () => toast('系统文件夹选择器');
+$('#renameFab').onclick = () => open('#renameSheet');
+$('#fmtRow').onclick = () => toast('命名格式对话框（沿用现有）');
+$$('[data-sw]').forEach(b => b.onclick = () => b.querySelector('.switch').classList.toggle('on'));
+let review = [];
+$('#startScan').onclick = () => {
+  closeAll();
+  const skipLong = $('#swSkipLong').classList.contains('on'), direct = $('#swDirect').classList.contains('on');
+  const files = (folder.length === 1 ? FILES : FILES.slice(0, 7)).filter(f => !skipLong || f.name.length < 50);
+  review = files.map(f => ({ ...f, target: `${f.id}_p${f.p}.jpg`, on: false }));
+  review.forEach(r => r.on = r.target !== r.name);
+  $('#browse').hidden = true; $('#review').hidden = false; $('#renameFab').classList.add('hide');
+  $('#rlist').innerHTML = ''; $('#scanProgressWrap').style.display = '';
+  let i = 0;
+  const tick = setInterval(() => {
+    i = Math.min(review.length, i + 2);
+    $('#scanbar').textContent = `读取作品信息 ${i}/${review.length}`;
+    $('#scanProgress').style.width = (i / review.length * 100) + '%';
+    if (i >= review.length) {
+      clearInterval(tick); $('#scanProgressWrap').style.display = 'none';
+      if (direct) { const n = review.filter(r => r.on).length; exitReview(); toast(`已改名 ${n} 个文件`); return; }
+      renderReview();
+    }
+  }, 160);
+  $('#reviewTitle').textContent = '扫描中'; $('#dock').hidden = true;
+};
+function renderReview() {
+  const changed = review.filter(r => r.target !== r.name).length, n = review.filter(r => r.on).length;
+  $('#reviewTitle').textContent = `已选 ${n}`;
+  $('#scanbar').textContent = `${review.length} 个文件，${changed} 个要改名，${review.length - changed} 个已经符合格式`;
+  $('#rlist').innerHTML = review.map((r, i) => `<div class="rrow ${r.target === r.name ? 'same' : ''}" data-r="${i}">
+    <div class="thumb" style="background:${grad(r.k + 2)}"></div>
+    <div class="t">${r.target === r.name ? `<b>${r.name}</b>` : `<s>${r.name}</s><b>${r.target}</b>`}</div>
+    <span class="check ${r.on ? 'on' : ''}"></span></div>`).join('');
+  $('#doRename').textContent = `改名 ${n} 个`; $('#doRename').disabled = !n;
+  $('#dock').hidden = false;
+}
+$('#rlist').onclick = e => { const r = e.target.closest('[data-r]'); if (!r || r.classList.contains('same')) return; review[r.dataset.r].on = !review[r.dataset.r].on; renderReview(); };
+$('#selectAll').onclick = () => { const all = review.filter(r => r.target !== r.name).every(r => r.on); review.forEach(r => r.on = r.target !== r.name && !all); renderReview(); };
+function exitReview() { $('#browse').hidden = false; $('#review').hidden = true; $('#dock').hidden = true; $('#renameFab').classList.remove('hide'); }
+$('#closeReview').onclick = exitReview; $('#cancelRename').onclick = exitReview;
+$('#doRename').onclick = () => {
+  const n = review.filter(r => r.on).length;
+  review.filter(r => r.on).forEach(r => { const f = FILES.find(x => x.k === r.k); f.name = r.target; });
+  exitReview(); toast(`已改名 ${n} 个文件`);
+};
+
+/* tabs, sheets, misc */
+$('#tabs').onclick = e => {
+  const b = e.target.closest('[data-tab]'); if (!b) return;
+  $$('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  $('#queue').hidden = b.dataset.tab !== 'queue'; $('#files').hidden = b.dataset.tab !== 'files';
+  if (b.dataset.tab === 'queue') exitReview();
+  renderQueue();
+};
+function open(sel) { $(sel).classList.add('show'); $('#scrim').classList.add('show'); $('#scrim').classList.remove('clear'); }
+function closeAll() { $$('.sheet,.menu').forEach(s => s.classList.remove('show')); $('#scrim').classList.remove('show', 'clear'); }
+$('#scrim').onclick = closeAll;
+let st; function toast(t) { $('#toast').textContent = t; $('#toast').classList.add('show'); clearTimeout(st); st = setTimeout(() => $('#toast').classList.remove('show'), 1400); }
+let sn; function snack(t, onUndo) { $('#snackText').textContent = t; undo = onUndo; $('#snack').classList.add('show'); clearTimeout(sn); sn = setTimeout(() => $('#snack').classList.remove('show'), 4000); }
+$('#snackUndo').onclick = () => { undo && undo(); undo = null; $('#snack').classList.remove('show'); };
+
+$('#tryFail').onclick = () => { const t = tasks.find(t => t.s === 'paused' || t.s === 'queued' || t.s === 'active'); if (t) { t.s = 'failed'; renderQueue(); } };
+$('#tryFinish').onclick = () => { tasks.forEach(t => { t.s = 'done'; t.pr = 100; t.time = t.time || '刚刚'; }); renderQueue(); };
+$('#tryEmpty').onclick = () => { tasks = []; filter = 'all'; renderQueue(); };
+$('#tryReset').onclick = () => { tasks = clone(); filter = 'all'; renderQueue(); };
+$$('.opt[data-q="merge"] button').forEach(b => b.onclick = () => {
+  $$('.opt[data-q="merge"] button').forEach(x => x.classList.toggle('on', x === b));
+  const split = b.dataset.v === 'split';
+  $('#screen').classList.toggle('single', split);
+  $('#title').textContent = '下载';
+  if (split) { $('#queue').hidden = false; $('#files').hidden = true; $$('#tabs button').forEach((x, i) => x.classList.toggle('on', i === 0)); renderQueue(); toast('“图片”是另一个侧栏入口，用同样的文件网格和整理面板'); }
+});
+renderQueue(); renderFiles();
+</script>
+</body>
+</html>

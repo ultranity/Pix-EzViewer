@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pix-EzViewer · 详情面板交互稿</title>
+<style>
+  :root {
+    --primary: #b4c4ff; --on-primary: #14296a; --primary-container: #2c4181; --on-primary-container: #dce1ff;
+    --secondary-container: #3f4759; --on-secondary-container: #dbe2f9;
+    --surface: #121318; --surface-c-low: #1a1b21; --surface-c: #1e1f25; --surface-c-high: #292a2f; --surface-c-highest: #34343a;
+    --on-surface: #e3e1e9; --on-surface-variant: #c5c6d0; --outline: #8f909a; --outline-variant: #45464f;
+    --bookmark: #ff6b8a;
+    --spring: cubic-bezier(.25,1.1,.35,1);
+    font-family: "Google Sans", "Roboto", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  }
+  .light {
+    --primary: #45599a; --on-primary: #fff; --primary-container: #dce1ff; --on-primary-container: #001550;
+    --secondary-container: #dee1f9; --on-secondary-container: #171b2c;
+    --surface: #faf8ff; --surface-c-low: #f4f3fa; --surface-c: #eeedf4; --surface-c-high: #e8e7ef; --surface-c-highest: #e3e1e9;
+    --on-surface: #1a1b21; --on-surface-variant: #45464f; --outline: #757780; --outline-variant: #c5c6d0;
+    --bookmark: #d81b60;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: #e9e9ef; color: #1a1b21; display: flex; gap: 32px; justify-content: center; align-items: flex-start; padding: 28px; min-height: 100vh; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  svg { width: 24px; height: 24px; fill: currentColor; display: block; flex: none; }
+  .notes { width: 420px; max-height: calc(100vh - 56px); overflow: auto; position: sticky; top: 28px; --surface: #faf8ff; --primary: #45599a; --on-primary: #fff; --outline-variant: #c5c6d0; --on-surface-variant: #45464f; color: #1a1b21; }
+  .notes h1 { font-size: 20px; margin: 0 0 4px; }
+  .notes .sub { color: var(--on-surface-variant); font-size: 13px; margin-bottom: 16px; }
+  .card-note { background: var(--surface); border-radius: 16px; padding: 14px 16px; margin-bottom: 14px; font-size: 13.5px; line-height: 1.6; }
+  .card-note h2 { font-size: 15px; margin: 0 0 6px; }
+  .card-note ul { margin: 4px 0 0; padding-left: 18px; } .card-note li { margin: 2px 0; }
+  .card-note .q { border-top: 1px solid var(--outline-variant); margin-top: 10px; padding-top: 8px; }
+  .card-note .q b { color: var(--primary); }
+  .opt { display: flex; gap: 6px; margin: 6px 0 2px; flex-wrap: wrap; }
+  .opt button { font-size: 12.5px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--outline-variant); }
+  .opt button.on { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+  .metric { font-variant-numeric: tabular-nums; color: var(--on-surface-variant); font-size: 12.5px; }
+
+  .phone { width: 390px; height: 844px; border-radius: 44px; background: #111; padding: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.25); flex: none; }
+  .screen { position: relative; width: 100%; height: 100%; border-radius: 34px; overflow: hidden; background: var(--surface); color: var(--on-surface); user-select: none; }
+  .status { position: absolute; top: 0; left: 0; right: 0; height: 36px; display: flex; justify-content: space-between; align-items: center; padding: 0 26px; font-size: 13px; font-weight: 600; z-index: 50; pointer-events: none; color: #fff; text-shadow: 0 0 4px rgba(0,0,0,.5); }
+  .gesture { position: absolute; bottom: 6px; left: 50%; width: 120px; height: 4px; margin-left: -60px; border-radius: 2px; background: var(--on-surface); opacity: .6; z-index: 50; pointer-events: none; }
+
+  /* artwork list */
+  .pages { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: ns-resize; }
+  .track { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
+  .art { position: relative; margin: 0 auto; overflow: hidden; }
+  .art .lbl { position: absolute; left: 10px; bottom: 8px; font-size: 11px; color: rgba(255,255,255,.85); background: rgba(0,0,0,.35); padding: 2px 6px; border-radius: 6px; }
+  .art .head { position: absolute; left: 50%; width: 30%; aspect-ratio: 1; border-radius: 50%; transform: translateX(-50%); top: 5%; background: rgba(255,255,255,.55); box-shadow: inset 0 -10px 0 rgba(0,0,0,.08); }
+  .art .head::after { content: "头部"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; color: rgba(0,0,0,.55); }
+  .art .feet { position: absolute; left: 50%; bottom: 4%; transform: translateX(-50%); font-size: 11px; color: rgba(255,255,255,.8); }
+  .statusScrim { position: absolute; top: 0; left: 0; right: 0; height: 44px; background: linear-gradient(rgba(0,0,0,.45), transparent); z-index: 12; pointer-events: none; }
+
+  /* top controls */
+  .top { position: absolute; left: 0; right: 0; top: 36px; display: flex; align-items: center; gap: 8px; padding: 6px 12px; z-index: 14; transition: opacity .2s, transform .35s var(--spring); }
+  .top.gone { opacity: 0; transform: translateY(-12px); pointer-events: none; }
+  .top .sp { flex: 1; }
+  .fbtn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--surface-c-high) 72%, transparent); backdrop-filter: blur(10px); color: var(--on-surface); }
+  .counter { height: 32px; padding: 0 12px; border-radius: 16px; display: inline-flex; align-items: center; font-size: 13px; font-weight: 600; background: color-mix(in srgb, var(--surface-c-high) 72%, transparent); backdrop-filter: blur(10px); font-variant-numeric: tabular-nums; }
+  /* current top bar */
+  .top.legacy { top: 0; padding: 44px 8px 24px; background: linear-gradient(rgba(0,0,0,.55), transparent); }
+  .top.legacy .fbtn { background: none; backdrop-filter: none; color: #fff; }
+  .top.legacy .counter { position: absolute; left: 50%; transform: translateX(-50%); top: 48px; background: rgba(0,0,0,.45); color: #fff; }
+
+  /* sheet */
+  .sheet { position: absolute; left: 0; right: 0; top: 0; height: 100%; background: var(--surface-c-low); border-radius: 28px 28px 0 0; z-index: 16; box-shadow: 0 -2px 12px rgba(0,0,0,.25); transition: transform .42s var(--spring); will-change: transform; display: flex; flex-direction: column; }
+  .sheet.drag { transition: none; }
+  .handle { height: 16px; flex: none; display: grid; place-items: center; touch-action: none; cursor: grab; }
+  .handle i { width: 32px; height: 4px; border-radius: 2px; background: var(--outline); opacity: .7; }
+  .legacy-sheet .handle { height: 28px; }
+  .sbody { flex: 1; overflow: hidden; padding: 0 16px 40px; }
+  .sheet.full .sbody { overflow-y: auto; scrollbar-width: none; }
+  .hdr { display: flex; align-items: center; gap: 12px; height: 52px; }
+  .ava { width: 40px; height: 40px; border-radius: 50%; background: conic-gradient(#f9c74f, #90be6d, #43aa8b, #577590, #f94144, #f9c74f); flex: none; }
+  .who { flex: 1; min-width: 0; }
+  .who .title { font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .who .meta { font-size: 12.5px; color: var(--on-surface-variant); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .follow { height: 36px; padding: 0 14px; border-radius: 18px; background: var(--secondary-container); color: var(--on-secondary-container); font-size: 13.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; flex: none; }
+  .follow.icon { width: 40px; padding: 0; justify-content: center; border-radius: 50%; }
+  .follow svg { width: 18px; height: 18px; }
+  .acts { display: flex; align-items: center; height: 56px; gap: 2px; }
+  .ibtn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--on-surface-variant); flex: none; }
+  .stats { display: flex; gap: 12px; font-size: 13px; color: var(--on-surface-variant); flex: 1; min-width: 0; align-items: center; font-variant-numeric: tabular-nums; }
+  .stats span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .stats svg { width: 16px; height: 16px; }
+  .fabslot { width: 124px; height: 56px; flex: none; }
+  .fab { position: absolute; z-index: 18; height: 56px; border-radius: 16px; background: var(--primary-container); color: var(--on-primary-container); display: flex; align-items: center; gap: 10px; padding: 0 18px; font-weight: 600; font-size: 15px; box-shadow: 0 4px 10px rgba(0,0,0,.3); transition: left .42s var(--spring), top .42s var(--spring), width .42s var(--spring), border-radius .42s var(--spring); overflow: hidden; white-space: nowrap; }
+  .fab.drag { transition: none; }
+  .fab.round { width: 56px !important; padding: 0 16px; border-radius: 28px; }
+  .fab.round span { opacity: 0; }
+  .fab.on { color: var(--bookmark); }
+  .caption { font-size: 14px; line-height: 1.55; color: var(--on-surface); margin: 2px 0 10px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .sheet.full .caption { -webkit-line-clamp: unset; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .tag { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--outline-variant); display: inline-flex; align-items: center; font-size: 13px; gap: 6px; }
+  .tag small { color: var(--on-surface-variant); font-size: 12px; }
+  .rowbtn { display: flex; align-items: center; gap: 14px; height: 52px; font-size: 14.5px; border-radius: 12px; padding: 0 4px; width: 100%; text-align: left; }
+  .rowbtn svg { color: var(--on-surface-variant); }
+  .rowbtn .n { margin-left: auto; color: var(--on-surface-variant); font-size: 13px; }
+  .sec { font-size: 14px; font-weight: 600; margin: 8px 0 8px; }
+  .rel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .rel div { aspect-ratio: 1; border-radius: 12px; }
+  .mini { font-size: 12px; color: var(--on-surface-variant); margin: 0 0 8px; }
+
+  .measure { position: absolute; right: 4px; z-index: 30; font-size: 10.5px; color: #fff; background: rgba(220,40,60,.85); padding: 1px 5px; border-radius: 5px; pointer-events: none; }
+  .gap { position: absolute; left: 0; right: 0; z-index: 11; pointer-events: none; background: repeating-linear-gradient(45deg, rgba(255,80,80,.18) 0 6px, transparent 6px 12px); border-top: 1px dashed rgba(255,90,90,.8); }
+</style>
+</head>
+<body>
+<div class="phone"><div class="screen" id="screen">
+  <div class="status"><span>9:41</span><span>▂▄▆ ▮</span></div>
+  <div class="pages" id="pages"><div class="track" id="track"></div></div>
+  <div class="gap" id="gap" hidden></div>
+  <div class="statusScrim" id="statusScrim"></div>
+  <div class="top" id="top">
+    <button class="fbtn" aria-label="返回"><svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20z"/></svg></button>
+    <span class="counter" id="counter">1 / 24</span>
+    <span class="sp"></span>
+    <button class="fbtn" aria-label="更多"><svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg></button>
+  </div>
+  <div class="sheet" id="sheet">
+    <div class="handle" id="handle"><i></i></div>
+    <div class="sbody" id="sbody"></div>
+  </div>
+  <button class="fab" id="fab"><svg viewBox="0 0 24 24" id="fabIcon"></svg><span id="fabText">收藏</span></button>
+  <div class="gesture"></div>
+</div></div>
+
+<div class="notes">
+  <h1>详情面板 交互稿</h1>
+  <div class="sub">深色主题模拟真机。左边可直接拖动图片滚动、拖动面板顶部切换高度、点按钮收藏。</div>
+
+  <div class="card-note">
+    <h2>作品</h2>
+    <div class="opt" id="works">
+      <button data-w="land">横图 16:9</button>
+      <button data-w="square">方图 1:1</button>
+      <button data-w="portrait" class="on">竖图 3:4</button>
+      <button data-w="tall">长竖图 9:16</button>
+      <button data-w="strip">条漫 1:3</button>
+      <button data-w="multi">多页 ×24</button>
+    </div>
+    <h2 style="margin-top:10px">方案</h2>
+    <div class="opt" id="variants">
+      <button data-v="now">现状</button>
+      <button data-v="a" class="on">A · 推荐</button>
+      <button data-v="b">B · 单行面板</button>
+    </div>
+    <div class="opt" id="themes">
+      <button data-t="dark" class="on">深色</button>
+      <button data-t="light">浅色</button>
+    </div>
+    <div class="opt" id="sbar">
+      <button data-s="1" class="on">「详情页状态栏」开</button>
+      <button data-s="0">关</button>
+    </div>
+    <div class="metric" id="metric"></div>
+  </div>
+
+  <div class="card-note">
+    <h2>现状的三个问题</h2>
+    <ul>
+      <li><b>顶部被挡</b>：整条顶栏带渐变遮罩压在图上，头顶、帽子这类细节在第一眼就被盖住（切到「现状 · 竖图」看红框）。</li>
+      <li><b>下方黑边</b>：图按屏宽铺开，面板固定最小高度，横图、方图下面空出半屏（斜纹区域）。</li>
+      <li><b>面板利用率低</b>：拖动条、作者行、标题各占一行，操作行只有三个小图标，中间空着；收藏数、浏览数要展开才看得到。</li>
+    </ul>
+  </div>
+
+  <div class="card-note">
+    <h2>A · 面板贴着图片底边（推荐）</h2>
+    <ul>
+      <li><b>面板高度跟着第一张图走</b>：打开作品时按图片宽高（接口直接给，不用等图加载）算出铺满屏宽后的高度，面板从图片底边开始，多出来的空间直接显示简介和标签，不再留黑边。面板最高到屏幕 60%，再宽的图（全景）就在面板上方居中。</li>
+      <li><b>稍高一点的单图整张显示</b>：单页作品如果铺满宽度后只比可用高度高一点（≤ 1.35 倍），改为按高度缩放，左右留窄边，第一眼就能看全整张图；更长的（条漫）照旧按宽铺开、往下滚。多页作品始终按宽铺开，方便连续翻页。</li>
+      <li><b>顶栏改成两个悬浮圆按钮</b>：返回、更多各一个半透明圆按钮，页码放在返回旁边；状态栏只留一条很窄的渐变保证图标看得清。图片顶部不再被整条遮罩压住。往下滚时按钮淡出，往上滚回来，和现在一样。</li>
+      <li><b>收起时两行</b>：第一行头像 + 标题 / 作者 · 时间 + 关注；第二行左边是收藏数、浏览数（点收藏数仍打开收藏用户列表），右边是下载、分享和主按钮。拖动条压进面板顶边，不再单独占一行。原来正文里的统计行删掉（已经在第二行）。</li>
+      <li><b>两个「更多」合成一个</b>：现在顶部「更多」只有复制链接，面板里的「更多」是作品详情和翻译；合并到顶部那一个按钮里，面板里不再放。</li>
+      <li><b>评论</b>不再预加载，正文里只留一行「评论」，点开分页评论框。</li>
+      <li>其余不变：下滚隐藏面板、上滚或到底恢复；主按钮停靠在面板右侧、隐藏时变成右下角圆按钮；宽屏侧栏布局不动。</li>
+    </ul>
+  </div>
+
+  <div class="card-note">
+    <h2>B · 单行面板</h2>
+    <ul>
+      <li>收起时只有一行：头像 + 标题 / 作者 + 主按钮，图片可视面积最大。</li>
+      <li>下载、分享、更多和统计在半展开时才出现，日常下载要多拖一下。</li>
+      <li>其余规则同 A。</li>
+    </ul>
+    <div class="q"><b>建议 A</b>：你常用列表的「下载」和详情里的分享，B 多一次拖动；A 收起高度 ≈ 124dp，只比 B 多 56dp，而面板贴边规则已经把空白都用上了。</div>
+  </div>
+
+  <div class="card-note">
+    <h2>待你确认</h2>
+    <ul>
+      <li>「稍高单图按高度缩放」的阈值 1.35 倍是否合适，还是一律按宽铺开？</li>
+      <li>关注按钮：已关注时收成一个对勾圆按钮（A 当前做法），还是保留文字？</li>
+      <li>「详情页顶栏」设置关掉时，两个悬浮按钮都不显示（返回靠系统返回手势），沿用现在含义。</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const screen = $('#screen'), track = $('#track'), pagesEl = $('#pages'), sheet = $('#sheet'), sbody = $('#sbody'), fab = $('#fab'), topEl = $('#top'), gap = $('#gap');
+const W = 370, H = 824, STATUS = 36, NAV = 20;
+const WORKS = {
+  land: { ratio: 9/16, pages: 1, hue: 200, title: '夕暮れの港', }, square: { ratio: 1, pages: 1, hue: 290, title: 'おばけソーダ、一杯どうぞ' },
+  portrait: { ratio: 4/3, pages: 1, hue: 15, title: '赤髪っ子' }, tall: { ratio: 16/9, pages: 1, hue: 140, title: '雨上がり' },
+  strip: { ratio: 3, pages: 1, hue: 40, title: '四コマ「労働」' }, multi: { ratio: 4/3, pages: 24, hue: 230, title: 'まだブームが続いてるようです' },
+};
+let work = 'portrait', variant = 'a', statusBar = true, bookmarked = false;
+let scrollY = 0, contentH = 0, sheetState = 'peek', hiddenByScroll = false;
+let geo = {};
+
+const ICON = {
+  heart: '<path d="M16.5 3c-1.74 0-3.41.81-4.5 2.09C10.91 3.81 9.24 3 7.5 3 4.42 3 2 5.42 2 8.5c0 3.78 3.4 6.86 8.55 11.54L12 21.35l1.45-1.32C18.6 15.36 22 12.28 22 8.5 22 5.42 19.58 3 16.5 3zm-4.4 15.55-.1.1-.1-.1C7.14 14.24 4 11.39 4 8.5 4 6.5 5.5 5 7.5 5c1.54 0 3.04.99 3.57 2.36h1.87C13.46 5.99 14.96 5 16.5 5c2 0 3.5 1.5 3.5 3.5 0 2.89-3.14 5.74-7.9 10.05z"/>',
+  heartOn: '<path d="m12 21.35-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>',
+  dl: '<path d="M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z"/>',
+  share: '<path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/>',
+  more: '<path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/>',
+  eye: '<path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/>',
+  check: '<path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/>',
+  comment: '<path d="M21.99 4c0-1.1-.89-2-1.99-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14l4 4-.01-18zM18 14H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z"/>',
+};
+
+function body() {
+  const w = WORKS[work];
+  const follow = variant === 'a' ? `<button class="follow icon" aria-label="已关注"><svg viewBox="0 0 24 24">${ICON.check}</svg></button>` : `<button class="follow">已关注</button>`;
+  const stats = `<div class="stats"><span><svg viewBox="0 0 24 24">${ICON.heartOn}</svg>1.2万</span><span><svg viewBox="0 0 24 24">${ICON.eye}</svg>8.6万</span></div>`;
+  const moreBtn = `<button class="ibtn" aria-label="更多"><svg viewBox="0 0 24 24">${ICON.more}</svg></button>`;
+  const icons = `<button class="ibtn" aria-label="下载"><svg viewBox="0 0 24 24">${ICON.dl}</svg></button><button class="ibtn" aria-label="分享"><svg viewBox="0 0 24 24">${ICON.share}</svg></button>` + (variant === 'now' ? moreBtn : '');
+  const rest = `
+    <div class="caption">雨上がりの港町で見つけた夕焼け。#オリジナル 新しいブラシを試してみました。リクエストありがとうございました！次は冬の風景を描く予定です。</div>
+    <div class="tags"><span class="tag">オリジナル <small>原创</small></span><span class="tag">女の子</span><span class="tag">風景 <small>风景</small></span><span class="tag">夕焼け</span><span class="tag">オリジナル1000users入り</span></div>
+    ${variant === 'now' ? '<div class="mini">♡ 12,345 · 浏览 86,012 · 2026-11-26 21:04</div>' : '<div class="mini">2026-11-26 21:04 · 2894 × 4096</div>'}
+    ${variant === 'now' ? '<div class="sec">评论</div><div class="mini">（首屏评论 3 条，打开作品时加载）</div>' : ''}
+    <button class="rowbtn"><svg viewBox="0 0 24 24">${ICON.comment}</svg>评论<span class="n">128</span></button>
+    <div class="sec">相关作品</div>
+    <div class="rel">${Array.from({ length: 12 }, (_, i) => `<div style="background:linear-gradient(${i * 40}deg,hsl(${(i * 47) % 360} 45% 45%),hsl(${(i * 47 + 60) % 360} 50% 30%))"></div>`).join('')}</div>`;
+  if (variant === 'now') return `
+    <div class="hdr" style="height:56px"><div class="ava"></div><div class="who"><div class="title" style="font-size:14px;font-weight:500">双木 樹</div></div><button class="follow">已关注</button></div>
+    <div style="font-size:15px;margin:2px 0 4px">${w.title}</div>
+    <div class="acts" id="actsRow">${icons}<span style="flex:1"></span><span class="fabslot"></span></div>${rest}`;
+  if (variant === 'b') return `
+    <div class="hdr" style="height:64px" id="actsRow"><div class="ava"></div><div class="who"><div class="title">${w.title}</div><div class="meta">双木 樹 · 2 天前</div></div><span class="fabslot"></span></div>
+    <div class="acts">${stats}${icons}${follow}</div>${rest}`;
+  return `
+    <div class="hdr"><div class="ava"></div><div class="who"><div class="title">${w.title}</div><div class="meta">双木 樹 · 2 天前</div></div>${follow}</div>
+    <div class="acts" id="actsRow">${stats}${icons}<span class="fabslot" style="margin-left:6px"></span></div>${rest}`;
+}
+
+function layout() {
+  const w = WORKS[work];
+  screen.className = 'screen' + ($('#themes .on').dataset.t === 'light' ? ' light' : '');
+  sbody.innerHTML = body();
+  sheet.classList.toggle('legacy-sheet', variant === 'now');
+  topEl.classList.toggle('legacy', variant === 'now');
+  $('#statusScrim').hidden = variant === 'now';
+  $('#counter').hidden = w.pages === 1;
+  $('#counter').textContent = `1 / ${w.pages}`;
+
+  const artTop = statusBar ? STATUS : 0;
+  const peekMin = variant === 'now' ? 28 + 56 + 26 + 56 + NAV : variant === 'b' ? 16 + 64 + NAV : 16 + 52 + 56 + NAV;
+  const maxPeek = Math.round(H * 0.6);
+  const avail = H - artTop - peekMin;
+  const widthFitH = W * w.ratio;
+  let firstW = W, firstH = widthFitH, peek = peekMin, offsetY = 0;
+  if (variant !== 'now') {
+    if (w.pages === 1 && widthFitH > avail && widthFitH <= avail * 1.35) {
+      firstH = avail; firstW = avail / w.ratio;
+    } else if (widthFitH <= avail) {
+      peek = Math.min(maxPeek, H - artTop - widthFitH);
+      offsetY = Math.max(0, (H - artTop - peek - widthFitH) / 2);
+    }
+  }
+  geo = { artTop, peek, peekMin, half: Math.max(Math.round(H * 0.58), peek + 48), firstH, offsetY };
+  let html = '';
+  for (let i = 0; i < w.pages; i++) {
+    const h = i === 0 ? firstH : widthFitH, ww = i === 0 ? firstW : W;
+    html += `<div class="art" style="width:${ww}px;height:${h}px;margin-top:${i === 0 ? offsetY : 0}px;background:linear-gradient(160deg,hsl(${(w.hue + i * 9) % 360} 55% 62%),hsl(${(w.hue + 40 + i * 9) % 360} 45% 32%))">
+      ${i === 0 ? '<div class="head"></div>' : ''}${w.pages > 1 ? `<span class="lbl">${i + 1} / ${w.pages}</span>` : ''}${i === 0 && w.pages === 1 ? '<span class="feet">底边</span>' : ''}</div>`;
+  }
+  track.innerHTML = html;
+  track.style.paddingTop = artTop + 'px';
+  track.style.paddingBottom = geo.peek + 'px';
+  contentH = artTop + offsetY + firstH + (w.pages - 1) * widthFitH + geo.peek;
+  scrollY = 0; sheetState = 'peek'; hiddenByScroll = false;
+  apply(false);
+  // black band measurement (first screen)
+  const imgBottom = artTop + offsetY + firstH;
+  const sheetTop = H - geo.peek;
+  const band = w.pages === 1 ? Math.max(0, sheetTop - imgBottom) : 0;
+  gap.hidden = band < 2;
+  gap.style.top = imgBottom + 'px'; gap.style.height = band + 'px';
+  const coveredTop = variant === 'now' ? topEl.offsetHeight - artTop : 0;
+  $('#metric').textContent = `首屏：图片 ${Math.round(firstW)}×${Math.round(firstH)} · 面板 ${Math.round(geo.peek)}px · 下方空白 ${Math.round(band)}px` + (coveredTop > 0 ? ` · 顶部遮罩压图 ${coveredTop}px` : '');
+  document.querySelectorAll('.measure').forEach(e => e.remove());
+  if (variant === 'now' && coveredTop > 0) {
+    const m = document.createElement('div'); m.className = 'measure'; m.style.top = (artTop + 4) + 'px'; m.textContent = `遮罩压住 ${coveredTop}px`; screen.appendChild(m);
+  }
+  renderFab();
+}
+
+function sheetY() {
+  if (hiddenByScroll && sheetState === 'peek') return H;
+  return sheetState === 'peek' ? H - geo.peek : sheetState === 'half' ? H - geo.half : geo.artTop + 56;
+}
+function apply(anim = true) {
+  sheet.classList.toggle('drag', !anim);
+  sheet.style.transform = `translateY(${sheetY()}px)`;
+  sheet.classList.toggle('full', sheetState === 'full');
+  track.style.transform = `translateY(${-scrollY}px)`;
+  topEl.classList.toggle('gone', hiddenByScroll);
+  gap.style.transform = `translateY(${-scrollY}px)`;
+  document.querySelectorAll('.measure').forEach(e => e.style.transform = `translateY(${-scrollY}px)`);
+  placeFab(anim);
+  const w = WORKS[work];
+  if (w.pages > 1) {
+    const ph = W * w.ratio;
+    $('#counter').textContent = `${Math.min(w.pages, Math.floor((scrollY + H / 2 - geo.artTop) / ph) + 1)} / ${w.pages}`;
+  }
+}
+function placeFab(anim) {
+  fab.classList.toggle('drag', !anim);
+  const slot = sbody.querySelector('.fabslot');
+  const hidden = hiddenByScroll && sheetState === 'peek';
+  fab.classList.toggle('round', hidden);
+  if (hidden || !slot) { fab.style.left = (W - 56 - 16) + 'px'; fab.style.top = (H - 56 - NAV - 12) + 'px'; return; }
+  const y = sheetY() + slot.offsetTop - sbody.scrollTop;
+  fab.style.width = '124px';
+  fab.style.left = (W - 16 - 124) + 'px';
+  fab.style.top = y + 'px';
+}
+function renderFab() {
+  $('#fabIcon').innerHTML = bookmarked ? ICON.heartOn : ICON.heart;
+  $('#fabText').textContent = bookmarked ? '已收藏' : '收藏';
+  fab.classList.toggle('on', bookmarked);
+}
+fab.onclick = () => { bookmarked = !bookmarked; renderFab(); };
+
+// artwork scrolling (drag or wheel)
+function scrollBy(dy) {
+  const max = Math.max(0, contentH - H);
+  const prev = scrollY;
+  scrollY = Math.min(max, Math.max(0, scrollY + dy));
+  const d = scrollY - prev;
+  if (d > 2 && scrollY > 24) { hiddenByScroll = true; if (sheetState !== 'peek') sheetState = 'peek'; }
+  if (d < -2 || scrollY >= max - 1) hiddenByScroll = false;
+  apply(true);
+}
+pagesEl.addEventListener('wheel', e => { e.preventDefault(); scrollBy(e.deltaY); }, { passive: false });
+let py = null;
+pagesEl.addEventListener('pointerdown', e => { py = e.clientY; pagesEl.setPointerCapture(e.pointerId); });
+pagesEl.addEventListener('pointermove', e => { if (py == null) return; scrollBy(py - e.clientY); py = e.clientY; });
+pagesEl.addEventListener('pointerup', () => py = null);
+
+// sheet dragging
+const handleEl = $('#handle');
+let sy = null, startY = 0, moved = false;
+function down(e) { sy = e.clientY; startY = sheetY(); moved = false; e.currentTarget.setPointerCapture(e.pointerId); }
+function move(e) {
+  if (sy == null) return;
+  const y = Math.max(geo.artTop + 56, Math.min(H, startY + e.clientY - sy));
+  if (Math.abs(e.clientY - sy) > 4) moved = true;
+  sheet.classList.add('drag'); sheet.style.transform = `translateY(${y}px)`;
+  fab.classList.add('drag'); const slot = sbody.querySelector('.fabslot'); if (slot) fab.style.top = (y + slot.offsetTop) + 'px';
+}
+function up(e) {
+  if (sy == null) return;
+  const y = startY + e.clientY - sy; sy = null;
+  if (!moved) { sheetState = sheetState === 'peek' ? 'half' : sheetState === 'half' ? 'full' : 'peek'; hiddenByScroll = false; apply(true); return; }
+  const stops = { peek: H - geo.peek, half: H - geo.half, full: geo.artTop + 56 };
+  sheetState = Object.entries(stops).sort((a, b) => Math.abs(a[1] - y) - Math.abs(b[1] - y))[0][0];
+  hiddenByScroll = false; apply(true);
+}
+for (const el of [handleEl]) { el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); }
+sbody.addEventListener('pointerdown', e => { if (sheetState !== 'full' && !e.target.closest('button')) down({ clientY: e.clientY, currentTarget: sbody, pointerId: e.pointerId }); });
+sbody.addEventListener('pointermove', move); sbody.addEventListener('pointerup', up);
+sbody.addEventListener('scroll', () => placeFab(false));
+
+function bindOpt(id, fn) {
+  document.querySelectorAll(`#${id} button`).forEach(b => b.onclick = () => {
+    document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle('on', x === b)); fn(b.dataset); layout();
+  });
+}
+bindOpt('works', d => work = d.w);
+bindOpt('variants', d => variant = d.v);
+bindOpt('themes', () => {});
+bindOpt('sbar', d => statusBar = d.s === '1');
+layout();
+</script>
+</body>
+</html>

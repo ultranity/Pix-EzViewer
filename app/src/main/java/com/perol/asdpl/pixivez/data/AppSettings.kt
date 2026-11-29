@@ -66,7 +66,7 @@ internal class AppSettings(
     var downloadQuality by listInt(DOWNLOAD_QUALITY, 2)
     var imageQuality by listInt(IMAGE_QUALITY, 0)
     var adultContent by boolean(ADULT_CONTENT, false)
-    var relatedAutoLoad by enumValue(RELATED_AUTO_LOAD, RelatedAutoLoad.FirstPage)
+    var relatedAutoLoad by enumValue(RELATED_AUTO_LOAD, RelatedAutoLoad.All)
 
     var dynamicColor by boolean(DYNAMIC_COLOR, true)
     var harmonizeColor by boolean(HARMONIZE_COLOR, true)

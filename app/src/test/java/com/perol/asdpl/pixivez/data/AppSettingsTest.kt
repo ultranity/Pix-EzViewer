@@ -44,7 +44,7 @@ class AppSettingsTest {
         assertEquals(2, settings.downloadQuality)
         assertEquals(0, settings.imageQuality)
         assertFalse(settings.adultContent)
-        assertEquals(RelatedAutoLoad.FirstPage, settings.relatedAutoLoad)
+        assertEquals(RelatedAutoLoad.All, settings.relatedAutoLoad)
         assertTrue(settings.dynamicColor)
         assertTrue(settings.harmonizeColor)
         assertEquals(-16738310, settings.seedColor)

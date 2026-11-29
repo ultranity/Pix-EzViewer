@@ -75,25 +75,14 @@
         app:layout_constraintStart_toEndOf="@+id/item_part"/>
 
     <TextView
-        android:id="@+id/item_pixel"
+        android:id="@+id/item_time"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
-        android:text='@{(item.pixel)}'
+        tools:text="@{(item.time)}"
         android:textColor="?attr/colorPrimary"
-        android:textIsSelectable="true"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toEndOf="@+id/item_size"/>
-
-    <TextView
-            android:id="@+id/item_time"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            tools:text="@{(item.time)}"
-            android:textColor="?attr/colorPrimary"
-            app:layout_constraintStart_toEndOf="@+id/item_pixel"
-            app:layout_constraintTop_toTopOf="@+id/item_pixel" />
+        app:layout_constraintStart_toEndOf="@+id/item_size"
+        app:layout_constraintTop_toTopOf="@+id/item_size" />
 
     <CheckBox
         android:id="@+id/item_check"

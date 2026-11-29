@@ -45,7 +45,6 @@ import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
 import com.perol.asdpl.pixivez.networks.bypass.BypassRuleStore
 import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.FastKVLogger
-import com.perol.asdpl.pixivez.objects.FileUtil
 import com.perol.asdpl.pixivez.objects.LanguageUtil
 import com.perol.asdpl.pixivez.objects.Storage
 import com.perol.asdpl.pixivez.objects.Toasty
@@ -54,11 +53,16 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
-import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.Locale
 
 class PxEZApp : Application() {
@@ -72,6 +76,8 @@ class PxEZApp : Application() {
         AppDataRepo.getUser()
     }
     lateinit var ketch: Ketch
+    private val downloadInitialization = CompletableDeferred<Unit>()
+    private val successMutex = Mutex()
     override fun onCreate() {
         super.onCreate()
         instance = this
@@ -83,7 +89,6 @@ class PxEZApp : Application() {
         FastKVConfig.setExecutor(Dispatchers.IO.asExecutor())
         AppCompatDelegate.setDefaultNightMode(pre.getString("dark_mode", "-1")!!.toInt())
         reloadPreferenceMirrors()
-        Storage.init()
         if (pre.getBoolean("crashreport", true)) {
             CrashHandler.instance.init()
         }
@@ -94,60 +99,23 @@ class PxEZApp : Application() {
             .setDownloadConfig(DownloadConfig(renameWhenConflict = false)).build(this)
 
         applicationScope.launch {
-            ketch.getAllDownloads().forEach {
-                when (it.status) {
-                    //remove finished task entry, committing any download the last run left staged;
-                    //entries that fail to commit stay for the SUCCESS observer below to retry
-                    Status.SUCCESS -> {
-                        runCatching { Works.commitDownload(it) }
-                            .onSuccess { _ -> ketch.clearDbX(it.id, false) } //TODO: make this syncable
-                            .onFailure { e -> Log.e("PxEZApp", "commit ${it.id}", e) }
-                    }
-
-                    Status.CANCELLED -> {
-                        ketch.clearDbX(it.id, false)
-                    }
-                    //and resume unfinished
-                    Status.FAILED, Status.PAUSED -> {
-                        if (pre.getBoolean("resume_unfinished_task", true)
-                        ) {
-                            ketch.resumeX(it.id)
-                        }
-                    }
-
-                    else -> {
-                        Log.d("PxEZApp", "Task ${it.id} is in ${it.status} status")
-                    }
+            try {
+                initializeDownloads()
+                downloadInitialization.complete(Unit)
+            } catch (e: Exception) {
+                downloadInitialization.completeExceptionally(e)
+                throw e
+            }
+            launch {
+                Storage.root.collect { root ->
+                    if (root != null) commitFinishedDownloads()
                 }
             }
-            val postprocessedSet = mutableSetOf<Int>()
-            ketch.observeDownloadsByStatus(Status.SUCCESS)
-                .flowOn(Dispatchers.IO)
-                .collect {
-                    it.filterNot { postprocessedSet.contains(it.id) }.forEach {
-                        postprocessedSet.add(it.id)
-                        val illustD = gson.decodeFromString<IllustD>(it.metaData)
-                        try {
-                            Works.commitDownload(it) ?: return@forEach
-                        } catch (e: Exception) {
-                            CrashHandler.instance.e(
-                                "PxEZApp", "save ${it.fileName} failed", e, toast = true
-                            )
-                            return@forEach
-                        }
-                        if (ShowDownloadToast) {
-                            withContext(Dispatchers.Main) {
-                                Toasty.success(
-                                    this@PxEZApp,
-                                    "${illustD.title} ${illustD.pString()}${getString(R.string.savesuccess)}"
-                                )
-                            }
-                        }
-                    }
+            launch {
+                ketch.observeDownloadsByStatus(Status.SUCCESS).collect {
+                    if (Storage.root.value != null) commitFinishedDownloads()
                 }
-        }
-        applicationScope.launch {
-            FileUtil.getFileList()
+            }
         }
         BypassRuleStore.init(this)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
@@ -196,6 +164,225 @@ class PxEZApp : Application() {
 
     fun awaitLocalUserInitialization(): Deferred<Result<UserEntity?>> =
         localUserInitialization.start(applicationScope)
+
+    suspend fun awaitDownloadInitialization() = downloadInitialization.await()
+
+    private suspend fun initializeDownloads() {
+        try {
+            Storage.init()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("PxEZApp", "Cannot initialize the download folder", e)
+        }
+        val resumePaused = pre.getBoolean("resume_unfinished_task", true)
+        for (download in ketch.getAllDownloads()) {
+            try {
+                when {
+                    download.status == Status.CANCELLED -> ketch.clearDbX(download.id, false)
+                    download.status == Status.SUCCESS -> {
+                        if (!isStaged(download)) ketch.clearDbX(download.id, false)
+                    }
+                    !isStaged(download) -> migrateLegacyDownload(download, resumePaused)
+                    resumePaused && download.status in setOf(Status.FAILED, Status.PAUSED) ->
+                        ketch.resumeX(download.id)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("PxEZApp", "Cannot restore download ${download.id}", e)
+            }
+        }
+        cleanupStaging(ketch.getAllDownloads())
+        if (Storage.root.value != null) commitFinishedDownloads(clearCommittedRecords = true)
+    }
+
+    suspend fun enqueueRecorded(download: com.ketch.DownloadModel): Int {
+        return enqueueRecorded(
+            download.url,
+            download.fileName,
+            download.tag,
+            download.metaData,
+            download.headers,
+            download.path
+        )
+    }
+
+    suspend fun enqueueRecorded(
+        url: String,
+        fileName: String,
+        tag: String,
+        metadataJson: String,
+        headers: HashMap<String, String> = hashMapOf(),
+        sourcePath: String? = null
+    ): Int {
+        require(fileName.isNotBlank() && !fileName.startsWith('/') && !fileName.startsWith('\\')) {
+            "Invalid download filename"
+        }
+        val metadata = gson.decodeFromString<IllustD>(metadataJson)
+        val relativeDirectory = if (
+            metadata.restricted && RestrictFolder
+        ) RestrictFolderPath else ""
+        val segments = downloadStagingSegments(
+            Storage.stagingRoot,
+            sourcePath,
+            fileName,
+            relativeDirectory
+        )
+        val staging = segments.fold(Storage.stagingRoot, ::File)
+        return ketch.downloadSync(
+            url = url,
+            path = staging.parentFile!!.absolutePath,
+            fileName = staging.name,
+            tag = tag,
+            metaData = metadataJson,
+            headers = headers
+        )
+    }
+
+    suspend fun resumeDownload(download: com.ketch.DownloadModel) {
+        awaitDownloadInitialization()
+        if (download.status == Status.SUCCESS) {
+            commitFinishedDownloads()
+        } else if (isStaged(download)) {
+            ketch.resumeX(download.id)
+        } else {
+            migrateLegacyDownload(download, resumePaused = true)
+        }
+    }
+
+    suspend fun retryDownload(download: com.ketch.DownloadModel) {
+        awaitDownloadInitialization()
+        when {
+            download.status == Status.SUCCESS -> commitFinishedDownloads()
+            isStaged(download) -> ketch.retryX(download.id)
+            else -> migrateLegacyDownload(download, resumePaused = true)
+        }
+    }
+
+    suspend fun resumeAllDownloads() {
+        awaitDownloadInitialization()
+        for (download in ketch.getAllDownloads()) {
+            if (download.status == Status.FAILED || download.status == Status.PAUSED ||
+                download.status == Status.QUEUED
+            ) {
+                resumeDownload(download)
+            }
+        }
+    }
+
+    suspend fun clearDownload(download: com.ketch.DownloadModel) {
+        awaitDownloadInitialization()
+        ketch.clearDbX(download.id, isStaged(download))
+    }
+
+    suspend fun clearAllDownloads() {
+        awaitDownloadInitialization()
+        for (download in ketch.getAllDownloads()) clearDownload(download)
+    }
+
+    suspend fun clearCommittedDownloads() {
+        awaitDownloadInitialization()
+        ketch.getDownloadModelByStatus(Status.SUCCESS)
+            .filter { isStaged(it) && !File(it.path, it.fileName).isFile }
+            .forEach { ketch.clearDbX(it.id, false) }
+    }
+
+    private suspend fun migrateLegacyDownload(
+        download: com.ketch.DownloadModel,
+        resumePaused: Boolean
+    ) {
+        if (download.status == Status.QUEUED ||
+            download.status == Status.STARTED ||
+            download.status == Status.PROGRESS
+        ) {
+            ketch.pauseX(download.id)
+        }
+        val newId = enqueueRecorded(download)
+        ketch.clearDbX(download.id, false)
+        if (!resumePaused &&
+            (download.status == Status.FAILED || download.status == Status.PAUSED)
+        ) {
+            ketch.pauseX(newId)
+        }
+    }
+
+    private suspend fun commitFinishedDownloads(clearCommittedRecords: Boolean = false) {
+        var rootNeedsValidation = false
+        var lastFailure: Exception? = null
+        successMutex.withLock {
+            if (Storage.root.value == null) return
+        for (download in ketch.getDownloadModelByStatus(Status.SUCCESS).filter(::isStaged)) {
+                try {
+                    val committed = Works.commitDownload(download)
+                    if (committed != null && ShowDownloadToast) {
+                        val illust = gson.decodeFromString<IllustD>(download.metaData)
+                        withContext(Dispatchers.Main) {
+                            Toasty.success(
+                                this@PxEZApp,
+                                "${illust.title} ${illust.pString()}${getString(R.string.savesuccess)}"
+                            )
+                        }
+                    }
+                    if (clearCommittedRecords) ketch.clearDbX(download.id, false)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    rootNeedsValidation = true
+                    lastFailure = e
+                    Log.e("PxEZApp", "commit ${download.id}", e)
+                }
+            }
+        }
+        if (rootNeedsValidation) {
+            val validRoot = withContext(Dispatchers.IO) { Storage.revalidate() }
+            if (validRoot != null) {
+                CrashHandler.instance.e(
+                    "PxEZApp",
+                    "Could not save a completed download",
+                    lastFailure,
+                    toast = true
+                )
+            }
+        }
+    }
+
+    private fun cleanupStaging(downloads: List<com.ketch.DownloadModel>) {
+        val retained = downloads
+            .filter {
+                isStaged(it) &&
+                    it.status != Status.CANCELLED
+            }
+            .flatMap {
+                val relative = File(it.path, it.fileName).canonicalFile
+                    .relativeTo(Storage.stagingRoot.canonicalFile)
+                    .invariantSeparatorsPath
+                listOf(relative, "$relative.temp")
+            }
+            .toSet()
+        fun removeOrphans(directory: File) {
+            directory.listFiles()?.forEach { file ->
+                val filePath = file.canonicalPath
+                if (!filePath.startsWith(Storage.stagingRoot.canonicalPath + File.separator)) {
+                    return@forEach
+                }
+                if (file.isDirectory) {
+                    removeOrphans(file)
+                    if (file.listFiles()?.isEmpty() == true) file.delete()
+                } else if (
+                    file.canonicalFile.relativeTo(Storage.stagingRoot.canonicalFile)
+                        .invariantSeparatorsPath !in retained
+                ) {
+                    file.delete()
+                }
+            }
+        }
+        removeOrphans(Storage.stagingRoot)
+    }
+
+    private fun isStaged(download: com.ketch.DownloadModel): Boolean {
+        return isInDownloadStaging(Storage.stagingRoot, download.path, download.fileName)
+    }
 
     fun retryLocalUserInitialization(): Deferred<Result<UserEntity?>> =
         localUserInitialization.retry(applicationScope)

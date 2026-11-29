@@ -26,24 +26,100 @@
 package com.perol.asdpl.pixivez.base
 
 import android.annotation.SuppressLint
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.transition.platform.MaterialArcMotion
 import com.google.android.material.transition.platform.MaterialContainerTransform
 import com.google.android.material.transition.platform.MaterialContainerTransformSharedElementCallback
+import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.LanguageUtil
+import com.perol.asdpl.pixivez.objects.Storage
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.services.PxEZApp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // base activity with i18n +Theme support
 abstract class RinkActivity : AppCompatActivity() {
+    private val downloadRequests: DownloadRootRequests by viewModels()
+    private var checkingDownloadRoot: Job? = null
+    private val pickDownloadRoot =
+        registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+            downloadRequests.picking = false
+            if (uri == null) downloadRequests.actions.clear() else resolveDownloadRoot(uri)
+        }
+
+    internal fun requestDownloadRoot(action: suspend () -> Unit) {
+        downloadRequests.actions.addLast(action)
+        if (!downloadRequests.picking && checkingDownloadRoot?.isActive != true) {
+            resolveDownloadRoot()
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (downloadRequests.actions.isNotEmpty() && !downloadRequests.picking &&
+            checkingDownloadRoot?.isActive != true
+        ) {
+            resolveDownloadRoot()
+        }
+    }
+
+    private fun resolveDownloadRoot(selected: Uri? = null) {
+        checkingDownloadRoot = lifecycleScope.launch {
+            try {
+                val root = withContext(Dispatchers.IO) {
+                    if (selected == null) {
+                        Storage.revalidate()
+                    } else {
+                        Storage.setRoot(selected)
+                        Storage.root.value
+                    }
+                }
+                if (root == null) {
+                    if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
+                    downloadRequests.picking = true
+                    pickDownloadRoot.launch(null)
+                    return@launch
+                }
+                while (downloadRequests.actions.isNotEmpty()) {
+                    val action = downloadRequests.actions.removeFirst()
+                    PxEZApp.instance.applicationScope.launch {
+                        try {
+                            PxEZApp.instance.awaitDownloadInitialization()
+                            action()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            CrashHandler.instance.e("Download", "save failed", e, toast = true)
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                downloadRequests.picking = false
+                downloadRequests.actions.clear()
+                CrashHandler.instance.e("Download", "storage folder unavailable", e, toast = true)
+            }
+        }
+    }
+
     protected var className = javaClass.simpleName + " "
     //private val Activity.simpleName get() = javaClass.simpleName
 

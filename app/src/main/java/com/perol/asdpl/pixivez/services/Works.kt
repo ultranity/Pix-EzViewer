@@ -26,24 +26,21 @@
 package com.perol.asdpl.pixivez.services
 
 import android.net.Uri
+import com.bumptech.glide.Glide
 import com.ketch.DownloadModel
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.RetrofitRepository
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.ImageUrlsX
-import com.perol.asdpl.pixivez.data.model.UgoiraMetadataBean
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
-import com.perol.asdpl.pixivez.objects.CrashHandler
-import com.perol.asdpl.pixivez.objects.Entry
-import com.perol.asdpl.pixivez.objects.FileUtil
 import com.perol.asdpl.pixivez.objects.Storage
 import com.perol.asdpl.pixivez.objects.ToastQ
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import java.io.File
+import java.io.IOException
 
 fun String.toLegal(): String {
     return this.replace(Regex("[\\x00-\\x1f]"), "").replace("\t", "    ")
@@ -170,79 +167,67 @@ object Works {
         return filename
     }
 
-    /** Saves an already fetched image (e.g. Glide's cache file) as a download. */
-    fun imageDownloadWithFile(illust: Illust, file: File, part: Int?) {
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                save(illust, downloadTarget(illust, parseSaveFormat(illust, part)), file)
-                FileUtil.ListLog.add(illust.id)
-                if (PxEZApp.ShowDownloadToast) {
-                    ToastQ.post(R.string.savesuccess)
-                }
-            } catch (e: Exception) {
-                CrashHandler.instance.e("Works", "save ${illust.id} failed", e, toast = true)
-            }
+    /** Saves an already fetched image, such as a Glide cache file. */
+    suspend fun imageDownloadWithFile(illust: Illust, file: File, part: Int?) {
+        save(illust, downloadTarget(illust, parseSaveFormat(illust, part)), file)
+        if (PxEZApp.ShowDownloadToast) ToastQ.post(R.string.savesuccess)
+    }
+
+    suspend fun saveProfileImage(url: String, name: String) {
+        val requestManager = Glide.with(PxEZApp.instance)
+        val request = requestManager.downloadOnly().load(url).submit()
+        try {
+            Storage.scan(Storage.copyIn(request.get(), listOf(name)))
+            ToastQ.post(R.string.saved)
+        } finally {
+            requestManager.clear(request)
         }
     }
 
-    /** Copies [src] to [target] below the storage root, applying restricted-content rules. */
-    fun save(illust: Illust, target: List<String>, src: File): Uri =
-        save(target, src, illust.restricted || illust.isR18)
+    suspend fun save(illust: Illust, target: List<String>, src: File): Uri =
+        save(target, src, illust.restricted || illust.isR18, illust.id)
 
-    private fun save(target: List<String>, src: File, restricted: Boolean): Uri {
-        if (restricted && PxEZApp.RestrictFolder) {
-            Storage.ensureNoMedia(Storage.mkdirs(Storage.relPath(PxEZApp.RestrictFolderPath)))
-        }
-        return Storage.copyIn(src, target).also {
+    private suspend fun save(target: List<String>, src: File, restricted: Boolean, pid: Int): Uri {
+        val restrictedDir = if (restricted && PxEZApp.RestrictFolder) {
+            Storage.relPath(PxEZApp.RestrictFolderPath)
+        } else null
+        return Storage.copyIn(src, target, pid = pid, restrictedDir = restrictedDir).also {
             if (!restricted) Storage.scan(it)
         }
     }
 
-    /**
-     * Moves a finished Ketch download from [Storage.stagingRoot] to the same relative path
-     * below the storage root. Idempotent: returns null once the staged file is gone.
-     */
-    fun commitDownload(model: DownloadModel): Uri? {
-        val staged = File(model.path, model.fileName)
-        if (!staged.exists()) return null
-        val rel = staged.relativeTo(Storage.stagingRoot).invariantSeparatorsPath
-        if (rel.startsWith("..")) return null // not staged by us
-        val illustD = gson.decodeFromString<IllustD>(model.metaData)
-        return save(Storage.relPath(rel), staged, illustD.restricted).also {
-            staged.delete()
-            FileUtil.ListLog.add(illustD.id)
-        }
+    /** Commits a staged download, which stays available for retry until the save succeeds. */
+    suspend fun commitDownload(model: DownloadModel): Uri? {
+        val staged = File(model.path, model.fileName).canonicalFile
+        val relative = staged.relativeTo(Storage.stagingRoot.canonicalFile)
+        if (relative.path == ".." || relative.path.startsWith("../") || !staged.isFile) return null
+        val illust = gson.decodeFromString<IllustD>(model.metaData)
+        val saved = save(Storage.relPath(relative.invariantSeparatorsPath), staged, illust.restricted, illust.id)
+        if (!staged.delete()) throw IOException("Cannot remove staged download: ${staged.name}")
+        return saved
     }
 
-    fun downloadAll(data: List<Illust>, retryDownloaded: Boolean = true) {
-        for (item in data) {
-            if (retryDownloaded || !FileUtil.isDownloaded(item)) {
-                imageDownloadAll(item)
-            }
-        }
+    suspend fun downloadAll(data: List<Illust>) {
+        for (item in data) imageDownloadAll(item)
     }
 
-    fun imageDownloadAll(illust: Illust) {
-        if (PxEZApp.ShowDownloadToast) {
-            ToastQ.post(R.string.join_download_queue)
-        }
-        CoroutineScope(Dispatchers.IO).launch {
-            for (i in illust.meta.indices) {
-                imgD(illust, i)
-            }
-        }
+    suspend fun imageDownloadAll(illust: Illust) = imageDownloadParts(illust, illust.meta.indices)
+
+    suspend fun imageDownloadParts(illust: Illust, parts: Iterable<Int>) {
+        if (PxEZApp.ShowDownloadToast) ToastQ.post(R.string.join_download_queue)
+        for (part in parts) imgD(illust, part)
     }
 
-    fun ugoiraDownloadAll(ugoira: Illust, ugoiraMetadata: UgoiraMetadataBean) {
+    suspend fun ugoiraDownloadAll(ugoira: Illust) {
         val path = stagingDir(
             downloadTarget(ugoira, parseSaveFormat(ugoira).substringBeforeLast("."))
         ).path
-        ugoira.meta.map { mirrorLink(qualityUrl(it, qualityDownload)) }
-            .forEachIndexed { index, it ->
-            ketch.download(
-                it,
+        ugoira.meta.forEachIndexed { index, urls ->
+            val url = mirrorLink(qualityUrl(urls, qualityDownload))
+            ketch.downloadSync(
+                url,
                 path,
-                it.substringAfterLast('/'),
+                url.substringAfterLast('/'),
                 tag = ugoira.id.toString(),
                 metaData = gson.encodeToString(ugoira.toIllustD(index))
             )
@@ -257,9 +242,8 @@ object Works {
         filename
     )
 
-    /** The saved copy of [filename], if any; cheap for never-downloaded illusts. */
-    fun findDownloaded(illust: Illust, filename: String): Entry? =
-        if (FileUtil.isDownloaded(illust)) Storage.find(downloadTarget(illust, filename)) else null
+    fun downloadedUri(illust: Illust, part: Int): Uri? =
+        Storage.downloadedUri(downloadTarget(illust, parseSaveFormat(illust, part)))
 
     private fun stagingDir(rel: List<String>) = rel.fold(Storage.stagingRoot, ::File)
 
@@ -286,37 +270,27 @@ object Works {
             .replace("{type}", type)
     }
 
-    fun imgD(pid: Int, part: Int) {
-        CoroutineScope(Dispatchers.IO).launch {
-            RetrofitRepository.getInstance().api.getIllust(pid).let {
-                imgD(it.illust, part)
-            }
-        }
+    suspend fun imgD(pid: Int, part: Int) {
+        val illust = RetrofitRepository.getInstance().api.getIllust(pid).illust
+        imgD(illust, part.coerceAtLeast(0))
     }
 
-    fun imgD(illust: Illust, part: Int) {
-        val single = illust.meta.size == 1
-        val url = mirrorLink(
-            if (!single) {
-                getQualityUrl(illust, part)
-            } else {
-                getQualityUrl(illust)
-            }
-        )
-        val part = if (single) null else part.coerceAtLeast(0)
-        val target = downloadTarget(illust, parseSaveFormat(illust, part))
-        if (FileUtil.isDownloaded(illust) && Storage.find(target) != null) {
+    suspend fun imgD(illust: Illust, part: Int) = withContext(Dispatchers.IO) {
+        val page = if (illust.meta.size == 1) null else part
+        val url = mirrorLink(getQualityUrl(illust, page ?: 0))
+        val target = downloadTarget(illust, parseSaveFormat(illust, page))
+        if (Storage.find(target) != null) {
             ToastQ.post(R.string.alreadysaved)
-            FileUtil.ListLog.add(illust.id)
-            return
+            return@withContext
         }
-        ketch.download(
+        ketch.downloadSync(
             url,
             stagingDir(target.dropLast(1)).path,
             target.last(),
             tag = illust.id.toString(),
-            metaData = gson.encodeToString(illust.toIllustD(part))
+            metaData = gson.encodeToString(illust.toIllustD(page))
         )
+        Unit
     }
 
     var qualityDownload: Int = pre.getString("qualityDownload", "2")!!.toInt()

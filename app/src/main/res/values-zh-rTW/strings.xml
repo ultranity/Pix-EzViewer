@@ -187,7 +187,7 @@
     <string name="resume_unfinished_task_off">載入app时仅保留下載未完成任務</string>
     <string name="already_encoding">已在進行</string>
     <string name="save_zip_success">儲存zip成功</string>
-    <string name="permission_denied">未獲得授權，請自行到系統設置進行授權</string>
+    <string name="download_folder_not_set">未選擇資料夾</string>
     <string name="cache_clear_message">這將清理全部的緩存</string>
     <string name="ok">確定</string>
     <string name="confirm_title">刪除？</string>

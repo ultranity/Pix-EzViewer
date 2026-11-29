@@ -41,6 +41,7 @@ import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.transition.Transition
 import com.davemorrissey.labs.subscaleview.ImageSource
 import com.perol.asdpl.pixivez.R
+import com.perol.asdpl.pixivez.base.withDownloadRoot
 import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.ViewPagerZoomBinding
@@ -98,18 +99,15 @@ class ZoomPagerAdapter(
 
                     override fun onLongPress(e: MotionEvent) {
                         super.onLongPress(e)
-                        if (resourceFile != null) {
-                            MaterialDialogs(context).show {
-                                setTitle(R.string.saveselectpic1)
-                                confirmButton { _, _ ->
-                                    Works.imageDownloadWithFile(
-                                        illust,
-                                        resourceFile!!,
-                                        position
-                                    )
+                        val file = resourceFile ?: return
+                        MaterialDialogs(context).show {
+                            setTitle(R.string.saveselectpic1)
+                            confirmButton { _, _ ->
+                                context.withDownloadRoot {
+                                    Works.imageDownloadWithFile(illust, file, position)
                                 }
-                                cancelButton()
                             }
+                            cancelButton()
                         }
                     }
                 }
@@ -160,11 +158,11 @@ class ZoomPagerAdapter(
                 })
         }
 
-        val saved = Works.findDownloaded(illust, Works.parseSaveFormat(illust, position))
+        val saved = Works.downloadedUri(illust, position)
         if (saved == null) {
             tryLoadCache()
         } else {
-            binding.photoviewZoom.setImage(ImageSource.uri(saved.uri))
+            binding.photoviewZoom.setImage(ImageSource.uri(saved))
             // saved originals need no network fetch (and no long-press save)
             if (Works.qualityDownload == 2) {
                 binding.progressbarOrigin.visibility = View.GONE

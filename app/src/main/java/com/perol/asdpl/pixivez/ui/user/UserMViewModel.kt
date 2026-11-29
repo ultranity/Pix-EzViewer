@@ -97,13 +97,13 @@ class UserMViewModel : BaseViewModel() {
     fun tryToChangeProfile(uri: Uri) {
         viewModelScope.launch {
             try {
-                val bytes = withContext(Dispatchers.IO) {
-                    Storage.openInput(uri).use { it.readBytes() }
+                val (name, bytes) = withContext(Dispatchers.IO) {
+                    Storage.displayName(uri) to Storage.openInput(uri).use { it.readBytes() }
                 }
                 val builder = MultipartBody.Builder()
                 builder.setType(MultipartBody.FORM)
                 val body = bytes.toRequestBody("image/jpeg".toMediaTypeOrNull())
-                builder.addFormDataPart("profile_image", Storage.displayName(uri), body)
+                builder.addFormDataPart("profile_image", name, body)
                 retrofit.api.postUserProfileEdit(builder.build().part(0))
                     .let {
                         Toasty.info(PxEZApp.instance, R.string.upload_success)

@@ -188,7 +188,7 @@
     <string name="resume_unfinished_task_off">アプリ起動時、未完了のダウンロードタスクのみ保持</string>
     <string name="already_encoding">すでに進行中です</string>
     <string name="save_zip_success">ZIPを保存しました</string>
-    <string name="permission_denied">許可されていません。システム設定で許可してください。</string>
+    <string name="download_folder_not_set">フォルダが未選択です</string>
     <string name="cache_clear_message">すべてのキャッシュをクリアします</string>
     <string name="ok">OK</string>
     <string name="confirm_title">削除しますか？</string>

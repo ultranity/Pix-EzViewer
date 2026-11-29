@@ -20,9 +20,12 @@ import com.ketch.Status
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.base.RinkActivity
+import com.perol.asdpl.pixivez.base.withDownloadRoot
 import com.perol.asdpl.pixivez.databinding.ActivityDownloadManagerBinding
 import com.perol.asdpl.pixivez.databinding.DialogDownloadConfigBinding
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
+import com.perol.asdpl.pixivez.objects.CrashHandler
+import com.perol.asdpl.pixivez.objects.parsePictureName
 import com.perol.asdpl.pixivez.services.IllustD
 import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.services.Works
@@ -30,6 +33,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 
 class DownloadManagerActivity : RinkActivity() {
@@ -81,7 +85,6 @@ class DownloadManagerActivity : RinkActivity() {
                 binding.downloadlistrefreshlayout.isRefreshing = false
             }
         }
-        refreshList()
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 ketch.observeDownloads().flowOn(Dispatchers.IO).collect {
@@ -127,23 +130,25 @@ class DownloadManagerActivity : RinkActivity() {
             }
 
             R.id.action_resume -> {
-                ketch.resumeAll()
+                withDownloadRoot {
+                    PxEZApp.instance.resumeAllDownloads()
+                }
             }
 
             R.id.action_cancel -> {
                 MaterialDialogs(this).show {
                     setMessage(R.string.all_cancel)
                     confirmButton { _, _ ->
-                        ketch.clearAllDb() //TODO: check if cache is cleared
+                        PxEZApp.instance.applicationScope.launch {
+                            PxEZApp.instance.clearAllDownloads()
+                        }
                     }
                 }
             }
 
             R.id.action_finished_cancel -> {
                 PxEZApp.instance.applicationScope.launch {
-                    ketch.getDownloadModelByStatus(Status.SUCCESS).forEach {
-                        ketch.clearDb(it.id, false)
-                    }
+                    PxEZApp.instance.clearCommittedDownloads()
                 }
             }
 
@@ -196,62 +201,44 @@ class DownloadManagerActivity : RinkActivity() {
         }
     }
 
-    @SuppressLint("CheckResult")
-    private fun showImportDialog(uri: Uri) = MaterialDialog(this).show {
-        val lines = contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readLines() }
-        listItems(items = formats) { _, index, _ ->
-            if (index == 0) {
-                lines.chunked(3).forEach {
-                    val illust = gson.decodeFromString<IllustD>(it[2])
-                    //  val filename = it[0]
-                    //  val url = it[1]
-                    //  val path = Works.downloadTarget(illust, filename)
-                    //  ketch.download(
-                    //      url,
-                    //      path,
-                    //      filename,
-                    //      tag = illust.id.toString(),
-                    //      metaData = it[2]
-                    //  )
-                    Works.imgD(illust.id, illust.part)
+    private fun showImportDialog(uri: Uri) {
+        lifecycleScope.launch {
+            val lines = try {
+                withContext(Dispatchers.IO) {
+                    contentResolver.openInputStream(uri)!!.bufferedReader().use { it.readLines() }
                 }
-            } else lines.forEach {
-                when (index) {
-                    1 -> {
-                        val pid = (
-                                Regex("(?<=(pid)?_?)(\\d{7,9})").find(it)?.value ?: ""
-                                ).toIntOrNull()
-                        val dot = it.lastIndexOf(".")
-                        val part = (
-                                Regex("""(?<=_p?)([0-9]{1,2})(?=\.)""")
-                                    .find(
-                                        it, //TODO: if necessary?
-                                        if (dot - 4 > 0) dot - 4 else 0
-                                    )?.value ?: "0"
-                                ).toIntOrNull()
-                        if (pid != null && part != null) {
-                            Works.imgD(pid, part)
-                            // Thread.sleep(300)
-                        }
-                    }
+            } catch (e: Exception) {
+                CrashHandler.instance.e("DownloadManager", "read import failed", e, toast = true)
+                return@launch
+            }
+            MaterialDialog(this@DownloadManagerActivity).show {
+                listItems(items = formats) { _, index, _ ->
+                    withDownloadRoot {
+                        when (index) {
+                            0 -> lines.chunked(3).forEach { record ->
+                                val illust = gson.decodeFromString<IllustD>(record[2])
+                                PxEZApp.instance.enqueueRecorded(
+                                    record[1],
+                                    record[0],
+                                    illust.id.toString(),
+                                    record[2]
+                                )
+                            }
 
-                    2 -> gson.decodeFromString<DownloadModel>(it).let { it ->
-                        ketch.download(
-                            it.url,
-                            it.path,
-                            it.fileName,
-                            it.tag,
-                            it.metaData,
-                        )
+                            1 -> lines.forEach { filename ->
+                                val parsed = parsePictureName(filename) ?: return@forEach
+                                Works.imgD(parsed.pid, parsed.part ?: 0)
+                            }
+
+                            2 -> lines.forEach { line ->
+                                PxEZApp.instance.enqueueRecorded(
+                                    gson.decodeFromString<DownloadModel>(line)
+                                )
+                            }
+                        }
                     }
                 }
             }
-        }
-    }
-
-    private fun refreshList() {
-        lifecycleScope.launch(Dispatchers.IO) {
-            downloadTaskAdapter.setList(ketch.getAllDownloads().asReversed())
         }
     }
 

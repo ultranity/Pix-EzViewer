@@ -38,13 +38,14 @@ import android.view.View
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import com.bumptech.glide.Glide
 import com.chrynan.parcelable.core.getParcelableExtra
 import com.chrynan.parcelable.core.putExtra
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.perol.asdpl.pixivez.R
+import com.perol.asdpl.pixivez.services.Works
+import com.perol.asdpl.pixivez.base.withDownloadRoot
 import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.data.AppDataRepo
@@ -52,7 +53,6 @@ import com.perol.asdpl.pixivez.data.entity.UserEntity
 import com.perol.asdpl.pixivez.data.model.ProfileImageUrls
 import com.perol.asdpl.pixivez.data.model.User
 import com.perol.asdpl.pixivez.databinding.ActivityUserMBinding
-import com.perol.asdpl.pixivez.objects.Storage
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.objects.UpToTopListener
@@ -62,11 +62,8 @@ import com.perol.asdpl.pixivez.view.AppBarStateChangeListener
 import com.perol.asdpl.pixivez.view.AutoTabLayoutMediator
 import com.perol.asdpl.pixivez.view.loadBGImage
 import com.perol.asdpl.pixivez.view.loadUserImage
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 
 class UserMActivity : RinkActivity() {
     companion object {
@@ -227,21 +224,12 @@ class UserMActivity : RinkActivity() {
                         }
 
                         1 -> {
-                            CoroutineScope(Dispatchers.IO).launch {
-                                val f = Glide.with(this@UserMActivity).downloadOnly()
-                                    .load(viewModel.userDetail.value!!.user.profile_image_urls.medium)
-                                    .submit()
-                                val file = f.get()
-                                Storage.scan(
-                                    Storage.copyIn(
-                                        file,
-                                        listOf("user_${viewModel.userDetail.value!!.user.id}.png")
-                                    )
+                            val author = viewModel.userDetail.value!!.user
+                            withDownloadRoot {
+                                Works.saveProfileImage(
+                                    author.profile_image_urls.medium,
+                                    "user_${author.id}.png"
                                 )
-
-                                withContext(Dispatchers.Main) {
-                                    Toasty.info(this@UserMActivity, R.string.saved)
-                                }
                             }
                         }
 

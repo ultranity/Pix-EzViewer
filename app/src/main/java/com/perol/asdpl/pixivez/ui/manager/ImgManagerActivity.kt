@@ -27,10 +27,12 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.MenuItem
 import android.content.ContentResolver
-import android.net.Uri
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.edit
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.afollestad.materialdialogs.LayoutMode
 import com.afollestad.materialdialogs.MaterialDialog
@@ -43,12 +45,14 @@ import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.databinding.ActivityImgManagerBinding
 import com.perol.asdpl.pixivez.databinding.DialogSaveFormatBinding
 import com.perol.asdpl.pixivez.objects.CrashHandler
-import com.perol.asdpl.pixivez.objects.FileUtil
 import com.perol.asdpl.pixivez.objects.Storage
 import com.perol.asdpl.pixivez.ui.pic.PictureActivity
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
 
@@ -56,13 +60,23 @@ class ImgManagerActivity : RinkActivity() {
     private val pickFolder =
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             uri ?: return@registerForActivityResult
-            try {
-                Storage.grant(Storage.KEY_BROWSE_DIR, uri)
-            } catch (e: SecurityException) {
-                CrashHandler.instance.e("ImgManager", "folder rejected", e, toast = true)
-                return@registerForActivityResult
+            lifecycleScope.launch {
+                try {
+                    withContext(Dispatchers.IO) { Storage.grant(Storage.KEY_BROWSE_DIR, uri) }
+                } catch (e: SecurityException) {
+                    CrashHandler.instance.e("ImgManager", "folder rejected", e, toast = true)
+                    return@launch
+                }
+                val folder = withContext(Dispatchers.IO) {
+                    Storage.granted(Storage.KEY_BROWSE_DIR)
+                }
+                if (folder == null) {
+                    CrashHandler.instance.e("ImgManager", "selected folder is unavailable", toast = true)
+                    return@launch
+                }
+                reset()
+                viewModel.browse(folder)
             }
-            viewModel.browse(Storage.granted(Storage.KEY_BROWSE_DIR)!!)
         }
     private lateinit var binding: ActivityImgManagerBinding
     private lateinit var viewModel: ImgManagerViewModel
@@ -73,65 +87,74 @@ class ImgManagerActivity : RinkActivity() {
         setContentView(binding.root)
         initView()
         initBind()
-
-        CoroutineScope(Dispatchers.IO).launch {
-            FileUtil.getFileList()
-        }
     }
 
-    private val imgManagerAdapter = ImgManagerAdapter(R.layout.view_imgmanager_item)
+    private val imgManagerAdapter = ImgManagerAdapter(R.layout.view_imgmanager_item) { row, checked ->
+        viewModel.setChecked(row.uri, checked)
+    }
     private fun initView() {
         setSupportActionBar(binding.toolbar)
         supportActionBar!!.setDisplayHomeAsUpEnabled(true)
         binding.recyclerviewImgManager.layoutManager =
             LinearLayoutManager(this)
-        // binding.recyclerviewImgManager.layoutManager = GridLayoutManager(this, 2)
         binding.recyclerviewImgManager.adapter = imgManagerAdapter
         imgManagerAdapter.addFooterView(LayoutInflater.from(this).inflate(R.layout.foot_list, null))
-        // binding.recyclerviewImgManager.smoothScrollToPosition(ImgManagerAdapter.data.size)
 
         viewModel = ViewModelProvider(this)[ImgManagerViewModel::class.java]
-        viewModel.adapter = imgManagerAdapter
-        viewModel.layoutManager =
-            binding.recyclerviewImgManager.layoutManager as LinearLayoutManager
-        if (viewModel.dir.value == null) {
-            viewModel.browse(Storage.granted(Storage.KEY_BROWSE_DIR) ?: Storage.root)
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    viewModel.files.collectLatest {
+                        imgManagerAdapter.setList(it.toMutableList())
+                        binding.imgCount.text = it.size.toString()
+                    }
+                }
+                launch {
+                    viewModel.loading.combine(viewModel.editing) { loading, editing ->
+                        loading to editing
+                    }.collectLatest { (loading, editing) ->
+                        binding.swipeRefreshLayout.isRefreshing = loading
+                        binding.fabStart.isEnabled = !loading && !editing
+                        binding.swithFilter.isEnabled = !editing
+                        binding.swithOnce.isEnabled = !editing
+                    }
+                }
+            }
         }
-        viewModel.dir.observe(this, ::load)
+        if (viewModel.dir.value == null) lifecycleScope.launch {
+            val folder = withContext(Dispatchers.IO) {
+                Storage.granted(Storage.KEY_BROWSE_DIR) ?: Storage.revalidate()
+            }
+            folder?.let(viewModel::browse)
+        }
         binding.swipeRefreshLayout.setOnRefreshListener {
-            load(viewModel.dir.value!!)
+            lifecycleScope.launch {
+                try {
+                    withContext(Dispatchers.IO) { Storage.refreshIndex() }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    CrashHandler.instance.e("ImgManager", "refresh index failed", e, toast = true)
+                } finally {
+                    binding.swipeRefreshLayout.isRefreshing = false
+                }
+                reset()
+                viewModel.refresh()
+            }
         }
         binding.swithFilter.isChecked = true
         binding.swithFilter.setOnCheckedChangeListener { compoundButton, state ->
-            // viewModel.length_filter= state
             reset()
         }
         binding.swithOnce.setOnCheckedChangeListener { compoundButton, state ->
-            // viewModel.rename_once = state
             reset()
         }
-    }
-
-    private fun load(dir: Uri) {
-        binding.swipeRefreshLayout.isRefreshing = true
-        Thread {
-            viewModel.files = viewModel.list(dir)
-            viewModel.task = viewModel.files!!.map { RenameTask(it) }
-            runOnUiThread {
-                binding.imgCount.text = viewModel.files!!.size.toString()
-                binding.swipeRefreshLayout.isRefreshing = false
-                imgManagerAdapter.setNewInstance(viewModel.files)
-            }
-        }.start()
     }
 
     private fun reset() {
         getInfo = false
         Glide.with(this).load(R.drawable.ic_action_search).thumbnail(0.5f).into(binding.fabStart)
-        viewModel.task?.forEach {
-            it.file.checked = false
-        }
-        imgManagerAdapter.notifyDataSetChanged()
+        viewModel.clearSelection()
     }
 
     private var getInfo = false
@@ -150,7 +173,6 @@ class ImgManagerActivity : RinkActivity() {
                     viewModel.getInfo()
                 }
                 getInfo = !getInfo
-                // ImgManagerAdapter.notifyDataSetChanged()
             }
         }
         binding.fabFolder.setOnClickListener {
@@ -177,9 +199,7 @@ class ImgManagerActivity : RinkActivity() {
                     viewModel.pre.edit {
                         putString("ImgManagerTagSeparator", viewModel.TagSeparator)
                     }
-                    // if(getInfo){
                     getInfo = false
-                    // }
                     reset()
                 }
                 negativeButton(android.R.string.cancel)
@@ -198,16 +218,18 @@ class ImgManagerActivity : RinkActivity() {
         }
 
         imgManagerAdapter.setOnItemClickListener { _, _, position ->
-            val file = viewModel.files!![position]
-            if (file.isDirectory) {
-                if (file.name == PARENT) viewModel.up() else viewModel.open(file.uri)
+            val items = imgManagerAdapter.data
+            val row = items.getOrNull(position) ?: return@setOnItemClickListener
+            if (row.isDirectory) {
+                reset()
+                if (row.name == PARENT) viewModel.up() else viewModel.open(row.uri)
             } else {
-                val pid = viewModel.files!![position].pid
+                val pid = row.pid
                 if (pid != null) {
-                    val arrayList = viewModel.files!!.subList(
+                    val arrayList = items.subList(
                         max(position - 30, 0),
                         min(
-                            viewModel.files!!.size,
+                            items.size,
                             max(position - 30, 0) + 60
                         )
                     ).mapNotNull { it.pid }.toIntArray()

@@ -39,15 +39,11 @@ import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.target.ImageViewTarget
 import com.bumptech.glide.request.target.Target
 import com.perol.asdpl.pixivez.R
+import com.perol.asdpl.pixivez.services.Works
+import com.perol.asdpl.pixivez.base.withDownloadRoot
 import com.perol.asdpl.pixivez.base.MaterialDialogs
-import com.perol.asdpl.pixivez.objects.Storage
 import com.perol.asdpl.pixivez.objects.ThemeUtil
-import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.objects.dp
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 fun resourceIdToUri(context: Context, resourceId: Int): String =
     "android.resource://${context.packageName}/$resourceId"
@@ -102,16 +98,8 @@ fun loadBGImage(imageView: ImageView, url: String?) {
                     .into(mainImage)
                 setView(view)
                 setPositiveButton(R.string.download) { _, _ ->
-                    CoroutineScope(Dispatchers.IO).launch {
-                        val f = Glide.with(imageView).downloadOnly()
-                            .load(url)
-                            .submit()
-                        val file = f.get()
-                        Storage.scan(Storage.copyIn(file, listOf("user_${url.substringAfterLast("/")}")))
-
-                        withContext(Dispatchers.Main) {
-                            Toasty.info(imageView.context, "Saved")
-                        }
+                    imageView.context.withDownloadRoot {
+                        Works.saveProfileImage(url, "user_${url.substringAfterLast("/")}")
                     }
                 }
             }

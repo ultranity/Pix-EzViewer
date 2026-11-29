@@ -14,6 +14,7 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.perol.asdpl.pixivez.R
+import com.perol.asdpl.pixivez.base.withDownloadRoot
 import com.perol.asdpl.pixivez.base.KotlinUtil.all
 import com.perol.asdpl.pixivez.base.UtilFunc.mapSetBits
 import com.perol.asdpl.pixivez.base.UtilFunc.rotate
@@ -264,7 +265,8 @@ class SelectDownloadFragment : PicListFragment() {
     }
 
     private fun downloadAllSelected() {
-        Works.downloadAll(selectedNotHide())
+        val selected = selectedNotHide()
+        if (selected.isNotEmpty()) requireContext().withDownloadRoot { Works.downloadAll(selected) }
     }
 
     private fun selectedVisibleFlags(): BitSet =

@@ -5,16 +5,13 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Bundle
-import android.os.Environment
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.util.Base64
 import android.view.View
-import android.webkit.MimeTypeMap
 import androidx.core.graphics.toColorInt
 import androidx.fragment.app.FragmentManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -28,8 +25,6 @@ import com.perol.asdpl.pixivez.databinding.DialogWeixinUltranityBinding
 import com.perol.asdpl.pixivez.objects.FileUtil
 import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.services.PxEZApp
-import kotlinx.coroutines.runBlocking
-import java.io.File
 import java.util.concurrent.TimeUnit
 
 class SupportDialog : BaseDialogFragment<DialogEmptyListBinding>() {
@@ -66,24 +61,6 @@ class SupportDialog : BaseDialogFragment<DialogEmptyListBinding>() {
         }
     }
 
-    private fun sendPictureStoredBroadcast(file: File) {
-        runBlocking {
-            val path =
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-            MediaScannerConnection.scanFile(
-                PxEZApp.instance,
-                arrayOf(path.absolutePath),
-                arrayOf(
-                    MimeTypeMap.getSingleton()
-                        .getMimeTypeFromExtension(
-                            file.extension
-                        )
-                ),
-                null
-            )
-        }
-    }
-
     override fun onCreateDialogBinding(builder: MaterialAlertDialogBuilder) {
         var full = true
         arguments?.let {
@@ -95,7 +72,7 @@ class SupportDialog : BaseDialogFragment<DialogEmptyListBinding>() {
         )
         val totaldownloadcount = AppDataRepo.pre.getInt(
             "totaldownloadcount",
-            FileUtil.ListLog.cardinality
+            FileUtil.downloadCount
         )
 
         val bindingWX = DialogWeixinUltranityBinding.inflate(layoutInflater)

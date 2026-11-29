@@ -33,34 +33,30 @@ import com.bumptech.glide.Glide
 import com.chad.brvah.BaseQuickAdapter
 import com.chad.brvah.viewholder.BaseViewHolder
 import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.objects.FileInfo
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 
-class ImgManagerAdapter(layoutResId: Int) :
-    BaseQuickAdapter<FileInfo, BaseViewHolder>(layoutResId) {
+class ImgManagerAdapter(
+    layoutResId: Int,
+    private val onCheckedChanged: (ImgManagerRow, Boolean) -> Unit,
+) : BaseQuickAdapter<ImgManagerRow, BaseViewHolder>(layoutResId) {
 
-    override fun convert(holder: BaseViewHolder, item: FileInfo) {
+    override fun convert(holder: BaseViewHolder, item: ImgManagerRow) {
         val icon = holder.getView<ImageView>(R.id.item_img)
-        Glide.with(icon.context).load(item.icon)
+        Glide.with(icon.context).load(if (item.isDirectory) R.drawable.ic_action_folder else item.uri)
             .placeholder(ThemeUtil.HALF_TRANS.toDrawable()).into(icon)
-        // holder.getView<ConstraintLayout>(R.id.layout).background
         holder.getView<TextView>(R.id.item_name).text = item.name
-        holder.getView<TextView>(R.id.item_pid).text = item.pid.toString()
+        holder.getView<TextView>(R.id.item_pid).text = item.pid?.toString().orEmpty()
         holder.getView<TextView>(R.id.item_part).text = item.part
         holder.getView<TextView>(R.id.item_time).text = item.time
         holder.getView<TextView>(R.id.item_size).text = item.size
-        holder.getView<TextView>(R.id.item_pixel).text = item.pixel
         holder.getView<TextView>(R.id.item_target).text = item.target ?: ""
         val check: CheckBox = holder.getView(R.id.item_check)
+        check.setOnCheckedChangeListener(null)
+        check.isEnabled = item.pid != null
+        check.visibility = if (item.pid != null) View.VISIBLE else View.GONE
         check.isChecked = item.checked
-        check.setOnCheckedChangeListener { buttonView, isChecked ->
-            item.checked = isChecked
-        }
-        if (item.isPic()) {
-            check.visibility = View.VISIBLE
-        } else {
-            item.checked = false
-            check.visibility = View.GONE
+        check.setOnCheckedChangeListener { _, isChecked ->
+            onCheckedChanged(item, isChecked)
         }
     }
 }

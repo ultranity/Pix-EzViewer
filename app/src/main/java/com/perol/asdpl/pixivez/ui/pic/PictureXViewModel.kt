@@ -28,7 +28,6 @@ package com.perol.asdpl.pixivez.ui.pic
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.lifecycle.MutableLiveData
-import androidx.lifecycle.asFlow
 import androidx.lifecycle.viewModelScope
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseViewModel
@@ -46,14 +45,17 @@ import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.services.Works
 import com.waynejo.androidndkgif.GifEncoder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.lingala.zip4j.ZipFile
 import java.io.File
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 
@@ -68,18 +70,16 @@ class PictureXViewModel : BaseViewModel() {
     var tags = MutableLiveData<BookmarkDetailBean>()
     val progress = MutableLiveData<Int>()
     val downloadUgoiraZipSuccess = MutableLiveData<Boolean>()
-    var isEncoding = false
+    private val encoding = AtomicBoolean()
+    private val zipMutex = Mutex()
     private val illust: Illust
         get() = illustDetail.value!!
     val duration: Int
         get() = ugoiraDetail.value!!.frames[0].delay
 
-    fun downloadUgoira() {
-        if (!ugoiraDetail.isInitialized) //wait until ugoiraDetail is initialized
-            runBlocking { ugoiraDetail.asFlow().take(1).collect {} }
-        val size = ugoiraDetail.value!!.frames.size
-        val ugoira = illust.extendUgoira(size)
-        Works.ugoiraDownloadAll(ugoira, ugoiraDetail.value!!)
+    suspend fun downloadUgoira() {
+        val metadata = ugoiraDetail.value ?: loadUgoiraMetadata(illust.id)
+        Works.ugoiraDownloadAll(illust.extendUgoira(metadata.frames.size))
     }
 
     private val saveStem by lazy { Works.parseSaveFormat(illust).substringBeforeLast(".") }
@@ -96,7 +96,7 @@ class PictureXViewModel : BaseViewModel() {
     }
 
     /** Fills [fileCachedZIP] from a previously saved zip; playback and encoding read the cache. */
-    private fun restoreCachedZip(): Boolean {
+    private suspend fun restoreCachedZip(): Boolean {
         if (fileCachedZIP.exists()) return true
         val saved = Storage.find(zipTarget) ?: return false
         Storage.openInput(saved.uri).use { input ->
@@ -113,38 +113,33 @@ class PictureXViewModel : BaseViewModel() {
         return true
     }
 
-    fun saveZIP() {
-        PxEZApp.instance.applicationScope.launch {
-            if (alreadySaved(zipTarget)) return@launch
-            if ((downloadUgoiraZipSuccess.value == true) && fileCachedZIP.exists()) {
-                try {
-                    Works.save(illust, zipTarget, fileCachedZIP)
-                    ToastQ.post(R.string.save_zip_success)
-                } catch (e: Exception) {
-                    CrashHandler.instance.e("Ugoira", "save zip failed", e, toast = true)
-                }
-            } else {
-                ToastQ.post(R.string.not_downloaded)
-            }
-        }
+    suspend fun saveZIP() {
+        if (alreadySaved(zipTarget)) return
+        prepareUgoiraZip()
+        Works.save(illust, zipTarget, fileCachedZIP)
+        ToastQ.post(R.string.save_zip_success)
     }
 
-    fun saveGIF() {
-        PxEZApp.instance.applicationScope.launchCatching(
-            {
-                if (!alreadySaved(gifTarget)) {
-                    isEncoding = true
-                    encodeGIFfromZIP()
-                    Works.save(illust, gifTarget, fileCachedGIF)
-                    fileCachedGIF.delete()
-                    ToastQ.post(R.string.savegifsuccess)
-                }
-                isEncoding = false
-            }, {}, {
-                isEncoding = false
-                Toasty.error(PxEZApp.instance, R.string.savegifsuccesserr)
-                Toasty.error(PxEZApp.instance, it.message ?: "unknown error")
-            })
+    suspend fun saveGIF() {
+        if (!encoding.compareAndSet(false, true)) {
+            ToastQ.post(R.string.already_encoding)
+            return
+        }
+        try {
+            if (alreadySaved(gifTarget)) return
+            prepareUgoiraZip()
+            encodeGIFfromZIP()
+            Works.save(illust, gifTarget, fileCachedGIF)
+            ToastQ.post(R.string.savegifsuccess)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            ToastQ.post(R.string.savegifsuccesserr)
+            CrashHandler.instance.e("Ugoira", "save GIF failed", e, toast = true)
+        } finally {
+            fileCachedGIF.delete()
+            encoding.set(false)
+        }
     }
 
     // Load images from a zip file
@@ -169,10 +164,7 @@ class PictureXViewModel : BaseViewModel() {
         }
     }
 
-    suspend fun encodeGIFfromZIP() = withContext(Dispatchers.Default) {
-        if (!restoreCachedZip()) {
-            throw RuntimeException("zip file not found")
-        }
+    private suspend fun encodeGIFfromZIP() = withContext(Dispatchers.Default) {
         val file = fileCachedZIP
         val gifEncoder =
             GifEncoder().apply { setThreadCount(Runtime.getRuntime().availableProcessors()) }
@@ -204,22 +196,30 @@ class PictureXViewModel : BaseViewModel() {
         resp.ugoira_metadata
     }
 
-    fun loadUgoiraZip(mediaURL: String) {
+    fun loadUgoiraZip() {
         progress.value = 0
-        CoroutineScope(Dispatchers.IO).launch {
+        viewModelScope.launch(Dispatchers.IO) {
             val success = try {
-                if (!(restoreCachedZip() && ZipFile(fileCachedZIP).isValidZipFile)) {
-                    downloadUgoiraZip(mediaURL)
-                }
+                prepareUgoiraZip()
                 true
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                CrashHandler.instance.e("GIF", "load ugoira zip failed", e, toast = true)
+                CrashHandler.instance.e("Ugoira", "load ugoira zip failed", e, toast = true)
                 false
             }
-            launchUI {
-                downloadUgoiraZipSuccess.value = success
-            }
+            downloadUgoiraZipSuccess.postValue(success)
         }
+    }
+
+    private suspend fun prepareUgoiraZip() = zipMutex.withLock {
+        val metadata = ugoiraDetail.value ?: loadUgoiraMetadata(illust.id)
+        if (restoreCachedZip() && ZipFile(fileCachedZIP).isValidZipFile) return@withLock
+        val medium = metadata.zip_urls.medium
+        val quality = PxEZApp.instance.pre.getString("quality", "0")!!.toInt()
+        val mediaUrl = if (maxOf(quality, Works.qualityDownload) == 0) medium
+            else medium.replace("600x600", "1920x1080")
+        downloadUgoiraZip(mediaUrl)
     }
 
     private suspend fun downloadUgoiraZip(mediaURL: String) {
@@ -236,13 +236,13 @@ class PictureXViewModel : BaseViewModel() {
                     output.write(buffer, 0, bytes)
                     bytesCopied += bytes
                     bytes = input.read(buffer)
-                    launchUI {
-                        progress.value = (100 * bytesCopied / totalLen).toInt()
-                    }
+                    if (totalLen > 0) progress.postValue((100 * bytesCopied / totalLen).toInt())
                 }
             }
         }
-        fileCachedZIPTemp.renameTo(fileCachedZIP)
+        if (!fileCachedZIPTemp.renameTo(fileCachedZIP)) {
+            throw IOException("Cannot move ugoira ZIP into cache")
+        }
     }
 
     fun firstGet(illust: Illust) {

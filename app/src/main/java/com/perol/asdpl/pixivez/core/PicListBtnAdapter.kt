@@ -29,7 +29,7 @@ import android.view.View
 import com.chad.brvah.viewholder.BaseViewHolder
 import com.google.android.material.button.MaterialButton
 import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.base.KotlinUtil.Int
+import com.perol.asdpl.pixivez.base.withDownloadRoot
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.objects.FileUtil
 import com.perol.asdpl.pixivez.objects.InteractionUtil
@@ -51,20 +51,18 @@ open class PicListBtnAdapter(
         holder.setText(R.id.title, item.title)
         val likeBtn = holder.getView<MaterialButton>(R.id.like)
         val saveBtn = holder.getView<MaterialButton>(R.id.save)
-        setUIDownload(FileUtil.isDownloaded(item).Int(), saveBtn)
+        saveBtn.setTextColor(if (FileUtil.isDownloaded(item)) badgeTextColor else colorPrimary)
 
         if (PxEZApp.CollectMode == 1) {
             saveBtn.setOnClickListener {
-                holder.setTextColor(R.id.save, colorPrimaryDark)
-                Works.imageDownloadAll(item)
+                saveBtn.context.withDownloadRoot { Works.imageDownloadAll(item) }
                 if (!item.is_bookmarked) {
                     InteractionUtil.like(item, null)
                 }
             }
         } else {
             saveBtn.setOnClickListener {
-                setUIDownload(1, it)
-                Works.imageDownloadAll(item)
+                saveBtn.context.withDownloadRoot { Works.imageDownloadAll(item) }
             }
         }
 
@@ -102,29 +100,4 @@ open class PicListBtnAdapter(
         like.setTextColor(if (status) badgeTextColor else colorPrimary)
     }
 
-    override fun setUIDownload(status: Int, position: Int) {
-        (
-                getViewByAdapterPosition(
-                    position,
-                    R.id.save
-                ) as MaterialButton?
-                )?.let { setUIDownload(status, it) }
-    }
-
-    override fun setUIDownload(status: Int, view: View) {
-        val save = view as MaterialButton
-        when (status) {
-            0 -> { // not downloaded
-                save.setTextColor(colorPrimary)
-            }
-
-            1 -> { // Downloading
-                save.setTextColor(colorPrimaryDark)
-            }
-
-            2 -> { // Downloaded
-                save.setTextColor(badgeTextColor)
-            }
-        }
-    }
 }

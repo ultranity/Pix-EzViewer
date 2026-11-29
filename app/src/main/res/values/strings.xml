@@ -206,7 +206,7 @@
     <string name="resume_unfinished_task_off">启动app时仅保留下载未完成任务</string>
     <string name="already_encoding">已在进行</string>
     <string name="save_zip_success">保存zip成功</string>
-    <string name="permission_denied">未获得授权，请自行到系统设置进行授权</string>
+    <string name="download_folder_not_set">未选择目录</string>
     <string name="cache_clear_message">这将清理全部的缓存</string>
     <string name="ok">确定</string>
     <string name="confirm_title">删除？</string>

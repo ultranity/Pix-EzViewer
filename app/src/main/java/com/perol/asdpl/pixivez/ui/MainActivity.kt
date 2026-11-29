@@ -25,10 +25,8 @@
 
 package com.perol.asdpl.pixivez.ui
 
-import android.Manifest
 import android.content.ClipboardManager
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Environment
 import android.text.InputType
@@ -38,7 +36,6 @@ import android.view.View
 import android.widget.ImageView
 import androidx.activity.addCallback
 import androidx.appcompat.app.ActionBarDrawerToggle
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.view.GravityCompat
@@ -66,7 +63,6 @@ import com.perol.asdpl.pixivez.databinding.AppMainBinding
 import com.perol.asdpl.pixivez.databinding.NavHeaderMainBinding
 import com.perol.asdpl.pixivez.objects.LARGE_SCREEN_WIDTH_SIZE
 import com.perol.asdpl.pixivez.objects.MEDIUM_SCREEN_WIDTH_SIZE
-import com.perol.asdpl.pixivez.objects.Storage
 import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.objects.UpToTopFragment
 import com.perol.asdpl.pixivez.networks.RefreshEvent
@@ -348,15 +344,6 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
 
     private fun initializeContent() {
         if (::binding.isInitialized || isFinishing || isDestroyed) return
-        // a SAF folder carries its own grant; only the legacy path needs storage permissions
-        if (!Storage.isSaf) {
-            checkAndRequestPermissions(
-                arrayListOf(
-                    Manifest.permission.WRITE_EXTERNAL_STORAGE,
-                    Manifest.permission.READ_EXTERNAL_STORAGE
-                )
-            )
-        }
         onBackPressedDispatcher.addCallback {
             if (binding.drawerLayout.isDrawerOpen(GravityCompat.START)) {
                 binding.drawerLayout.closeDrawer(GravityCompat.START)
@@ -488,49 +475,6 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
             })
         if (AppUpdater.need_check_update) {
             AppUpdater.checkUpgrade(this)
-        }
-    }
-
-    private fun checkAndRequestPermissions(permissionList: ArrayList<String>) {
-        val list = ArrayList(permissionList)
-        val it = list.iterator()
-
-        while (it.hasNext()) {
-            val permission = it.next()
-            val hasPermission = ContextCompat.checkSelfPermission(this, permission)
-            if (hasPermission == PackageManager.PERMISSION_GRANTED) {
-                it.remove()
-            }
-        }
-        if (list.isEmpty()) {
-            return
-        }
-        val permissions = list.toTypedArray()
-        ActivityCompat.requestPermissions(this, permissions, 3000)
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        when (requestCode) {
-            3000 -> {
-                val length = grantResults.size
-                var reRequest = false
-                for (i in 0 until length) {
-                    if (grantResults[i] != PackageManager.PERMISSION_GRANTED) {
-                        reRequest = true
-                    }
-                }
-                if (reRequest) {
-                    Toasty.error(this, R.string.permission_denied)
-                }
-            }
-
-            else -> {
-            }
         }
     }
 

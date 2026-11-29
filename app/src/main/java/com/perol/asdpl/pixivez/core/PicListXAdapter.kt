@@ -31,6 +31,7 @@ import android.widget.ImageView
 import com.bumptech.glide.Glide
 import com.chad.brvah.viewholder.BaseViewHolder
 import com.perol.asdpl.pixivez.R
+import com.perol.asdpl.pixivez.base.withDownloadRoot
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.objects.FileUtil
 import com.perol.asdpl.pixivez.objects.InteractionUtil
@@ -70,8 +71,7 @@ open class PicListXAdapter(
         if (PxEZApp.CollectMode == 1) {
             likeView.setOnClickListener {
                 // download
-                likeView.setBorderColor(colorPrimaryDark)
-                Works.imageDownloadAll(item)
+                likeView.context.withDownloadRoot { Works.imageDownloadAll(item) }
                 // set like
                 if (!item.is_bookmarked) {
                     InteractionUtil.like(item, null)
@@ -87,12 +87,11 @@ open class PicListXAdapter(
                 }
             }
             likeView.setOnLongClickListener {
-                setUIDownload(1, likeView)
-                Works.imageDownloadAll(item)
+                likeView.context.withDownloadRoot { Works.imageDownloadAll(item) }
                 true
             }
         }
-        setUIDownload(if (FileUtil.isDownloaded(item)) 2 else 0, likeView)
+        likeView.setBorderColor(if (FileUtil.isDownloaded(item)) badgeTextColor else colorTransparent)
     }
 
     override fun setUILike(status: Boolean, holder: BaseViewHolder) {
@@ -110,27 +109,4 @@ open class PicListXAdapter(
         (view as NiceImageView).setLike(view.context, status)
     }
 
-    override fun setUIDownload(status: Int, position: Int) {
-        (
-            getViewByAdapterPosition(
-                position,
-                R.id.imageview_like
-            ) as NiceImageView?
-            )?.let { setUIDownload(status, it) }
-    }
-
-    override fun setUIDownload(status: Int, view: View) {
-        val like = view as NiceImageView
-        when (status) {
-            0 -> { // not downloaded
-                like.setBorderColor(colorTransparent)
-            }
-            1 -> { // Downloading
-                like.setBorderColor(colorPrimaryDark)
-            }
-            2 -> { // Downloaded
-                like.setBorderColor(badgeTextColor)
-            }
-        }
-    }
 }

@@ -48,7 +48,6 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.fragment.app.FragmentActivity
-import androidx.lifecycle.viewModelScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
@@ -60,7 +59,7 @@ import com.bumptech.glide.request.target.Target
 import com.google.android.material.chip.Chip
 import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.base.KotlinUtil.launchCatching
+import com.perol.asdpl.pixivez.base.withDownloadRoot
 import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.data.entity.BlockTagEntity
 import com.perol.asdpl.pixivez.data.model.AIType
@@ -72,7 +71,6 @@ import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.DataHolder
 import com.perol.asdpl.pixivez.objects.FileUtil
 import com.perol.asdpl.pixivez.objects.ThemeUtil
-import com.perol.asdpl.pixivez.objects.ToastQ
 import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.objects.screenHeightPx
 import com.perol.asdpl.pixivez.services.PxEZApp
@@ -84,7 +82,6 @@ import com.perol.asdpl.pixivez.ui.user.UsersFragment
 import com.perol.asdpl.pixivez.view.AnimationView
 import com.perol.asdpl.pixivez.view.loadUserImage
 import kotlinx.coroutines.runBlocking
-import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.properties.Delegates
@@ -185,7 +182,6 @@ class PictureXAdapter(
             }
             // captionTextView.autoLinkMask = Linkify.WEB_URLS
             val colorPrimary = ThemeUtil.getColorPrimary(mContext)
-            val colorPrimaryDark = ThemeUtil.getColorPrimaryDark(mContext)
             val badgeTextColor = ThemeUtil.getColorHighlight(mContext)
             if (illust.user.is_followed) {
                 binding.imageviewUserPicX.setBorderColor(badgeTextColor)
@@ -310,9 +306,7 @@ class PictureXAdapter(
                 }
             } else {
                 binding.imagebuttonDownload.setOnClickListener {
-                    binding.imagebuttonDownload.imageTintList =
-                        ColorStateList.valueOf(colorPrimaryDark)
-                    Works.imageDownloadAll(illust)
+                    mContext.withDownloadRoot { Works.imageDownloadAll(illust) }
                 }
             }
             binding.imagebuttonDownload.setOnLongClickListener {
@@ -454,8 +448,8 @@ class PictureXAdapter(
             //mainImage.scaleType = ImageView.ScaleType.CENTER_INSIDE
             //TODO: check wh ratio and span size
         }
-        val saved = Works.findDownloaded(data, Works.parseSaveFormat(data, position))
-        Glide.with(mContext).load(saved?.uri ?: imageUrls[position])
+        val saved = Works.downloadedUri(data, position)
+        Glide.with(mContext).load(saved ?: imageUrls[position])
             .placeholder(if (position % 2 == 1) R.color.transparent else R.color.halftrans)
             .run {
                 if (position == 0) {
@@ -503,8 +497,8 @@ class PictureXAdapter(
                 setTitle(R.string.saveselectpic1)
                 setMessage(data.toDetailString())
                 confirmButton { _, _ ->
-                    ToastQ.post(R.string.join_download_queue)
-                    Works.imgD(data, position)
+                    val illust = data
+                    mContext.withDownloadRoot { Works.imageDownloadParts(illust, listOf(position)) }
                 }
                 cancelButton()
                 if (data.meta.size > 1) {
@@ -525,9 +519,11 @@ class PictureXAdapter(
                                 }
                             }
                             confirmButton { _, _ ->
-                                ToastQ.post(R.string.join_download_queue)
-                                mSelectedItems.map {
-                                    Works.imgD(data, it)
+                                val illust = data
+                                if (mSelectedItems.isNotEmpty()) {
+                                    mContext.withDownloadRoot {
+                                        Works.imageDownloadParts(illust, mSelectedItems)
+                                    }
                                 }
                             }
                             cancelButton()
@@ -628,23 +624,7 @@ class PictureXAdapter(
             if (gifPlay.visibility != View.GONE) {
                 gifPlay.visibility = View.GONE
                 Toasty.info(PxEZApp.instance, "Ugoira loading...")
-                pictureXViewModel.viewModelScope.launchCatching({
-                    pictureXViewModel.loadUgoiraMetadata(data.id)
-                }, {
-                    when (max(quality, Works.qualityDownload)) {
-                        0 -> pictureXViewModel.loadUgoiraZip(
-                            it.zip_urls.medium
-                        )
-
-                        else -> pictureXViewModel.loadUgoiraZip(
-                            it.zip_urls.medium.replace("600x600", "1920x1080")
-                        )
-                        //2 -> pictureXViewModel.downloadUgoira(data, size)
-                    }
-                }, {
-                    CrashHandler.instance.d("gif ", "loading failed")
-                    gifPlay.visibility = View.VISIBLE
-                })
+                pictureXViewModel.loadUgoiraZip()
             }
         }
     }
@@ -655,14 +635,6 @@ class PictureXAdapter(
     var imageViewGif: AnimationView? = null
 
     private fun showGIFDialog(illust: Illust) {
-
-        fun saveGIF() {
-            if (!pictureXViewModel.isEncoding) {
-                pictureXViewModel.saveGIF()
-            } else {
-                Toasty.warning(PxEZApp.instance, R.string.already_encoding)
-            }
-        }
 
         MaterialDialogs(mContext).show {
             setTitle(R.string.choice)
@@ -675,18 +647,18 @@ class PictureXAdapter(
                     mContext.getString(R.string.all),
                 )
             ) { _, index ->
-                when (index) {
-                    0 -> Works.imgD(illust, 0)
-                    1 -> pictureXViewModel.downloadUgoira()
-                    2 -> saveGIF()
-                    3 -> pictureXViewModel.saveZIP()
-                    else -> {
-                        /* pictureXViewModel.downloadUgoira()
-                         pictureXViewModel.zipUgoira()
-                         pictureXViewModel.convertGIFUgoira()*/
-                        Works.imgD(illust, 0)
-                        saveGIF()
-                        pictureXViewModel.saveZIP()
+                val model = pictureXViewModel
+                mContext.withDownloadRoot {
+                    when (index) {
+                        0 -> Works.imgD(illust, 0)
+                        1 -> model.downloadUgoira()
+                        2 -> model.saveGIF()
+                        3 -> model.saveZIP()
+                        else -> {
+                            Works.imgD(illust, 0)
+                            model.saveZIP()
+                            model.saveGIF()
+                        }
                     }
                 }
             }

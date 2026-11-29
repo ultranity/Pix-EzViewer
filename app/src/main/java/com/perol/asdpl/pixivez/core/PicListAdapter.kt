@@ -29,6 +29,7 @@ import com.bumptech.glide.request.transition.Transition
 import com.chad.brvah.viewholder.BaseViewHolder
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.perol.asdpl.pixivez.R
+import com.perol.asdpl.pixivez.base.withDownloadRoot
 import com.perol.asdpl.pixivez.base.DMutableLiveData
 import com.perol.asdpl.pixivez.base.KotlinUtil.Int
 import com.perol.asdpl.pixivez.base.LBaseQuickAdapter
@@ -163,8 +164,7 @@ abstract class PicListAdapter(
                 if (position > adapter.data.size)
                     return@setOnItemClickListener
                 (adapter.data as MutableList<Illust>)[position].let { item ->
-                    Works.imageDownloadAll(item)
-                    setUIDownload(1, position)
+                    view.context.withDownloadRoot { Works.imageDownloadAll(item) }
                     if (!item.is_bookmarked) {
                         InteractionUtil.like(item)
                     }
@@ -191,8 +191,7 @@ abstract class PicListAdapter(
                         .setMessage(item.toDetailString())
                         .setTitle("Detail")
                         .setPositiveButton(R.string.save) { _, _ ->
-                            Works.imageDownloadAll(item)
-                            setUIDownload(1, position)
+                            view.context.withDownloadRoot { Works.imageDownloadAll(item) }
                         }
                         .setNeutralButton(R.string.like) { _, _ ->
                             InteractionUtil.like(item)
@@ -518,9 +517,7 @@ abstract class PicListAdapter(
 
     open fun setUILike(status: Boolean, position: Int) {}
     open fun setUIFollow(status: Boolean, position: Int) {}
-    open fun setUIDownload(status: Int, position: Int) {}
 
     open fun setUILike(status: Boolean, view: View) {}
     open fun setUIFollow(status: Boolean, view: View) {}
-    open fun setUIDownload(status: Int, view: View) {}
 }

@@ -32,12 +32,14 @@ import com.ketch.DownloadModel
 import com.ketch.Status
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.MaterialDialogs
+import com.perol.asdpl.pixivez.base.withDownloadRoot
 import com.perol.asdpl.pixivez.databinding.ItemDownloadTaskBinding
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
 import com.perol.asdpl.pixivez.objects.ViewBindingUtil.getBinding
 import com.perol.asdpl.pixivez.services.IllustD
 import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.ui.pic.PictureActivity
+import kotlinx.coroutines.launch
 
 @SuppressLint("CheckResult")
 class DownloadTaskAdapter :
@@ -61,13 +63,17 @@ class DownloadTaskAdapter :
                             setMessage(if (item.status == Status.FAILED) item.failureReason else item.metaData)
                             setPositiveButton(R.string.ok) { _, _ -> }
                         }
-                        1 -> PxEZApp.instance.ketch.retry(item.id)
+                        1 -> context.withDownloadRoot {
+                            PxEZApp.instance.retryDownload(item)
+                        }
                         2 -> PxEZApp.instance.ketch.pause(item.id)
-                        3 -> PxEZApp.instance.ketch.resume(item.id)
+                        3 -> context.withDownloadRoot {
+                            PxEZApp.instance.resumeDownload(item)
+                        }
                         4 -> {
-                            //PxEZApp.instance.ketch.cancel(item.id)
-                            // use clear to del temp file if not finished
-                            PxEZApp.instance.ketch.clearDb(item.id, item.status != Status.SUCCESS)
+                            PxEZApp.instance.applicationScope.launch {
+                                PxEZApp.instance.clearDownload(item)
+                            }
                         }
                     }
                 }

@@ -31,6 +31,7 @@ import android.content.Intent
 import android.net.Uri
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import androidx.activity.result.contract.ActivityResultContracts
@@ -76,14 +77,15 @@ import com.perol.asdpl.pixivez.networks.SniMode
 import com.perol.asdpl.pixivez.networks.DohConfig
 import com.perol.asdpl.pixivez.networks.SniReplaceConfig
 import com.perol.asdpl.pixivez.networks.VerifyConfig
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.perol.asdpl.pixivez.objects.ClipBoardUtil
 import com.perol.asdpl.pixivez.objects.CrashHandler
-import com.perol.asdpl.pixivez.objects.FileUtil
 import com.perol.asdpl.pixivez.objects.InteractionUtil
 import com.perol.asdpl.pixivez.objects.LanguageUtil
 import com.perol.asdpl.pixivez.objects.Storage
@@ -96,20 +98,22 @@ import com.perol.asdpl.pixivez.ui.MainActivity
 import com.perol.asdpl.pixivez.ui.pic.PictureActivity
 import com.perol.asdpl.pixivez.ui.user.UserMActivity
 import java.io.File
+import java.io.IOException
 import java.io.FilenameFilter
 
 class SettingsFragment : PreferenceFragmentCompat() {
     private val pickStorageRoot =
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             uri ?: return@registerForActivityResult
-            try {
-                Storage.setRoot(uri)
-            } catch (e: SecurityException) {
-                CrashHandler.instance.e("Settings", "storage root rejected", e, toast = true)
-                return@registerForActivityResult
+            lifecycleScope.launch(Dispatchers.IO) {
+                try {
+                    Storage.setRoot(uri)
+                } catch (e: SecurityException) {
+                    CrashHandler.instance.e("Settings", "storage root rejected", e, toast = true)
+                } catch (e: IOException) {
+                    CrashHandler.instance.e("Settings", "storage root unavailable", e, toast = true)
+                }
             }
-            findPreference<Preference>(Storage.KEY_ROOT)!!.summary = Storage.displayPath
-            PxEZApp.instance.applicationScope.launch { FileUtil.getFileList() }
         }
 
     /** backup_list indices chosen in the backup dialog, consumed by the document pickers */
@@ -207,6 +211,19 @@ class SettingsFragment : PreferenceFragmentCompat() {
         }
     }
 
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch(Dispatchers.IO) { Storage.revalidate() }
+                Storage.root.collect {
+                    findPreference<Preference>(Storage.KEY_ROOT)?.summary =
+                        Storage.displayPath ?: getString(R.string.download_folder_not_set)
+                }
+            }
+        }
+    }
+
     @SuppressLint("CheckResult")
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         addPreferencesFromResource(R.xml.pref_settings)
@@ -220,7 +237,6 @@ class SettingsFragment : PreferenceFragmentCompat() {
             }
         }
 
-        findPreference<Preference>(Storage.KEY_ROOT)!!.summary = Storage.displayPath
         findPreference<Preference>("filesaveformat")!!.apply {
             setDefaultValue(PxEZApp.saveformat)
             summary = PxEZApp.saveformat
@@ -403,7 +419,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
             }
 
             Storage.KEY_ROOT -> {
-                pickStorageRoot.launch(Storage.root.takeIf { Storage.isSaf })
+                pickStorageRoot.launch(Storage.root.value)
             }
 
             "filesaveformat" -> {

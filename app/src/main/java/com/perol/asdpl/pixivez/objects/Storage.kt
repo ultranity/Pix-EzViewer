@@ -10,20 +10,22 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.OpenableColumns
-import android.util.Log
 import android.webkit.MimeTypeMap
 import androidx.core.content.edit
 import com.perol.asdpl.pixivez.services.PxEZApp
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 
-/**
- * One node of the download storage, either a [java.io.File] (`file://`) or a SAF document
- * (`content://` tree document) — callers never branch on which.
- */
 data class Entry(
     val uri: Uri,
     val name: String,
@@ -32,22 +34,19 @@ data class Entry(
     val lastModified: Long,
 )
 
-/**
- * Download storage root and all IO below it.
- *
- * The root is either a folder granted through the Storage Access Framework
- * (ACTION_OPEN_DOCUMENT_TREE, persisted permission) — which also reaches SD cards/USB
- * drives and keeps working under scoped storage — or the legacy `/sdcard/PxEz` path
- * that relies on WRITE_EXTERNAL_STORAGE.
- *
- * SAF is driven through [DocumentsContract] directly: a child is resolved by building its
- * document id (ExternalStorageProvider ids are paths), and a directory is listed with one
- * query carrying every column, instead of DocumentFile's one-query-per-attribute model.
- */
+/** Pure authorization state rule, kept separate so root validity can be unit tested. */
+internal fun hasUsableRoot(
+    preferenceExists: Boolean,
+    readGrantExists: Boolean,
+    writeGrantExists: Boolean,
+    documentExists: Boolean,
+) = preferenceExists && readGrantExists && writeGrantExists && documentExists
+
+internal fun isSafeStoragePath(rel: List<String>) =
+    rel.all { it.isNotEmpty() && it != "." && it != ".." && '/' !in it && '\\' !in it }
+
 object Storage {
-    private const val TAG = "Storage"
     const val KEY_ROOT = "storage_root"
-    /** folder browsed by the image manager */
     const val KEY_BROWSE_DIR = "ImgManagerDir"
     private val GRANT_KEYS = arrayOf(KEY_ROOT, KEY_BROWSE_DIR)
     private const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
@@ -59,94 +58,128 @@ object Storage {
         Document.COLUMN_SIZE,
         Document.COLUMN_LAST_MODIFIED,
     )
-    private const val PERMISSION_FLAGS =
+    private val PERMISSION_FLAGS =
         Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-
     private val context: Context get() = PxEZApp.instance
     private val resolver: ContentResolver get() = context.contentResolver
-
-    val defaultRoot: Uri
-        get() = Uri.fromFile(File(Environment.getExternalStorageDirectory(), "PxEz"))
-
-    /** `file://` dir or SAF tree document uri; set by [init]. */
-    @Volatile
-    lateinit var root: Uri
-        private set
-
-    val isSaf: Boolean get() = root.scheme == ContentResolver.SCHEME_CONTENT
-
-    /** Ketch downloads land here first, then Works.commitDownload moves them below [root]. */
+    private val ioMutex = Mutex()
+    private val mutableRoot = MutableStateFlow<Uri?>(null)
+    val root: StateFlow<Uri?> = mutableRoot.asStateFlow()
+    @Volatile private var cachedDisplayPath: String? = null
     val stagingRoot: File by lazy { File(context.noBackupFilesDir, "downloads") }
+    val displayPath: String? get() = cachedDisplayPath
 
-    fun init() {
-        root = PxEZApp.instance.pre.getString(KEY_ROOT, null)?.let { treeRoot(Uri.parse(it)) }
-            ?: defaultRoot
+    suspend fun init() = ioMutex.withLock {
+        val entry = validatedRoot()
+        FileUtil.loadIndex(entry?.uri)
+        publishRoot(entry)
     }
 
-    /** Takes over a folder returned by ACTION_OPEN_DOCUMENT_TREE as the new root. */
-    fun setRoot(treeUri: Uri) {
-        grant(KEY_ROOT, treeUri)
-        root = treeRoot(treeUri)
+    /** A missing grant or unavailable document is treated as an unset download folder. */
+    suspend fun revalidate(): Uri? = ioMutex.withLock {
+        val entry = validatedRoot()
+        publishRoot(entry)
+        entry?.uri
     }
 
-    /**
-     * Persists access to a picked tree under pref [key] and releases every grant that no
-     * [GRANT_KEYS] pref refers to anymore.
-     */
-    fun grant(key: String, treeUri: Uri) {
+    private fun validatedRoot(): Entry? {
+        val entry = grantedEntry(KEY_ROOT)
+        if (entry == null && PxEZApp.instance.pre.contains(KEY_ROOT)) {
+            PxEZApp.instance.pre.edit(commit = true) { remove(KEY_ROOT) }
+        }
+        return entry
+    }
+
+    private fun publishRoot(entry: Entry?, refresh: Boolean = false) {
+        if (entry == null) {
+            FileUtil.clearMemory()
+        } else if (refresh || !FileUtil.hasIndexedRoot(entry.uri)) {
+            scanRootLocked(entry.uri)
+        }
+        cachedDisplayPath = entry?.let { filePath(it.uri) ?: it.name }
+        mutableRoot.value = entry?.uri
+    }
+
+    suspend fun setRoot(treeUri: Uri) = ioMutex.withLock {
+        val entry = stat(treeRoot(treeUri))?.takeIf { it.isDirectory }
+            ?: throw IOException("Selected storage folder is unavailable")
+        grantLocked(KEY_ROOT, treeUri)
+        val changed = mutableRoot.value != entry.uri
+        if (changed) FileUtil.loadIndex(entry.uri)
+        publishRoot(entry, refresh = changed)
+    }
+
+    suspend fun grant(key: String, treeUri: Uri) = ioMutex.withLock { grantLocked(key, treeUri) }
+
+    private fun grantLocked(key: String, treeUri: Uri) {
         require(key in GRANT_KEYS)
         resolver.takePersistableUriPermission(treeUri, PERMISSION_FLAGS)
         val pre = PxEZApp.instance.pre
+        val oldUri = pre.getString(key, null)
         pre.edit(commit = true) { putString(key, treeUri.toString()) }
         val kept = GRANT_KEYS.mapNotNull { pre.getString(it, null) }.toSet()
-        resolver.persistedUriPermissions
-            .filter { it.uri.toString() !in kept }
-            .forEach { resolver.releasePersistableUriPermission(it.uri, PERMISSION_FLAGS) }
+        if (oldUri != null && oldUri !in kept) {
+            resolver.persistedUriPermissions.firstOrNull { it.uri.toString() == oldUri }?.let { permission ->
+                var flags = 0
+                if (permission.isReadPermission) flags = flags or Intent.FLAG_GRANT_READ_URI_PERMISSION
+                if (permission.isWritePermission) flags = flags or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                if (flags != 0) resolver.releasePersistableUriPermission(permission.uri, flags)
+            }
+        }
     }
 
-    /** Document uri of the tree saved under [key], if its grant is still held. */
-    fun granted(key: String): Uri? {
+    fun granted(key: String): Uri? = grantedEntry(key)?.uri
+
+    private fun grantedEntry(key: String): Entry? {
         val uri = PxEZApp.instance.pre.getString(key, null)?.let(Uri::parse) ?: return null
-        return if (resolver.persistedUriPermissions.any { it.uri == uri }) treeRoot(uri) else null
+        val permission = resolver.persistedUriPermissions.firstOrNull { it.uri == uri }
+        val entry = if (permission?.isReadPermission == true && permission.isWritePermission) {
+            try {
+                stat(treeRoot(uri))
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+        } else null
+        return entry.takeIf {
+            hasUsableRoot(true, permission?.isReadPermission == true,
+                permission?.isWritePermission == true, entry?.isDirectory == true)
+        }
     }
 
-    val displayPath: String get() = filePath(root) ?: root.toString()
-
-    /** Splits user formats such as `{userid}/{title}` into path segments. */
     fun relPath(vararg parts: String): List<String> =
         parts.flatMap { it.split('/') }.filter { it.isNotEmpty() }
 
-    fun stat(uri: Uri): Entry? = if (uri.scheme == ContentResolver.SCHEME_FILE) {
-        File(uri.path!!).takeIf { it.exists() }?.toEntry()
-    } else {
+    fun stat(uri: Uri): Entry? = try {
         query(uri)?.firstOrNull()
+    } catch (_: FileNotFoundException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    } catch (_: SecurityException) {
+        null
     }
 
-    fun list(dir: Uri): List<Entry> = if (dir.scheme == ContentResolver.SCHEME_FILE) {
-        File(dir.path!!).listFiles()?.map { it.toEntry() } ?: emptyList()
-    } else {
+    fun list(dir: Uri): List<Entry> {
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(
             dir, DocumentsContract.getDocumentId(dir)
         )
-        query(children, parent = dir) ?: emptyList()
+        return query(children, parent = dir) ?: throw IOException("Cannot list $dir")
     }
 
     fun child(dir: Uri, name: String): Entry? {
-        if (dir.scheme == ContentResolver.SCHEME_FILE) {
-            return File(dir.path!!, name).takeIf { it.exists() }?.toEntry()
-        }
         if (dir.authority == EXTERNAL_STORAGE_AUTHORITY) {
             val docId = DocumentsContract.getDocumentId(dir)
             val childId = if (docId.endsWith(':')) docId + name else "$docId/$name"
             return stat(DocumentsContract.buildDocumentUriUsingTree(dir, childId))
         }
-        // other providers use opaque ids: fall back to listing
         val children = list(dir)
         return children.firstOrNull { it.name == name }
             ?: children.firstOrNull { it.name.equals(name, ignoreCase = true) }
     }
 
-    fun find(rel: List<String>, from: Uri = root): Entry? {
+    fun find(rel: List<String>, from: Uri? = mutableRoot.value): Entry? {
+        validatePath(rel)
+        from ?: return null
         var node = stat(from) ?: return null
         for (name in rel) {
             if (!node.isDirectory) return null
@@ -155,88 +188,98 @@ object Storage {
         return node
     }
 
-    fun mkdirs(rel: List<String>, from: Uri = root): Uri {
-        if (from.scheme == ContentResolver.SCHEME_FILE) {
-            val dir = rel.fold(File(from.path!!), ::File)
-            if (!dir.isDirectory && !dir.mkdirs()) throw IOException("mkdirs failed: $dir")
-            return Uri.fromFile(dir)
-        }
-        return rel.fold(from) { dir, name ->
-            val existing = child(dir, name)
-            when {
-                existing?.isDirectory == true -> existing.uri
-                existing != null -> throw IOException("not a directory: ${existing.uri}")
-                else -> DocumentsContract.createDocument(resolver, dir, Document.MIME_TYPE_DIR, name)
-                    ?: throw IOException("createDirectory failed: $name in $dir")
-            }
+    private fun requireRoot(): Uri = mutableRoot.value ?: throw IOException("No storage directory selected")
+
+    private fun validatePath(rel: List<String>) {
+        require(isSafeStoragePath(rel)) {
+            "Invalid storage path: $rel"
         }
     }
 
-    /** Creates (replacing any existing file) `rel` under [from] and lets [writer] fill it. */
-    fun write(rel: List<String>, from: Uri = root, writer: (OutputStream) -> Unit): Uri {
-        require(rel.isNotEmpty())
-        val dir = mkdirs(rel.dropLast(1), from)
-        val name = rel.last()
-        val target = if (dir.scheme == ContentResolver.SCHEME_FILE) {
-            Uri.fromFile(File(dir.path!!, name))
-        } else {
-            // "w" does not truncate on every provider, so replace instead of overwrite
-            child(dir, name)?.let { delete(it.uri) }
-            // full display name + matching mime keeps the extension as given
-            DocumentsContract.createDocument(resolver, dir, mimeOf(name), name)
-                ?: throw IOException("createFile failed: $name in $dir")
+    private fun mkdirsLocked(rel: List<String>, from: Uri): Uri = rel.fold(from) { dir, name ->
+        val existing = child(dir, name)
+        when {
+            existing?.isDirectory == true -> existing.uri
+            existing != null -> throw IOException("not a directory: ${existing.uri}")
+            else -> DocumentsContract.createDocument(resolver, dir, Document.MIME_TYPE_DIR, name)
+                ?: throw IOException("createDirectory failed: $name in $dir")
         }
+    }
+
+    suspend fun copyIn(
+        src: File,
+        rel: List<String>,
+        pid: Int? = null,
+        restrictedDir: List<String>? = null,
+    ): Uri = ioMutex.withLock {
+        val root = requireRoot()
+        validatePath(rel)
+        if (restrictedDir != null) {
+            validatePath(restrictedDir)
+            val restricted = mkdirsLocked(restrictedDir, root)
+            if (child(restricted, ".nomedia") == null) writeLocked(listOf(".nomedia"), restricted) {}
+        }
+        val uri = writeLocked(rel, root) { out -> src.inputStream().use { it.copyTo(out) } }
+        if (pid != null) FileUtil.recordSavedFile(relativePath(uri, root) ?: rel, uri, pid)
+        uri
+    }
+
+    private fun writeLocked(rel: List<String>, from: Uri, writer: (OutputStream) -> Unit): Uri {
+        require(rel.isNotEmpty())
+        val dir = mkdirsLocked(rel.dropLast(1), from)
+        val name = rel.last()
+        child(dir, name)?.let {
+            if (it.isDirectory) throw IOException("cannot replace a directory: ${it.uri}")
+            if (!delete(it.uri)) throw IOException("delete existing file failed: ${it.uri}")
+        }
+        val target = DocumentsContract.createDocument(resolver, dir, mimeOf(name), name)
+            ?: throw IOException("createFile failed: $name in $dir")
         try {
             openOutput(target).use(writer)
         } catch (e: Exception) {
-            delete(target)
+            try {
+                delete(target)
+            } catch (cleanupError: Exception) {
+                e.addSuppressed(cleanupError)
+            }
             throw e
         }
         return target
     }
 
-    fun copyIn(src: File, rel: List<String>, from: Uri = root): Uri =
-        write(rel, from) { out -> src.inputStream().use { it.copyTo(out) } }
+    fun openInput(uri: Uri): InputStream = resolver.openInputStream(uri)
+        ?: throw FileNotFoundException(uri.toString())
 
-    fun openInput(uri: Uri): InputStream =
-        resolver.openInputStream(uri) ?: throw FileNotFoundException(uri.toString())
-
-    /** Display name of any openable uri (picker results, shares). */
     fun displayName(uri: Uri): String =
         resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
         } ?: uri.lastPathSegment ?: "file"
 
-    private fun openOutput(uri: Uri): OutputStream = if (uri.scheme == ContentResolver.SCHEME_FILE) {
-        File(uri.path!!).outputStream()
-    } else {
+    private fun openOutput(uri: Uri): OutputStream =
         resolver.openOutputStream(uri, "w") ?: throw FileNotFoundException(uri.toString())
+
+    suspend fun rename(uri: Uri, name: String): Entry? = ioMutex.withLock {
+        validatePath(listOf(name))
+        val renamed = DocumentsContract.renameDocument(resolver, uri, name) ?: return@withLock null
+        val entry = stat(renamed) ?: throw IOException("Cannot read renamed document $renamed")
+        val root = mutableRoot.value
+        val oldPath = relativePath(uri, root)
+        if (oldPath == null) {
+            FileUtil.renameSavedUri(uri, entry.name, renamed)
+        } else {
+            val rootDocument = DocumentsContract.buildDocumentUriUsingTree(
+                requireNotNull(root), DocumentsContract.getDocumentId(renamed)
+            )
+            FileUtil.renameSavedFile(oldPath, oldPath.dropLast(1) + entry.name, rootDocument)
+        }
+        entry
     }
 
-    /** @return the uri of the renamed node, which changes for SAF documents */
-    fun rename(uri: Uri, name: String): Uri? = if (uri.scheme == ContentResolver.SCHEME_FILE) {
-        val src = File(uri.path!!)
-        val dest = File(src.parentFile, name)
-        if (src.renameTo(dest)) Uri.fromFile(dest) else null
-    } else try {
-        DocumentsContract.renameDocument(resolver, uri, name) ?: uri
-    } catch (e: Exception) {
-        Log.w(TAG, "rename $uri -> $name", e)
-        null
-    }
+    private fun delete(uri: Uri): Boolean = DocumentsContract.deleteDocument(resolver, uri)
 
-    fun delete(uri: Uri): Boolean = if (uri.scheme == ContentResolver.SCHEME_FILE) {
-        File(uri.path!!).delete()
-    } else try {
-        DocumentsContract.deleteDocument(resolver, uri)
-    } catch (e: Exception) {
-        Log.w(TAG, "delete $uri", e)
-        false
-    }
+    fun downloadedUri(target: List<String>): Uri? = FileUtil.downloadedUri(target)
 
-    /** Best-effort real path, for display and for MediaScanner. */
     fun filePath(uri: Uri): String? {
-        if (uri.scheme == ContentResolver.SCHEME_FILE) return uri.path
         if (uri.authority != EXTERNAL_STORAGE_AUTHORITY) return null
         val docId = runCatching { DocumentsContract.getDocumentId(uri) }
             .getOrElse { DocumentsContract.getTreeDocumentId(uri) }
@@ -244,46 +287,59 @@ object Storage {
         val path = docId.substringAfter(':')
         val base = if (volume.equals("primary", ignoreCase = true)) {
             Environment.getExternalStorageDirectory().path
-        } else {
-            "/storage/$volume"
-        }
+        } else "/storage/$volume"
         return if (path.isEmpty()) base else "$base/$path"
     }
 
-    /** Lets the gallery index a saved file; SAF writes on Android 11+ are indexed by FUSE. */
     fun scan(uri: Uri) {
         val path = filePath(uri) ?: return
         MediaScannerConnection.scanFile(context, arrayOf(path), arrayOf(mimeOf(path)), null)
     }
 
-    /** Hides a directory from the gallery. */
-    fun ensureNoMedia(dir: Uri) {
-        if (child(dir, ".nomedia") == null) write(listOf(".nomedia"), dir) {}
+    fun mimeOf(name: String): String = MimeTypeMap.getSingleton()
+        .getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()) ?: OCTET_STREAM
+
+    private fun treeRoot(treeUri: Uri): Uri = DocumentsContract.buildDocumentUriUsingTree(
+        treeUri, DocumentsContract.getTreeDocumentId(treeUri)
+    )
+
+    private fun relativePath(uri: Uri, root: Uri?): List<String>? {
+        if (root?.authority != EXTERNAL_STORAGE_AUTHORITY || uri.authority != root.authority) return null
+        val rootId = DocumentsContract.getDocumentId(root)
+        val id = DocumentsContract.getDocumentId(uri)
+        val prefix = if (rootId.endsWith(':')) rootId else "$rootId/"
+        if (!id.startsWith(prefix) || id == rootId) return null
+        return id.removePrefix(prefix).split('/')
     }
 
-    fun mimeOf(name: String): String =
-        MimeTypeMap.getSingleton()
-            .getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
-            ?: OCTET_STREAM
+    suspend fun refreshIndex() = ioMutex.withLock {
+        publishRoot(validatedRoot(), refresh = true)
+    }
 
-    private fun treeRoot(treeUri: Uri): Uri =
-        DocumentsContract.buildDocumentUriUsingTree(
-            treeUri, DocumentsContract.getTreeDocumentId(treeUri)
-        )
-
-    private fun File.toEntry() = Entry(Uri.fromFile(this), name, isDirectory, length(), lastModified())
-
-    /** @param parent set when [uri] is a children uri, to build child document uris */
-    private fun query(uri: Uri, parent: Uri? = null): List<Entry>? = try {
-        resolver.query(uri, PROJECTION, null, null, null)?.use { c ->
-            buildList(c.count) {
-                while (c.moveToNext()) add(c.toEntry(parent ?: uri, isChild = parent != null))
+    private fun scanRootLocked(root: Uri) {
+        val saved = mutableListOf<SavedFile>()
+        val extensions = setOf("jpg", "jpeg", "png", "gif", "zip")
+        fun scan(dir: Uri, prefix: List<String>) {
+            for (entry in list(dir)) {
+                if (entry.name.startsWith('.')) continue
+                val rel = prefix + entry.name
+                if (entry.isDirectory) scan(entry.uri, rel)
+                else if (entry.name.substringAfterLast('.', "").lowercase() in extensions) {
+                    val pid = parsePictureName(entry.name)?.pid.takeUnless { entry.name.startsWith("user_") }
+                    saved += SavedFile(rel, entry.uri, pid)
+                }
             }
         }
-    } catch (e: Exception) {
-        // missing documents throw FileNotFoundException/IllegalArgumentException
-        null
+        scan(root, emptyList())
+        FileUtil.rebuildIndex(saved, root)
     }
+
+    private fun query(uri: Uri, parent: Uri? = null): List<Entry>? =
+        resolver.query(uri, PROJECTION, null, null, null)?.use { c ->
+            buildList(c.count) {
+                while (c.moveToNext()) add(c.toEntry(parent ?: uri, parent != null))
+            }
+        }
 
     private fun Cursor.toEntry(base: Uri, isChild: Boolean) = Entry(
         uri = if (isChild) DocumentsContract.buildDocumentUriUsingTree(base, getString(0)) else base,
@@ -293,3 +349,5 @@ object Storage {
         lastModified = if (isNull(4)) 0 else getLong(4),
     )
 }
+
+internal data class SavedFile(val path: List<String>, val uri: Uri, val pid: Int?)

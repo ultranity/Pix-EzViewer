@@ -188,7 +188,7 @@
     <string name="resume_unfinished_task_off">Keep, but do not resume</string>
     <string name="already_encoding">Already encoding</string>
     <string name="save_zip_success">Zip saved</string>
-    <string name="permission_denied">Permission denied, please enable it in system settings</string>
+    <string name="download_folder_not_set">No folder selected</string>
     <string name="cache_clear_message">This will clear the cache.</string>
     <string name="ok">OK</string>
     <string name="confirm_title">Delete?</string>

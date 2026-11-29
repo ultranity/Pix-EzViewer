@@ -491,7 +491,16 @@ open class PicListFragment : Fragment() {
             } else {
                 transitionOptions(sourceView)
             }
-        PictureActivity.start(requireContext(), ids, index, pagerKey, options = options, shareWorkAction = shareFab)
+        val spanCount = (workGrid.layoutManager as StaggeredGridLayoutManager).spanCount
+        PictureActivity.start(
+            requireContext(),
+            ids,
+            index,
+            pagerKey,
+            options = options,
+            shareWorkAction = shareFab,
+            thumbWidth = workGrid.width / spanCount,
+        )
     }
 
     private fun setupQuickAction() {

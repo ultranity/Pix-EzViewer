@@ -43,8 +43,6 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.bumptech.glide.RequestManager
-import com.bumptech.glide.load.DecodeFormat
-import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -434,14 +432,7 @@ internal class IllustGridAdapter(
             }
 
             val urls = item.meta.first()
-            // Cache the downsampled resource to avoid decoding it again during a fling.
-            val request =
-                glide
-                    .load(if (needSmall) urls.square_medium else urls.medium)
-                    .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
-                    .format(DecodeFormat.PREFER_RGB_565)
-                    .dontAnimate()
-            if (cellWidth > 0) request.override(cellWidth)
+            val request = glide.workThumbnail(if (needSmall) urls.square_medium else urls.medium, cellWidth).dontAnimate()
             if (visibility == WorkVisibility.Blurred) {
                 request
                     .placeholder(R.drawable.h)

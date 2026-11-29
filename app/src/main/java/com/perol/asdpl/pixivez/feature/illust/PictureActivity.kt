@@ -52,6 +52,9 @@ class PictureActivity : RinkActivity() {
         internal const val ARG_SHARE_WORK_ACTION = "shareWorkAction"
         const val ARG_THUMB_HINT = "SquareThumbHint"
 
+        /** Width of the list cell the works were opened from; the preview reuses that cached thumbnail. */
+        const val ARG_THUMB_WIDTH = "thumbWidth"
+
         fun start(
             context: Context,
             ids: IntArray,
@@ -60,9 +63,11 @@ class PictureActivity : RinkActivity() {
             squareThumbHint: Boolean = false,
             options: Bundle? = null,
             shareWorkAction: Boolean = false,
+            thumbWidth: Int = 0,
         ) {
             val intent = intentFor(context, ids, position, pagerKey, squareThumbHint)
             if (shareWorkAction) intent.putExtra(ARG_SHARE_WORK_ACTION, true)
+            if (thumbWidth > 0) intent.putExtra(ARG_THUMB_WIDTH, thumbWidth)
             context.startActivity(intent, options)
         }
 

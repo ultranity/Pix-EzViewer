@@ -32,7 +32,9 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.FragmentActivity
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
@@ -49,11 +51,10 @@ import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.ViewPicturexItemBinding
 import com.perol.asdpl.pixivez.databinding.ViewPicturexSurfaceGifBinding
 import com.perol.asdpl.pixivez.feature.download.Works
+import com.perol.asdpl.pixivez.feature.illust.list.workThumbnail
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
 import com.perol.asdpl.pixivez.ui.common.screenHeightPx
-import kotlin.math.min
-import kotlin.math.roundToInt
 
 internal class PicturePageAdapter(
     private val data: Illust,
@@ -104,6 +105,7 @@ internal class PicturePageAdapter(
                 it.medium
             }
         }
+    private val thumbWidth = mContext.intent.getIntExtra(PictureActivity.ARG_THUMB_WIDTH, 0)
     private var animationHolder: Holder.Animation? = null
 
     init {
@@ -129,7 +131,7 @@ internal class PicturePageAdapter(
         position: Int,
     ) {
         when (holder) {
-            is Holder.Picture -> setPicViewHolder(holder.binding.root, getItem(position))
+            is Holder.Picture -> setPicViewHolder(holder.binding.imageviewPic, getItem(position))
             is Holder.Animation -> setGifViewHolder(holder.binding, getItem(position))
         }
     }
@@ -153,7 +155,7 @@ internal class PicturePageAdapter(
     override fun onViewRecycled(holder: Holder) {
         val image =
             when (holder) {
-                is Holder.Picture -> holder.binding.root
+                is Holder.Picture -> holder.binding.imageviewPic
                 is Holder.Animation -> holder.binding.preview
             }
         Glide.with(mContext.applicationContext).clear(image)
@@ -211,8 +213,14 @@ internal class PicturePageAdapter(
         page: Page,
     ) {
         val position = page.index
-        if (mContext.resources.configuration.orientation == ORIENTATION_LANDSCAPE) {
-            mainImage.maxHeight = screenHeightPx()
+        val landscape = mContext.resources.configuration.orientation == ORIENTATION_LANDSCAPE
+        if (landscape) mainImage.maxHeight = screenHeightPx()
+        // Only the first page's size is known; hold its frame so the preview never resizes it.
+        mainImage.updateLayoutParams<ConstraintLayout.LayoutParams> {
+            val known = position == 0 && data.width > 0 && data.height > 0
+            dimensionRatio = if (known) "${data.width}:${data.height}" else null
+            height = if (known) 0 else ViewGroup.LayoutParams.WRAP_CONTENT
+            matchConstraintMaxHeight = if (known && landscape) screenHeightPx() else 0
         }
         val saved = Works.downloadedUri(data, position)
         Glide
@@ -221,15 +229,10 @@ internal class PicturePageAdapter(
             .placeholder(if (position % 2 == 1) R.color.transparent else R.color.halftrans)
             .run {
                 if (position == 0) {
-                    val minPercentage = min(1024f / data.width, 1024f / data.height)
                     thumbnail(
                         Glide
                             .with(mContext)
-                            .load(imageThumbnail)
-                            .override(
-                                (minPercentage * data.width).roundToInt(),
-                                (minPercentage * data.height).roundToInt(),
-                            ).centerCrop() // necessary for preventing image distortion after loading
+                            .workThumbnail(imageThumbnail, thumbWidth)
                             .listener(
                                 object : RequestListener<Drawable> {
                                     override fun onLoadFailed(

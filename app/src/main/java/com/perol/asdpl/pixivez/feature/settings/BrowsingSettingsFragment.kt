@@ -39,7 +39,7 @@ import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.AppSettings
 import com.perol.asdpl.pixivez.data.WorkAction
 import com.perol.asdpl.pixivez.data.appSettings
-import com.perol.asdpl.pixivez.feature.illust.actionLabel
+import com.perol.asdpl.pixivez.feature.illust.workActionText
 import kotlinx.coroutines.launch
 
 class BrowsingSettingsFragment : PreferenceFragmentCompat() {
@@ -112,7 +112,7 @@ class BrowsingSettingsFragment : PreferenceFragmentCompat() {
         selected: WorkAction,
     ) {
         findPreference<ListPreference>(key)!!.apply {
-            entries = actions.map { getString(it.actionLabel) }.toTypedArray()
+            entries = actions.map { requireContext().workActionText(it) }.toTypedArray()
             entryValues = actions.map { it.name }.toTypedArray()
             value = selected.name
         }

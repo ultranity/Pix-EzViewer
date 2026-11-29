@@ -363,6 +363,7 @@
     <string name="download_also_bookmarks">下载时收藏</string>
     <string name="bookmark_also_follows">收藏时关注作者</string>
     <string name="work_bookmark_download_follow">一键三连</string>
+    <string name="work_bookmark_download_follow_description">收藏、下载并关注作者，可一次撤销</string>
     <string name="show_quick_action">显示快捷动作按钮</string>
     <string name="work_open_details">打开详情</string>
     <string name="work_action_dialog">操作菜单</string>

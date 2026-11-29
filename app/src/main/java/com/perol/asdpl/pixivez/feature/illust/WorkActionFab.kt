@@ -4,6 +4,9 @@ import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
 import android.content.Context
 import android.content.res.ColorStateList
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.RelativeSizeSpan
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -51,6 +54,17 @@ internal val WorkAction.actionLabel: Int
             WorkAction.Select -> R.string.multi_select
             WorkAction.Details -> R.string.work_action_dialog
         }
+
+/** The action's label, with a smaller second line for an action whose name does not say everything it does. */
+internal fun Context.workActionText(action: WorkAction): CharSequence {
+    val label = getString(action.actionLabel)
+    if (action != WorkAction.BookmarkDownloadFollow) return label
+    return SpannableStringBuilder(label).append('\n').apply {
+        val start = length
+        append(getString(R.string.work_bookmark_download_follow_description))
+        setSpan(RelativeSizeSpan(0.8f), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+}
 
 internal fun WorkAction.icon(bookmarked: Boolean = false): Int =
     when (this) {
@@ -218,7 +232,7 @@ internal class WorkActionFabMenu(
 
         actions.forEach { action ->
             val button = ViewWorkActionMenuButtonBinding.inflate(inflater, menuOverlay.actionList, true).root
-            button.text = parent.context.getString(action.actionLabel)
+            button.text = parent.context.workActionText(action)
             button.setIconResource(action.icon())
             button.isCheckable = selectedAction != null
             button.isChecked = action == selectedAction

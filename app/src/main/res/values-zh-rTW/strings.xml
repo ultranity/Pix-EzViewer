@@ -327,6 +327,7 @@
     <string name="download_also_bookmarks">下載時收藏</string>
     <string name="bookmark_also_follows">收藏時追蹤作者</string>
     <string name="work_bookmark_download_follow">一鍵三連</string>
+    <string name="work_bookmark_download_follow_description">收藏、下載並追蹤作者，可一次復原</string>
     <string name="show_quick_action">顯示快捷動作按鈕</string>
     <string name="work_open_details">開啟詳情</string>
     <string name="work_action_dialog">操作選單</string>

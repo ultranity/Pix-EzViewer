@@ -327,6 +327,7 @@
     <string name="download_also_bookmarks">ダウンロード時にブックマーク</string>
     <string name="bookmark_also_follows">ブックマーク時に作者をフォロー</string>
     <string name="work_bookmark_download_follow">ブックマーク・保存・フォロー</string>
+    <string name="work_bookmark_download_follow_description">ブックマーク・保存・作者のフォローをまとめて行い、一度で取り消せます</string>
     <string name="show_quick_action">クイック操作ボタンを表示</string>
     <string name="work_open_details">詳細を開く</string>
     <string name="work_action_dialog">操作ダイアログ</string>

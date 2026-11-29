@@ -329,6 +329,7 @@
     <string name="download_also_bookmarks">Bookmark on download</string>
     <string name="bookmark_also_follows">Follow the artist on bookmark</string>
     <string name="work_bookmark_download_follow">Bookmark, download &amp; follow</string>
+    <string name="work_bookmark_download_follow_description">Bookmarks, downloads and follows the artist; one undo reverts all</string>
     <string name="show_quick_action">Show quick action button</string>
     <string name="work_open_details">Open details</string>
     <string name="work_action_dialog">Action dialog</string>

@@ -81,14 +81,9 @@
     <string name="illustid">插画ID</string>
     <string name="clearhistory">清空历史</string>
     <string name="newwork">新作</string>
-    <string name="oldwork">旧作</string>
-    <string name="part">部分</string>
-    <string name="complete">完全</string>
     <string name="title">标题</string>
-    <string name="by">按照顺序</string>
     <string name="search_by">搜索筛选</string>
     <string name="search">搜索</string>
-    <string name="same_as_tag">与标签一致</string>
     <string name="goodpfriend">好P友</string>
     <string name="ta">ta的介绍</string>
     <string name="user_info">ta的资料</string>
@@ -157,8 +152,6 @@
     <string name="auto_check_update">自动检查更新</string>
     <string name="bookmark_private">悄悄收藏</string>
     <string name="bookmark_public">公开收藏</string>
-    <string name="start_date">开始日期</string>
-    <string name="end_date">结束日期</string>
     <string name="choose_date">选择时间</string>
     <string name="hide_bookmarked">隐藏已收藏图片</string>
     <string name="summary">在刚接触JAVA的时候边学官方文档边做,摸索着完成了这个客户端,因为个人能力的问题,出过不少丢人的BUG,优化问题,在完善这个应用的过程中，我获得了很多的开发经验与比较深刻的教训，也得到了很多人的帮助和支持</string>
@@ -220,7 +213,6 @@
     <string name="account_create_recommed">推荐官网自行注册</string>
     <string name="pixivision_desc">PIXIV为不甘于沉闷生活的人提供的创作型媒体！</string>
     <string name="use_ssl">使用SSL</string>
-    <string name="search_results">搜索结果</string>
     <string name="attention">注意</string>
     <string name="customformat_token">Token</string>
     <string name="customformat_result">Result（点击自动填入）</string>

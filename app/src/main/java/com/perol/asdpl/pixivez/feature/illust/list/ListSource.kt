@@ -80,19 +80,17 @@ sealed interface ListSource : Serializable {
         val target: String = "partial_match_for_tags",
         val startDate: String? = null,
         val endDate: String? = null,
+        val preview: Boolean = false,
+        val previewDuration: String? = null,
     ) : ListSource {
         override val tag get() = "Search"
 
-        override suspend fun firstPage(retrofit: RetrofitRepository) =
-            sortSearchResults(
-                retrofit.api.getSearchIllust(query, sort, target, startDate, endDate, null).toPage(),
-            )
-
-        fun sortSearchResults(page: Page<Illust>): Page<Illust> =
-            if (sort == "popular_desc") {
-                page.copy(items = page.items.sortedByDescending { it.total_bookmarks })
+        override suspend fun firstPage(retrofit: RetrofitRepository): Page<Illust> =
+            if (preview) {
+                val result = retrofit.api.getSearchIllustPreview(query, target, previewDuration, startDate, endDate)
+                Page(result.illusts, null)
             } else {
-                page
+                retrofit.api.getSearchIllust(query, sort, target, startDate, endDate, null).toPage()
             }
     }
 }

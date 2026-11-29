@@ -25,16 +25,20 @@
 package com.perol.asdpl.pixivez.feature.user.list
 
 import androidx.lifecycle.viewModelScope
+import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseViewModel
 import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.cache.UserCacheRepo
 import com.perol.asdpl.pixivez.data.model.SearchUserResponse
+import com.perol.asdpl.pixivez.data.model.User
 import com.perol.asdpl.pixivez.data.model.UserPreviewsBean
-import com.perol.asdpl.pixivez.feature.illust.list.toPage
+import com.perol.asdpl.pixivez.feature.illust.WorkActions
+import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.paging.LoadState
 import com.perol.asdpl.pixivez.ui.common.paging.NextUrlPager
 import com.perol.asdpl.pixivez.ui.common.paging.Page
 import com.perol.asdpl.pixivez.ui.common.paging.PagerState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +52,7 @@ import kotlin.properties.Delegates
 data class UserPreviewRow(
     val preview: UserPreviewsBean,
     val followed: Boolean = preview.user.is_followed,
+    val followPending: Boolean = false,
 )
 
 class UserListViewModel : BaseViewModel() {
@@ -67,6 +72,7 @@ class UserListViewModel : BaseViewModel() {
     val pagerState: StateFlow<PagerState<UserPreviewsBean>>
         get() = pager.state
 
+    private val pendingFollows = MutableStateFlow<Set<Int>>(emptySet())
     private val followRevision = MutableStateFlow(0)
 
     val visibleItems: StateFlow<List<UserPreviewRow>> =
@@ -74,8 +80,9 @@ class UserListViewModel : BaseViewModel() {
             pagerState,
             blockedUserIds,
             followRevision,
-        ) { state, blocked, _ ->
-            state.items.filter { it.user.id !in blocked }.map { UserPreviewRow(it) }
+            pendingFollows,
+        ) { state, blocked, _, pending ->
+            state.items.filter { it.user.id !in blocked }.map { UserPreviewRow(it, followPending = it.user.id in pending) }
         }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     init {
@@ -121,6 +128,26 @@ class UserListViewModel : BaseViewModel() {
     lateinit var keyword: String
     var userid by Delegates.notNull<Int>()
 
+    fun setInitialSearchKeyword(word: String) {
+        if (!::keyword.isInitialized) keyword = word
+    }
+
+    fun toggleFollow(user: User) {
+        if (user.id in pendingFollows.value) return
+        pendingFollows.update { it + user.id }
+        viewModelScope.launch {
+            try {
+                WorkActions.setListFollow(user, !user.is_followed)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                Toasty.show(R.string.work_action_failed)
+            } finally {
+                pendingFollows.update { it - user.id }
+            }
+        }
+    }
+
     fun setRestrictedUsers(ids: Set<Int>) {
         blockedUserIds.value = ids
         pager.state.value.items.forEach { preview ->
@@ -130,6 +157,11 @@ class UserListViewModel : BaseViewModel() {
 
     fun setRestrict(value: String) {
         _restrict.value = value
+    }
+
+    fun search(word: String) {
+        keyword = word
+        viewModelScope.launch { pager.refresh(clearItems = true) }
     }
 
     fun onLoadFirst() {

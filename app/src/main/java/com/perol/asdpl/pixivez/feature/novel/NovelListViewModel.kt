@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import com.perol.asdpl.pixivez.base.BaseViewModel
 import com.perol.asdpl.pixivez.data.model.Novel
 import com.perol.asdpl.pixivez.data.model.NovelResponse
+import com.perol.asdpl.pixivez.feature.search.SearchRequest
 import com.perol.asdpl.pixivez.ui.common.paging.LoadState
 import com.perol.asdpl.pixivez.ui.common.paging.NextUrlPager
 import com.perol.asdpl.pixivez.ui.common.paging.Page
@@ -32,6 +33,7 @@ class NovelListViewModel : BaseViewModel() {
 
     lateinit var tag: NOVEL_TAG
         private set
+    internal var searchRequest: SearchRequest? = null
     private var args: MutableMap<String, Any?> = mutableMapOf()
 
     fun setup(
@@ -75,26 +77,42 @@ class NovelListViewModel : BaseViewModel() {
 
             NOVEL_TAG.Search -> {
                 {
-                    retrofit.api.getSearchNovel(
-                        args["keyword"] as String,
-                        args["sort"] as? String ?: "date_desc",
-                        args["search_target"] as? String ?: "partial_match_for_tags",
-                        args["start_date"] as? String,
-                        args["end_date"] as? String,
-                        null,
-                        null,
-                    )
+                    val request = requireNotNull(searchRequest)
+                    if (request.preview) {
+                        retrofit.api.getSearchNovelPreview(
+                            request.word,
+                            request.target,
+                            request.previewDuration,
+                            request.startDate,
+                            request.endDate,
+                        )
+                    } else {
+                        retrofit.api.getSearchNovel(
+                            request.word,
+                            request.sort,
+                            request.target,
+                            request.startDate,
+                            request.endDate,
+                            null,
+                            null,
+                        )
+                    }
                 }
             }
         }
 
     private suspend fun loadFirstPage(): Page<Novel> {
         val response = loadFirstRx()()
-        return Page(response.novels, response.next_url)
+        return Page(response.novels, response.next_url.takeUnless { tag == NOVEL_TAG.Search && searchRequest?.preview == true })
     }
 
-    fun refresh() {
-        viewModelScope.launch { pager.refresh() }
+    internal fun search(request: SearchRequest) {
+        searchRequest = request
+        refresh(clearItems = true)
+    }
+
+    fun refresh(clearItems: Boolean = false) {
+        viewModelScope.launch { pager.refresh(clearItems) }
     }
 
     fun loadMore() {

@@ -47,6 +47,7 @@ import com.perol.asdpl.pixivez.databinding.ViewNovelChunkBinding
 import com.perol.asdpl.pixivez.databinding.ViewNovelHeaderBinding
 import com.perol.asdpl.pixivez.databinding.ViewNovelImageBinding
 import com.perol.asdpl.pixivez.feature.illust.PictureActivity
+import com.perol.asdpl.pixivez.feature.search.SearchRouter
 import com.perol.asdpl.pixivez.feature.user.UserMActivity
 import com.perol.asdpl.pixivez.ui.common.dp
 
@@ -55,7 +56,12 @@ import com.perol.asdpl.pixivez.ui.common.dp
 class NovelActivity : RinkActivity() {
     private lateinit var binding: ActivityNovelBinding
     private val viewModel: NovelViewModel by viewModels()
-    private val adapter = NovelReaderAdapter(onJumpToPage = ::scrollToPage, onRetryImageMap = { viewModel.loadText(novelId) })
+    private val adapter =
+        NovelReaderAdapter(
+            onJumpToPage = ::scrollToPage,
+            onRetryImageMap = { viewModel.loadText(novelId) },
+            onSearchTag = { SearchRouter.startWordSearch(this, it, novel = true) },
+        )
     private var novelId: Int = 0
     private var prev: NovelNaviItem? = null
     private var next: NovelNaviItem? = null
@@ -342,6 +348,7 @@ class NovelActivity : RinkActivity() {
 private class NovelReaderAdapter(
     private val onJumpToPage: (Int) -> Unit,
     private val onRetryImageMap: () -> Unit,
+    private val onSearchTag: (String) -> Unit,
 ) : RecyclerView.Adapter<NovelReaderAdapter.VH>() {
     class VH(
         val binding: ViewBinding,
@@ -426,7 +433,7 @@ private class NovelReaderAdapter(
             b.novelTags.addView(
                 Chip(b.root.context).apply {
                     text = tag.name
-                    setOnClickListener { NovelSearchResultActivity.start(context, tag.name) }
+                    setOnClickListener { onSearchTag(tag.name) }
                 },
             )
         }

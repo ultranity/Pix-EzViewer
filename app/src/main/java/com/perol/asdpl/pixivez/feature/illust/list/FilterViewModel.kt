@@ -39,6 +39,7 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.ListFilterSettings
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.DialogPicListFilterBinding
+import com.perol.asdpl.pixivez.ui.common.FragmentActivity
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
 import com.perol.asdpl.pixivez.ui.common.dialog.setScrollableView
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -171,42 +172,48 @@ fun showFilterDialog(
         pairBtnFilter(showPrivate, filter::showPrivate)
         pairBtnFilter(showPublic, filter::showPublic)
     }
-    return MaterialDialogs(context).show {
-        setScrollableView(dialog.root)
-        confirmButton { _, _ ->
-            var changed = false
-            propsMap.forEach {
-                if (it.first.isChecked != it.second.get()) {
-                    it.second.set(it.first.isChecked)
+    val filterDialog =
+        MaterialDialogs(context).show {
+            setScrollableView(dialog.root)
+            confirmButton { _, _ ->
+                var changed = false
+                propsMap.forEach {
+                    if (it.first.isChecked != it.second.get()) {
+                        it.second.set(it.first.isChecked)
+                        changed = true
+                    }
+                }
+                if (filterModel.filter.localSanity != dialog.sliderSanity.value.toInt()) {
                     changed = true
                 }
+                filterModel.filter.localSanity = dialog.sliderSanity.value.toInt()
+                val span = dialog.sliderSpan.value.toInt()
+                picListFragment.updateGridLayout(if (span == 0) filterModel.spanNum else span)
+                if (changed) filterModel.publishFilter()
+                filterModel.applyConfig()
             }
-            if (filterModel.filter.localSanity != dialog.sliderSanity.value.toInt()) {
-                changed = true
-            }
-            filterModel.filter.localSanity = dialog.sliderSanity.value.toInt()
-            val span = dialog.sliderSpan.value.toInt()
-            picListFragment.updateGridLayout(if (span == 0) filterModel.spanNum else span)
-            if (changed) filterModel.publishFilter()
-            filterModel.applyConfig()
-        }
-        setNeutralButton(R.string.multi_select) { _, _ -> startSelection() }
-        setNegativeButton(R.string.sort_by) { _, _ ->
-            MaterialDialogs(context).show {
-                setItems(
-                    arrayOf(
-                        context.getString(R.string.illustid),
-                        context.getString(R.string.bookmark),
-                        context.getString(R.string.view),
-                        context.getString(R.string.view_comment),
-                        context.getString(R.string.create_time),
-                    ),
-                ) { _, index ->
-                    picListFragment.sortBy(LocalSort.entries[index])
+            setNeutralButton(R.string.multi_select) { _, _ -> startSelection() }
+            setNegativeButton(R.string.sort_by) { _, _ ->
+                MaterialDialogs(context).show {
+                    setItems(
+                        arrayOf(
+                            context.getString(R.string.illustid),
+                            context.getString(R.string.bookmark),
+                            context.getString(R.string.view),
+                            context.getString(R.string.view_comment),
+                            context.getString(R.string.create_time),
+                        ),
+                    ) { _, index ->
+                        picListFragment.sortBy(LocalSort.entries[index])
+                    }
                 }
             }
         }
+    dialog.manageBlockedTags.setOnClickListener {
+        filterDialog.dismiss()
+        FragmentActivity.start(context, "Block")
     }
+    return filterDialog
 }
 
 fun showFilterDownloadDialog(context: Context) =

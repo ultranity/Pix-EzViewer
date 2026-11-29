@@ -26,7 +26,6 @@
 package com.perol.asdpl.pixivez.feature.search
 
 import android.app.Activity
-import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Rect
@@ -69,16 +68,10 @@ import com.google.android.material.R as MaterialR
 
 class SearchActivity : RinkActivity() {
     companion object {
-        private const val KEYWORD = "keyword"
-        private const val SEARCH_BAR = "search_bar"
+        internal const val EDIT_QUERY = "edit_query"
+        private const val KEYWORD = SearchRouter.KEYWORD
+        private const val SEARCH_BAR = SearchRouter.SEARCH_BAR
         private const val HISTORY_OPEN = "history_open"
-
-        fun start(
-            context: Context,
-            keyword: String,
-        ) {
-            context.startActivity(Intent(context, SearchActivity::class.java).putExtra(KEYWORD, keyword))
-        }
 
         internal fun start(
             activity: Activity,
@@ -98,6 +91,8 @@ class SearchActivity : RinkActivity() {
     private lateinit var history: SearchHistoryControls
     private lateinit var trendAdapter: TrendingTagAdapter
     private lateinit var keyboard: WindowInsetsControllerCompat
+    private val editing get() = intent.getBooleanExtra(EDIT_QUERY, false)
+    private val novelMode get() = intent.getBooleanExtra(SearchRouter.NOVEL, appSettings.novelMode)
     private var showKeyboardOnFocus = false
     private var alignContentToBottom = true
     private var swipeStart: Float? = null
@@ -146,9 +141,10 @@ class SearchActivity : RinkActivity() {
 
         if (savedInstanceState == null) {
             val keyword = intent.getStringExtra(KEYWORD)
-            if (keyword != null) {
-                binding.searchInput.setText(keyword)
-                search(keyword)
+            if (editing) {
+                setInputText(requireNotNull(keyword))
+                showKeyboardOnFocus = true
+                binding.searchInput.requestFocus()
             } else {
                 showKeyboardOnFocus = true
                 binding.searchInput.requestFocus()
@@ -196,21 +192,6 @@ class SearchActivity : RinkActivity() {
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> swipeStart = null
         }
         return super.dispatchTouchEvent(event)
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(
-        requestCode: Int,
-        resultCode: Int,
-        data: Intent?,
-    ) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != SearchRouter.REQUEST_WORD) return
-        if (resultCode == RESULT_OK) {
-            data?.getStringExtra("word")?.let(::setInputText)
-        } else if (intent.hasExtra(KEYWORD)) {
-            finish()
-        }
     }
 
     private fun configureInput() {
@@ -317,7 +298,6 @@ class SearchActivity : RinkActivity() {
             SearchInput.Empty -> Unit
             is SearchInput.Digits -> {
                 val id = current.text.toIntOrNull()?.takeIf { it > 0 }
-                val novelMode = appSettings.novelMode
                 addSuggestion(R.drawable.ic_search, getString(R.string.search_for_word, current.text)) {
                     search(current.text)
                 }
@@ -468,7 +448,14 @@ class SearchActivity : RinkActivity() {
     ) {
         if (word.isBlank()) return
         hideKeyboard()
-        SearchRouter.startWordSearch(this, word.trim(), historyWord = historyWord.trim())
+        val query = word.trim()
+        if (editing) {
+            SearchRouter.recordWord(historyWord.trim())
+            setResult(RESULT_OK, Intent().putExtra(KEYWORD, query))
+            finishAfterTransition()
+        } else {
+            SearchRouter.startWordSearch(this, query, historyWord = historyWord.trim(), novel = novelMode, source = binding.searchBar)
+        }
     }
 
     private fun hideKeyboard() {

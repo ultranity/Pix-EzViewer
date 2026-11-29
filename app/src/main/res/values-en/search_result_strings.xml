@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_result_users">Users</string>
+    <string name="search_sort_newest">Newest</string>
+    <string name="search_sort_oldest">Oldest</string>
+    <string name="search_sort_popular">Popular</string>
+    <string name="search_sort_preview">Popular preview</string>
+    <string name="search_match_partial">Partial tag</string>
+    <string name="search_match_exact">Exact tag</string>
+    <string name="search_match_caption">Title and caption</string>
+    <string name="search_match_text">Text</string>
+    <string name="search_match_keyword">Keyword</string>
+    <string name="search_period_any">Any time</string>
+    <string name="search_period_day">Past day</string>
+    <string name="search_period_week">Past week</string>
+    <string name="search_period_month">Past month</string>
+    <string name="search_period_half_year">Past 6 months</string>
+    <string name="search_period_year">Past year</string>
+    <string name="search_period_custom">Custom date range</string>
+    <string name="search_filter_reset">Reset</string>
+    <string name="search_bookmarks">Bookmarks</string>
+    <string name="search_bookmark_off">Any bookmark count</string>
+    <string name="search_bookmark_filter_description">Filter by bookmarks: %1$s</string>
+    <string name="search_manage_blocked_tags">Manage blocked tags</string>
+</resources>

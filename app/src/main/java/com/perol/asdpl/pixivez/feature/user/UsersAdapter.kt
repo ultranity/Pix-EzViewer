@@ -34,7 +34,7 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade
 import com.perol.asdpl.pixivez.base.sharedElementOptions
 import com.perol.asdpl.pixivez.data.model.User
-import com.perol.asdpl.pixivez.databinding.ViewUsershowItemBinding
+import com.perol.asdpl.pixivez.databinding.ViewUserListItemBinding
 
 class UsersAdapter : ListAdapter<User, UsersAdapter.Holder>(Diff) {
     override fun onCreateViewHolder(
@@ -42,7 +42,7 @@ class UsersAdapter : ListAdapter<User, UsersAdapter.Holder>(Diff) {
         viewType: Int,
     ): Holder =
         Holder(
-            ViewUsershowItemBinding.inflate(LayoutInflater.from(parent.context), parent, false),
+            ViewUserListItemBinding.inflate(LayoutInflater.from(parent.context), parent, false),
         )
 
     override fun onBindViewHolder(
@@ -56,7 +56,7 @@ class UsersAdapter : ListAdapter<User, UsersAdapter.Holder>(Diff) {
     }
 
     class Holder(
-        private val binding: ViewUsershowItemBinding,
+        private val binding: ViewUserListItemBinding,
     ) : RecyclerView.ViewHolder(binding.root) {
         private var user: User? = null
 

@@ -14,6 +14,7 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseVBFragment
 import com.perol.asdpl.pixivez.databinding.FragmentNovelListBinding
 import com.perol.asdpl.pixivez.feature.home.MainActivity
+import com.perol.asdpl.pixivez.feature.search.SearchResultActivity
 import com.perol.asdpl.pixivez.ui.common.argument
 import com.perol.asdpl.pixivez.ui.common.argumentNullable
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
@@ -21,7 +22,6 @@ import com.perol.asdpl.pixivez.ui.common.paging.LoadState
 import com.perol.asdpl.pixivez.ui.common.paging.PagerFooterAdapter
 import com.perol.asdpl.pixivez.ui.common.paging.PagerState
 import com.perol.asdpl.pixivez.ui.common.paging.loadMoreNearEnd
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 // 泛化小说列表:按 NOVEL_TAG 选数据源,next_url 上拉分页。
@@ -37,6 +37,9 @@ class NovelListFragment : BaseVBFragment<FragmentNovelListBinding>() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         viewModel.setup(NOVEL_TAG.valueOf(novelTag), extraArgs)
+        if (viewModel.tag == NOVEL_TAG.Search && viewModel.searchRequest == null) {
+            viewModel.searchRequest = (requireActivity() as SearchResultActivity).workRequest
+        }
     }
 
     override fun loadData() {
@@ -62,6 +65,20 @@ class NovelListFragment : BaseVBFragment<FragmentNovelListBinding>() {
             val initialBottomPadding = paddingBottom
             (activity as? MainActivity)?.bindMainList(this, viewLifecycleOwner) { inset ->
                 updatePadding(bottom = initialBottomPadding + inset)
+            }
+        }
+        (activity as? SearchResultActivity)?.let { host ->
+            host.bindList(SearchResultActivity.WORKS, binding.recyclerview, binding.swipeRefreshLayout, viewLifecycleOwner)
+            viewLifecycleOwner.lifecycleScope.launch {
+                viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    host.workRequests.collect { request ->
+                        if (request != viewModel.searchRequest) {
+                            binding.recyclerview.stopScroll()
+                            binding.recyclerview.scrollToPosition(0)
+                            viewModel.search(request)
+                        }
+                    }
+                }
             }
         }
         scheduleLoadMore =
@@ -118,7 +135,9 @@ class NovelListFragment : BaseVBFragment<FragmentNovelListBinding>() {
                     binding.swipeRefreshLayout.isRefreshing = state.loadState == LoadState.LoadingFirst && state.items.isNotEmpty()
                     binding.initialLoading.visibility =
                         if (state.loadState == LoadState.LoadingFirst && state.items.isEmpty()) View.VISIBLE else View.GONE
-                    binding.emptyFollow.isVisible = state.isEmptyFollowPage(viewModel.tag)
+                    binding.emptyFollow.isVisible =
+                        state.isEmptyFollowPage(viewModel.tag) ||
+                        (viewModel.tag == NOVEL_TAG.Search && state.loadState == LoadState.End && state.items.isEmpty())
                     novelListAdapter.submitList(state.items) {
                         footerAdapter.render(
                             state,

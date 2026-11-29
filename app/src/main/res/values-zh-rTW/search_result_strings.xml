@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_result_users">使用者</string>
+    <string name="search_sort_newest">最新</string>
+    <string name="search_sort_oldest">最早</string>
+    <string name="search_sort_popular">熱門</string>
+    <string name="search_sort_preview">熱門預覽</string>
+    <string name="search_match_partial">標籤部分相符</string>
+    <string name="search_match_exact">標籤完全相符</string>
+    <string name="search_match_caption">標題和說明</string>
+    <string name="search_match_text">正文</string>
+    <string name="search_match_keyword">關鍵字</string>
+    <string name="search_period_any">不限時間</string>
+    <string name="search_period_day">最近一天</string>
+    <string name="search_period_week">最近一週</string>
+    <string name="search_period_month">最近一個月</string>
+    <string name="search_period_half_year">最近半年</string>
+    <string name="search_period_year">最近一年</string>
+    <string name="search_period_custom">自訂日期範圍</string>
+    <string name="search_filter_reset">重設</string>
+    <string name="search_bookmarks">收藏數</string>
+    <string name="search_bookmark_off">不限收藏數</string>
+    <string name="search_bookmark_filter_description">依收藏數篩選：%1$s</string>
+    <string name="search_manage_blocked_tags">管理封鎖標籤</string>
+</resources>

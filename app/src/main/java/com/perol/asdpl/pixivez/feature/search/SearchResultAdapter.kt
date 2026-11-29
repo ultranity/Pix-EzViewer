@@ -25,34 +25,22 @@
 
 package com.perol.asdpl.pixivez.feature.search
 
-import android.content.Context
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.FragmentManager
-import androidx.fragment.app.FragmentPagerAdapter
-import com.perol.asdpl.pixivez.R
+import androidx.viewpager2.adapter.FragmentStateAdapter
+import com.perol.asdpl.pixivez.feature.novel.NOVEL_TAG
+import com.perol.asdpl.pixivez.feature.novel.NovelListFragment
 import com.perol.asdpl.pixivez.feature.user.list.UserListFragment
 
-class SearchResultAdapter(
-    var context: Context,
-    fm: FragmentManager,
-    private var keyword: String,
-) : FragmentPagerAdapter(fm, BEHAVIOR_RESUME_ONLY_CURRENT_FRAGMENT) {
-    override fun getCount(): Int = 2
+internal class SearchResultAdapter(
+    activity: SearchResultActivity,
+    private val novel: Boolean,
+) : FragmentStateAdapter(activity) {
+    override fun getItemCount() = 2
 
-    override fun getItem(position: Int): Fragment =
-        when (position) {
-            0 -> SearchResultFragment.newInstance(keyword)
-            else -> UserListFragment.searchUser(keyword)
-        }
-
-    override fun getPageTitle(position: Int): CharSequence =
-        when (position) {
-            0 -> {
-                context.getString(R.string.illust)
-            }
-
-            else -> {
-                context.getString(R.string.painter)
-            }
+    override fun createFragment(position: Int): Fragment =
+        when {
+            position == 1 -> UserListFragment.searchUser()
+            novel -> NovelListFragment.newInstance(NOVEL_TAG.Search)
+            else -> SearchResultFragment()
         }
 }

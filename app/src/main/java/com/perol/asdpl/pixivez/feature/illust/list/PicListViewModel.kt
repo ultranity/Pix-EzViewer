@@ -63,15 +63,7 @@ open class PicListViewModel(
                 blockFilterUpdate?.join()
                 source.firstPage(retrofit)
             },
-            nextPage = { url ->
-                val requestSource = source
-                val page = retrofit.getIllustNext(url).toPage()
-                if (requestSource is ListSource.Search) {
-                    requestSource.sortSearchResults(page)
-                } else {
-                    page
-                }
-            },
+            nextPage = { url -> retrofit.getIllustNext(url).toPage() },
         )
     val pageState = pager.state
     private var detailPagerKey: String? = null
@@ -178,9 +170,10 @@ open class PicListViewModel(
 
     fun refresh(newSource: ListSource = source) {
         closeDetailPager()
+        val clearItems = newSource is ListSource.Search && source != newSource
         source = newSource
         viewModelScope.launch {
-            pager.refresh()?.let {
+            pager.refresh(clearItems)?.let {
                 emptyPageGuard.value = EmptyPageGuard()
                 recordPage(it)
                 refreshVisibility()

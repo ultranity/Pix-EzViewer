@@ -75,6 +75,7 @@ import com.perol.asdpl.pixivez.feature.illust.WORK_ACTION_TRANSITION
 import com.perol.asdpl.pixivez.feature.illust.WorkActionFabMenu
 import com.perol.asdpl.pixivez.feature.illust.actionLabel
 import com.perol.asdpl.pixivez.feature.illust.springForce
+import com.perol.asdpl.pixivez.feature.search.SearchResultActivity
 import com.perol.asdpl.pixivez.feature.user.TagsShowDialog
 import com.perol.asdpl.pixivez.feature.user.UserMActivity
 import com.perol.asdpl.pixivez.networks.NetworkRecovery
@@ -123,6 +124,7 @@ open class PicListFragment : Fragment() {
     protected val binding get() = requireNotNull(_binding)
     protected val headerBinding get() = requireNotNull(_headerBinding)
     private lateinit var gridAdapter: IllustGridAdapter
+    protected open val showListHeader = true
     protected open val animateGridEntries = false
     protected val workGrid: RecyclerView get() = binding.workGridContainer.findViewById(R.id.recyclerview)
     private var selection: WorkListSelection? = null
@@ -205,6 +207,15 @@ open class PicListFragment : Fragment() {
             mainListBottomInset = inset
             updateWorkGridBottomPadding()
         }
+        (activity as? SearchResultActivity)?.bindList(
+            SearchResultActivity.WORKS,
+            grid,
+            binding.swipeRefreshLayout,
+            owner,
+        ) { inset ->
+            mainListBottomInset = inset
+            updateWorkGridBottomPadding()
+        }
         val glide = Glide.with(this)
         grid.apply {
             layoutManager =
@@ -248,11 +259,11 @@ open class PicListFragment : Fragment() {
                 slideIn = animateGridEntries,
                 singleAuthor = viewModel.source is ListSource.UserWorks,
             )
-        val header = SingleViewAdapter(headerBinding.root)
+        val header = if (showListHeader) SingleViewAdapter(headerBinding.root) else null
         val footer = PagerFooterAdapter { viewModel.loadMore(manual = true) }
-        grid.adapter = ConcatAdapter(header, gridAdapter, footer)
+        grid.adapter = ConcatAdapter(listOfNotNull(header, gridAdapter, footer))
         selection =
-            WorkListSelection(grid, gridAdapter, header.itemCount, { viewModel.selecting.value }) { ids, count ->
+            WorkListSelection(grid, gridAdapter, header?.itemCount ?: 0, { viewModel.selecting.value }) { ids, count ->
                 viewModel.replaceSelection(ids)
                 updateSelectionControls(count)
             }.also { gridAdapter.selectionTracker = it.tracker }
@@ -276,21 +287,8 @@ open class PicListFragment : Fragment() {
         FlowEventBus.observe<Event.BlockUsersChanged>(viewLifecycleOwner) {
             filterModel.updateBlockUsers(it.blockUsers)
         }
-        headerBinding.imgBtnConfig.setOnLongClickListener {
-            viewModel.toggleAutoLoad()
-            Toasty.show(if (viewModel.canAutoLoad) R.string.loading else R.string.all_stop)
-            true
-        }
-        headerBinding.imgBtnConfig.setOnClickListener {
-            showFilterDialog(
-                requireContext(),
-                this,
-                filterModel,
-                layoutInflater,
-                (grid.layoutManager as StaggeredGridLayoutManager).spanCount,
-                ::startSelection,
-            )
-        }
+        headerBinding.imgBtnConfig.setOnLongClickListener { toggleAutoLoad() }
+        headerBinding.imgBtnConfig.setOnClickListener { openLocalFilter() }
         configSourceControls()
         binding.swipeRefreshLayout.setOnChildScrollUpCallback { _, _ -> workGrid.canScrollVertically(-1) }
         binding.swipeRefreshLayout.setOnRefreshListener { requestFirstLoad() }
@@ -379,17 +377,33 @@ open class PicListFragment : Fragment() {
             stateView.findViewById<View>(R.id.list_state_retry).visibility =
                 if (loading) View.GONE else View.VISIBLE
         }
-        updateHeader(page, rows)
+        updateFilterCount(rows.size, page.items.size)
     }
 
     @SuppressLint("SetTextI18n")
-    private fun updateHeader(
-        page: PagerState<Illust>,
-        rows: List<WorkRow>,
+    protected open fun updateFilterCount(
+        visible: Int,
+        loaded: Int,
     ) {
-        headerBinding.imgBtnConfig.text = "${rows.size}/${page.items.size}"
-        headerBinding.imgBtnConfig.contentDescription =
-            getString(R.string.filter_settings_count, rows.size, page.items.size)
+        headerBinding.imgBtnConfig.text = "$visible/$loaded"
+        headerBinding.imgBtnConfig.contentDescription = getString(R.string.filter_settings_count, visible, loaded)
+    }
+
+    protected fun toggleAutoLoad(): Boolean {
+        viewModel.toggleAutoLoad()
+        Toasty.show(if (viewModel.canAutoLoad) R.string.loading else R.string.all_stop)
+        return true
+    }
+
+    protected fun openLocalFilter() {
+        showFilterDialog(
+            requireContext(),
+            this,
+            filterModel,
+            layoutInflater,
+            (workGrid.layoutManager as StaggeredGridLayoutManager).spanCount,
+            ::startSelection,
+        )
     }
 
     protected open fun configSourceControls() {
@@ -550,7 +564,8 @@ open class PicListFragment : Fragment() {
         val viewport = binding.coordinatorlayout
         val buttons = binding.listFloatingButtons
         val toolbar = binding.workSelectionToolbar
-        val bottomBar = requireActivity().findViewById<View>(R.id.main_bottom_bar)
+        val searchHost = activity as? SearchResultActivity
+        val bottomBar = searchHost?.searchBar ?: requireActivity().findViewById<View>(R.id.main_bottom_bar)
         val visible = Rect()
         val location = IntArray(2)
         // Use the visible viewport, including when a collapsing header clips the pager.
@@ -571,7 +586,15 @@ open class PicListFragment : Fragment() {
                     }
                     val bottom = minOf(visible.bottom, safeBottom - viewportTop)
                     val translation = (bottom - viewport.height).coerceAtMost(0).toFloat()
-                    buttons.translationY = translation
+                    if (searchHost == null) {
+                        buttons.translationY = translation
+                    } else {
+                        val progress = searchHost.chromeProgress
+                        val shownOffset =
+                            requireNotNull(bottomBar).height + (bottomBar.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
+                        buttons.translationY = -shownOffset * (1f - progress) + buttons.height * progress
+                        buttons.visibility = if (progress == 1f) View.INVISIBLE else View.VISIBLE
+                    }
                     toolbar.translationY = translation
                     var snackbarBottom = bottom
                     if (buttons.isShown && buttons.height > 0) {

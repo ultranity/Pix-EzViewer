@@ -72,14 +72,9 @@
     <string name="illustid">イラストID</string>
     <string name="clearhistory">履歴を削除</string>
     <string name="newwork">新しい順</string>
-    <string name="oldwork">古い順</string>
-    <string name="part">部分一致</string>
-    <string name="complete">完全一致</string>
     <string name="title">タイトル</string>
-    <string name="by">ソート順</string>
     <string name="search_by">検索フィルタ</string>
     <string name="search">検索する</string>
-    <string name="same_as_tag">タグ一致</string>
     <string name="goodpfriend">P</string>
     <string name="ta">概要</string>
     <string name="user_info">情報</string>
@@ -140,8 +135,6 @@
     <string name="auto_check_update">更新を自動で確認</string>
     <string name="bookmark_private">非公開</string>
     <string name="bookmark_public">公開</string>
-    <string name="start_date">開始日</string>
-    <string name="end_date">終了日</string>
     <string name="choose_date">日付を選択</string>
     <string name="hide_bookmarked">ブクマ済を隠す</string>
     <string name="summary">JAVAを学び始めたばかりの頃、公式ドキュメントを片手に、手探り状態でこのクライアントアプリを開発しました。当時は自身の力不足から、お恥ずかしいバグを出してしまったり、最適化の問題を抱えてしまったりしたことも少なくありません。しかし、このアプリをより良くしていく過程で、多くの開発経験を積み、また、非常に貴重な教訓も得ることができました。そして、多くの方々から多大なるご支援とご協力をいただけたことに、心より感謝申し上げます。</string>
@@ -202,7 +195,6 @@
     <string name="account_create_recommed">アカウント作成は、公式サイトの利用をお勧めします</string>
     <string name="pixivision_desc">pixivは、毎日に退屈したくない人のための創作系メディアです。</string>
     <string name="use_ssl">SSLを使用</string>
-    <string name="search_results">検索結果</string>
     <string name="attention">注意</string>
     <string name="customformat_token">トークン</string>
     <string name="customformat_result">結果 (タップで自動入力)</string>

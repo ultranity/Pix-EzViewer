@@ -27,7 +27,7 @@ import com.perol.asdpl.pixivez.data.workHighlightColor
 import com.perol.asdpl.pixivez.databinding.ViewPicturexCommentsBinding
 import com.perol.asdpl.pixivez.databinding.ViewPicturexDetailBinding
 import com.perol.asdpl.pixivez.databinding.ViewPicturexSheetBinding
-import com.perol.asdpl.pixivez.feature.search.SearchActivity
+import com.perol.asdpl.pixivez.feature.search.SearchRouter
 import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
 import com.perol.asdpl.pixivez.feature.user.UserMActivity
 import com.perol.asdpl.pixivez.feature.user.UsersFragment
@@ -160,7 +160,7 @@ internal class PictureInfoSheet(
                         setTextColor(MaterialColors.getColor(this, androidx.appcompat.R.attr.colorError))
                     }
                     setEnsureMinTouchTargetSize(false)
-                    setOnClickListener { SearchActivity.start(context, tag.name) }
+                    setOnClickListener { SearchRouter.startWordSearch(activity, tag.name) }
                     setOnLongClickListener {
                         confirmBlockTag(tag)
                         true

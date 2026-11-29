@@ -73,14 +73,9 @@
     <string name="illustid">illust id</string>
     <string name="clearhistory">clear history</string>
     <string name="newwork">new</string>
-    <string name="oldwork">old</string>
-    <string name="part">part</string>
-    <string name="complete">complete</string>
     <string name="title">title</string>
-    <string name="by">by</string>
     <string name="search_by">search by</string>
     <string name="search">search for</string>
-    <string name="same_as_tag">some as tag</string>
     <string name="goodpfriend">P</string>
     <string name="ta">about</string>
     <string name="user_info">information</string>
@@ -141,8 +136,6 @@
     <string name="auto_check_update">Auto check update</string>
     <string name="bookmark_private">private</string>
     <string name="bookmark_public">public</string>
-    <string name="start_date">Start Date</string>
-    <string name="end_date">End Date</string>
     <string name="choose_date">Date</string>
     <string name="hide_bookmarked">Hide bookmarked pic</string>
     <string name="summary">When I first came into contact with Java, I learned from the official docs while developing, and groped to complete this client. Because of my skills there were many embarrassing bugs and optimization problems. In the process of improving this application, I got a lot developer experience and relatively profound lessons have also been helped and supported by many people.</string>
@@ -202,7 +195,6 @@
     <string name="account_create_recommed">please register at pixiv.net</string>
     <string name="pixivision_desc">PIXIV: a creative media that delivers the \"the best works of creative originality including drawings, manga, and novels\"</string>
     <string name="use_ssl">Use SSL</string>
-    <string name="search_results">Search results</string>
     <string name="attention">Attention</string>
     <string name="customformat_token">Token</string>
     <string name="customformat_result">Result (click to insert)</string>

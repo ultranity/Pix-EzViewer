@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_result_users">ユーザー</string>
+    <string name="search_sort_newest">新しい順</string>
+    <string name="search_sort_oldest">古い順</string>
+    <string name="search_sort_popular">人気順</string>
+    <string name="search_sort_preview">人気順プレビュー</string>
+    <string name="search_match_partial">タグ部分一致</string>
+    <string name="search_match_exact">タグ完全一致</string>
+    <string name="search_match_caption">タイトル・キャプション</string>
+    <string name="search_match_text">本文</string>
+    <string name="search_match_keyword">キーワード</string>
+    <string name="search_period_any">期間指定なし</string>
+    <string name="search_period_day">過去1日</string>
+    <string name="search_period_week">過去1週間</string>
+    <string name="search_period_month">過去1か月</string>
+    <string name="search_period_half_year">過去半年</string>
+    <string name="search_period_year">過去1年</string>
+    <string name="search_period_custom">期間を指定</string>
+    <string name="search_filter_reset">リセット</string>
+    <string name="search_bookmarks">ブックマーク数</string>
+    <string name="search_bookmark_off">ブックマーク数指定なし</string>
+    <string name="search_bookmark_filter_description">ブックマーク数で絞り込み：%1$s</string>
+    <string name="search_manage_blocked_tags">ミュートタグを管理</string>
+</resources>

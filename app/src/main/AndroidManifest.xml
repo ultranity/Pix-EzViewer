@@ -112,7 +112,6 @@
             android:exported="true" />
         <activity
             android:name=".feature.novel.NovelActivity" />
-        <activity android:name=".feature.novel.NovelSearchResultActivity" />
         <activity android:name=".feature.download.DownloadManagerActivity" />
         <activity
             android:name=".feature.download.ImgManagerActivity"

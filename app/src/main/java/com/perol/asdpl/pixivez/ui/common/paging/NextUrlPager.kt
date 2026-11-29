@@ -44,7 +44,7 @@ class NextUrlPager<T>(
     private val _state = MutableStateFlow(settled)
     val state = _state.asStateFlow()
 
-    suspend fun refresh(): Page<T>? = request(refresh = true)
+    suspend fun refresh(clearItems: Boolean = false): Page<T>? = request(refresh = true, clearItems = clearItems)
 
     suspend fun loadMore(): Page<T>? = request()
 
@@ -53,13 +53,15 @@ class NextUrlPager<T>(
     private suspend fun request(
         refresh: Boolean = false,
         retry: Boolean = false,
+        clearItems: Boolean = false,
     ): Page<T>? {
         val previous: PagerState<T>
         val version: Long
         val isFirstPage: Boolean
         val url: String?
         synchronized(lock) {
-            previous = _state.value
+            if (clearItems) settled = PagerState()
+            previous = if (clearItems) settled else _state.value
             isFirstPage =
                 when {
                     refresh -> true

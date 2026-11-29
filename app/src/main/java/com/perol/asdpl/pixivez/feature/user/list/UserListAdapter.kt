@@ -39,7 +39,7 @@ import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.User
 import com.perol.asdpl.pixivez.data.model.UserPreviewsBean
 import com.perol.asdpl.pixivez.data.workHighlightColor
-import com.perol.asdpl.pixivez.databinding.ViewUsershowItemBinding
+import com.perol.asdpl.pixivez.databinding.ViewUserListItemBinding
 import com.perol.asdpl.pixivez.feature.illust.SquareMediumAdapter
 import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
 import com.perol.asdpl.pixivez.ui.common.dp
@@ -52,7 +52,7 @@ class UserListAdapter(
         const val ITEM_WIDTH: Int = 400
         val itemWidthPx: Int = 400.dp
 
-        private val DIFF =
+        internal val DIFF =
             object : DiffUtil.ItemCallback<UserPreviewRow>() {
                 override fun areItemsTheSame(
                     oldItem: UserPreviewRow,
@@ -70,7 +70,7 @@ class UserListAdapter(
                 ): Any? = if (oldItem.preview === newItem.preview) FollowChanged else null
             }
 
-        private object FollowChanged
+        internal object FollowChanged
     }
 
     private val thumbnailsPool = RecyclerView.RecycledViewPool()
@@ -80,7 +80,7 @@ class UserListAdapter(
     }
 
     class Holder(
-        private val binding: ViewUsershowItemBinding,
+        private val binding: ViewUserListItemBinding,
         thumbnailsPool: RecyclerView.RecycledViewPool,
     ) : RecyclerView.ViewHolder(binding.root) {
         private var preview: UserPreviewsBean? = null
@@ -151,7 +151,7 @@ class UserListAdapter(
         parent: ViewGroup,
         viewType: Int,
     ): Holder {
-        val binding = ViewUsershowItemBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        val binding = ViewUserListItemBinding.inflate(LayoutInflater.from(parent.context), parent, false)
         return Holder(binding, thumbnailsPool)
     }
 

@@ -41,6 +41,14 @@
             android:layout_height="wrap_content"
             android:layout_weight="1" />
     </LinearLayout>
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/manage_blocked_tags"
+        style="@style/Widget.Material3Expressive.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:text="@string/search_manage_blocked_tags" />
+
     <com.google.android.material.button.MaterialButtonToggleGroup
         android:id="@+id/toggle_bookmark"
         android:layout_width="match_parent"

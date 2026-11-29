@@ -10,11 +10,6 @@
         <item>公开的</item>
         <item>非公开</item>
     </string-array>
-    <string-array name="sort">
-        <item>默认</item>
-        <item>默认asc</item>
-        <item>热门</item>
-    </string-array>
     <string-array name="firstpage">
         <item>推荐</item>
         <item>排行</item>

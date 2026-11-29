@@ -30,6 +30,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -40,9 +41,12 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseVBFragment
 import com.perol.asdpl.pixivez.base.sharedElementOptions
 import com.perol.asdpl.pixivez.data.InteractionUtil.visRestrictTag
+import com.perol.asdpl.pixivez.data.model.Illust
+import com.perol.asdpl.pixivez.data.model.User
 import com.perol.asdpl.pixivez.databinding.FragmentListBinding
 import com.perol.asdpl.pixivez.databinding.ViewRestrictButtonBinding
 import com.perol.asdpl.pixivez.feature.illust.PictureActivity
+import com.perol.asdpl.pixivez.feature.search.SearchResultActivity
 import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
 import com.perol.asdpl.pixivez.feature.user.UserMActivity
 import com.perol.asdpl.pixivez.ui.common.FragmentActivity
@@ -77,7 +81,7 @@ class UserListFragment : BaseVBFragment<FragmentListBinding>() {
     override var TAG: String by argument("UserListFragment")
 
     // -----------------
-    private var keyword: String? by argumentNullable()
+    private val searchHost get() = activity as? SearchResultActivity
 
     // -----------------
     private var userid: Int? by argumentNullable()
@@ -90,11 +94,8 @@ class UserListFragment : BaseVBFragment<FragmentListBinding>() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (keyword != null) {
-            viewModel.keyword = keyword!!
-        } else if (userid != null) {
-            viewModel.userid = userid!!
-        }
+        searchHost?.let { viewModel.setInitialSearchKeyword(it.query.value) }
+        userid?.let { viewModel.userid = it }
         viewModel.setonLoadFirstRx(TAG)
     }
 
@@ -115,27 +116,11 @@ class UserListFragment : BaseVBFragment<FragmentListBinding>() {
     ) {
         super.onViewCreated(view, savedInstanceState)
         val userListAdapter =
-            UserListAdapter(
-                onOpenUser = { clickedView, user ->
-                    val options =
-                        requireActivity().sharedElementOptions(clickedView)
-                    UserMActivity.start(requireContext(), user, options)
-                },
-                onOpenIllust = { clickedView, illust, items ->
-                    val index = items.indexOfFirst { it.id == illust.id }
-                    if (index >= 0) {
-                        val options =
-                            requireActivity().sharedElementOptions(clickedView, "mainimage")
-                        PictureActivity.start(
-                            requireContext(),
-                            items.map { it.id }.toIntArray(),
-                            index,
-                            squareThumbHint = true,
-                            options = options,
-                        )
-                    }
-                },
-            )
+            if (searchHost != null) {
+                SearchUserAdapter(::openUser, ::openIllust, viewModel::toggleFollow)
+            } else {
+                UserListAdapter(::openUser, ::openIllust)
+            }
 
         if (viewModel.needHeader) {
             bindingHeader.buttonAll.visibility = View.GONE
@@ -178,8 +163,22 @@ class UserListFragment : BaseVBFragment<FragmentListBinding>() {
                     },
                 )
             layoutManager = gridLayoutManager
-            if (itemDecorationCount == 0) {
+            if (searchHost == null && itemDecorationCount == 0) {
                 addItemDecoration(AverageGridItemDecoration(UserListAdapter.itemWidthPx))
+            }
+        }
+        searchHost?.let { host ->
+            host.bindList(SearchResultActivity.USERS, grid, binding.swipeRefreshLayout, viewLifecycleOwner)
+            viewLifecycleOwner.lifecycleScope.launch {
+                viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    host.query.collect { word ->
+                        if (viewModel.keyword != word) {
+                            grid.stopScroll()
+                            grid.scrollToPosition(0)
+                            viewModel.search(word)
+                        }
+                    }
+                }
             }
         }
         val checkLoadMore =
@@ -212,13 +211,42 @@ class UserListFragment : BaseVBFragment<FragmentListBinding>() {
                 combine(viewModel.visibleItems, viewModel.pagerState, ::Pair).collect { (items, state) ->
                     val loading = state.loadState == LoadState.LoadingFirst
                     binding.loading.visibility = if (loading && items.isEmpty()) View.VISIBLE else View.GONE
+                    binding.emptyUsers.isVisible = searchHost != null && state.loadState == LoadState.End && items.isEmpty()
                     binding.swipeRefreshLayout.isRefreshing = loading && items.isNotEmpty()
                     userListAdapter.submitList(items) {
-                        footerAdapter.render(state)
+                        footerAdapter.render(
+                            state,
+                            hasItems =
+                                searchHost == null || items.isNotEmpty() || state.loadState is LoadState.Error,
+                        )
                         if (grid.adapter != null) checkLoadMore()
                     }
                 }
             }
+        }
+    }
+
+    private fun openUser(
+        view: View,
+        user: User,
+    ) {
+        UserMActivity.start(requireContext(), user, requireActivity().sharedElementOptions(view))
+    }
+
+    private fun openIllust(
+        view: View,
+        illust: Illust,
+        items: List<Illust>,
+    ) {
+        val index = items.indexOfFirst { it.id == illust.id }
+        if (index >= 0) {
+            PictureActivity.start(
+                requireContext(),
+                items.map { it.id }.toIntArray(),
+                index,
+                squareThumbHint = true,
+                options = requireActivity().sharedElementOptions(view, "mainimage"),
+            )
         }
     }
 
@@ -274,10 +302,9 @@ class UserListFragment : BaseVBFragment<FragmentListBinding>() {
         }
 
         @JvmStatic
-        fun searchUser(keyword: String) =
+        fun searchUser() =
             UserListFragment().apply {
                 this.TAG = "Search"
-                this.keyword = keyword
             }
 
         @JvmStatic

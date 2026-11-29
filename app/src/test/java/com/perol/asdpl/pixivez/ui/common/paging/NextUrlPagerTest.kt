@@ -79,6 +79,34 @@ class NextUrlPagerTest {
         }
 
     @Test
+    fun newSearchDoesNotShowPreviousResultsAfterAnError() =
+        runTest {
+            val newSearch = CompletableDeferred<Page<Int>>()
+            var firstRequests = 0
+            val pager =
+                NextUrlPager(
+                    firstPage = { if (firstRequests++ == 0) Page(listOf(1), "old cursor") else newSearch.await() },
+                    nextPage = { error("Old cursor must be discarded") },
+                )
+
+            pager.refresh()
+            launch { pager.refresh(clearItems = true) }
+            runCurrent()
+            assertEquals(PagerState<Int>(loadState = LoadState.LoadingFirst), pager.state.value)
+            val error = IllegalStateException("New search failed")
+            newSearch.completeExceptionally(error)
+            runCurrent()
+
+            val failed = pager.state.value
+            val failure = failed.loadState as LoadState.Error
+            assertEquals(emptyList<Int>(), failed.items)
+            assertNull(failed.nextUrl)
+            assertEquals(true, failure.isFirstPage)
+            assertEquals(error.message, failure.throwable.message)
+            assertNull(pager.loadMore())
+        }
+
+    @Test
     fun laterRefreshRejectsEarlierFirstPageError() =
         runTest {
             val oldFirst = CompletableDeferred<Page<Int>>()

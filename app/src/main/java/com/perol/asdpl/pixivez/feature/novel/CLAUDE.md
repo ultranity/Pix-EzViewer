@@ -12,9 +12,7 @@
 `appSettings.novelMode` 决定可见 pager。底部导航栏和导航轨道通过目的地 ID 驱动当前 pager。
 小说页使用独立的 Fragment ID，模式切换保留两个 pager 的标签、列表和滚动位置。
 两个 pager 共用首页、排行、关注三个目的地。小说模式分别显示推荐、排行和关注动态。
-所有按词搜索统一走 `feature/search/SearchRouter.startWordSearch` 按 `main_mode` 分派:
-novel 模式落地 `NovelSearchResultActivity`,illust 模式落地
-`SearchResultActivity`(带 775 回传契约);新增搜索入口必须走它。
+所有按词搜索统一走 `feature/search/SearchRouter.startWordSearch`，在 `SearchResultActivity` 中按模式显示小说或插画结果及用户标签。阅读页的标签链接显式进入小说模式。
 
 ## 文件职责
 
@@ -22,7 +20,6 @@ novel 模式落地 `NovelSearchResultActivity`,illust 模式落地
 |------|------|
 | `NovelMainViewPager.kt` | 小说首页三 tab（`FragmentStateAdapter`，与 `HelloMainViewPager` 对齐）:推荐=`NovelListFragment(Recommend)`、排行=`NovelRankFragment`、动态=`NovelListFragment(Follow)`。 |
 | `NovelRankFragment.kt` | 排行页:`ViewPager2 + TabLayout` 每个 rank mode 一个子 tab(照 `RankingMAdapter`)。mode 全序表在 `buildModes`,r18/r18g 按用户 `x_restrict` + `r18on` 门控;标签取 `R.array.novel_rank_mode`。日期取最新(端点 `date` 可空)。内含私有 `NovelRankAdapter`。 |
-| `NovelSearchResultActivity.kt` | 小说模式轻量搜索结果页(`RinkActivity`)。承载 `NovelListFragment(Search)`,不复用插画 `SearchResult` 的 tab 体系。Manifest 已注册。 |
 | `NovelListFragment.kt` | 泛化小说列表 `BaseVBFragment<FragmentNovelListBinding>`。`newInstance(tag, extraArgs)` 对齐 `PicListFragment`;线性排布 + next_url 上拉分页。Follow/UserBookmark 顶部提供 公开/非公开 切换。 |
 | `NovelListViewModel.kt` | 列表数据源。`NOVEL_TAG`(Recommend/Rank/Follow/UserNovels/UserBookmark/Search)经 `loadFirstRx` 选端点;`restrict` 供 Follow/UserBookmark 切换;`getNextNovels(next_url)` 加载更多。 |
 | `NovelListAdapter.kt` | `ListAdapter<Novel>` 列表项适配器，封面 + 标题 + 作者 + 字数/收藏数，点击进 `NovelActivity`。 |

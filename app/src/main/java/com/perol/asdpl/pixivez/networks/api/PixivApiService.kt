@@ -169,18 +169,11 @@ interface PixivApiService { // TODO: check filter=for_android
     @GET("/v1/search/popular-preview/illust?include_translated_tag_results=true&merge_plain_keyword_results=true")
     suspend fun getSearchIllustPreview(
         @Query("word") word: String,
-        @Query("sort") sort: String,
-        @Query("search_target") search_target: String?,
-        @Query("bookmark_num") paramInteger: Int?,
+        @Query("search_target") target: String,
         @Query("duration") duration: String?,
+        @Query("start_date") startDate: String?,
+        @Query("end_date") endDate: String?,
     ): SearchIllustResponse
-
-    @GET("/v1/search/popular-preview/illust?include_translated_tag_results=true&merge_plain_keyword_results=true")
-    suspend fun getPopularPreviewIllust(
-        @Query("word") word: String,
-        @Query("search_target") search_target: String,
-        @Query("duration") duration: String,
-    ): TagsListResponse
 
     @GET("/v1/search/user?filter=for_android")
     suspend fun getSearchUser(
@@ -196,6 +189,15 @@ interface PixivApiService { // TODO: check filter=for_android
         @Query("end_date") end_date: String?,
         @Query("bookmark_num") paramInteger: Int?,
         @Query("duration") duration: String?,
+    ): NovelResponse
+
+    @GET("/v1/search/popular-preview/novel?include_translated_tag_results=true&merge_plain_keyword_results=true")
+    suspend fun getSearchNovelPreview(
+        @Query("word") word: String,
+        @Query("search_target") target: String,
+        @Query("duration") duration: String?,
+        @Query("start_date") startDate: String?,
+        @Query("end_date") endDate: String?,
     ): NovelResponse
 
     @Multipart

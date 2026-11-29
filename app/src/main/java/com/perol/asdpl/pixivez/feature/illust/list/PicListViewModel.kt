@@ -42,7 +42,7 @@ open class PicListViewModel(
         private set
 
     init {
-        filters.init(initialSource.tag, initialSource is ListSource.UserWorks)
+        filters.init(initialSource.tag)
     }
 
     private val pager =

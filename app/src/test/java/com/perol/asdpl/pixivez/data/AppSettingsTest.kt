@@ -235,10 +235,52 @@ class AppSettingsTest {
     }
 
     @Test
+    fun downloadProgressNotificationsDefaultToEnabledAndObserveTheSwitch() =
+        runTest {
+            val preferences = MemoryPreferences()
+            val settings = AppSettings(preferences)
+            val values = mutableListOf<Boolean>()
+            val collection =
+                backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                    settings.downloadProgressNotificationChanges.take(2).toList(values)
+                }
+
+            assertTrue(settings.showDownloadProgressNotification)
+            preferences.edit().putBoolean(AppSettings.DOWNLOAD_PROGRESS_NOTIFICATION, false).apply()
+            collection.join()
+
+            assertEquals(listOf(true, false), values)
+            assertFalse(AppSettings(preferences).showDownloadProgressNotification)
+        }
+
+    @Test
+    fun cardStylePublishesAndPersistsAsOneSetting() {
+        val preferences = MemoryPreferences()
+        val settings = AppSettings(preferences)
+        assertEquals(CardStyle(), settings.cardStyle.value)
+
+        val style =
+            CardStyle(
+                avatarVisible = false,
+                avatarCorner = CardCorner.BOTTOM_END,
+                avatarSize = CardSize.LARGE,
+                bookmarkVisible = false,
+                bookmarkCorner = CardCorner.TOP_END,
+                bookmarkSize = CardSize.SMALL,
+                titleVisible = true,
+                authorVisible = true,
+                downloadStyle = CardDownloadStyle.DONE_ONLY,
+            )
+        settings.setCardStyle(style)
+
+        assertEquals(style, settings.cardStyle.value)
+        assertEquals(style, AppSettings(preferences).cardStyle.value)
+    }
+
+    @Test
     fun listFiltersKeepTheirDefaultsAndPersistIndependentlyByList() {
         val settings = AppSettings(MemoryPreferences())
         val filter = settings.listFilter("ranking")
-        assertEquals(-1, filter.adapterType)
         assertEquals(7, filter.localSanity)
         assertFalse(filter.showBlocked)
         assertTrue(filter.showBookmarked && filter.showNotBookmarked)
@@ -248,7 +290,6 @@ class AppSettingsTest {
         assertTrue(filter.showAINone && filter.showAIHalf && filter.showAIFull)
         assertTrue(filter.showPrivate && filter.showPublic)
 
-        filter.adapterType = 1
         filter.showManga = false
         settings.saveListFilter("ranking", filter)
 

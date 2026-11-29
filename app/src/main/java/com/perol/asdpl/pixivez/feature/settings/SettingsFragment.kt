@@ -34,6 +34,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.preference.ListPreference
+import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SeekBarPreference
 import androidx.preference.SwitchPreferenceCompat
@@ -46,6 +47,7 @@ import com.perol.asdpl.pixivez.data.AppSettings
 import com.perol.asdpl.pixivez.data.WorkAction
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.feature.illust.actionLabel
+import com.perol.asdpl.pixivez.ui.common.FragmentActivity
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import kotlinx.coroutines.launch
 
@@ -72,6 +74,10 @@ class SettingsFragment : PreferenceFragmentCompat() {
     ) {
         appSettings.initializeMainPreferences()
         addPreferencesFromResource(R.xml.pref_settings)
+        findPreference<Preference>("card_style_screen")!!.setOnPreferenceClickListener {
+            FragmentActivity.start(requireContext(), "CardStyle")
+            true
+        }
         bindGeneralPreferences()
         backup.bind()
         storage.bind()
@@ -134,6 +140,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
         }
         switchValue(AppSettings.CHECK_CLIPBOARD, appSettings.checkClipboard)
         switchValue(AppSettings.SHOW_DOWNLOAD_TOAST, appSettings.showDownloadToast)
+        switchValue(AppSettings.DOWNLOAD_PROGRESS_NOTIFICATION, appSettings.showDownloadProgressNotification)
         switchValue(AppSettings.LOAD_RELATED, appSettings.loadRelatedIllust)
         switchValue(AppSettings.ARTIST_FOLDER, appSettings.separateArtistFolder)
         switchValue(AppSettings.RESTRICT_FOLDER, appSettings.restrictFolder)

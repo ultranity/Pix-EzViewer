@@ -1,6 +1,5 @@
 package com.perol.asdpl.pixivez.feature.illust.list
 
-import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.IllustX
 import com.perol.asdpl.pixivez.data.model.ImageUrlsX
@@ -13,14 +12,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IllustGridAdapterTest {
-    @Test
-    fun authorAndButtonsSelectTheExistingFourLayouts() {
-        assertEquals(R.layout.view_recommand_item_s, IllustGridConfig(false, false).layout)
-        assertEquals(R.layout.view_ranking_item_s, IllustGridConfig(true, false).layout)
-        assertEquals(R.layout.view_recommand_item, IllustGridConfig(false, true).layout)
-        assertEquals(R.layout.view_ranking_item, IllustGridConfig(true, true).layout)
-    }
-
     @Test
     fun identityUsesWorkIdAndReplacementsReachTheHolder() {
         val work = gridTestIllust()

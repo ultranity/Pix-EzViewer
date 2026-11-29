@@ -67,6 +67,7 @@ object FileUtil {
     private val index by lazy {
         DownloadIndex(File(PxEZApp.instance.noBackupFilesDir, "download-index.bin"))
     }
+    internal val downloadedIllustIds get() = index.downloadedIds
     val downloadCount: Int get() = index.pidCount
 
     fun listDir(dir: Uri): List<FileInfo> {

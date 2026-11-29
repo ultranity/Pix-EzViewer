@@ -132,8 +132,6 @@
     <string name="animation_summary">オフにすると、画面遷移アニメーションによるメモリ使用量を節約できます</string>
     <string name="show_user_img_searchr">検索結果にユーザーのアバターを表示</string>
     <string name="show_user_img_searchr_summary">大きなカードスタイルで表示します。オフにすると、メモリ使用量をいくらか節約できます</string>
-    <string name="show_user_img_bookmarked">お気に入りページにユーザーのアバターを表示</string>
-    <string name="show_user_img_bookmarked_summary">大きなカードスタイルで表示します。オフにすると、メモリ使用量をいくらか節約できます</string>
     <string name="show_user_img_main">ホーム画面にユーザーのアバターを表示</string>
     <string name="show_user_img_main_summary">大きなカードスタイルで表示します。オフにすると、メモリ使用量をいくらか節約できます</string>
     <string name="new_banner">スライド式pixivision</string>
@@ -272,10 +270,6 @@
     <string name="not_downloaded">ダウンロードされていません</string>
     <string name="state_filter">ステータスフィルター</string>
     <string name="not_followed">フォローしていません</string>
-    <string name="show_user_img">アバターを表示</string>
-    <string name="no_button_layout">シンプルレイアウト</string>
-    <string name="show_button_layout">ボタンレイアウト</string>
-    <string name="hide_user_img">アバターを隠す</string>
     <string name="layout_config">レイアウト設定</string>
     <string name="span_num">列の数 (デフォルト: 縦 2 横 4)</string>
     <string name="background">背景</string>

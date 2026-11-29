@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="card_download_queued">等待下载</string>
+    <string name="card_download_failed">下载失败</string>
+    <string name="card_download_running">正在下载，%1$d%%</string>
+</resources>

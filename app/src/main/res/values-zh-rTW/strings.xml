@@ -132,8 +132,6 @@
     <string name="animation_summary">關閉可節省轉場動畫的運存</string>
     <string name="show_user_img_searchr">搜索結果頁面顯示用戶頭像</string>
     <string name="show_user_img_searchr_summary">使用大卡片樣式,關閉可節省部分運存</string>
-    <string name="show_user_img_bookmarked">收藏頁面顯示用戶頭像</string>
-    <string name="show_user_img_bookmarked_summary">使用大卡片樣式,關閉可節省部分運存</string>
     <string name="show_user_img_main">首頁顯示用戶頭像</string>
     <string name="show_user_img_main_summary">使用大卡片樣式,關閉可節省部分運存</string>
     <string name="new_banner">滑動式pixivision展示</string>
@@ -271,10 +269,6 @@
     <string name="not_downloaded">未下載</string>
     <string name="state_filter">狀態篩選</string>
     <string name="not_followed">未關注用戶</string>
-    <string name="show_user_img">顯示頭像</string>
-    <string name="no_button_layout">簡化佈局</string>
-    <string name="show_button_layout">按鍵佈局</string>
-    <string name="hide_user_img">隱藏頭像</string>
     <string name="layout_config">佈局設置</string>
     <string name="span_num">列數(默認 豎屏2 橫屏4)</string>
     <string name="crash_title">这是崩溃报告，如果遇到更新後閃退的問題，請將日誌反饋給開發者</string>

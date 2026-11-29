@@ -152,6 +152,7 @@ abstract class RinkActivity : AppCompatActivity() {
     // private val Activity.simpleName get() = javaClass.simpleName
 
     private fun requestDownloadNotifications(): Boolean {
+        if (!appSettings.showDownloadProgressNotification) return false
         val permission = Manifest.permission.POST_NOTIFICATIONS
         val granted = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
         val previouslyRequested = appSettings.downloadNotificationRequested

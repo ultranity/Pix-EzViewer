@@ -41,18 +41,10 @@ import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.DialogPicListFilterBinding
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
 import com.perol.asdpl.pixivez.ui.common.dialog.setScrollableView
-import com.perol.asdpl.pixivez.util.KotlinUtil.Int
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlin.reflect.KMutableProperty0
-
-enum class ADAPTER_TYPE {
-    PIC_LIKE,
-    PIC_USER_LIKE,
-    PIC_BTN,
-    PIC_USER_BTN,
-}
 
 class FilterViewModel : ViewModel() {
     var spanNum = 2
@@ -62,24 +54,15 @@ class FilterViewModel : ViewModel() {
     private var blockTags = emptySet<String>()
     private var blockUsers = emptySet<Int>()
     internal val maxSanity: Int get() = filter.localSanity.coerceAtMost(appSettings.restrictSanity)
-    var adapterType = ADAPTER_TYPE.PIC_USER_LIKE
     private val _filterState = MutableStateFlow(FilterState())
     val filterState: StateFlow<FilterState> = _filterState.asStateFlow()
 
-    fun init(
-        tag: String,
-        isUserContent: Boolean,
-    ) {
+    fun init(tag: String) {
         if (::filter.isInitialized) return
         this.tag = tag
         filter = appSettings.listFilter(tag)
         if (!appSettings.adultContent) {
             filter.showPrivate = false
-        }
-        if (filter.adapterType >= 0) {
-            adapterType = ADAPTER_TYPE.entries[filter.adapterType]
-        } else if (isUserContent) {
-            adapterType = ADAPTER_TYPE.PIC_LIKE
         }
         publishFilter()
     }
@@ -108,15 +91,6 @@ class FilterViewModel : ViewModel() {
         blockUsers = users
         publishFilter()
     }
-
-    internal val gridConfig: IllustGridConfig
-        get() =
-            when (adapterType) {
-                ADAPTER_TYPE.PIC_LIKE -> IllustGridConfig(showAuthor = false, showButtons = false)
-                ADAPTER_TYPE.PIC_USER_LIKE -> IllustGridConfig(showAuthor = true, showButtons = false)
-                ADAPTER_TYPE.PIC_BTN -> IllustGridConfig(showAuthor = false, showButtons = true)
-                ADAPTER_TYPE.PIC_USER_BTN -> IllustGridConfig(showAuthor = true, showButtons = true)
-            }
 
     private fun ListFilterSettings.toFilterState() =
         FilterState(
@@ -196,14 +170,6 @@ fun showFilterDialog(
 
         pairBtnFilter(showPrivate, filter::showPrivate)
         pairBtnFilter(showPublic, filter::showPublic)
-        listOf(
-            hideUserImg,
-            showUserImg,
-        )[filterModel.adapterType.ordinal % 2].isChecked = true
-        listOf(
-            hideSaveBtn,
-            showSaveBtn,
-        )[filterModel.adapterType.ordinal / 2].isChecked = true
     }
     return MaterialDialogs(context).show {
         setScrollableView(dialog.root)
@@ -219,13 +185,7 @@ fun showFilterDialog(
                 changed = true
             }
             filterModel.filter.localSanity = dialog.sliderSanity.value.toInt()
-            val adapterVersion =
-                ADAPTER_TYPE.entries[dialog.showSaveBtn.isChecked.Int() * 2 + dialog.showUserImg.isChecked.Int()]
             val span = dialog.sliderSpan.value.toInt()
-            if (filterModel.adapterType != adapterVersion) {
-                filterModel.adapterType = adapterVersion
-                filterModel.filter.adapterType = adapterVersion.ordinal
-            }
             picListFragment.updateGridLayout(if (span == 0) filterModel.spanNum else span)
             if (changed) filterModel.publishFilter()
             filterModel.applyConfig()

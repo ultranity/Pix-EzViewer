@@ -133,8 +133,6 @@
     <string name="animation_summary">Disable to reduce memory usage</string>
     <string name="show_user_img_searchr">Show artist avatar in search results</string>
     <string name="show_user_img_searchr_summary">Large style card, can save some memory on close</string>
-    <string name="show_user_img_bookmarked">Show artist avatar in bookmark view</string>
-    <string name="show_user_img_bookmarked_summary">Large style card, can save some memory on close</string>
     <string name="show_user_img_main">Show artist avatar in home</string>
     <string name="show_user_img_main_summary">Large style card, can save some memory on close</string>
     <string name="new_banner">New banner format (slider)</string>
@@ -278,10 +276,6 @@
     <string name="not_downloaded">not downloaded</string>
     <string name="state_filter">Status filter</string>
     <string name="not_followed">Not followed</string>
-    <string name="show_user_img">show avatar</string>
-    <string name="no_button_layout">Simplified layout</string>
-    <string name="show_button_layout">key layout</string>
-    <string name="hide_user_img">hide avatar</string>
     <string name="layout_config">Layout settings</string>
     <string name="span_num">Number of columns (default portrait 2 landscape 4)</string>
     <string name="background">background</string>

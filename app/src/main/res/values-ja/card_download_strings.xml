@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="card_download_queued">ダウンロード待機中</string>
+    <string name="card_download_failed">ダウンロードに失敗しました</string>
+    <string name="card_download_running">ダウンロード中、%1$d%%</string>
+</resources>

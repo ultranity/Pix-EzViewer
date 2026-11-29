@@ -30,6 +30,7 @@ internal class AppSettings(
     var downloadAlsoBookmarks by boolean(DOWNLOAD_ALSO_BOOKMARKS, false)
     var bookmarkAlsoFollows by boolean(BOOKMARK_ALSO_FOLLOWS, false)
     var showQuickAction by boolean(SHOW_QUICK_ACTION, false)
+    var showDownloadProgressNotification by boolean(DOWNLOAD_PROGRESS_NOTIFICATION, true)
 
     private val _listTapActionState = MutableStateFlow(listTapAction)
     val listTapActionState = _listTapActionState.asStateFlow()
@@ -142,6 +143,19 @@ internal class AppSettings(
         },
     )
 
+    private val _cardStyle =
+        MutableStateFlow(
+            preferences.getString(CARD_STYLE, null)?.let { gson.decodeFromString<CardStyle>(it) } ?: CardStyle(),
+        )
+    val cardStyle = _cardStyle.asStateFlow()
+
+    fun setCardStyle(style: CardStyle) {
+        if (style == _cardStyle.value) return
+        preferences.edit { putString(CARD_STYLE, gson.encodeToString(style)) }
+        _cardStyle.value = style
+    }
+
+    val downloadProgressNotificationChanges = changes(DOWNLOAD_PROGRESS_NOTIFICATION) { showDownloadProgressNotification }
     val restrictSanityChanges: Flow<Int> = changes(RESTRICT_SANITY) { restrictSanity }
     val restrictFolderPathChanges: Flow<String> = changes(RESTRICT_FOLDER_PATH) { restrictFolderPath }
     val saveFormatChanges: Flow<String> = changes(SAVE_FORMAT) { saveFormat }
@@ -339,6 +353,8 @@ internal class AppSettings(
         const val NIGHT_MODE = "dark_mode"
         const val RESUME_TASKS = "resume_unfinished_task"
         const val CHECK_CLIPBOARD = "check_clipboard"
+        const val DOWNLOAD_PROGRESS_NOTIFICATION = "download_progress_notification"
+        private const val CARD_STYLE = "card_style"
         const val SHOW_DOWNLOAD_TOAST = "ShowDownloadToast"
         const val LOAD_RELATED = "AutoLoadRelatedIllust"
         const val ARTIST_FOLDER = "needcreatefold"
@@ -386,7 +402,6 @@ internal class AppSettings(
 
 @Serializable
 internal data class ListFilterSettings(
-    var adapterType: Int = -1,
     var localSanity: Int = 7,
     var showBlocked: Boolean = false,
     var showBookmarked: Boolean = true,

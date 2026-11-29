@@ -1,0 +1,20 @@
+<resources>
+    <string name="card_style">卡片样式</string>
+    <string name="card_style_preview">预览</string>
+    <string name="card_style_avatar">作者头像</string>
+    <string name="card_style_bookmark">收藏按钮</string>
+    <string name="card_style_show_author">显示作者名</string>
+    <string name="card_style_show_title">显示作品标题</string>
+    <string name="card_style_download">下载状态</string>
+    <string name="card_corner_top_start">上方起始</string>
+    <string name="card_corner_top_end">上方末尾</string>
+    <string name="card_corner_bottom_start">下方起始</string>
+    <string name="card_corner_bottom_end">下方末尾</string>
+    <string name="card_size_small">小</string>
+    <string name="card_size_medium">中</string>
+    <string name="card_size_large">大</string>
+    <string name="card_download_ring">进度环</string>
+    <string name="card_download_done_only">仅完成标记</string>
+    <string name="card_preview_title">粉色蝴蝶结</string>
+    <string name="card_preview_author">青木</string>
+</resources>

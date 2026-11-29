@@ -14,9 +14,11 @@ import com.ketch.DownloadModel
 import com.ketch.Ketch
 import com.ketch.Status
 import com.perol.asdpl.pixivez.R
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.feature.download.DownloadManagerActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 internal class DownloadProgressNotification(
@@ -31,10 +33,14 @@ internal class DownloadProgressNotification(
     ) {
         createChannel()
         scope.launch {
-            ketch
-                .observeDownloadsByStatuses(
+            combine(
+                appSettings.downloadProgressNotificationChanges,
+                ketch.observeDownloadsByStatuses(
                     listOf(Status.QUEUED, Status.STARTED, Status.PROGRESS),
-                ).collect(::showActiveDownloads)
+                ),
+            ) { enabled, activeDownloads ->
+                if (enabled) activeDownloads else emptyList()
+            }.collect(::showActiveDownloads)
         }
     }
 

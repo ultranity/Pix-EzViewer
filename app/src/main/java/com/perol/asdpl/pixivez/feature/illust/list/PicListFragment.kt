@@ -63,6 +63,7 @@ import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.FragmentListFabBinding
 import com.perol.asdpl.pixivez.databinding.HeaderFilterBinding
+import com.perol.asdpl.pixivez.feature.download.WorkDownloadStates
 import com.perol.asdpl.pixivez.feature.home.trend.CalendarViewModel
 import com.perol.asdpl.pixivez.feature.illust.PictureActivity
 import com.perol.asdpl.pixivez.feature.illust.WORK_ACTION_TRANSITION
@@ -205,7 +206,6 @@ open class PicListFragment : Fragment() {
         }
         gridAdapter =
             IllustGridAdapter(
-                filterModel.gridConfig,
                 glide,
                 onOpenWork = ::openWork,
                 onOpenAuthor = { authorView, user ->
@@ -275,6 +275,12 @@ open class PicListFragment : Fragment() {
                 viewModel.retry()
             } else {
                 requestFirstLoad()
+            }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { appSettings.cardStyle.collect(gridAdapter::updateStyle) }
+                launch { WorkDownloadStates.states.collect(gridAdapter::updateDownloads) }
             }
         }
         viewLifecycleOwner.lifecycleScope.launch {
@@ -440,11 +446,9 @@ open class PicListFragment : Fragment() {
 
     internal fun updateGridLayout(spanCount: Int) {
         val manager = workGrid.layoutManager as StaggeredGridLayoutManager
-        val config = filterModel.gridConfig
-        if (manager.spanCount == spanCount && gridAdapter.config == config) return
+        if (manager.spanCount == spanCount) return
         workGrid.stopScroll()
         manager.spanCount = spanCount
-        gridAdapter.config = config
     }
 
     protected fun prependWorkHeader(view: View) {

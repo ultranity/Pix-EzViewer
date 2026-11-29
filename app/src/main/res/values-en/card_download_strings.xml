@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="card_download_queued">Download queued</string>
+    <string name="card_download_failed">Download failed</string>
+    <string name="card_download_running">Downloading, %1$d%%</string>
+</resources>

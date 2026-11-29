@@ -60,6 +60,9 @@
             app:key="ShowDownloadToast"
             app:title="@string/show_download_toast" />
         <SwitchPreferenceCompat
+            app:key="download_progress_notification"
+            app:title="@string/download_progress_notification" />
+        <SwitchPreferenceCompat
             app:key="AutoLoadRelatedIllust"
             app:title="@string/auto_load_related_illust" />
     </PreferenceCategory>
@@ -125,6 +128,9 @@
             app:key="qualityDownload"
             app:title="@string/pic_quality_download"
             app:useSimpleSummaryProvider="true" />
+        <Preference
+            app:key="card_style_screen"
+            app:title="@string/card_style" />
         <ListPreference
             android:entries="@array/language"
             android:entryValues="@array/language_values"

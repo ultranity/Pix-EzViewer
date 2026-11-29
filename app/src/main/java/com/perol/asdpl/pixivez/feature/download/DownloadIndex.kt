@@ -1,6 +1,8 @@
 package com.perol.asdpl.pixivez.feature.download
 
 import com.perol.asdpl.pixivez.ui.common.getValue
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import java.io.DataOutput
 import java.io.DataOutputStream
 import java.io.EOFException
@@ -20,6 +22,8 @@ internal class DownloadIndex(
     private val writerLock = Any()
     private val memoryLock = Any()
     private var state = IndexState(null)
+    private val _downloadedIds = MutableStateFlow(emptySet<Int>())
+    val downloadedIds: StateFlow<Set<Int>> = _downloadedIds
 
     val pidCount: Int get() = synchronized(memoryLock) { state.pidCounts.size }
 
@@ -82,11 +86,13 @@ internal class DownloadIndex(
                 }
             }
             synchronized(memoryLock) { state = loaded }
+            publishPids()
         }
 
     fun clearMemory() =
         synchronized(writerLock) {
             synchronized(memoryLock) { state = IndexState(null) }
+            publishPids()
         }
 
     fun rebuild(
@@ -107,6 +113,7 @@ internal class DownloadIndex(
         }
         if (!temporary.renameTo(file)) throw IOException("Cannot replace download index")
         synchronized(memoryLock) { state = rebuilt }
+        publishPids()
     }
 
     private fun append(
@@ -124,6 +131,11 @@ internal class DownloadIndex(
             }
         }
         synchronized(memoryLock) { state.applyChange(oldPath, record) }
+        publishPids()
+    }
+
+    private fun publishPids() {
+        _downloadedIds.value = synchronized(memoryLock) { state.pidCounts.keys.toSet() }
     }
 
     private fun DataOutput.writeChange(

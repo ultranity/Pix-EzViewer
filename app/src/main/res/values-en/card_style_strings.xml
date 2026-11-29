@@ -1,0 +1,20 @@
+<resources>
+    <string name="card_style">Card style</string>
+    <string name="card_style_preview">Preview</string>
+    <string name="card_style_avatar">Author avatar</string>
+    <string name="card_style_bookmark">Bookmark button</string>
+    <string name="card_style_show_author">Show author name</string>
+    <string name="card_style_show_title">Show work title</string>
+    <string name="card_style_download">Download status</string>
+    <string name="card_corner_top_start">Top start</string>
+    <string name="card_corner_top_end">Top end</string>
+    <string name="card_corner_bottom_start">Bottom start</string>
+    <string name="card_corner_bottom_end">Bottom end</string>
+    <string name="card_size_small">Small</string>
+    <string name="card_size_medium">Medium</string>
+    <string name="card_size_large">Large</string>
+    <string name="card_download_ring">Progress ring</string>
+    <string name="card_download_done_only">Done marker only</string>
+    <string name="card_preview_title">Pink bow</string>
+    <string name="card_preview_author">Aoki</string>
+</resources>

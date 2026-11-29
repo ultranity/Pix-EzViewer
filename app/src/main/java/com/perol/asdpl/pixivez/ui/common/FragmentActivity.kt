@@ -15,6 +15,7 @@ import com.perol.asdpl.pixivez.feature.illust.ZoomFragment
 import com.perol.asdpl.pixivez.feature.illust.list.ListSource
 import com.perol.asdpl.pixivez.feature.illust.list.PicListFragment
 import com.perol.asdpl.pixivez.feature.settings.BlockTagFragment
+import com.perol.asdpl.pixivez.feature.settings.CardStyleFragment
 import com.perol.asdpl.pixivez.feature.settings.HistoryFragment
 import com.perol.asdpl.pixivez.feature.settings.SupportDialog
 import com.perol.asdpl.pixivez.feature.settings.ThemeFragment
@@ -33,6 +34,7 @@ class FragmentActivity : RinkActivity() {
                 "Account" to FragmentItem(::AccountFragment, R.string.account_management),
                 "Block" to FragmentItem(::BlockTagFragment, R.string.block_tag),
                 "Theme" to FragmentItem(::ThemeFragment, R.string.theme),
+                "CardStyle" to FragmentItem(::CardStyleFragment, R.string.card_style),
                 "Users" to FragmentItem(::UsersFragment, null),
                 "UserList" to FragmentItem(::UserListFragment, null),
                 "History" to FragmentItem(::HistoryFragment, R.string.view_history),

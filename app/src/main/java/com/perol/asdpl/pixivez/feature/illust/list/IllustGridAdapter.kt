@@ -33,11 +33,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
-import android.widget.ImageView
-import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.selection.SelectionTracker
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
@@ -47,21 +46,18 @@ import com.bumptech.glide.RequestManager
 import com.bumptech.glide.load.DecodeFormat
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.imageview.ShapeableImageView
 import com.perol.asdpl.pixivez.R
+import com.perol.asdpl.pixivez.data.CardStyle
 import com.perol.asdpl.pixivez.data.InteractionUtil
 import com.perol.asdpl.pixivez.data.WorkAction
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.User
-import com.perol.asdpl.pixivez.databinding.ViewRankingItemBinding
-import com.perol.asdpl.pixivez.databinding.ViewRankingItemSBinding
-import com.perol.asdpl.pixivez.databinding.ViewRecommandItemBinding
-import com.perol.asdpl.pixivez.databinding.ViewRecommandItemSBinding
-import com.perol.asdpl.pixivez.feature.download.FileUtil
+import com.perol.asdpl.pixivez.databinding.ViewIllustCardBinding
+import com.perol.asdpl.pixivez.feature.download.WorkDownloadState
+import com.perol.asdpl.pixivez.feature.download.WorkDownloadStates
 import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.feature.illust.ActionFeedback
 import com.perol.asdpl.pixivez.feature.illust.WorkActions
@@ -70,21 +66,7 @@ import com.perol.asdpl.pixivez.ui.common.dp
 import com.perol.asdpl.pixivez.ui.common.view.PixelationTransformation
 import com.perol.asdpl.pixivez.ui.common.view.ResizeTransformation
 
-internal data class IllustGridConfig(
-    val showAuthor: Boolean,
-    val showButtons: Boolean,
-) {
-    val layout: Int
-        get() =
-            when {
-                showAuthor && showButtons -> R.layout.view_ranking_item
-                showAuthor -> R.layout.view_ranking_item_s
-                showButtons -> R.layout.view_recommand_item
-                else -> R.layout.view_recommand_item_s
-            }
-}
-
-internal enum class GridPayload { Actions, WorkReference, Visibility }
+internal enum class GridPayload { Actions, WorkReference, Visibility, Style, Download }
 
 internal object IllustGridDiff : DiffUtil.ItemCallback<WorkRow>() {
     override fun areItemsTheSame(
@@ -112,6 +94,7 @@ internal object IllustGridDiff : DiffUtil.ItemCallback<WorkRow>() {
                     oldWork.meta.size != newWork.meta.size ||
                     oldWork.meta.firstOrNull()?.medium != newWork.meta.firstOrNull()?.medium ||
                     oldWork.meta.firstOrNull()?.square_medium != newWork.meta.firstOrNull()?.square_medium ||
+                    oldWork.user.name != newWork.user.name ||
                     oldWork.user.profile_image_urls != newWork.user.profile_image_urls
             )
         ) {
@@ -132,7 +115,6 @@ internal object IllustGridDiff : DiffUtil.ItemCallback<WorkRow>() {
 }
 
 internal class IllustGridAdapter(
-    config: IllustGridConfig,
     private val glide: RequestManager,
     private val onOpenWork: (View, Illust) -> Unit,
     private val onOpenAuthor: (View, User) -> Unit,
@@ -147,14 +129,23 @@ internal class IllustGridAdapter(
     private var lastAnimatedPosition = RecyclerView.NO_POSITION
     var selectionTracker: SelectionTracker<Long>? = null
 
-    var config = config
-        set(value) {
-            if (field == value) return
-            field = value
-            lastAnimatedPosition = RecyclerView.NO_POSITION
-            // The new item view type replaces holders while keeping ConcatAdapter and selection attached.
-            notifyItemRangeChanged(0, itemCount)
+    private var style = appSettings.cardStyle.value
+    private var downloads = WorkDownloadStates.states.value
+
+    fun updateStyle(style: CardStyle) {
+        if (this.style == style) return
+        this.style = style
+        notifyItemRangeChanged(0, itemCount, GridPayload.Style)
+    }
+
+    fun updateDownloads(states: Map<Int, WorkDownloadState>) {
+        val previous = downloads
+        downloads = states
+        currentList.forEachIndexed { position, row ->
+            val id = row.illust.id
+            if (previous[id] != states[id]) notifyItemChanged(position, GridPayload.Download)
         }
+    }
 
     init {
         stateRestorationPolicy = StateRestorationPolicy.PREVENT_WHEN_EMPTY
@@ -177,8 +168,6 @@ internal class IllustGridAdapter(
 
     fun positionOfWorkId(id: Long) = currentList.indexOfFirst { it.illust.id.toLong() == id }
 
-    override fun getItemViewType(position: Int) = config.layout
-
     override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
         super.onAttachedToRecyclerView(recyclerView)
         this.recyclerView = recyclerView
@@ -192,7 +181,7 @@ internal class IllustGridAdapter(
     override fun onCreateViewHolder(
         parent: ViewGroup,
         viewType: Int,
-    ): Holder = Holder(Cells.inflate(parent, viewType))
+    ): Holder = Holder(ViewIllustCardBinding.inflate(LayoutInflater.from(parent.context), parent, false))
 
     override fun onBindViewHolder(
         holder: Holder,
@@ -207,14 +196,20 @@ internal class IllustGridAdapter(
         val row = getItem(position)
         val item = row.illust
         val visibility = row.visibility
+        val fullBind = payloads.isEmpty()
+        if (fullBind || GridPayload.Style in payloads) holder.applyStyle(style, item, glide, fullBind)
+        if (fullBind || GridPayload.Download in payloads) {
+            holder.card.bindDownload(downloads[item.id], animate = !fullBind)
+        }
+        if (!fullBind && payloads.all { it == GridPayload.Download }) return
         holder.bindWork(item)
-        if (payloads.isEmpty() || GridPayload.Visibility in payloads) {
+        if (fullBind || GridPayload.Visibility in payloads) {
             val grid = requireNotNull(recyclerView)
             val spanCount = (grid.layoutManager as StaggeredGridLayoutManager).spanCount
             holder.bindImage(item, visibility, grid.width / spanCount, glide)
         }
-        if (payloads.isEmpty()) holder.bindDetails(item, glide)
-        if (payloads.isEmpty() || GridPayload.Actions in payloads) holder.bindActions(row)
+        if (fullBind) holder.bindDetails(item, glide)
+        if (fullBind || GridPayload.Actions in payloads) holder.bindActions(row)
         holder.bindSelection(
             visibility != WorkVisibility.Blocked &&
                 selectionTracker?.isSelected(item.id.toLong()) == true,
@@ -257,19 +252,19 @@ internal class IllustGridAdapter(
     }
 
     internal class Holder(
-        private val views: Cells,
-    ) : RecyclerView.ViewHolder(views.card) {
+        private val views: ViewIllustCardBinding,
+    ) : RecyclerView.ViewHolder(views.root) {
+        val card = WorkCard(views)
         private val context = itemView.context
         private val primary = ThemeUtil.getColorPrimary(context)
-        private val highlight = ThemeUtil.getColorHighlight(context)
         private val quality = appSettings.imageQuality
         private var work: Illust? = null
         private var entryAnimation: ObjectAnimator? = null
-        private val bookmarkFeedback = (views.heart ?: views.like)?.let(::ActionFeedback)
+        private val bookmarkFeedback = ActionFeedback(views.bookmark)
         private var boundBookmark: Boolean? = null
 
         init {
-            views.card.apply {
+            views.root.apply {
                 isCheckable = true
                 setCheckedIconResource(R.drawable.ic_done_black)
                 checkedIconTint = ColorStateList.valueOf(primary)
@@ -288,25 +283,16 @@ internal class IllustGridAdapter(
                         withWork { adapter.performAction(view, it, appSettings.listLongPressAction) }
                 }
             }
-            views.like?.setOnClickListener {
+            views.bookmark.setOnClickListener {
                 withWork(WorkActions::toggleBookmark)
             }
-            views.like?.setOnLongClickListener {
-                withWork { WorkActions.bookmark(it, forcePrivate = true) }
-            }
-            views.save?.setOnClickListener { view ->
+            views.bookmark.setOnLongClickListener { view ->
                 withWork { WorkActions.download(view.context, it) }
             }
-            views.heart?.setOnClickListener {
-                withWork(WorkActions::toggleBookmark)
-            }
-            views.heart?.setOnLongClickListener { view ->
-                withWork { WorkActions.download(view.context, it) }
-            }
-            views.author?.setOnClickListener { view ->
+            views.avatar.setOnClickListener { view ->
                 withWork { (bindingAdapter as IllustGridAdapter).onOpenAuthor(view, it.user) }
             }
-            views.author?.setOnLongClickListener {
+            views.avatar.setOnLongClickListener {
                 withWork {
                     if (it.user.is_followed) {
                         InteractionUtil.unfollow(it.user)
@@ -330,15 +316,22 @@ internal class IllustGridAdapter(
         }
 
         private fun resetBookmarkFeedback() {
-            bookmarkFeedback?.reset()
+            bookmarkFeedback.reset()
             boundBookmark = null
+        }
+
+        fun bindActions(row: WorkRow) {
+            if (boundBookmark?.let { it != row.bookmarked } == true && itemView.isShown) bookmarkFeedback.play()
+            boundBookmark = row.bookmarked
+            card.bindActions(row.bookmarked, row.followed)
         }
 
         fun recycle(glide: RequestManager) {
             work = null
             resetBookmarkFeedback()
             glide.clear(views.image)
-            views.author?.let(glide::clear)
+            glide.clear(views.avatar)
+            card.bindDownload(null)
             entryAnimation?.cancel()
             entryAnimation = null
             itemView.translationY = 0f
@@ -361,31 +354,38 @@ internal class IllustGridAdapter(
         }
 
         fun bindSelection(selected: Boolean) {
-            views.card.isActivated = selected
-            views.card.isChecked = selected
-            views.card.strokeWidth = if (selected) 2.dp else 0
+            views.root.isActivated = selected
+            views.root.isChecked = selected
+            views.root.strokeWidth = if (selected) 2.dp else 0
+        }
+
+        fun applyStyle(
+            style: CardStyle,
+            item: Illust,
+            glide: RequestManager,
+            fullBind: Boolean,
+        ) {
+            val avatarWasVisible = views.avatar.isVisible
+            card.applyStyle(style)
+            if (!fullBind && avatarWasVisible != style.avatarVisible) bindAvatar(item, glide)
         }
 
         fun bindDetails(
             item: Illust,
             glide: RequestManager,
         ) {
-            views.title?.text = item.title
-            views.author?.let {
-                glide.load(item.user.profile_image_urls.medium).circleCrop().into(it)
-            }
+            card.bindText(item.title, item.user.name)
+            bindAvatar(item, glide)
         }
 
-        fun bindActions(row: WorkRow) {
-            if (boundBookmark?.let { it != row.bookmarked } == true && itemView.isShown) bookmarkFeedback?.play()
-            boundBookmark = row.bookmarked
-            views.like?.setTextColor(if (row.bookmarked) highlight else primary)
-            views.author?.strokeColor = ColorStateList.valueOf(if (row.followed) highlight else primary)
-            val downloaded = FileUtil.isDownloaded(row.illust)
-            views.save?.setTextColor(if (downloaded) highlight else primary)
-            views.heart?.apply {
-                setImageResource(if (row.bookmarked) R.drawable.ic_love else R.drawable.ic_love_outline)
-                strokeColor = ColorStateList.valueOf(if (downloaded) highlight else ThemeUtil.HALF_TRANS)
+        private fun bindAvatar(
+            item: Illust,
+            glide: RequestManager,
+        ) {
+            if (views.avatar.isVisible) {
+                glide.load(item.user.profile_image_urls.medium).circleCrop().into(views.avatar)
+            } else {
+                glide.clear(views.avatar)
             }
         }
 
@@ -414,15 +414,14 @@ internal class IllustGridAdapter(
                 }
 
             val image = views.image
-            (image.layoutParams as? ConstraintLayout.LayoutParams)?.let { params ->
-                params.dimensionRatio =
+            image.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                dimensionRatio =
                     when {
                         needSmall -> "1:1"
                         item.width > 0 && item.height > 0 -> "${item.width}:${item.height}"
                         else -> null
                     }
-                params.height = if (params.dimensionRatio == null) ViewGroup.LayoutParams.WRAP_CONTENT else 0
-                image.layoutParams = params
+                height = if (dimensionRatio == null) ViewGroup.LayoutParams.WRAP_CONTENT else 0
             }
 
             if (visibility == WorkVisibility.Blocked) {
@@ -451,45 +450,6 @@ internal class IllustGridAdapter(
                 request.placeholder(ThemeUtil.HALF_TRANS.toDrawable()).error(R.drawable.ai)
             }
             request.into(image)
-        }
-    }
-
-    internal class Cells(
-        val card: MaterialCardView,
-        val image: ImageView,
-        val count: TextView,
-        val title: TextView? = null,
-        val author: ShapeableImageView? = null,
-        val like: MaterialButton? = null,
-        val save: MaterialButton? = null,
-        val heart: ShapeableImageView? = null,
-    ) {
-        companion object {
-            fun inflate(
-                parent: ViewGroup,
-                layout: Int,
-            ): Cells {
-                val inflater = LayoutInflater.from(parent.context)
-                return when (layout) {
-                    R.layout.view_ranking_item ->
-                        ViewRankingItemBinding.inflate(inflater, parent, false).run {
-                            Cells(root, itemImg, textviewNum, title, imageviewUser, like, save)
-                        }
-                    R.layout.view_ranking_item_s ->
-                        ViewRankingItemSBinding.inflate(inflater, parent, false).run {
-                            Cells(root, itemImg, textviewNum, author = imageviewUser, heart = imageviewLike)
-                        }
-                    R.layout.view_recommand_item ->
-                        ViewRecommandItemBinding.inflate(inflater, parent, false).run {
-                            Cells(root, itemImg, textviewNum, title, like = like, save = save)
-                        }
-                    R.layout.view_recommand_item_s ->
-                        ViewRecommandItemSBinding.inflate(inflater, parent, false).run {
-                            Cells(root, itemImg, textviewNum, heart = imageviewLike)
-                        }
-                    else -> error("Unknown illustration grid layout: $layout")
-                }
-            }
         }
     }
 }

@@ -48,6 +48,7 @@ import com.perol.asdpl.pixivez.feature.account.NewUserActivity
 import com.perol.asdpl.pixivez.feature.account.openLogin
 import com.perol.asdpl.pixivez.feature.download.DownloadProgressNotification
 import com.perol.asdpl.pixivez.feature.download.IllustD
+import com.perol.asdpl.pixivez.feature.download.WorkDownloadStates
 import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.feature.download.downloadStagingSegments
 import com.perol.asdpl.pixivez.feature.download.isInDownloadStaging
@@ -108,6 +109,7 @@ class PxEZApp : Application() {
         applicationScope.launch {
             try {
                 initializeDownloads()
+                WorkDownloadStates.observe(ketch, applicationScope)
                 downloadInitialization.complete(Unit)
             } catch (e: Exception) {
                 downloadInitialization.completeExceptionally(e)
@@ -342,6 +344,7 @@ class PxEZApp : Application() {
             for (download in ketch.getDownloadModelByStatus(Status.SUCCESS).filter(::isStaged)) {
                 try {
                     val committed = Works.commitDownload(download)
+                    if (committed != null) WorkDownloadStates.onPageSaved(download.id)
                     if (committed != null && settings.showDownloadToast) {
                         val illust = gson.decodeFromString<IllustD>(download.metaData)
                         val saved = ContextCompat.getString(this, R.string.savesuccess)
@@ -351,6 +354,7 @@ class PxEZApp : Application() {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    WorkDownloadStates.onPageSaveFailed(download.id)
                     rootNeedsValidation = true
                     lastFailure = e
                     Timber.e(e, "Could not commit download %s", download.id)

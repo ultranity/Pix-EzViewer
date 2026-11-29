@@ -43,6 +43,7 @@ import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.base.getInputField
 import com.perol.asdpl.pixivez.base.setInput
+import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.databinding.ActivityLoginBinding
 import com.perol.asdpl.pixivez.networks.Pkce
@@ -56,8 +57,6 @@ import io.noties.markwon.Markwon
 import kotlinx.coroutines.Dispatchers
 
 class LoginActivity : RinkActivity() {
-    // private var username: String? = null
-    // private var password: String? = null
     private lateinit var binding: ActivityLoginBinding
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,6 +71,15 @@ class LoginActivity : RinkActivity() {
         setSupportActionBar(binding.toolbar)
         supportActionBar!!.setDisplayShowTitleEnabled(false)
         initBind()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (isTaskRoot && AppDataRepo.accountState.value is AccountState.Ready) {
+            startActivity(Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            finish()
+        }
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -97,14 +105,6 @@ class LoginActivity : RinkActivity() {
         if (!AppDataRepo.pre.getBoolean("firstinfo")) {
             FirstInfoDialog().show(this.supportFragmentManager, "infoDialog")
         }
-        /*try {
-            if (AppDataRepo.pre.getString("password") != null) {
-                binding.editPassword.setText(AppDataRepo.pre.getString("password"))
-                binding.editUsername.setText(AppDataRepo.pre.getString("username"))
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }*/
         binding.textviewHelp.setOnClickListener {
             // obtain an instance of Markwon
             val markwon = Markwon.create(this)
@@ -115,22 +115,6 @@ class LoginActivity : RinkActivity() {
         }
 
         binding.loginBtn.setOnLongClickListener {
-            /*
-                username = binding.editUsername.text.toString().trim()
-                password = binding.editPassword.text.toString()
-
-                if (username.isNullOrBlank()) binding.accountTextInputLayout.error =
-                    getString(R.string.error_blank_account)
-
-                if (password.isNullOrBlank()) binding.passwordTextInputLayout.error =
-                    getString(R.string.error_blank_password)
-
-                if (username.isNullOrBlank() || password.isNullOrBlank()) {
-                    return@setOnClickListener
-                }
-                binding.loginBtn.isEnabled = false*/
-            // AppDataRepo.pre.setString("username", username)
-            // AppDataRepo.pre.setString("password", password)
             val url: String = "https://app-api.pixiv.net/web/v1/login?code_challenge=" +
                     Pkce.getPkce().challenge + "&code_challenge_method=S256&client=pixiv-android"
             // WeissUtil.start()

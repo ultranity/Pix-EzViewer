@@ -29,6 +29,8 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import com.perol.asdpl.pixivez.data.AccountState
+import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.databinding.FragmentHelloMainBinding
 import com.perol.asdpl.pixivez.objects.UpToTopFragment
 import com.perol.asdpl.pixivez.objects.UpToTopListener
@@ -51,8 +53,9 @@ class HelloMThFragment : UpToTopFragment() {
     }
 
     override fun loadData() {
+        val account = AppDataRepo.accountState.value as? AccountState.Ready ?: return
         binding.tablayout.setupWithViewPager(binding.viewpager)
-        binding.viewpager.adapter = HelloMThViewPager(this, childFragmentManager)
+        binding.viewpager.adapter = HelloMThViewPager(this, childFragmentManager, account.user.userid)
         binding.tablayout.clearOnTabSelectedListeners()
         binding.tablayout.addOnTabSelectedListener(UpToTopListener(this) {
             binding.viewpager.setCurrentItem(it.position, false)

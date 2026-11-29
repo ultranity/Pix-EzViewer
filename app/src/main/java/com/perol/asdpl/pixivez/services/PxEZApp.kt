@@ -37,8 +37,9 @@ import com.ketch.Ketch
 import com.ketch.Status
 import com.perol.asdpl.pixivez.BuildConfig
 import com.perol.asdpl.pixivez.R
+import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.data.AppDataRepo
-import com.perol.asdpl.pixivez.data.entity.UserEntity
+import com.perol.asdpl.pixivez.networks.RefreshToken
 import com.perol.asdpl.pixivez.networks.RestClient
 import com.perol.asdpl.pixivez.networks.NetworkRecovery
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
@@ -48,13 +49,15 @@ import com.perol.asdpl.pixivez.objects.FastKVLogger
 import com.perol.asdpl.pixivez.objects.LanguageUtil
 import com.perol.asdpl.pixivez.objects.Storage
 import com.perol.asdpl.pixivez.objects.Toasty
+import com.perol.asdpl.pixivez.ui.account.LoginActivity
+import com.perol.asdpl.pixivez.ui.account.NewUserActivity
+import com.perol.asdpl.pixivez.ui.account.openLogin
 import io.fastkv.FastKVConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.SupervisorJob
@@ -72,9 +75,8 @@ class PxEZApp : Application() {
     }
 
     val applicationScope = CoroutineScope(Dispatchers.IO + SupervisorJob() + exceptionHandler)
-    private val localUserInitialization = LocalInitializationGate<UserEntity?> {
-        AppDataRepo.getUser()
-    }
+    private var resumedActivity: Activity? = null
+    private var pendingLogin = false
     lateinit var ketch: Ketch
     private val downloadInitialization = CompletableDeferred<Unit>()
     private val successMutex = Mutex()
@@ -84,11 +86,11 @@ class PxEZApp : Application() {
         // LeakCanary.install(this);
         pre = PreferenceManager.getDefaultSharedPreferences(this)
         NetworkRecovery.register(this, applicationScope)
-        awaitLocalUserInitialization()
         FastKVConfig.setLogger(FastKVLogger())
         FastKVConfig.setExecutor(Dispatchers.IO.asExecutor())
         AppCompatDelegate.setDefaultNightMode(pre.getString("dark_mode", "-1")!!.toInt())
         reloadPreferenceMirrors()
+        loadLocalUser()
         if (pre.getBoolean("crashreport", true)) {
             CrashHandler.instance.init()
         }
@@ -127,9 +129,12 @@ class PxEZApp : Application() {
             }
 
             override fun onActivityResumed(activity: Activity) {
+                resumedActivity = activity
+                showLoginIfRequired(activity)
             }
 
             override fun onActivityPaused(activity: Activity) {
+                if (resumedActivity === activity) resumedActivity = null
             }
 
             override fun onActivityStopped(activity: Activity) {
@@ -147,6 +152,20 @@ class PxEZApp : Application() {
                 //
             }
         })
+        applicationScope.launch(Dispatchers.Main.immediate) {
+            RefreshToken.getInstance().events.collect { event ->
+                try {
+                    if (AppDataRepo.markLoginRequired(event.accountId, event.refreshToken)) {
+                        pendingLogin = true
+                        resumedActivity?.let(::showLoginIfRequired)
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Log.e("PxEZApp", "Could not mark the account for login", error)
+                }
+            }
+        }
     }
 
     internal fun reloadPreferenceMirrors() {
@@ -162,8 +181,9 @@ class PxEZApp : Application() {
         locale = LanguageUtil.langToLocale(pre.getString("language", "-1")!!.toInt())
     }
 
-    fun awaitLocalUserInitialization(): Deferred<Result<UserEntity?>> =
-        localUserInitialization.start(applicationScope)
+    internal fun loadLocalUser() {
+        applicationScope.launch { AppDataRepo.loadLocalUser() }
+    }
 
     suspend fun awaitDownloadInitialization() = downloadInitialization.await()
 
@@ -384,8 +404,19 @@ class PxEZApp : Application() {
         return isInDownloadStaging(Storage.stagingRoot, download.path, download.fileName)
     }
 
-    fun retryLocalUserInitialization(): Deferred<Result<UserEntity?>> =
-        localUserInitialization.retry(applicationScope)
+    private fun showLoginIfRequired(activity: Activity) {
+        if (!pendingLogin || activity.isFinishing) return
+        if (AppDataRepo.accountState.value != AccountState.LoggedOut) {
+            pendingLogin = false
+            return
+        }
+        if (activity is NewUserActivity ||
+            (activity.intent?.data?.scheme == "pixiv" && activity.intent?.data?.host == "account")
+        ) return
+        pendingLogin = false
+        Toasty.warning(activity, R.string.login_expired)
+        if (activity !is LoginActivity) activity.openLogin()
+    }
 
     object ActivityCollector {
         @JvmStatic

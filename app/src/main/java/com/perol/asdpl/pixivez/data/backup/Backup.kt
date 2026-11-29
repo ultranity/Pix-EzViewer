@@ -2,6 +2,7 @@ package com.perol.asdpl.pixivez.data.backup
 
 import android.net.Uri
 import androidx.room.withTransaction
+import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.AppDatabase
 import com.perol.asdpl.pixivez.data.HistoryDatabase
 import com.perol.asdpl.pixivez.objects.Storage
@@ -56,26 +57,32 @@ internal object Backup {
 
         if (accounts != null || blocks != null) {
             val appDb = AppDatabase.getInstance(app)
-            appDb.withTransaction {
-                if (accounts != null) {
-                    val dao = appDb.userDao()
-                    val existing = dao.getUsers().associateBy { it.userid }
-                    for (account in accounts) {
-                        if (existing.isNotEmpty()) account.Id = existing[account.userid]?.Id ?: 0
-                        dao.insert(account)
+            val restore = suspend {
+                appDb.withTransaction {
+                    if (accounts != null) {
+                        val dao = appDb.userDao()
+                        val existing = dao.getUsers().associateBy { it.userid }
+                        for (account in accounts) {
+                            account.Id = existing[account.userid]?.Id ?: 0
+                            dao.insert(account)
+                        }
                     }
-                }
-                if (blocks != null) {
-                    val tags = appDb.blockTagDao()
-                    val existing = tags.getAll().associateBy { it.name }
-                    for (tag in blocks.tags) {
-                        if (existing.isNotEmpty()) tag.Id = existing[tag.name]?.Id ?: 0
-                        tags.insert(tag)
+                    if (blocks != null) {
+                        val tags = appDb.blockTagDao()
+                        val existing = tags.getAll().associateBy { it.name }
+                        for (tag in blocks.tags) {
+                            if (existing.isNotEmpty()) tag.Id = existing[tag.name]?.Id ?: 0
+                            tags.insert(tag)
+                        }
+                        for (user in blocks.users) appDb.blockUserDao().insert(user)
                     }
-                    for (user in blocks.users) appDb.blockUserDao().insert(user)
                 }
             }
-            if (accounts != null) app.retryLocalUserInitialization().await().getOrThrow()
+            if (accounts != null) {
+                AppDataRepo.restoreAccounts(restore)
+            } else {
+                restore()
+            }
             if (blocks != null) BlockViewModel.reloadAfterRestore()
         }
 

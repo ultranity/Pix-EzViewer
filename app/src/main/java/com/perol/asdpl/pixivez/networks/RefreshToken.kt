@@ -1,6 +1,7 @@
 package com.perol.asdpl.pixivez.networks
 
 import android.util.Log
+import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.entity.UserEntity
 import com.perol.asdpl.pixivez.data.model.PixivOAuthResponse
@@ -8,10 +9,9 @@ import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.services.OAuthSecureService
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
@@ -20,26 +20,22 @@ import java.io.IOException
 import java.util.Collections
 
 sealed interface RefreshEvent {
-    data object LoginRequired : RefreshEvent
+    data class LoginRequired(val accountId: Int, val refreshToken: String) : RefreshEvent
 }
 
 class RefreshTokenExpiredException : IOException("Pixiv refresh token is invalid. Please log in again.")
 
 internal class RefreshTokenEvents {
-    private val source = MutableSharedFlow<RefreshEvent>(replay = 1, extraBufferCapacity = 1)
-    private val rejectedCredentials = Collections.synchronizedSet(mutableSetOf<String>())
-    val flow = source.asSharedFlow()
+    private val source = Channel<RefreshEvent.LoginRequired>(Channel.UNLIMITED)
+    private val rejectedCredentials = Collections.synchronizedSet(mutableSetOf<RefreshEvent.LoginRequired>())
+    val flow = source.receiveAsFlow()
 
-    fun isRejected(refreshToken: String) = refreshToken in rejectedCredentials
+    fun isRejected(accountId: Int, refreshToken: String) =
+        RefreshEvent.LoginRequired(accountId, refreshToken) in rejectedCredentials
 
-    fun loginRequired(refreshToken: String) {
-        val isNewCredential = rejectedCredentials.add(refreshToken)
-        if (isNewCredential) source.tryEmit(RefreshEvent.LoginRequired)
-    }
-
-    @OptIn(ExperimentalCoroutinesApi::class)
-    fun acknowledge() {
-        source.resetReplayCache()
+    fun loginRequired(accountId: Int, refreshToken: String) {
+        val event = RefreshEvent.LoginRequired(accountId, refreshToken)
+        if (rejectedCredentials.add(event)) source.trySend(event).getOrThrow()
     }
 }
 
@@ -88,10 +84,14 @@ class RefreshToken private constructor() {
     fun refreshToken() {
         MainScope().launch {
             try {
-                refreshToken(AppDataRepo.currentUser.Refresh_token)
+                val currentUser = (AppDataRepo.accountState.value as? AccountState.Ready)?.user
+                    ?: throw IOException("No active Pixiv account")
+                refreshToken(currentUser.Refresh_token)
                 Toasty.tokenRefreshed()
             } catch (error: CancellationException) {
                 throw error
+            } catch (_: RefreshTokenExpiredException) {
+                // The application handles the login-required event.
             } catch (error: Exception) {
                 Toasty.tokenRefreshed(error)
                 Log.e("RefreshToken", "manual refresh failed", error)
@@ -103,50 +103,50 @@ class RefreshToken private constructor() {
         coordinator.refreshIfCurrent(
             failedAuthorization,
             currentAuthorization = {
-                if (!AppDataRepo.userInited()) ""
-                else
-                AppDataRepo.currentUser.Authorization
+                (AppDataRepo.accountState.value as? AccountState.Ready)?.user?.Authorization.orEmpty()
             },
             refresh = {
-                if (AppDataRepo.userInited()) {
-                    val currentUser = AppDataRepo.currentUser
-                    refresh(currentUser.Refresh_token, newToken = false)
+                val currentUser = (AppDataRepo.accountState.value as? AccountState.Ready)?.user
+                if (currentUser?.Authorization == failedAuthorization) {
+                    refresh(currentUser.Refresh_token, newToken = false, currentUser = currentUser)
                 }
             },
         )
     }
 
-    fun acknowledgeLoginRequired() {
-        refreshEvents.acknowledge()
+    fun requireLogin(accountId: Int?, authorization: String) {
+        val currentUser = (AppDataRepo.accountState.value as? AccountState.Ready)?.user
+        if (accountId != null && currentUser?.Id == accountId &&
+            currentUser.Authorization == authorization
+        ) {
+            refreshEvents.loginRequired(accountId, currentUser.Refresh_token)
+        }
     }
 
-    fun requireLogin() {
-        if (AppDataRepo.userInited()) refreshEvents.loginRequired(AppDataRepo.currentUser.Refresh_token)
-    }
-
-    private suspend fun refresh(refreshToken: String, newToken: Boolean) {
-        val currentUser = if (newToken) null else AppDataRepo.currentUser
-        if (currentUser != null && refreshEvents.isRejected(refreshToken)) {
+    private suspend fun refresh(
+        refreshToken: String,
+        newToken: Boolean,
+        currentUser: UserEntity? = if (newToken) null else
+            (AppDataRepo.accountState.value as? AccountState.Ready)?.user,
+    ) {
+        if (!newToken && currentUser == null) throw IOException("No active Pixiv account")
+        if (currentUser != null && currentUser.Refresh_token != refreshToken) {
+            throw IOException("Active Pixiv account changed before token refresh")
+        }
+        if (currentUser != null && refreshEvents.isRejected(currentUser.Id, refreshToken)) {
             throw RefreshTokenExpiredException()
         }
         executeOAuthRefresh(
             oAuthSecureService.postRefreshAuthTokenCall(refreshToken),
             currentUser,
             onRefreshTokenRejected = {
-                if (currentUser != null && AppDataRepo.userInited() &&
-                    AppDataRepo.currentUser.Authorization == currentUser.Authorization
-                ) {
-                    refreshEvents.loginRequired(refreshToken)
-                }
+                if (currentUser != null) refreshEvents.loginRequired(currentUser.Id, refreshToken)
             },
         ) { user ->
             if (currentUser == null) {
                 AppDataRepo.insertUser(user)
             } else {
-                if (!AppDataRepo.userInited() || AppDataRepo.currentUser.Id != currentUser.Id) {
-                    throw IOException("Active Pixiv account changed during token refresh")
-                }
-                AppDataRepo.updateUser(user)
+                AppDataRepo.refreshUser(currentUser, user)
             }
         }
     }

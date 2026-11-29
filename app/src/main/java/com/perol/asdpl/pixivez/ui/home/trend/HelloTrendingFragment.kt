@@ -42,6 +42,7 @@ import com.perol.asdpl.pixivez.base.onClick
 import com.perol.asdpl.pixivez.base.onItemClick
 import com.perol.asdpl.pixivez.base.setItems
 import com.perol.asdpl.pixivez.data.AppDataRepo
+import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.databinding.FragmentHelloTrendingBinding
 import com.perol.asdpl.pixivez.databinding.ViewTagsItemBinding
 import com.perol.asdpl.pixivez.objects.UpToTopFragment
@@ -54,12 +55,14 @@ import kotlinx.serialization.Serializable
 class HelloTrendingFragment : UpToTopFragment() {
     private val titles by lazy { resources.getStringArray(R.array.mode_list).toList() }
     private val restrictLevel by lazy {
+        val restrict = (AppDataRepo.accountState.value as? AccountState.Ready)?.user
+            ?.x_restrict ?: 0
         if (!PxEZApp.instance.pre.getBoolean(
                 "r18on",
                 false
-            ) or (AppDataRepo.currentUser.x_restrict == 0)
+            ) or (restrict == 0)
         ) 5
-        else if (AppDataRepo.currentUser.x_restrict == 1) 1 else 0
+        else if (restrict == 1) 1 else 0
     }
 
     @Serializable

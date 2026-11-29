@@ -25,71 +25,158 @@
 
 package com.perol.asdpl.pixivez.data
 
+import com.perol.asdpl.pixivez.data.dao.UserDao
 import com.perol.asdpl.pixivez.data.entity.UserEntity
 import com.perol.asdpl.pixivez.objects.IllustCacheRepo
 import com.perol.asdpl.pixivez.objects.UserCacheRepo
 import com.perol.asdpl.pixivez.services.PxEZApp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.IOException
 
-object AppDataRepo {
-    private val appDatabase = AppDatabase.getInstance(PxEZApp.instance)
-    val pre: UserInfoSharedPreferences = UserInfoSharedPreferences.getInstance()
-    private var _currentUser: UserEntity? = null
-    val currentUser: UserEntity
-        get() = _currentUser!!
+sealed interface AccountState {
+    data object Loading : AccountState
+    data object LoggedOut : AccountState
+    data class Ready(val user: UserEntity) : AccountState
+    data class Failed(val error: Exception) : AccountState
+}
 
-    fun setCurrentUser(user: UserEntity?) {
-        if (_currentUser?.userid != user?.userid) UserCacheRepo.clear()
-        IllustCacheRepo.activateAccount(user?.userid)
-        _currentUser = user
-    }
+internal object AppDataRepo : AccountRepository(
+    AppDatabase.getInstance(PxEZApp.instance).userDao(),
+    selectedIndex = { UserInfoSharedPreferences.getInstance().getInt("usernum") },
+    saveSelectedIndex = { UserInfoSharedPreferences.getInstance().setInt("usernum", it) },
+    onAccountChanged = { id ->
+        UserCacheRepo.clear()
+        IllustCacheRepo.activateAccount(id)
+    },
+) {
+    val pre = UserInfoSharedPreferences.getInstance()
+}
 
-    fun userInited() = _currentUser != null
+internal open class AccountRepository(
+    private val dao: UserDao,
+    private val selectedIndex: () -> Int,
+    private val saveSelectedIndex: (Int) -> Unit,
+    private val onAccountChanged: (Int?) -> Unit = {},
+) {
+    private val mutex = Mutex()
+    private val state = MutableStateFlow<AccountState>(AccountState.Loading)
+    val accountState: StateFlow<AccountState> = state.asStateFlow()
+    private val activeUser get() = (state.value as? AccountState.Ready)?.user
 
-    fun isSelfPage(id: Int): Boolean {
-        return currentUser.userid == id
-    }
+    fun isSelfPage(id: Int): Boolean = activeUser?.userid == id
 
-    suspend fun getUser(): UserEntity? {
-        val result = appDatabase.userDao().getUsers()
-        if (result.isEmpty()) {
-            setCurrentUser(null)
-            return null
+    suspend fun loadLocalUser() = mutex.withLock {
+        if (state.value is AccountState.Loading || state.value is AccountState.Failed) {
+            state.value = AccountState.Loading
+            readSelection()
         }
-        val selected = if (result.size == 1) {
-            result[0]
+    }
+
+    suspend fun getAllUser(): List<UserEntity> = dao.getUsers()
+
+    suspend fun selectUser(accountId: Int) = write {
+        val users = dao.getUsers()
+        val index = users.indexOfFirst { it.Id == accountId }
+        if (index >= 0) select(users, index)
+    }
+
+    suspend fun deleteAllUser() = write {
+        dao.deleteUsers()
+        saveSelectedIndex(0)
+        publish(AccountState.LoggedOut)
+    }
+
+    suspend fun deleteUser(user: UserEntity) = write {
+        val users = dao.getUsers()
+        val selected = users.getOrNull(selectedIndex()) ?: users.firstOrNull()
+        dao.deleteUser(user)
+        val remaining = users.filterNot { it.Id == user.Id }
+        val index = remaining.indexOfFirst { it.Id == selected?.Id }
+        select(remaining, if (index >= 0) index else remaining.indexOfFirst { it.hasCredentials })
+    }
+
+    suspend fun insertUser(user: UserEntity) = write {
+        val accounts = dao.getUsers()
+        val index = accounts.indexOfFirst { it.userid == user.userid }
+        user.Id = accounts.getOrNull(index)?.Id ?: 0
+        user.Id = dao.insert(user).toInt()
+        saveSelectedIndex(if (index >= 0) index else accounts.size)
+        publish(AccountState.Ready(user))
+    }
+
+    suspend fun refreshUser(previous: UserEntity, user: UserEntity) = write {
+        val active = activeUser
+        if (active?.Id != previous.Id || active.Refresh_token != previous.Refresh_token ||
+            active.Authorization != previous.Authorization || user.userid != previous.userid
+        ) {
+            throw IOException("Active Pixiv account changed during token refresh")
+        }
+        dao.updateUser(user)
+        publish(AccountState.Ready(user))
+    }
+
+    suspend fun markLoginRequired(accountId: Int, refreshToken: String): Boolean = write {
+        val active = activeUser
+        val changed = dao.clearCredentials(accountId, refreshToken) > 0
+        if (changed && active?.Id == accountId && active.Refresh_token == refreshToken) {
+            publish(AccountState.LoggedOut)
+            true
         } else {
-            val num = pre.getInt("usernum", 0)
-            if ((result.size <= num)) {
-                result[0]
-            } else {
-                result[num]
-            }
+            false
         }
-        setCurrentUser(selected)
-        return currentUser
     }
 
-    suspend fun getAllUser(): List<UserEntity> = appDatabase.userDao().getUsers()
-
-    suspend fun deleteAllUser() {
-        appDatabase.userDao().deleteUsers()
-        getUser()
+    suspend fun restoreAccounts(restore: suspend () -> Unit) = write {
+        val preferredId = activeUser?.Id
+        restore()
+        readSelection(preferredId, preferUsableAccount = true)
+        val result = state.value
+        if (result is AccountState.Failed) throw result.error
     }
 
-    suspend fun updateUser(query: UserEntity) {
-        appDatabase.userDao().updateUser(query)
-        setCurrentUser(query)
+    private suspend fun readSelection(
+        preferredId: Int? = null,
+        preferUsableAccount: Boolean = false,
+    ) {
+        val users = try {
+            dao.getUsers()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            publish(AccountState.Failed(error))
+            return
+        }
+        val index = users.indexOfFirst { it.Id == preferredId }.takeIf { it >= 0 } ?: selectedIndex()
+        if (preferUsableAccount && users.getOrNull(index)?.hasCredentials != true) {
+            select(users, users.indexOfFirst { it.hasCredentials })
+        } else {
+            select(users, index)
+        }
     }
 
-    suspend fun insertUser(query: UserEntity) {
-        appDatabase.userDao().insert(query)
-        setCurrentUser(query)
+    private fun select(users: List<UserEntity>, index: Int) {
+        val selectedIndex = if (index in users.indices) index else 0
+        saveSelectedIndex(selectedIndex)
+        val user = users.getOrNull(selectedIndex)
+        publish(if (user != null && user.hasCredentials) AccountState.Ready(user) else AccountState.LoggedOut)
     }
 
-    suspend fun deleteUser(query: UserEntity) {
-        appDatabase.userDao().deleteUser(query)
-        getUser()
+    private val UserEntity.hasCredentials get() = Refresh_token.isNotEmpty() && Authorization.isNotEmpty()
+
+    private fun publish(next: AccountState) {
+        val previousId = activeUser?.userid
+        val nextId = (next as? AccountState.Ready)?.user?.userid
+        if (previousId != nextId) onAccountChanged(nextId)
+        state.value = next
     }
 
-    suspend fun findUser(id: Int): List<UserEntity> = appDatabase.userDao().findUsers(id)
+    private suspend fun <T> write(action: suspend () -> T): T =
+        mutex.withLock { withContext(NonCancellable) { action() } }
 }

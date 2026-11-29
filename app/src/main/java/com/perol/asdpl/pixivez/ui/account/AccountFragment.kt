@@ -32,22 +32,21 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.perol.asdpl.pixivez.BuildConfig
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.MaterialDialogs
+import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.entity.UserEntity
 import com.perol.asdpl.pixivez.databinding.FragmentAccountBinding
 import com.perol.asdpl.pixivez.networks.RefreshToken
 import com.perol.asdpl.pixivez.objects.ClipBoardUtil
-import com.perol.asdpl.pixivez.objects.ToastQ
 import com.perol.asdpl.pixivez.services.PxEZApp
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 class AccountFragment : Fragment() {
 
@@ -73,37 +72,42 @@ class AccountFragment : Fragment() {
         binding.btnLogout.setOnClickListener {
             MaterialDialogs(requireContext()).show {
                 setTitle(R.string.logoutallaccount)
-                confirmButton { i, j ->
-                    runBlocking {
-                        AppDataRepo.deleteAllUser()
-                    }
-                    startActivity(
-                        Intent(requireContext(), LoginActivity::class.java)
-                            .setAction("login.try")
-                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK) // Clear task stack.
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
+                confirmButton { _, _ ->
+                    changeAccount { AppDataRepo.deleteAllUser() }
                 }
                 cancelButton()
             }
         }
+        val adapter = AccountChoiceAdapter(R.layout.view_account_item) { user ->
+            changeAccount { AppDataRepo.deleteUser(user) }
+        }.apply {
+            setOnItemClickListener { _, _, position ->
+                changeAccount { AppDataRepo.selectUser(getItem(position).Id) }
+            }
+            setOnItemLongClickListener { _, _, position ->
+                showTokenDialog(context, getItem(position))
+                true
+            }
+        }
         binding.recyclerviewAccount.layoutManager = LinearLayoutManager(requireContext())
-        runBlocking {
-            val users = AppDataRepo.getAllUser()
-            binding.recyclerviewAccount.adapter = AccountChoiceAdapter(
-                R.layout.view_account_item, users
-            ).apply {
-                setOnItemClickListener { adapter, view, position ->
-                    this.notifyItemChanged(AppDataRepo.pre.getInt("usernum"))
-                    AppDataRepo.pre.setInt("usernum", position)
-                    AppDataRepo.setCurrentUser(users[position])
-                    this.notifyItemChanged(position)
+        binding.recyclerviewAccount.adapter = adapter
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                AppDataRepo.accountState.collect { adapter.setList(AppDataRepo.getAllUser()) }
+            }
+        }
+    }
+
+    private fun changeAccount(action: suspend () -> Unit) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val previousId = (AppDataRepo.accountState.value as? AccountState.Ready)?.user?.Id
+            action()
+            when (val state = AppDataRepo.accountState.value) {
+                AccountState.LoggedOut -> requireActivity().openLogin()
+                is AccountState.Ready -> if (state.user.Id != previousId) {
                     PxEZApp.ActivityCollector.recreate()
                 }
-                setOnItemLongClickListener { adapter, view, position ->
-                    showTokenDialog(context, users[position])
-                    true
-                }
+                else -> Unit
             }
         }
     }

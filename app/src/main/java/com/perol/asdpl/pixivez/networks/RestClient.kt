@@ -26,6 +26,7 @@
 package com.perol.asdpl.pixivez.networks
 
 import com.perol.asdpl.pixivez.data.AppDataRepo
+import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.networks.ServiceFactory.build
 import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.services.Works
@@ -111,18 +112,19 @@ object RestClient {
                     AuthUpdateInterceptor(
                         addAuthHeaders = { request ->
                             if (request.url.host == host) {
+                                val user = (AppDataRepo.accountState.value as? AccountState.Ready)?.user
                                 clientHeaderRequest(request).apply {
-                                    if (AppDataRepo.userInited()) {
-                                        header("Authorization", AppDataRepo.currentUser.Authorization)
-                                    }
+                                    if (user != null) header("Authorization", user.Authorization)
+                                    else removeHeader("Authorization")
                                 }.build()
                             } else request
                         },
                         currentAuthorization = {
-                            if (AppDataRepo.userInited()) AppDataRepo.currentUser.Authorization else ""
+                            (AppDataRepo.accountState.value as? AccountState.Ready)?.user
+                                ?.Authorization.orEmpty()
                         },
                         currentAccountId = {
-                            if (AppDataRepo.userInited()) AppDataRepo.currentUser.Id else null
+                            (AppDataRepo.accountState.value as? AccountState.Ready)?.user?.Id
                         },
                         refreshIfCurrent = { failedAuthorization ->
                             runBlocking {
@@ -130,8 +132,8 @@ object RestClient {
                                     .refreshIfCurrentAccessToken(failedAuthorization)
                             }
                         },
-                        onRefreshTokenRejected = {
-                            RefreshToken.getInstance().requireLogin()
+                        onRefreshTokenRejected = { accountId, authorization ->
+                            RefreshToken.getInstance().requireLogin(accountId, authorization)
                         },
                     ),
                 )

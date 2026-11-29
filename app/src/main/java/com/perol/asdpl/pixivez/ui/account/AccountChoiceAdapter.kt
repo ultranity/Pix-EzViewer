@@ -28,43 +28,41 @@ import com.bumptech.glide.Glide
 import com.chad.brvah.BaseQuickAdapter
 import com.chad.brvah.viewholder.BaseViewHolder
 import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.base.KotlinUtil.asMutableList
 import com.perol.asdpl.pixivez.base.MaterialDialogs
+import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.entity.UserEntity
 import com.perol.asdpl.pixivez.databinding.ViewAccountItemBinding
 import com.perol.asdpl.pixivez.objects.ViewBindingUtil.getBinding
-import kotlinx.coroutines.runBlocking
 
-class AccountChoiceAdapter(layoutResId: Int, data: List<UserEntity>) :
-    BaseQuickAdapter<UserEntity, BaseViewHolder>(layoutResId, data.asMutableList()) {
+class AccountChoiceAdapter(layoutResId: Int, private val deleteAccount: (UserEntity) -> Unit) :
+    BaseQuickAdapter<UserEntity, BaseViewHolder>(layoutResId) {
 
     override fun convert(holder: BaseViewHolder, item: UserEntity) {
         val it = holder.getBinding(ViewAccountItemBinding::bind)
         Glide.with(context).load(item.userimage).circleCrop().into(it.imageviewUser)
         it.textviewUser.text = item.username
-        it.textviewEmail.text = item.useremail
-        val isCurrent = holder.layoutPosition == AppDataRepo.pre.getInt("usernum", 0)
+        it.textviewEmail.text = if (item.Authorization.isEmpty()) {
+            context.getString(R.string.login_expired)
+        } else {
+            item.useremail
+        }
+        val active = AppDataRepo.accountState.value as? AccountState.Ready
+        val isCurrent = active?.user?.Id == item.Id
         it.root.isClickable = !isCurrent
         it.imageviewDelete.apply {
-            //isClickable = !isCurrent
             setOnClickListener {
                 MaterialDialogs(context).show {
                     setTitle(R.string.confirm_title)
                     setMessage(item.username)
-                    confirmButton { _, _ ->
-                        runBlocking {
-                            AppDataRepo.deleteUser(item)
-                            this@AccountChoiceAdapter.remove(item)
-                        }
-                    }
+                    confirmButton { _, _ -> deleteAccount(item) }
+                    cancelButton()
                 }
             }
             setImageResource(
                 if (isCurrent) R.drawable.ic_check_black_24dp
                 else android.R.drawable.ic_menu_close_clear_cancel
             )
-            //colorFilter = LightingColorFilter(Color.BLACK, Color.BLACK)
         }
     }
 }

@@ -6,6 +6,7 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.services.PixivApiService
@@ -23,9 +24,11 @@ import org.junit.runner.RunWith
 class PixivConnectivityInstrumentedTest {
     @Test fun readsHomepageAndNovelThroughProductionClients(): Unit = runBlocking {
         assumeTrue(InstrumentationRegistry.getArguments().getString("liveNetwork") == "true")
-        assertNotNull("Sign in before running live checks", AppDataRepo.getUser())
+        AppDataRepo.loadLocalUser()
+        val currentUser = (AppDataRepo.accountState.value as? AccountState.Ready)?.user
+            ?: throw AssertionError("Sign in before running live checks")
         assertEquals(SniMode.ECH, SniMode.current())
-        RefreshToken.getInstance().refreshToken(AppDataRepo.currentUser.Refresh_token)
+        RefreshToken.getInstance().refreshToken(currentUser.Refresh_token)
         // Uses the real auth-refresh interceptor, selected transport, Retrofit and parsers.
         val api = RestClient.retrofitAppApi.create(PixivApiService::class.java)
         val first = api.getIllustRecommend()

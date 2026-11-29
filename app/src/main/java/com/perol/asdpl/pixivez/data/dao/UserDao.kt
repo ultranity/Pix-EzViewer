@@ -10,20 +10,20 @@ import com.perol.asdpl.pixivez.data.entity.UserEntity
 
 @Dao
 interface UserDao {
-    @Query("SELECT * FROM user WHERE userid=:userid")
-    suspend fun findUsers(userid: Int): List<UserEntity>
-
-    @Query("SELECT * FROM user")
+    @Query("SELECT * FROM user ORDER BY Id")
     suspend fun getUsers(): List<UserEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(query: UserEntity)
+    suspend fun insert(query: UserEntity): Long
 
     @Delete
     suspend fun deleteUser(query: UserEntity)
 
     @Update(onConflict = OnConflictStrategy.REPLACE)
     suspend fun updateUser(query: UserEntity)
+
+    @Query("UPDATE user SET Authorization = '', Refresh_token = '' WHERE Id = :id AND Refresh_token = :refreshToken")
+    suspend fun clearCredentials(id: Int, refreshToken: String): Int
 
     @Query("DELETE FROM user")
     suspend fun deleteUsers()

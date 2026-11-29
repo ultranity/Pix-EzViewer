@@ -43,10 +43,6 @@ import androidx.core.view.get
 import androidx.core.view.isVisible
 import androidx.core.view.postDelayed
 import androidx.drawerlayout.widget.DrawerLayout
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.repeatOnLifecycle
-import androidx.lifecycle.withStarted
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.google.android.material.navigation.NavigationView
@@ -57,6 +53,7 @@ import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.base.getInputField
 import com.perol.asdpl.pixivez.base.setInput
 import com.perol.asdpl.pixivez.core.ListSource
+import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.entity.UserEntity
 import com.perol.asdpl.pixivez.databinding.AppMainBinding
@@ -65,13 +62,12 @@ import com.perol.asdpl.pixivez.objects.LARGE_SCREEN_WIDTH_SIZE
 import com.perol.asdpl.pixivez.objects.MEDIUM_SCREEN_WIDTH_SIZE
 import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.objects.UpToTopFragment
-import com.perol.asdpl.pixivez.networks.RefreshEvent
-import com.perol.asdpl.pixivez.networks.RefreshToken
 import com.perol.asdpl.pixivez.objects.dp
 import com.perol.asdpl.pixivez.objects.screenWidthDp
 import com.perol.asdpl.pixivez.services.AppUpdater
 import com.perol.asdpl.pixivez.services.PxEZApp
-import com.perol.asdpl.pixivez.ui.account.LoginActivity
+import com.perol.asdpl.pixivez.ui.account.observeAccount
+import com.perol.asdpl.pixivez.ui.account.showAccountLoading
 import com.perol.asdpl.pixivez.ui.home.HelloMainViewPager
 import com.perol.asdpl.pixivez.ui.manager.DownloadManagerActivity
 import com.perol.asdpl.pixivez.ui.novel.NovelMainViewPager
@@ -268,77 +264,25 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
     private var exitTime = 0L
 
     private lateinit var binding: AppMainBinding
+    private var displayedUser: UserEntity? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Cold process restoration must not instantiate account-dependent fragments before
-        // the local account is loaded. Rebuild the home tabs after that read; warm recreation
-        // retains the normal FragmentManager state.
-        val accountReady = AppDataRepo.userInited()
-        super.onCreate(if (accountReady) savedInstanceState else null)
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                RefreshToken.getInstance().events.collect { event ->
-                    when (event) {
-                        RefreshEvent.LoginRequired -> {
-                            RefreshToken.getInstance().acknowledgeLoginRequired()
-                            Toasty.warning(this@MainActivity, R.string.login_expired)
-                            startActivity(Intent(this@MainActivity, LoginActivity::class.java)
-                                .setAction("login.try"))
-                            finish()
-                        }
-                    }
-                }
-            }
-        }
-        if (accountReady) {
+        // Restore the home fragments only after the account is available.
+        val ready = AppDataRepo.accountState.value as? AccountState.Ready
+        super.onCreate(if (ready != null) savedInstanceState else null)
+        if (ready != null) renderAccount(ready.user) else showAccountLoading()
+        observeAccount(::renderAccount)
+    }
+
+    private fun renderAccount(user: UserEntity) {
+        if (!::binding.isInitialized) {
             initializeContent()
-        } else {
-            val progress = android.widget.ProgressBar(this).apply {
-                contentDescription = getString(R.string.loading)
-            }
-            setContentView(android.widget.FrameLayout(this).apply {
-                addView(progress, android.widget.FrameLayout.LayoutParams(
-                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
-                    android.view.Gravity.CENTER,
-                ))
-            })
-            awaitLocalUserAndInitialize()
+        } else if (binding.root.parent == null) {
+            setContentView(binding.root)
         }
-    }
-
-    private fun awaitLocalUserAndInitialize(retry: Boolean = false) {
-        lifecycleScope.launch {
-            val result = if (retry) {
-                PxEZApp.instance.retryLocalUserInitialization().await()
-            } else {
-                PxEZApp.instance.awaitLocalUserInitialization().await()
-            }
-            lifecycle.withStarted {
-                if (isFinishing || isDestroyed) return@withStarted
-                result.fold(
-                    onSuccess = { user ->
-                        if (user == null) {
-                            startActivity(Intent(this@MainActivity, LoginActivity::class.java)
-                                .setAction("login.try"))
-                            finish()
-                        } else {
-                            initializeContent()
-                        }
-                    },
-                    onFailure = ::showLocalInitializationError,
-                )
-            }
-        }
-    }
-
-    private fun showLocalInitializationError(error: Throwable) {
-        if (isFinishing || isDestroyed) return
-        android.util.Log.e("MainActivity", "Local account initialization failed", error)
-        MaterialDialogs(this).show {
-            setTitle(R.string.local_account_load_failed)
-            setPositiveButton(R.string.retry) { _, _ -> awaitLocalUserAndInitialize(retry = true) }
-            setNegativeButton(android.R.string.cancel) { _, _ -> finish() }
-            setOnCancelListener { finish() }
+        if (displayedUser !== user) {
+            initNavDrawerHeader(NavHeaderMainBinding.bind(binding.navView.getHeaderView(0)), user)
+            displayedUser = user
         }
     }
 
@@ -405,10 +349,6 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
                 }
             }
         })
-        initNavDrawerHeader(
-            NavHeaderMainBinding.bind(binding.navView.getHeaderView(0)),
-            AppDataRepo.currentUser
-        )
         // reset icon after setupWithViewPager 清空所有tab
         for (i in 0..2) {
             val tabItem = binding.tablayout.getTabAt(i)!!

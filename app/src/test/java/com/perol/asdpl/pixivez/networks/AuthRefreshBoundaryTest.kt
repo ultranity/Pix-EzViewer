@@ -2,7 +2,11 @@ package com.perol.asdpl.pixivez.networks
 
 import com.perol.asdpl.pixivez.data.entity.UserEntity
 import com.perol.asdpl.pixivez.services.OAuthSecureService
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.mockwebserver.Dispatcher
@@ -125,25 +129,72 @@ class AuthRefreshBoundaryTest {
         }
     }
 
+    @Test fun loginRequiredQueuesEachDistinctAccountCredential() = runBlocking {
+        val events = RefreshTokenEvents()
+        for (id in 1..4) {
+            events.loginRequired(id, "expired")
+            events.loginRequired(id, "expired")
+        }
+
+        val received = withTimeout(1_000) { events.flow.take(4).toList() }
+
+        assertEquals((1..4).map { RefreshEvent.LoginRequired(it, "expired") }, received)
+    }
+
     @Test fun apiRefreshTokenRejectionEmitsLoginEventWithoutRetry() {
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(401)
             .setBody("""{"errors":{"system":{"message":"Invalid refresh token"}}}"""))
         server.start()
         val authorization = AtomicReference("Bearer old")
-        var loginRequired = false
+        val events = RefreshTokenEvents()
         val client = OkHttpClient.Builder().addInterceptor(
             AuthUpdateInterceptor(
                 addAuthHeaders = { it.newBuilder().header("Authorization", authorization.get()).build() },
                 currentAuthorization = authorization::get,
+                currentAccountId = { 17 },
                 refreshIfCurrent = { throw AssertionError("must not refresh") },
-                onRefreshTokenRejected = { loginRequired = true },
+                onRefreshTokenRejected = { accountId, failedAuthorization ->
+                    assertEquals(17, accountId)
+                    assertEquals("Bearer old", failedAuthorization)
+                    events.loginRequired(accountId!!, "refresh-17")
+                },
             ),
         ).build()
         val response = client.newCall(request(server)).execute()
         assertEquals(401, response.code)
         response.close()
-        assertTrue(loginRequired)
+        val event = runBlocking { withTimeout(1_000) { events.flow.first() } }
+        assertEquals(RefreshEvent.LoginRequired(17, "refresh-17"), event)
+        assertEquals(1, server.requestCount)
+        server.shutdown()
+    }
+
+    @Test fun rejectedTokenForPreviousAccountDoesNotInvalidateSelectedAccount() {
+        val selectedAccountId = AtomicInteger(17)
+        val server = MockWebServer()
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                selectedAccountId.set(18)
+                return MockResponse().setResponseCode(401)
+                    .setBody("""{"errors":{"system":{"message":"Invalid refresh token"}}}""")
+            }
+        }
+        server.start()
+        val authorization = AtomicReference("Bearer old")
+        var loginRequired = false
+        val response = OkHttpClient.Builder().addInterceptor(
+            AuthUpdateInterceptor(
+                addAuthHeaders = { it.newBuilder().header("Authorization", authorization.get()).build() },
+                currentAuthorization = authorization::get,
+                currentAccountId = selectedAccountId::get,
+                refreshIfCurrent = { throw AssertionError("must not refresh") },
+                onRefreshTokenRejected = { _, _ -> loginRequired = true },
+            ),
+        ).build().newCall(request(server)).execute()
+        assertEquals(401, response.code)
+        response.close()
+        assertFalse(loginRequired)
         assertEquals(1, server.requestCount)
         server.shutdown()
     }
@@ -181,7 +232,7 @@ class AuthRefreshBoundaryTest {
                             executeOAuthRefresh(
                                 service.postRefreshAuthTokenCall(refreshToken),
                                 currentUser = null,
-                                onRefreshTokenRejected = { events.loginRequired(refreshToken) },
+                                onRefreshTokenRejected = { events.loginRequired(23, refreshToken) },
                             ) { throw AssertionError("rejected credentials must not be saved") }
                         }
                     },
@@ -191,8 +242,10 @@ class AuthRefreshBoundaryTest {
                 client.newCall(request(server)).execute().close()
                 throw AssertionError("invalid refresh token must fail")
             } catch (_: RefreshTokenExpiredException) {
-                assertEquals(RefreshEvent.LoginRequired, events.flow.replayCache.single())
-                assertTrue(events.isRejected(refreshToken))
+                val event = runBlocking { withTimeout(1_000) { events.flow.first() } }
+                assertEquals(RefreshEvent.LoginRequired(23, refreshToken), event)
+                assertTrue(events.isRejected(23, refreshToken))
+                assertFalse(events.isRejected(17, refreshToken))
             }
             assertEquals(2, server.requestCount)
         }
@@ -235,7 +288,9 @@ class AuthRefreshBoundaryTest {
             executeOAuthRefresh(
                 service.postRefreshAuthTokenCall("old-refresh"),
                 currentUser = oldUser,
-                onRefreshTokenRejected = { throw AssertionError("successful refresh needs no login") },
+                onRefreshTokenRejected = {
+                    throw AssertionError("successful refresh needs no login")
+                },
             ) { savedUser = it }
         }
         val saved = requireNotNull(savedUser)

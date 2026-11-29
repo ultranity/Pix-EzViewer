@@ -9,6 +9,7 @@ import androidx.viewpager2.adapter.FragmentStateAdapter
 import com.google.android.material.tabs.TabLayoutMediator
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.AppDataRepo
+import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.databinding.FragmentNovelRankBinding
 import com.perol.asdpl.pixivez.services.PxEZApp
 
@@ -20,10 +21,12 @@ class NovelRankFragment : Fragment() {
 
     // 分级:未开 r18 或账号无 r18 权限 -> 只放 SFW;逐级放开 r18 / r18g
     private val restrictLevel by lazy {
+        val restrict = (AppDataRepo.accountState.value as? AccountState.Ready)?.user
+            ?.x_restrict ?: 0
         if (!PxEZApp.instance.pre.getBoolean("r18on", false) ||
-            AppDataRepo.currentUser.x_restrict == 0
+            restrict == 0
         ) 5
-        else if (AppDataRepo.currentUser.x_restrict == 1) 1 else 0
+        else if (restrict == 1) 1 else 0
     }
     private val modes by lazy { buildModes(restrictLevel) }
     private val labels by lazy { resources.getStringArray(R.array.novel_rank_mode) }

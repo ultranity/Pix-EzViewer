@@ -62,6 +62,7 @@ import com.perol.asdpl.pixivez.base.onClick
 import com.perol.asdpl.pixivez.base.onLongClick
 import com.perol.asdpl.pixivez.base.setItems
 import com.perol.asdpl.pixivez.data.AppDataRepo
+import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.data.backup.Backup
 import com.perol.asdpl.pixivez.data.backup.BackupSection
 import com.perol.asdpl.pixivez.data.backup.BackupRestoreResult
@@ -288,7 +289,9 @@ class SettingsFragment : PreferenceFragmentCompat() {
             true
         }
         findPreference<SeekBarPreference>("restrictSanity")!!.apply {
-            max = AppDataRepo.currentUser.x_restrict + 6
+            (AppDataRepo.accountState.value as? AccountState.Ready)?.user?.let {
+                max = it.x_restrict + 6
+            }
         }.setOnPreferenceChangeListener { preference, newValue ->
             PxEZApp.restrictSanity = (newValue as Int)
             true

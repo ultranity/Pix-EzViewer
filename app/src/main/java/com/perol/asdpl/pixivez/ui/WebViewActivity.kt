@@ -57,7 +57,6 @@ import com.perol.asdpl.pixivez.networks.bypass.WebViewBypassInterceptor
 import com.perol.asdpl.pixivez.objects.CrashHandler
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.services.PxEZApp
-import com.perol.asdpl.pixivez.ui.pic.PictureActivity
 import com.perol.asdpl.pixivez.ui.user.UserMActivity
 
 class WebViewActivity : RinkActivity() {
@@ -185,8 +184,7 @@ class WebViewActivity : RinkActivity() {
                                 if (host != null) {
                                     if (uri.host?.contains("www.pixiv.net") == true) {
                                         if (segment.contains("artworks")) {
-                                            val id = segment[segment.indexOf("artworks") + 1].toInt()
-                                            PictureActivity.start(this@WebViewActivity, id)
+                                            IntentActivity.start(this@WebViewActivity, uri)
                                             return true
                                         } else if (segment.contains("users")) {
                                             val userId = segment[segment.indexOf("users") + 1]

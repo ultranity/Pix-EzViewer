@@ -30,6 +30,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.core.net.toUri
+import androidx.lifecycle.lifecycleScope
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.model.ErrorResponse
@@ -44,7 +45,10 @@ import com.perol.asdpl.pixivez.ui.MainActivity
 import com.perol.asdpl.pixivez.ui.WebViewActivity
 import com.perol.asdpl.pixivez.ui.pic.PictureActivity
 import com.perol.asdpl.pixivez.ui.user.UserMActivity
-import kotlinx.coroutines.runBlocking
+import com.perol.asdpl.pixivez.ui.account.observeAccount
+import com.perol.asdpl.pixivez.ui.account.showAccountLoading
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
 
@@ -65,127 +69,91 @@ class IntentActivity : RinkActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val uri = intent.data
-        if (uri != null) {
-            val scheme = uri.scheme
-            val segment = uri.pathSegments
-            if (scheme != null) {
-                // pixiv://illusts/
-                if (scheme.contains("pixiv")) {
-                    val host = uri.host
-                    if (!host.isNullOrBlank()) {
-                        if (host.contains("account") && segment.contains("login")) {
-                            val code = uri.getQueryParameter("code").toString()
-                            AppDataRepo.pre.setString("last_login_code", code)
-                            tryLogin(code)
-                            finish()
-                            return
-                        } else if (host.contains("users")) {
-                            try {
-                                UserMActivity.start(this, segment[0].toInt())
-                                finish()
-                                return
-                            } catch (e: Exception) {
-                                Toasty.error(this, R.string.wrong_id)
-                            }
-                        } else if (host.contains("illusts")) {
-                            try {
-                                PictureActivity.start(this, segment[0].toInt())
-                                finish()
-                                return
-                            } catch (e: Exception) {
-                                Toasty.error(this, R.string.wrong_id)
-                            }
-                        }
-                    }
-                }
-                // else if (scheme.contains("pixez")) {
-                // TODO: add pixez
-                // }
-            }
-            if (uri.host?.equals("pixiv.me") == true) {
-                val i = Intent(this, WebViewActivity::class.java).setAction("view.pixiv.me")
-                intent.putExtra("url", uri)
-                startActivity(i)
-            }
-            if (uri.path?.contains("artworks") == true) {
-                val id = segment[segment.size - 1]
-                try {
-                    PictureActivity.start(this, id.toInt())
-                    finish()
-                    return
-                } catch (e: Exception) {
-                    Toasty.error(this, R.string.wrong_id)
-                }
+        val uri = intent.data ?: run {
+            finish()
+            return
+        }
+        showAccountLoading()
+        if (uri.scheme == "pixiv" && uri.host == "account" && uri.path == "/login") {
+            val code = uri.getQueryParameter("code")
+            if (code.isNullOrBlank()) {
+                Toasty.error(this, R.string.error_unknown)
+                finish()
                 return
             }
-            // en/user/xxxx
-            if (segment.size == 2 || segment.size == 3) {
-                if ((segment[segment.size - 2] == "users") or (segment[segment.size - 2] == "u")) {
-                    val id = segment[segment.size - 1]
-                    try {
-                        UserMActivity.start(this, id.toInt())
-                        finish()
-                        return
-                    } catch (e: Exception) {
-                        Toasty.error(this, R.string.wrong_id)
-                    }
-                }
-                if (segment[segment.size - 2] == "i") {
-                    val id = segment[segment.size - 1]
-                    try {
-                        PictureActivity.start(this, id.toInt())
-                        finish()
-                        return
-                    } catch (e: Exception) {
-                        Toasty.error(this, R.string.wrong_id)
-                    }
-                }
+            lifecycleScope.launch {
+                tryLogin(code)
+                finish()
             }
-            uri.getQueryParameter("illust_id")?.let {
-                try {
-                    PictureActivity.start(this, it.toInt())
-                    finish()
-                    return
-                } catch (e: Exception) {
-                    Toasty.error(this, R.string.wrong_id)
-                }
-            }
-            uri.getQueryParameter("id")?.let {
-                try {
-                    UserMActivity.start(this, it.toInt())
-                    finish()
-                    return
-                } catch (e: Exception) {
-                    Toasty.error(this, R.string.wrong_id)
-                }
-            }
-            if (uri.encodedSchemeSpecificPart.contains("/fanbox/creator/")) {
-                val index = uri.pathSegments.indexOf("creator") + 1
-                val targetString = uri.pathSegments[index]
-                targetString.toIntOrNull()?.let {
-                    try {
-                        UserMActivity.start(this, it)
-                        finish()
-                    } catch (e: Exception) {
-                        Toasty.error(this, R.string.wrong_id)
-                    }
-                }
+        } else {
+            observeAccount {
+                route(uri)
+                finish()
             }
         }
     }
 
-    private fun tryLogin(code: String) {
+    private fun route(uri: Uri) {
+        val segment = uri.pathSegments
+        if (uri.scheme == "pixiv") {
+            when (uri.host) {
+                "users" -> {
+                    openId(segment.firstOrNull()) { UserMActivity.start(this, it) }
+                    return
+                }
+                "illusts" -> {
+                    openId(segment.firstOrNull()) { PictureActivity.start(this, it) }
+                    return
+                }
+            }
+        }
+        if (uri.host == "pixiv.me") {
+            startActivity(Intent(this, WebViewActivity::class.java)
+                .setAction("view.pixiv.me").putExtra("url", uri.toString()))
+            return
+        }
+        val artworkPath = segment.indexOf("artworks")
+        if (artworkPath >= 0) {
+            openId(segment.getOrNull(artworkPath + 1)) { PictureActivity.start(this, it) }
+            return
+        }
+        if (segment.size == 2 || segment.size == 3) {
+            when (segment[segment.size - 2]) {
+                "users", "u" -> {
+                    openId(segment.last()) { UserMActivity.start(this, it) }
+                    return
+                }
+                "i" -> {
+                    openId(segment.last()) { PictureActivity.start(this, it) }
+                    return
+                }
+            }
+        }
+        uri.getQueryParameter("illust_id")?.let {
+            openId(it) { id -> PictureActivity.start(this, id) }
+            return
+        }
+        uri.getQueryParameter("id")?.let {
+            openId(it) { id -> UserMActivity.start(this, id) }
+            return
+        }
+        if (uri.encodedSchemeSpecificPart.contains("/fanbox/creator/")) {
+            openId(segment.getOrNull(segment.indexOf("creator") + 1)) { UserMActivity.start(this, it) }
+        }
+    }
+
+    private inline fun openId(value: String?, open: (Int) -> Unit) {
+        val id = value?.toIntOrNull()
+        if (id == null) Toasty.error(this, R.string.wrong_id) else open(id)
+    }
+
+    private suspend fun tryLogin(code: String) {
         val oAuthSecureService =
             RestClient.retrofitOauthSecure.create(OAuthSecureService::class.java)
         Toasty.warning(PxEZApp.instance, R.string.try_to_login)
         try {
-            runBlocking {
-                oAuthSecureService.postAuthTokenX(code, Pkce.getPkce().verify).let {
-                    val user = it.user.toUserEntity(it.refresh_token, it.access_token)
-                    AppDataRepo.insertUser(user)
-                }
-            }
+            val result = oAuthSecureService.postAuthTokenX(code, Pkce.getPkce().verify)
+            AppDataRepo.insertUser(result.user.toUserEntity(result.refresh_token, result.access_token))
             Toasty.success(PxEZApp.instance, R.string.login_success)
             val intent = Intent(this@IntentActivity, MainActivity::class.java)
                 .setAction("login.success").apply {
@@ -195,10 +163,12 @@ class IntentActivity : RinkActivity() {
                     // Or launchMode = "singleTop|singleTask"
                 }
             startActivity(intent)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             if (e is HttpException) {
                 try {
-                    val errorBody = e.response()?.errorBody()?.string()!!
+                    val errorBody = e.response()?.errorBody()?.string().orEmpty()
                     val errorResponse = gson.decodeFromString<ErrorResponse>(errorBody)
                     var errMsg = "${e.message}\n${errorResponse.errors.system.message}"
                     CrashHandler.instance.e(className, errMsg)

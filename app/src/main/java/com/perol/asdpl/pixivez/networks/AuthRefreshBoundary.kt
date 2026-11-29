@@ -71,7 +71,7 @@ internal class AuthUpdateInterceptor(
     private val currentAuthorization: () -> String,
     private val currentAccountId: () -> Int? = { null },
     private val refreshIfCurrent: (String) -> Unit,
-    private val onRefreshTokenRejected: () -> Unit = {},
+    private val onRefreshTokenRejected: (accountId: Int?, authorization: String) -> Unit = { _, _ -> },
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val originalAccountId = currentAccountId()
@@ -88,7 +88,7 @@ internal class AuthUpdateInterceptor(
         }
         val tokenIsCurrent = failedAuthorization == currentAuthorization()
         if (PixivAuthErrors.isRefreshTokenRejected(response.code, errorBody, oauthResponse = false)) {
-            if (tokenIsCurrent) onRefreshTokenRejected()
+            if (tokenIsCurrent) onRefreshTokenRejected(originalAccountId, failedAuthorization)
             return response
         }
         if (!PixivAuthErrors.isAccessTokenExpired(response.code, errorBody)) return response

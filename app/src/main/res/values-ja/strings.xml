@@ -61,6 +61,9 @@
     <string name="tag_desc">タグ (重複は自動で削除され、指定の区切り文字で連結されます)</string>
     <string name="tag_separator">タグの区切り文字: </string>
     <string name="savepath">保存先</string>
+    <string name="direct_file_access">ファイルに直接アクセス</string>
+    <string name="direct_file_access_no_permission">無効：すべてのファイルへのアクセスが許可されていません</string>
+    <string name="direct_file_access_unsupported_folder">無効：このフォルダは端末のストレージにありません</string>
     <string name="startpage">最初に開くページ</string>
     <string name="try_to_login">ログイン試行中…</string>
     <string name="pixel">解像度</string>

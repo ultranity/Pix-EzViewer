@@ -4,6 +4,9 @@
     <Preference
         app:key="storage_root"
         app:title="@string/savepath" />
+    <SwitchPreferenceCompat
+        app:key="direct_file_access"
+        app:title="@string/direct_file_access" />
     <ListPreference
         android:entryValues="@array/download_folder_split_values"
         app:entries="@array/download_folder_split"

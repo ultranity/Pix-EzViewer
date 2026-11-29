@@ -158,7 +158,7 @@ object FileUtil {
     }
 
     /** Empties the index for [root] and returns the generation its scan publishes with. */
-    internal fun resetIndex(root: Uri?): Int = index.reset(root?.toString())
+    internal fun resetIndex(root: Uri?): Int = index.reset(root?.toString(), root?.let(Storage::indexDocumentPrefix))
 
     fun hasIndexedRoot(root: Uri) = index.hasRoot(root.toString())
 
@@ -171,7 +171,7 @@ object FileUtil {
         scanned: List<SavedFile>,
         legacyLog: Entry?,
     ) {
-        if (!index.publish(generation, scanned.map { IndexRecord(it.path.joinToString("/"), it.document, it.picture) })) return
+        if (!index.publish(generation, scanned)) return
         val stamp = legacyLog?.let { "${it.size}:${it.lastModified}" }
         val readLegacy = stamp != null && stamp != appSettings.legacyDownloadLogStamp
         val legacy = if (readLegacy) legacyRecords(legacyLog!!.uri) else emptyList()

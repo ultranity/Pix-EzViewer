@@ -1,6 +1,8 @@
 package com.perol.asdpl.pixivez.feature.settings
 
+import android.content.ActivityNotFoundException
 import android.content.DialogInterface
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.widget.addTextChangedListener
@@ -13,12 +15,15 @@ import androidx.preference.SwitchPreferenceCompat
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.AppSettings
 import com.perol.asdpl.pixivez.data.appSettings
+import com.perol.asdpl.pixivez.data.storage.AllFilesAccess
+import com.perol.asdpl.pixivez.data.storage.DirectAccess
 import com.perol.asdpl.pixivez.data.storage.Storage
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
 import com.perol.asdpl.pixivez.ui.common.dialog.getInputField
 import com.perol.asdpl.pixivez.ui.common.dialog.setInput
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.io.IOException
@@ -45,10 +50,30 @@ internal class StorageSettings(
             }
         }
 
+    private val directAccess get() = fragment.findPreference<SwitchPreferenceCompat>(AppSettings.DIRECT_FILE_ACCESS)!!
+
+    // Back from the grant screen or the permission dialog: direct access turns on only if it was granted.
+    private val grantAllFilesAccess =
+        fragment.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { onGrantResult() }
+    private val grantLegacyStorage =
+        fragment.registerForActivityResult(ActivityResultContracts.RequestPermission()) { onGrantResult() }
+
     fun bind() {
         fragment.findPreference<Preference>(AppSettings.STORAGE_ROOT)!!.setOnPreferenceClickListener {
             pickStorageRoot.launch(Storage.root.value)
             true
+        }
+        directAccess.isVisible = Storage.directAccessAvailable
+        directAccess.isChecked = appSettings.directFileAccess
+        directAccess.setOnPreferenceChangeListener { _, checked ->
+            if (checked == true && !AllFilesAccess.isGranted(fragment.requireContext())) {
+                requestAllFilesAccess()
+                false
+            } else {
+                appSettings.directFileAccess = checked == true
+                fragment.lifecycleScope.launch(Dispatchers.IO) { Storage.revalidate() }
+                true
+            }
         }
         fragment.findPreference<Preference>(AppSettings.SAVE_FORMAT)!!.setOnPreferenceClickListener {
             showSaveFormatDialog(
@@ -77,6 +102,16 @@ internal class StorageSettings(
                     }
                 }
                 launch {
+                    combine(Storage.directAccess, Storage.root) { access, root ->
+                        when {
+                            root == null -> null
+                            access == DirectAccess.NO_PERMISSION -> fragment.getString(R.string.direct_file_access_no_permission)
+                            access == DirectAccess.UNSUPPORTED_FOLDER -> fragment.getString(R.string.direct_file_access_unsupported_folder)
+                            else -> null
+                        }
+                    }.collect { directAccess.summary = it }
+                }
+                launch {
                     appSettings.restrictFolderPathChanges.collect {
                         fragment.findPreference<Preference>(AppSettings.RESTRICT_FOLDER)!!.summary = it
                     }
@@ -88,6 +123,26 @@ internal class StorageSettings(
                 }
             }
         }
+    }
+
+    private fun requestAllFilesAccess() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            grantLegacyStorage.launch(AllFilesAccess.LEGACY_PERMISSION)
+            return
+        }
+        val context = fragment.requireContext()
+        try {
+            grantAllFilesAccess.launch(AllFilesAccess.grantIntent(context))
+        } catch (_: ActivityNotFoundException) {
+            // Some systems only offer the list of apps.
+            grantAllFilesAccess.launch(AllFilesAccess.grantListIntent())
+        }
+    }
+
+    private fun onGrantResult() {
+        if (!AllFilesAccess.isGranted(fragment.requireContext())) return
+        directAccess.isChecked = true
+        fragment.lifecycleScope.launch(Dispatchers.IO) { Storage.revalidate() }
     }
 
     private fun showRestrictedFolderDialog() {

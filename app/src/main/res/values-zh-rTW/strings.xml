@@ -61,6 +61,9 @@
     <string name="tag_desc">標籤(自動去重，用連接符連接)</string>
     <string name="tag_separator">標籤連接符：</string>
     <string name="savepath">儲存路徑</string>
+    <string name="direct_file_access">直接存取檔案</string>
+    <string name="direct_file_access_no_permission">未生效：沒有所有檔案存取權</string>
+    <string name="direct_file_access_unsupported_folder">未生效：此資料夾不在本機儲存空間</string>
     <string name="startpage">初始頁面</string>
     <string name="try_to_login">嘗試登入中</string>
     <string name="pixel">解析度</string>

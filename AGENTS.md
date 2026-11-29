@@ -22,7 +22,7 @@ sh gradlew --console=plain :app:compileGitDebugKotlin :app:testGitDebugUnitTest 
 | --- | --- |
 | `app` | Application、外部 Intent 入口、初始化、日志、更新、Glide 和桌面小部件。 |
 | `base` | Activity、Fragment、ViewModel 基类及其作用域。 |
-| `data` | API 数据模型、仓库、Room、偏好、备份、缓存和 SAF 存储。 |
+| `data` | API 数据模型、仓库、Room、偏好、备份、缓存和下载存储（`data/storage`：下载目录始终是 SAF 授权的文件夹，文件经 SAF 或直接文件访问读写，选哪种只由 `DirectAccess.kt` 的 `directAccess()` 决定）。 |
 | `networks` | Retrofit API 接口与传输层、认证、DNS/TLS、WebView 请求拦截。 |
 | `feature/account`、`feature/home` | 登录与账号切换、主界面与首页各标签页。 |
 | `feature/illust`、`feature/user` | 插画详情和通用作品列表、用户主页和通用用户列表。 |

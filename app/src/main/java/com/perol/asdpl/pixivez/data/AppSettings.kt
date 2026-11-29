@@ -125,6 +125,9 @@ internal class AppSettings(
 
     val storageRoot by nullableText(STORAGE_ROOT)
 
+    /** The user's storage backend choice: direct file access instead of SAF; see `Storage.directAccess` for the effect. */
+    var directFileAccess by boolean(DIRECT_FILE_ACCESS, false)
+
     /** Size and modification time of the old download record last merged into history, so it is read once. */
     var legacyDownloadLogStamp by nullableText(LEGACY_DOWNLOAD_LOG_STAMP)
     val imageManagerDirectory by nullableText(IMAGE_MANAGER_DIRECTORY)
@@ -353,6 +356,7 @@ internal class AppSettings(
     companion object {
         const val SELECTED_ACCOUNT_INDEX = "usernum"
         const val STORAGE_ROOT = "storage_root"
+        const val DIRECT_FILE_ACCESS = "direct_file_access"
         const val IMAGE_MANAGER_DIRECTORY = "ImgManagerDir"
         const val SAVE_FORMAT = "filesaveformat"
         const val RESTRICT_FOLDER = "R18Folder"

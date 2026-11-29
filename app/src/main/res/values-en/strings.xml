@@ -62,6 +62,9 @@
     <string name="tag_desc">tags (automatically deduplicated)</string>
     <string name="tag_separator">tag separator</string>
     <string name="savepath">Save path</string>
+    <string name="direct_file_access">Direct file access</string>
+    <string name="direct_file_access_no_permission">Inactive: all files access not granted</string>
+    <string name="direct_file_access_unsupported_folder">Inactive: folder is not on device storage</string>
     <string name="startpage">Initial page</string>
     <string name="try_to_login">trying</string>
     <string name="pixel">pixel</string>

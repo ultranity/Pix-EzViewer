@@ -29,7 +29,6 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
-import android.os.Bundle
 import android.widget.RemoteViews
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.target.AppWidgetTarget
@@ -91,12 +90,7 @@ class NewAppWidget : AppWidgetProvider() {
                     val rand = Random()
                     val randomnum = rand.nextInt(resp.illusts.size - 1)
                     val views = RemoteViews(context.packageName, R.layout.new_app_widget)
-                    val bundle = Bundle()
-                    bundle.putInt("illustid", resp.illusts[randomnum].id)
-                    val illustIdList = IntArray(1) { resp.illusts[randomnum].id }
-                    bundle.putIntArray("illustidlist", illustIdList)
-                    val intent = Intent(context, PictureActivity::class.java)
-                    intent.putExtras(bundle)
+                    val intent = PictureActivity.intentFor(context, intArrayOf(resp.illusts[randomnum].id))
                     val pendingIntent = PendingIntent.getActivity(
                         context,
                         appWidgetId,

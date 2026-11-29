@@ -27,19 +27,17 @@ package com.perol.asdpl.pixivez.ui.pic
 
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.FragmentPagerAdapter
-import com.perol.asdpl.pixivez.data.model.Illust
 
 class PicturePagerAdapter(
     fm: FragmentManager,
-    private val idList: IntArray?,
-    private val illustList: List<Illust>? = null
+    private var ids: IntArray,
 ) : FragmentPagerAdapter(fm, BEHAVIOR_RESUME_ONLY_CURRENT_FRAGMENT) {
-    override fun getItem(position: Int) = PictureXFragment.newInstance(
-        idList?.get(position),
-        illustList?.get(position)
-    )
-
-    override fun getCount(): Int {
-        return illustList?.size ?: idList?.size ?: 0
+    fun submitIds(ids: IntArray) {
+        this.ids = ids
+        notifyDataSetChanged()
     }
+
+    override fun getItem(position: Int) = PictureXFragment.newInstance(ids[position])
+
+    override fun getCount() = ids.size
 }

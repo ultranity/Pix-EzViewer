@@ -61,7 +61,7 @@ class SearchResultFragment : PicListFragment() {
                 .setTitle("users入り")
                 .setItems(terms) { _, which ->
                     viewModel.search(terms[which])
-                    binding.recyclerview.scrollToPosition(0)
+                    workGrid.scrollToPosition(0)
                 }
                 .show()
         }

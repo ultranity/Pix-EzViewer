@@ -207,7 +207,7 @@ class ImgManagerActivity : RinkActivity() {
                             max(position - 30, 0) + 60
                         )
                     ).mapNotNull { it.pid }.toIntArray()
-                    PictureActivity.start(this, pid, arrayList)
+                    PictureActivity.start(this, arrayList, arrayList.indexOf(pid))
                 }
             }
         }

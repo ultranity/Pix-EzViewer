@@ -44,7 +44,6 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.LBaseQuickAdapter
 import com.perol.asdpl.pixivez.data.model.User
 import com.perol.asdpl.pixivez.data.model.UserPreviewsBean
-import com.perol.asdpl.pixivez.objects.DataHolder
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.objects.dp
 import com.perol.asdpl.pixivez.services.PxEZApp
@@ -138,7 +137,6 @@ class UserListAdapter(layoutResId: Int) :
             }
 
             userShowIllustAdapter.setOnItemClickListener { _, view, position ->
-                DataHolder.setIllustList(item.illusts)
                 val options = if (PxEZApp.animationEnable) {
                     val mainimage = view.findViewById<ImageView>(R.id.imageview)
                     ActivityOptions.makeSceneTransitionAnimation(
@@ -150,7 +148,7 @@ class UserListAdapter(layoutResId: Int) :
                 } else null
                 PictureActivity.start(
                     context,
-                    userShowIllustAdapter.data[position].id,
+                    userShowIllustAdapter.data.map { it.id }.toIntArray(),
                     position,
                     squareThumbHint = true,
                     options = options

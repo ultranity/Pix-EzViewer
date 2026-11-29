@@ -58,7 +58,7 @@ class SpotlightAdapter(layoutResId: Int, data: MutableList<Spotlight>?) :
             .transition(withCrossFade()).circleCrop()
             .into(userImage)
         mainImage.setOnClickListener {
-            PictureActivity.start(context, item.illust)
+            PictureActivity.start(context, item.illust.id)
         }
         userImage.setOnClickListener {
             val options = if (PxEZApp.animationEnable) {

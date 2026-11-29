@@ -162,7 +162,6 @@ fun showFilterDialog(
     filterModel: FilterViewModel,
     layoutInflater: LayoutInflater,
     layoutManager: StaggeredGridLayoutManager,
-    onDownload: (() -> Unit)?
 ): AlertDialog {
     val propsMap = hashSetOf<Pair<Checkable, KMutableProperty0<Boolean>>>()
     fun pairBtnFilter(view: Checkable, props: KMutableProperty0<Boolean>) {
@@ -253,9 +252,6 @@ fun showFilterDialog(
                     picListFragment.sortBy(LocalSort.entries[index])
                 }
             }
-        }
-        if (onDownload != null) {
-            setNeutralButton(R.string.download) { _, _ -> onDownload() }
         }
     }
 }

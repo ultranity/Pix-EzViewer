@@ -34,6 +34,15 @@ class FilterStateTest {
     }
 
     @Test
+    fun workRowsUseWorkIdsAsSelectionKeysAndExcludeBlockedWorks() {
+        val item = illust(id = 123)
+
+        assertEquals(123L, WorkRow(item, WorkVisibility.Normal).selectionId)
+        assertEquals(123L, WorkRow(item, WorkVisibility.Blurred).selectionId)
+        assertNull(WorkRow(item, WorkVisibility.Blocked).selectionId)
+    }
+
+    @Test
     fun localSortKeepsTheExistingAscendingOrder() {
         val items = listOf(illust(id = 2), illust(id = 1))
 

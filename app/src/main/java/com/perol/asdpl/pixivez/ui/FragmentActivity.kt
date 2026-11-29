@@ -10,7 +10,6 @@ import androidx.fragment.app.Fragment
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.core.PicListFragment
-import com.perol.asdpl.pixivez.core.SelectDownloadFragment
 import com.perol.asdpl.pixivez.core.ListSource
 import com.perol.asdpl.pixivez.core.UserListFragment
 import com.perol.asdpl.pixivez.databinding.ActivityFragmentHostBinding
@@ -39,7 +38,6 @@ class FragmentActivity : RinkActivity() {
             "History" to FragmentItem(::HistoryFragment, R.string.view_history),
             "Zoom" to FragmentItem(::ZoomFragment, null),
             ListSource.WalkThrough.tag to FragmentItem({ PicListFragment.newInstance(ListSource.WalkThrough) }, R.string.walk_through),
-            ListSource.Collect.tag to FragmentItem(::SelectDownloadFragment, R.string.download),
             ListSource.Cache.tag to FragmentItem({ PicListFragment.newInstance(ListSource.Cache) }, R.string.view_cache_repo),
         )
 

@@ -346,4 +346,10 @@
     <string name="backup_import_failed">バックアップをインポートできませんでした</string>
     <string name="backup_unrecognized">ファイルを認識できません</string>
     <string name="backup_no_match">選択した項目はバックアップに含まれていません</string>
+    <plurals name="work_selection_count">
+        <item quantity="one">%d 件選択中</item>
+        <item quantity="other">%d 件選択中</item>
+    </plurals>
+    <string name="exit_work_selection">選択を終了</string>
+    <string name="select_all_works">すべて選択</string>
 </resources>

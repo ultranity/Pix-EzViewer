@@ -43,7 +43,6 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.KotlinUtil.asMutableList
 import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.databinding.FragmentSearchTrendBinding
-import com.perol.asdpl.pixivez.objects.DataHolder
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.objects.getMaxColumn
 import com.perol.asdpl.pixivez.services.PxEZApp
@@ -80,9 +79,6 @@ class TrendTagFragment : Fragment() {
             viewModel.addHistory(keyword)
         }
         trendTagAdapter.setOnItemLongClickListener { adapter, view, position ->
-            DataHolder.setIllustList(
-                trendTagAdapter.data.map { it.illust }.asMutableList()
-            )
             val options = if (PxEZApp.animationEnable) {
                 val mainimage = view.findViewById<ImageView>(R.id.imageview_trendingtag)
                 ActivityOptions.makeSceneTransitionAnimation(
@@ -92,7 +88,7 @@ class TrendTagFragment : Fragment() {
             } else null
             PictureActivity.start(
                 requireContext(),
-                trendTagAdapter.data[position].illust.id,
+                trendTagAdapter.data.map { it.illust.id }.toIntArray(),
                 position,
                 squareThumbHint = true,
                 options = options

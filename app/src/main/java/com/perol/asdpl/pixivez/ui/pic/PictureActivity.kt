@@ -30,76 +30,57 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
+import androidx.lifecycle.lifecycleScope
 import androidx.viewpager.widget.ViewPager
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
-import com.chrynan.parcelable.core.getParcelable
-import com.chrynan.parcelable.core.putParcelable
 import com.perol.asdpl.pixivez.base.RinkActivity
-import com.perol.asdpl.pixivez.data.model.Illust
+import com.perol.asdpl.pixivez.core.paging.PagerSessionRegistry
 import com.perol.asdpl.pixivez.databinding.ActivityPictureBinding
-import com.perol.asdpl.pixivez.objects.DataHolder
 import com.perol.asdpl.pixivez.services.PxEZApp
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 
 class PictureActivity : RinkActivity() {
     companion object {
-        private const val ARG_ILLUSTOBJ = "illustobj"
-        private const val ARG_ILLUSTID = "illustid"
         private const val ARG_ILLUSTIDLIST = "illustidlist"
         private const val ARG_POSITION = "position"
+        private const val ARG_PAGER_KEY = "pagerKey"
         const val ARG_THUMB_HINT = "SquareThumbHint"
-        fun start(
-            context: Context, id: Int, arrayList: IntArray? = IntArray(1) { id },
-            options: Bundle? = null
-        ) {
-            val extras = Bundle()
-            extras.putIntArray(ARG_ILLUSTIDLIST, arrayList)
-            extras.putInt(ARG_ILLUSTID, id)
-            val intent =
-                Intent(context, PictureActivity::class.java).setAction("pic.view")
-            intent.putExtras(extras)
-            context.startActivity(intent, options)
-        }
 
         fun start(
             context: Context,
-            id: Int,
+            ids: IntArray,
             position: Int,
-            //limit: Int = 30,
+            pagerKey: String? = null,
             squareThumbHint: Boolean = false,
-            options: Bundle? = null
+            options: Bundle? = null,
         ) {
-            val extras = Bundle()
-            // bundle.putInt(ARG_POSITION, position - max(position - limit, 0))
-            extras.putInt(ARG_POSITION, position)
-            extras.putInt(ARG_ILLUSTID, id)
-            if (squareThumbHint) extras.putBoolean(ARG_THUMB_HINT, true)
-            val intent =
-                Intent(context, PictureActivity::class.java).setAction("pic.view")
-            intent.putExtras(extras)
-            context.startActivity(intent, options)
+            context.startActivity(intentFor(context, ids, position, pagerKey, squareThumbHint), options)
         }
 
-        fun start(
+        fun start(context: Context, id: Int, options: Bundle? = null) =
+            start(context, intArrayOf(id), 0, options = options)
+
+        internal fun intentFor(
             context: Context,
-            illust: Illust,
-        ) {
-            val extras = Bundle()
-            extras.putParcelable(ARG_ILLUSTOBJ, illust)
-            extras.putInt(ARG_ILLUSTID, illust.id)
-            val intent =
-                Intent(context, PictureActivity::class.java).setAction("pic.view")
-            intent.putExtras(extras)
-            context.startActivity(intent)
+            ids: IntArray,
+            position: Int = 0,
+            pagerKey: String? = null,
+            squareThumbHint: Boolean = false,
+        ): Intent = Intent(context, PictureActivity::class.java).setAction("pic.view").apply {
+            putExtra(ARG_ILLUSTIDLIST, ids)
+            putExtra(ARG_POSITION, position)
+            if (pagerKey != null) putExtra(ARG_PAGER_KEY, pagerKey)
+            if (squareThumbHint) putExtra(ARG_THUMB_HINT, true)
         }
     }
 
-    private var illustId: Int = 0
-    private var illustIdList: IntArray? = null
-    private var illustList: List<Illust>? = null
-    private var nowPosition: Int = 0
+    private var ids = intArrayOf()
+    private var loadMoreJob: Job? = null
+    private lateinit var picturePagerAdapter: PicturePagerAdapter
 
     private lateinit var binding: ActivityPictureBinding
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -113,55 +94,43 @@ class PictureActivity : RinkActivity() {
         } else {
             binding.toolbar.visibility = View.GONE
         }
-        val bundle = this.intent.extras!!
-        illustId = bundle.getInt(ARG_ILLUSTID)
-        nowPosition = bundle.getInt(ARG_POSITION, 0)
-        val picturePagerAdapter: PicturePagerAdapter
-        when {
-            bundle.containsKey(ARG_ILLUSTIDLIST) -> {
-                illustIdList = bundle.getIntArray(ARG_ILLUSTIDLIST)
-                nowPosition = illustIdList!!.indexOf(illustId)
-                picturePagerAdapter =
-                    PicturePagerAdapter(supportFragmentManager, illustIdList!!)
-            }
-
-            DataHolder.checkIllustList(nowPosition, illustId) -> {
-                illustList = DataHolder.getIllustList() // ?.toList()
-                illustIdList = if (illustList != null) {
-                    illustList!!.map { it.id }.toIntArray()
-                } else {
-                    IntArray(1) { illustId }
-                }
-
-                picturePagerAdapter =
-                    PicturePagerAdapter(supportFragmentManager, illustIdList, illustList)
-            }
-
-            else -> {
-                illustIdList = IntArray(1) { illustId }
-                nowPosition = 0 // illustIdList!!.indexOf(illustId)
-                picturePagerAdapter = bundle.getParcelable<Illust>(ARG_ILLUSTOBJ)?.let {
-                    PicturePagerAdapter(supportFragmentManager, illustIdList, arrayListOf(it))
-                } ?: PicturePagerAdapter(supportFragmentManager, illustIdList)
-            }
+        val initialIds = savedInstanceState?.getIntArray(ARG_ILLUSTIDLIST)
+            ?: intent.getIntArrayExtra(ARG_ILLUSTIDLIST)
+        if (initialIds == null || initialIds.isEmpty()) {
+            finish()
+            return
         }
+        ids = initialIds
+        val position = savedInstanceState?.getInt(ARG_POSITION) ?: intent.getIntExtra(ARG_POSITION, 0)
+        picturePagerAdapter = PicturePagerAdapter(supportFragmentManager, ids)
         binding.viewpagePicture.adapter = picturePagerAdapter
-        binding.viewpagePicture.currentItem = nowPosition
-        binding.viewpagePicture.addOnPageChangeListener(object : ViewPager.OnPageChangeListener {
-            override fun onPageScrollStateChanged(state: Int) {}
-
-            override fun onPageScrolled(
-                position: Int,
-                positionOffset: Float,
-                positionOffsetPixels: Int
-            ) {
-            }
-
+        binding.viewpagePicture.currentItem = position.coerceIn(ids.indices)
+        binding.viewpagePicture.addOnPageChangeListener(object : ViewPager.SimpleOnPageChangeListener() {
             override fun onPageSelected(position: Int) {
-                nowPosition = position
+                loadMoreAtEnd()
             }
         })
         supportPostponeEnterTransition()
+        loadMoreAtEnd()
+    }
+
+    private fun loadMoreAtEnd() {
+        if (loadMoreJob?.isActive == true || binding.viewpagePicture.currentItem != ids.lastIndex) return
+        val key = intent.getStringExtra(ARG_PAGER_KEY) ?: return
+        val loadMore = PagerSessionRegistry.loadMore(key) ?: return
+        loadMoreJob = lifecycleScope.launch {
+            val updated = appendNewIds(ids, loadMore(ids.toSet()))
+            if (updated.size != ids.size) {
+                ids = updated
+                picturePagerAdapter.submitIds(updated)
+            }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putIntArray(ARG_ILLUSTIDLIST, ids)
+        outState.putInt(ARG_POSITION, binding.viewpagePicture.currentItem)
+        super.onSaveInstanceState(outState)
     }
 
     override fun applyContentInsets(content: View) {
@@ -196,4 +165,9 @@ class PictureActivity : RinkActivity() {
         return super.onOptionsItemSelected(item)
     }
 
+}
+
+internal fun appendNewIds(current: IntArray, additions: IntArray): IntArray {
+    val known = current.toHashSet()
+    return current + additions.filter { known.add(it) }.toIntArray()
 }

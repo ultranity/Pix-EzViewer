@@ -3,6 +3,7 @@ package com.perol.asdpl.pixivez.core
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityOptions
+import android.content.res.ColorStateList
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
 import android.graphics.drawable.Drawable
 import android.os.Bundle
@@ -16,6 +17,7 @@ import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.graphics.drawable.toDrawable
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.findViewTreeLifecycleOwner
+import androidx.recyclerview.selection.SelectionTracker
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
@@ -27,7 +29,7 @@ import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.request.target.ImageViewTarget
 import com.bumptech.glide.request.transition.Transition
 import com.chad.brvah.viewholder.BaseViewHolder
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.card.MaterialCardView
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.withDownloadRoot
 import com.perol.asdpl.pixivez.base.KotlinUtil.Int
@@ -35,6 +37,7 @@ import com.perol.asdpl.pixivez.base.LBaseQuickAdapter
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.objects.InteractionUtil
 import com.perol.asdpl.pixivez.objects.ThemeUtil
+import com.perol.asdpl.pixivez.objects.dp
 import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.services.Works
 import com.perol.asdpl.pixivez.view.PixelationTransformation
@@ -72,6 +75,15 @@ abstract class PicListAdapter(
     protected val followDataID = "followLiveData".hashCode()
 
     var onOpenWork: ((View, Illust) -> Unit)? = null
+    var selectionTracker: SelectionTracker<Long>? = null
+
+    fun selectableWorkIdAt(position: Int): Long? =
+        data.getOrNull(position - headerLayoutCount)?.selectionId
+
+    fun positionOfWorkId(id: Long): Int {
+        val index = data.indexOfFirst { it.illust.id.toLong() == id }
+        return if (index < 0) RecyclerView.NO_POSITION else index + headerLayoutCount
+    }
 
     init {
         setDiffCallback(object : DiffUtil.ItemCallback<WorkRow>() {
@@ -80,8 +92,7 @@ abstract class PicListAdapter(
 
             override fun areContentsTheSame(oldItem: WorkRow, newItem: WorkRow) =
                 oldItem.illust === newItem.illust &&
-                    oldItem.visibility == newItem.visibility &&
-                    oldItem.selected == newItem.selected
+                    oldItem.visibility == newItem.visibility
         })
     }
 
@@ -103,50 +114,22 @@ abstract class PicListAdapter(
         }
     }
 
-    open fun setAction(CollectMode: Int) {
-        if (CollectMode == 2) {
-            setOnItemClickListener { adapter, view, position ->
-                if (position >= adapter.data.size)
-                    return@setOnItemClickListener
-                (adapter.data as MutableList<WorkRow>)[position].illust.let { item ->
-                    view.context.withDownloadRoot { Works.imageDownloadAll(item) }
-                    if (!item.is_bookmarked) {
-                        InteractionUtil.like(item)
-                    }
-                    if (!item.user.is_followed) {
-                        //todo: hint auto follow
-                        InteractionUtil.follow(item)
-                    }
+    private fun bindWorkClicks() {
+        setOnItemClickListener { adapter, view, position ->
+            val list = adapter as PicListAdapter
+            val row = list.data.getOrNull(position) ?: return@setOnItemClickListener
+            val item = row.illust
+            val tracker = list.selectionTracker
+            if (tracker?.hasSelection() == true) {
+                row.selectionId?.let { id ->
+                    if (tracker.isSelected(id)) tracker.deselect(id) else tracker.select(id)
                 }
-            }
-            setOnItemLongClickListener { adapter, view, position ->
-                onOpenWork?.invoke(view, (adapter.data as MutableList<WorkRow>)[position].illust)
-                true
-            }
-        } else {
-            setOnItemClickListener { adapter, view, position ->
-                onOpenWork?.invoke(view, (adapter.data as MutableList<WorkRow>)[position].illust)
-            }
-            setOnItemLongClickListener { adapter, view, position ->
-                if (position >= adapter.data.size)
-                    return@setOnItemLongClickListener true
-                // show detail of illust
-                (adapter.data as MutableList<WorkRow>)[position].illust.let { item ->
-                    MaterialAlertDialogBuilder(context as Activity)
-                        .setMessage(item.toDetailString())
-                        .setTitle("Detail")
-                        .setPositiveButton(R.string.save) { _, _ ->
-                            view.context.withDownloadRoot { Works.imageDownloadAll(item) }
-                        }
-                        .setNeutralButton(R.string.like) { _, _ ->
-                            InteractionUtil.like(item)
-                        }
-                        .setNegativeButton(R.string.follow) { _, _ ->
-                            InteractionUtil.follow(item)
-                        }
-                        .show()
-                }
-                true
+            } else if (PxEZApp.CollectMode == 2) {
+                view.context.withDownloadRoot { Works.imageDownloadAll(item) }
+                if (!item.is_bookmarked) InteractionUtil.like(item)
+                if (!item.user.is_followed) InteractionUtil.follow(item)
+            } else {
+                list.onOpenWork?.invoke(view, item)
             }
         }
     }
@@ -192,7 +175,7 @@ abstract class PicListAdapter(
         colorPrimary = ThemeUtil.getColorPrimary(context)
         colorPrimaryDark = ThemeUtil.getColorPrimaryDark(context)
         badgeTextColor = ThemeUtil.getColorHighlight(context)
-        setAction(PxEZApp.CollectMode)
+        bindWorkClicks()
         quality = PxEZApp.instance.pre.getString("quality", "0")?.toInt() ?: 0
     }
 
@@ -202,16 +185,15 @@ abstract class PicListAdapter(
         super.mOnItemClickListener?.onItemClick(v.getTag(adapterID) as PicListAdapter, v, position)
     }
 
-    override fun setOnItemLongClick(v: View, position: Int): Boolean {
-        return mOnItemLongClickListener?.onItemLongClick(
-            v.getTag(adapterID) as PicListAdapter,
-            v,
-            position
-        ) == true
-    }
-
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): BaseViewHolder {
         val holder = super.onCreateViewHolder(parent, viewType)
+        (holder.itemView as? MaterialCardView)?.apply {
+            isCheckable = true
+            setCheckedIconResource(R.drawable.ic_done_black)
+            checkedIconTint = ColorStateList.valueOf(colorPrimary)
+            checkedIconGravity = MaterialCardView.CHECKED_ICON_GRAVITY_TOP_START
+            setStrokeColor(colorPrimary)
+        }
         val owner = requireNotNull(parent.findViewTreeLifecycleOwner())
         val likeLiveData = MutableLiveData<Boolean>()
         likeLiveData.observe(owner) {
@@ -247,6 +229,19 @@ abstract class PicListAdapter(
         holder.itemView.setTag(illustID, item)
         holder.itemView.setTag(adapterID, this)
         bindRowContent(holder, item, row.visibility)
+        bindSelection(holder, row)
+    }
+
+    override fun convert(holder: BaseViewHolder, item: WorkRow, payloads: List<Any>) {
+        if (SelectionTracker.SELECTION_CHANGED_MARKER in payloads) bindSelection(holder, item)
+    }
+
+    private fun bindSelection(holder: BaseViewHolder, row: WorkRow) {
+        val selected = row.selectionId?.let { selectionTracker?.isSelected(it) } == true
+        val card = holder.getView<MaterialCardView>(R.id.cardview)
+        card.isActivated = selected
+        card.isChecked = selected
+        card.strokeWidth = if (selected) 2.dp else 0
     }
 
     private fun bindRowContent(holder: BaseViewHolder, item: Illust, visibility: WorkVisibility) {

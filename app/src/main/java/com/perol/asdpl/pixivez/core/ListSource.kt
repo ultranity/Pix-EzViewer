@@ -4,7 +4,6 @@ import com.perol.asdpl.pixivez.core.paging.Page
 import com.perol.asdpl.pixivez.data.RetrofitRepository
 import com.perol.asdpl.pixivez.data.model.IIllustNext
 import com.perol.asdpl.pixivez.data.model.Illust
-import com.perol.asdpl.pixivez.objects.DataHolder
 import com.perol.asdpl.pixivez.objects.IllustCacheRepo
 import java.io.Serializable
 
@@ -51,12 +50,6 @@ sealed interface ListSource : Serializable {
         override val tag get() = "UserBookmark"
         override suspend fun firstPage(retrofit: RetrofitRepository) =
             retrofit.api.getLikeIllust(userId, restrict, bookmarkTag).toPage()
-    }
-
-    data object Collect : ListSource {
-        override val tag get() = "Collect"
-        override suspend fun firstPage(retrofit: RetrofitRepository) =
-            Page(DataHolder.dataListRef.orEmpty(), DataHolder.nextUrlRef)
     }
 
     data object Cache : ListSource {

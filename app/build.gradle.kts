@@ -181,7 +181,7 @@ dependencies {
     implementation(libs.glide.transformations)
     implementation(libs.retrofit)
 
-    implementation(libs.drag.select.recyclerview)
+    implementation(libs.androidx.recyclerview.selection)
 
     implementation(libs.fastkv.java)
     implementation(libs.roaringBitmap)

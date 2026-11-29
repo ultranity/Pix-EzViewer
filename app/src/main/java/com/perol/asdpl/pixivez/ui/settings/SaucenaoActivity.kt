@@ -178,7 +178,7 @@ class SaucenaoActivity : RinkActivity() {
         if (arrayList.isNotEmpty()) {
             val it = arrayList.toIntArray()
             Toasty.success(this, "id: " + it[0].toString())
-            PictureActivity.start(this, it[0], it)
+            PictureActivity.start(this, it, 0)
         } else {
             Glide.with(this).load(
                 ContextCompat.getDrawable(

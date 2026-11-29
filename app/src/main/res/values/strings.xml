@@ -384,4 +384,10 @@
     <string name="backup_import_failed">备份导入失败</string>
     <string name="backup_unrecognized">文件无法识别</string>
     <string name="backup_no_match">文件不包含所选项目</string>
+    <plurals name="work_selection_count">
+        <item quantity="one">已选 %d 项</item>
+        <item quantity="other">已选 %d 项</item>
+    </plurals>
+    <string name="exit_work_selection">退出多选</string>
+    <string name="select_all_works">全选</string>
 </resources>

@@ -6,13 +6,17 @@ import com.perol.asdpl.pixivez.core.paging.EmptyPageGuard
 import com.perol.asdpl.pixivez.core.paging.LoadState
 import com.perol.asdpl.pixivez.core.paging.NextUrlPager
 import com.perol.asdpl.pixivez.core.paging.Page
+import com.perol.asdpl.pixivez.core.paging.PagerSessionRegistry
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.objects.FileUtil
+import java.util.UUID
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -21,8 +25,10 @@ import kotlinx.coroutines.launch
 data class WorkRow(
     val illust: Illust,
     val visibility: WorkVisibility,
-    val selected: Boolean = false,
-)
+) {
+    val selectionId: Long?
+        get() = if (visibility == WorkVisibility.Blocked) null else illust.id.toLong()
+}
 
 open class PicListViewModel(
     initialSource: ListSource,
@@ -45,20 +51,25 @@ open class PicListViewModel(
         },
     )
     val pageState = pager.state
+    private var detailPagerKey: String? = null
 
     private val filterRefresh = MutableStateFlow(0)
     private val sortState = MutableStateFlow<LocalSort?>(null)
     private val loadedItems = pageState.map { it.items }.distinctUntilChanged()
     val visibleItems = combine(loadedItems, filters.filterState, sortState, filterRefresh) {
             items, filter, sort, _ ->
+        visibleRows(items, filter, sort)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private fun visibleRows(items: List<Illust>, filter: FilterState, sort: LocalSort?): List<WorkRow> {
         val rows = items.asSequence().distinctBy { it.id }.mapNotNull { item ->
             filter.visibilityFor(item)?.let { WorkRow(item, it) }
         }.toList()
-        if (sort == null) rows else {
+        return if (sort == null) rows else {
             val comparator = sort.comparator
             rows.sortedWith { a, b -> comparator.compare(a.illust, b.illust) }
         }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    }
 
     fun sortBy(sort: LocalSort) {
         sortState.value = sort
@@ -71,27 +82,21 @@ open class PicListViewModel(
     private val _selectedIds = MutableStateFlow<Set<Long>>(emptySet())
     val selectedIds = _selectedIds.asStateFlow()
 
-    fun setSelected(id: Long, selected: Boolean) {
-        _selectedIds.update { it.withSelection(id, selected) }
+    fun replaceSelection(ids: Set<Long>) {
+        _selectedIds.value = ids
     }
 
     fun selectAll() = updateVisibleSelection(SelectionChange.Select)
     fun invertSelection() = updateVisibleSelection(SelectionChange.Invert)
-    fun cancelVisibleSelection() = updateVisibleSelection(SelectionChange.Cancel)
-    fun clearSelection() {
-        _selectedIds.value = emptySet()
-    }
 
     private fun updateVisibleSelection(change: SelectionChange) {
-        val visibleIds = visibleItems.value.map { it.illust.id.toLong() }.toSet()
+        val visibleIds = visibleItems.value.mapNotNullTo(HashSet(), WorkRow::selectionId)
         _selectedIds.update { it.changeSelection(visibleIds, change) }
     }
 
     fun selectedWorks(): List<Illust> {
         val selected = selectedIds.value
-        return visibleItems.value.filter {
-            it.visibility != WorkVisibility.Blocked && it.illust.id.toLong() in selected
-        }.map { it.illust }
+        return visibleItems.value.filter { it.selectionId in selected }.map { it.illust }
     }
 
     private val emptyPageGuard = MutableStateFlow(EmptyPageGuard())
@@ -110,6 +115,7 @@ open class PicListViewModel(
     }
 
     fun refresh(newSource: ListSource = source) {
+        closeDetailPager()
         source = newSource
         viewModelScope.launch {
             pager.refresh()?.let {
@@ -135,10 +141,50 @@ open class PicListViewModel(
         }
         if (page.loadState != LoadState.Idle || page.nextUrl == null) return false
         if (manual) emptyPageGuard.update { it.resume() }
-        viewModelScope.launch {
-            pager.loadMore()?.let { recordPage(it, page.items) }
-        }
+        viewModelScope.launch { requestNextPage() }
         return true
+    }
+
+    private suspend fun requestNextPage() {
+        val previous = pageState.value.items
+        pager.loadMore()?.let { recordPage(it, previous) }
+    }
+
+    internal fun detailPagerKey(): String = detailPagerKey ?: UUID.randomUUID().toString().also { key ->
+        detailPagerKey = key
+        PagerSessionRegistry.register(key) { knownIds ->
+            viewModelScope.async { loadDetailPage(key, knownIds) }.await()
+        }
+    }
+
+    private suspend fun loadDetailPage(key: String, knownIds: Set<Int>): IntArray {
+        while (detailPagerKey == key) {
+            val page = pageState.value
+            val newIds = visibleRows(page.items, filters.filterState.value, sortState.value)
+                .map { it.illust.id }
+                .filterNot(knownIds::contains)
+                .toIntArray()
+            if (newIds.isNotEmpty()) return newIds
+
+            when {
+                page.loadState == LoadState.LoadingMore ->
+                    pageState.first { it.loadState != LoadState.LoadingMore }
+                page.loadState == LoadState.Idle && page.nextUrl != null && canAutoLoad ->
+                    requestNextPage()
+                else -> break
+            }
+        }
+        return intArrayOf()
+    }
+
+    private fun closeDetailPager() {
+        detailPagerKey?.let(PagerSessionRegistry::unregister)
+        detailPagerKey = null
+    }
+
+    override fun onCleared() {
+        closeDetailPager()
+        super.onCleared()
     }
 
     fun retry() {

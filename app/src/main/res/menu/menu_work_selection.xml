@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/selection_download"
+        android:icon="@drawable/ic_action_download"
+        android:title="@string/download"
+        app:iconTint="?android:attr/colorControlNormal"
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/selection_bookmark"
+        android:icon="@drawable/ic_love_mono"
+        android:title="@string/bookmark"
+        app:iconTint="?android:attr/colorControlNormal"
+        app:showAsAction="always" />
+    <item
+        android:id="@+id/selection_view"
+        android:title="@string/view"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/selection_all"
+        android:title="@string/select_all_works"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/selection_invert"
+        android:title="@string/select_reverse"
+        app:showAsAction="never" />
+</menu>

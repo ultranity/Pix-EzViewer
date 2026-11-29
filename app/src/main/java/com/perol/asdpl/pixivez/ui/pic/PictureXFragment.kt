@@ -45,8 +45,6 @@ import androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
-import com.chrynan.parcelable.core.getParcelable
-import com.chrynan.parcelable.core.putParcelable
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseFragment
 import com.perol.asdpl.pixivez.base.MaterialDialogs
@@ -55,7 +53,6 @@ import com.perol.asdpl.pixivez.data.HistoryDatabase
 import com.perol.asdpl.pixivez.data.entity.HistoryEntity
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.FragmentPictureXBinding
-import com.perol.asdpl.pixivez.objects.IllustCacheRepo
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.services.Event
 import com.perol.asdpl.pixivez.services.FlowEventBus
@@ -77,19 +74,12 @@ import kotlin.properties.Delegates
 class PictureXFragment : BaseFragment() {
 
     private var illustid by Delegates.notNull<Int>()
-    private var illustobj: Illust? = null
 
     private val pre = PxEZApp.instance.pre
     private val autoLoadRelated by lazy { pre.getBoolean("AutoLoadRelatedIllust", true) }
     private lateinit var pictureXViewModel: PictureXViewModel
     override fun loadData() {
-//        val item = activity?.intent?.extras
-//        val illust = item?.getParcelable<Illust>(param1.toString())
-        if (illustobj != null) {
-            pictureXViewModel.firstGet(illustobj!!)
-        } else {
-            pictureXViewModel.firstGet(illustid)
-        }
+        pictureXViewModel.firstGet(illustid)
     }
 
     override fun onDestroy() {
@@ -375,13 +365,7 @@ class PictureXFragment : BaseFragment() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        requireArguments().let {
-            illustid = it.getInt(ARG_ILLUSTID)
-            it.getParcelable<Illust>(ARG_ILLUSTOBJ)?.let {
-                assert(illustid == it.id) { "id not match when start PictureXFragment" }
-                illustobj = IllustCacheRepo.update(it.id, it)
-            }
-        }
+        illustid = requireArguments().getInt(ARG_ILLUSTID)
         pictureXViewModel = ViewModelProvider(this)[PictureXViewModel::class.java]
     }
 
@@ -398,11 +382,10 @@ class PictureXFragment : BaseFragment() {
         if (_binding == null) {
             _binding = FragmentPictureXBinding.inflate(inflater, container, false)
         }
-        page_size = illustobj?.meta?.size ?: 1
         return binding.root
     }
 
-    var page_size = 0
+    var page_size = 1
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -433,20 +416,8 @@ class PictureXFragment : BaseFragment() {
 
     companion object {
         private const val ARG_ILLUSTID = "illustid"
-        private const val ARG_ILLUSTOBJ = "illustobj"
-
-        @JvmStatic
-        fun newInstance(id: Int?, illust: Illust?) =
-            PictureXFragment().apply {
-                arguments = Bundle().apply {
-                    if (illust != null) {
-                        // putParcelable 可以保证在IllustCacheRepo 失效后仍能恢复进程
-                        putParcelable(ARG_ILLUSTOBJ, illust)
-                        putInt(ARG_ILLUSTID, illust.id)
-                    } else {
-                        putInt(ARG_ILLUSTID, id!!)
-                    }
-                }
-            }
+        fun newInstance(id: Int) = PictureXFragment().apply {
+            arguments = Bundle().apply { putInt(ARG_ILLUSTID, id) }
+        }
     }
 }

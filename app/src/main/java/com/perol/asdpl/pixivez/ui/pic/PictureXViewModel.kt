@@ -42,7 +42,6 @@ import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.services.Works
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -193,17 +192,21 @@ class PictureXViewModel : BaseViewModel() {
         }
     }
 
-    fun firstGet(illust: Illust) {
+    private fun showIllust(illust: Illust) {
         val canonical = IllustCacheRepo.update(illust.id, illust)
         illustDetail.value = canonical
         likeIllust.value = canonical.is_bookmarked
     }
 
     fun firstGet(pid: Int) {
-        CoroutineScope(Dispatchers.IO).launchCatching({
+        IllustCacheRepo.get(pid)?.let {
+            showIllust(it)
+            return
+        }
+        viewModelScope.launchCatching({
             retrofit.api.getIllust(pid)
         }, {
-            firstGet(it.illust)
+            showIllust(it.illust)
         }, {
             Toasty.warning(PxEZApp.instance, "Failed pid:$pid ${it.message}")
             illustDetail.value = null

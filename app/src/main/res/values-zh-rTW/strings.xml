@@ -346,4 +346,10 @@
     <string name="backup_import_failed">備份匯入失敗</string>
     <string name="backup_unrecognized">無法辨識檔案</string>
     <string name="backup_no_match">檔案未包含所選項目</string>
+    <plurals name="work_selection_count">
+        <item quantity="one">已選 %d 項</item>
+        <item quantity="other">已選 %d 項</item>
+    </plurals>
+    <string name="exit_work_selection">結束多選</string>
+    <string name="select_all_works">全選</string>
 </resources>

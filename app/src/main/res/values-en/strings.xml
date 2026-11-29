@@ -348,4 +348,10 @@
     <string name="backup_import_failed">Could not import backup</string>
     <string name="backup_unrecognized">File not recognized</string>
     <string name="backup_no_match">The backup has none of the selected items</string>
+    <plurals name="work_selection_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="exit_work_selection">Exit selection</string>
+    <string name="select_all_works">Select all</string>
 </resources>

@@ -67,7 +67,6 @@ import com.perol.asdpl.pixivez.data.model.Tag
 import com.perol.asdpl.pixivez.databinding.ViewPicturexDetailBinding
 import com.perol.asdpl.pixivez.databinding.ViewPicturexSurfaceGifBinding
 import com.perol.asdpl.pixivez.objects.CrashHandler
-import com.perol.asdpl.pixivez.objects.DataHolder
 import com.perol.asdpl.pixivez.objects.FileUtil
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.objects.Toasty
@@ -665,9 +664,8 @@ class PictureXAdapter(
         it.isAutoLoadMore = false
         it.setOnItemClickListener { adapter, view, position ->
             val data = adapter.data as MutableList<Illust>
-            DataHolder.setIllustList(data)
             PictureActivity.start(
-                mContext, data[position].id, position, squareThumbHint = true,
+                mContext, data.map { it.id }.toIntArray(), position, squareThumbHint = true,
                 options = if (PxEZApp.animationEnable) {
                     ActivityOptions.makeSceneTransitionAnimation(
                         mContext as Activity,

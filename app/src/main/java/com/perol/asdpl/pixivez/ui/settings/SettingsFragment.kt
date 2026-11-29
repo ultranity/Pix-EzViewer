@@ -501,7 +501,7 @@ class SettingsFragment : PreferenceFragmentCompat() {
                                 adapter = LogListAdapter(InteractionUtil.failedActions.toList(), { (id, action) ->
                                     when (action) {
                                         "like", "unlike" ->
-                                            PictureActivity.start(requireContext(), id, 0, false)
+                                            PictureActivity.start(requireContext(), id)
 
                                         "follow", "unfollow" -> UserMActivity.start(requireContext(), id)
 

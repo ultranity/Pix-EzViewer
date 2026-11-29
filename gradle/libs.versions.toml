@@ -12,7 +12,6 @@ colorPicker = "2.3"
 constraintlayout = "2.2.1"
 conscrypt = "2.7.0"
 androidxCore = "1.16.0"
-dragSelectRecyclerview = "2.4.0"
 flexbox = "3.0.0"
 glide = "4.16.0"
 glideTransformations = "4.3.0"
@@ -27,6 +26,7 @@ okhttp3 = "4.12.0"
 parcelableCore = "0.9.0"
 preferenceKtx = "1.2.1"
 recyclerview = "1.4.0"
+recyclerviewSelection = "1.2.0"
 retrofit = "3.0.0"
 roaringBitmap = "1.3.0"
 room = "2.7.2"
@@ -60,6 +60,7 @@ androidx-lifecycle-viewmodel-ktx = { group = "androidx.lifecycle", name = "lifec
 androidx-preference-ktx = { group = "androidx.preference", name = "preference-ktx", version.ref = "preferenceKtx" }
 androidx-navigation-fragment = { module = "androidx.navigation:navigation-fragment", version.ref = "navigation" }
 androidx-recyclerview = { group = "androidx.recyclerview", name = "recyclerview", version.ref = "recyclerview" }
+androidx-recyclerview-selection = { group = "androidx.recyclerview", name = "recyclerview-selection", version.ref = "recyclerviewSelection" }
 androidx-swiperefreshlayout = { group = "androidx.swiperefreshlayout", name = "swiperefreshlayout", version.ref = "swiperefreshlayout" }
 androidx-vectordrawable = { group = "androidx.vectordrawable", name = "vectordrawable", version.ref = "vectordrawable" }
 androidx-viewpager2 = { group = "androidx.viewpager2", name = "viewpager2", version.ref = "viewpager2" }
@@ -67,7 +68,6 @@ androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "w
 androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "workRuntimeKtx" }
 colorPicker = { group = "com.github.Dhaval2404", name = "ColorPicker", version.ref = "colorPicker" }
 conscrypt-android = { module = "org.conscrypt:conscrypt-android", version.ref = "conscrypt" }
-drag-select-recyclerview = { group = "com.afollestad", name = "drag-select-recyclerview", version.ref = "dragSelectRecyclerview" }
 fastkv-java = { module = "io.github.billywei01:fastkv-java", version.ref = "fastkvJava" }
 flexbox = { group = "com.google.android.flexbox", name = "flexbox", version.ref = "flexbox" }
 glide = { group = "com.github.bumptech.glide", name = "glide", version.ref = "glide" }

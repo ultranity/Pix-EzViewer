@@ -27,7 +27,6 @@ package com.perol.asdpl.pixivez.feature.illust.list
 
 import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
-import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.view.LayoutInflater
 import android.view.View
@@ -44,7 +43,6 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.bumptech.glide.RequestManager
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade
-import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.CardStyle
@@ -264,9 +262,6 @@ internal class IllustGridAdapter(
         init {
             views.root.apply {
                 isCheckable = true
-                setCheckedIconResource(R.drawable.ic_done_black)
-                checkedIconTint = ColorStateList.valueOf(primary)
-                checkedIconGravity = MaterialCardView.CHECKED_ICON_GRAVITY_TOP_START
                 setStrokeColor(primary)
                 setOnClickListener { view ->
                     withWork {
@@ -355,6 +350,7 @@ internal class IllustGridAdapter(
             views.root.isActivated = selected
             views.root.isChecked = selected
             views.root.strokeWidth = if (selected) 2.dp else 0
+            card.bindSelection(selected)
         }
 
         fun applyStyle(

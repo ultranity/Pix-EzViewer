@@ -1,12 +1,12 @@
 package com.perol.asdpl.pixivez.feature.illust.list
 
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.view.Gravity
 import android.view.View
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
@@ -17,7 +17,6 @@ import com.perol.asdpl.pixivez.data.CardDownloadStyle
 import com.perol.asdpl.pixivez.data.CardStyle
 import com.perol.asdpl.pixivez.databinding.ViewIllustCardBinding
 import com.perol.asdpl.pixivez.feature.download.WorkDownloadState
-import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
 import com.perol.asdpl.pixivez.ui.common.dp
 import kotlin.math.roundToInt
 
@@ -25,9 +24,18 @@ internal class WorkCard(
     private val views: ViewIllustCardBinding,
 ) {
     private val context = views.root.context
-    private val primary = ThemeUtil.getColorPrimary(context)
-    private val highlight = ThemeUtil.getColorHighlight(context)
-    private val error = MaterialColors.getColor(views.root, com.google.android.material.R.attr.colorError)
+    private val primary = MaterialColors.getColor(views.root, androidx.appcompat.R.attr.colorPrimary)
+    private val highlight = MaterialColors.getColor(views.root, com.google.android.material.R.attr.colorTertiary)
+    private val error = MaterialColors.getColor(views.root, androidx.appcompat.R.attr.colorError)
+    private val selectionScrim =
+        ColorUtils.setAlphaComponent(
+            primary,
+            96,
+        )
+    private val selectionCheckTint =
+        ColorStateList.valueOf(
+            MaterialColors.getColor(views.root, com.google.android.material.R.attr.colorOnPrimary),
+        )
     private var style = CardStyle()
     private var placement: CardPlacement? = null
     private var downloadState: WorkDownloadState? = null
@@ -61,7 +69,7 @@ internal class WorkCard(
         val statusSize = next.statusSize.dp
         views.avatar.atCorner(style.avatarCorner, next.avatarSize.dp, CARD_INSET.dp)
         views.bookmark.atCorner(style.bookmarkCorner, statusSize, next.statusInset.dp)
-        views.bookmark.setPadding(statusSize / 5, statusSize / 5, statusSize / 5, statusSize / 5)
+        views.bookmark.iconSize = (statusSize * 0.6f).roundToInt()
         views.downloadStatus.atCorner(style.bookmarkCorner, statusSize, next.statusInset.dp)
         views.downloadRing.indicatorSize = statusSize
         views.downloadCheck.updateLayoutParams<FrameLayout.LayoutParams> {
@@ -87,13 +95,21 @@ internal class WorkCard(
         bookmarked: Boolean,
         followed: Boolean,
     ) {
-        views.bookmark.setImageResource(if (bookmarked) R.drawable.ic_love else R.drawable.ic_love_outline)
-        views.bookmark.imageTintList = if (bookmarked) null else ColorStateList.valueOf(Color.WHITE)
+        views.bookmark.setIconResource(if (bookmarked) R.drawable.ic_love_mono else R.drawable.ic_love_outline)
+        views.bookmark.isChecked = bookmarked
         ViewCompat.setStateDescription(
             views.bookmark,
             context.getString(if (bookmarked) R.string.bookmarked else R.string.not_bookmarked),
         )
         views.avatar.strokeColor = ColorStateList.valueOf(if (followed) highlight else primary)
+    }
+
+    fun bindSelection(selected: Boolean) {
+        views.selectionOverlay.isVisible = selected
+        if (selected) {
+            views.selectionOverlay.setBackgroundColor(selectionScrim)
+            views.selectionCheck.imageTintList = selectionCheckTint
+        }
     }
 
     fun bindDownload(
@@ -110,10 +126,13 @@ internal class WorkCard(
         val ring = views.downloadRing
         val done = state == WorkDownloadState.Done
         val showRing = state != null && style.downloadStyle == CardDownloadStyle.RING
-        val wasDone = views.downloadCheck.isVisible
+        // A full ring around the bookmark button already says "downloaded"; the check is only
+        // needed when there is no such ring.
+        val showCheck = done && !(showRing && style.bookmarkVisible)
+        val wasChecked = views.downloadCheck.isVisible
 
         // Keep the constraints in the layout when the indicator is hidden.
-        views.downloadStatus.visibility = if (showRing || done) View.VISIBLE else View.INVISIBLE
+        views.downloadStatus.visibility = if (showRing || showCheck) View.VISIBLE else View.INVISIBLE
         val indeterminate = state == WorkDownloadState.Queued
         if (ring.isIndeterminate != indeterminate) {
             ring.isVisible = false
@@ -134,17 +153,17 @@ internal class WorkCard(
                 when (state) {
                     WorkDownloadState.Done -> highlight
                     WorkDownloadState.Failed -> error
-                    else -> Color.WHITE
+                    else -> primary
                 },
             )
         }
 
-        if (done != wasDone) {
+        if (showCheck != wasChecked) {
             views.downloadCheck.apply {
                 animate().cancel()
-                isVisible = done
+                isVisible = showCheck
                 alpha = 1f
-                if (done && animate) {
+                if (showCheck && animate) {
                     alpha = 0f
                     animate()
                         .alpha(1f)

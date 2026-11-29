@@ -12,9 +12,8 @@
         android:id="@+id/novel_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textColor="?attr/colorPrimary"
-        android:textSize="22sp"
-        android:textStyle="bold"
+        android:textAppearance="?attr/textAppearanceHeadlineSmallEmphasized"
+        android:textColor="?attr/colorOnSurface"
         tools:text="小说标题" />
 
     <TextView
@@ -22,7 +21,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:textSize="14sp"
+        android:textAppearance="?attr/textAppearanceBodyLarge"
         tools:text="作者" />
 
     <TextView
@@ -30,8 +29,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:textColor="?attr/colorAccent"
-        android:textSize="13sp"
+        android:textAppearance="?attr/textAppearanceLabelLarge"
+        android:textColor="?attr/colorPrimary"
         tools:text="1234 · ♥ 56" />
 
     <TextView
@@ -39,8 +38,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:textSize="13sp"
-        android:textStyle="italic"
+        android:textAppearance="?attr/textAppearanceBodyMedium"
+        android:textColor="?attr/colorSecondary"
         android:visibility="gone"
         tools:text="系列:xxx" />
 
@@ -49,18 +48,15 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:textSize="14sp"
+        android:textAppearance="?attr/textAppearanceBodyMedium"
         android:visibility="gone"
         tools:text="简介" />
 
-    <TextView
+    <com.google.android.material.chip.ChipGroup
         android:id="@+id/novel_tags"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:textColor="?attr/colorAccent"
-        android:textSize="13sp"
-        tools:text="#标签 #标签" />
+        android:layout_marginTop="8dp" />
 
     <View
         android:layout_width="match_parent"

@@ -22,13 +22,12 @@
 
     <com.google.android.material.progressindicator.CircularProgressIndicator
         android:id="@+id/progressbar_gif"
-        android:layout_width="50dp"
-        android:layout_height="50dp"
+        style="@style/Widget.Material3Expressive.CircularProgressIndicator.Wavy"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
         android:layout_gravity="center"
-        app:trackThickness="4dp"
-        app:trackColor="@color/white"
-        app:indicatorSize="50dp"
-        app:trackCornerRadius = "2dp"/>
+        android:indeterminate="false"
+        android:visibility="gone" />
 
     <ImageView
         android:id="@+id/imageview_play"

@@ -29,6 +29,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
+import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -106,6 +107,7 @@ class PixivsionActivity : RinkActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewmodel.pager.state.collect { state ->
+                    binding.loading.isVisible = state.loadState == LoadState.LoadingFirst
                     footerAdapter.render(state)
                     pixiVisionAdapter.submitList(state.items) { loadMoreNearEnd() }
                 }

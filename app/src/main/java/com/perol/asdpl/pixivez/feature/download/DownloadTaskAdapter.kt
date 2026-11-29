@@ -27,7 +27,9 @@ package com.perol.asdpl.pixivez.feature.download
 
 import android.annotation.SuppressLint
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -49,6 +51,7 @@ class DownloadTaskAdapter : ListAdapter<DownloadModel, DownloadTaskAdapter.Holde
         val binding: ItemDownloadTaskBinding,
     ) : RecyclerView.ViewHolder(binding.root) {
         var item: DownloadModel? = null
+        val progressWaveAmplitude = binding.progress.waveAmplitude
     }
 
     override fun onCreateViewHolder(
@@ -63,28 +66,34 @@ class DownloadTaskAdapter : ListAdapter<DownloadModel, DownloadTaskAdapter.Holde
             val illust = gson.decodeFromString<IllustD>(item.metaData)
             PictureActivity.start(view.context, id = illust.id)
         }
-        holder.binding.root.setOnLongClickListener { view ->
-            val item = holder.item ?: return@setOnLongClickListener false
-            if (holder.bindingAdapterPosition == RecyclerView.NO_POSITION) return@setOnLongClickListener false
-            MaterialDialogs(view.context).show {
-                setTitle(item.fileName)
-                setItems(R.array.download_task_choice) { _, index ->
-                    when (index) {
-                        0 ->
-                            MaterialDialogs(context).show {
-                                setTitle(item.fileName)
-                                setMessage(if (item.status == Status.FAILED) item.failureReason else item.metaData)
-                                setPositiveButton(R.string.ok) { _, _ -> }
-                            }
-                        1 -> view.context.withDownloadRoot { PxEZApp.instance.retryDownload(item) }
-                        2 -> PxEZApp.instance.ketch.pause(item.id)
-                        3 -> view.context.withDownloadRoot { PxEZApp.instance.resumeDownload(item) }
-                        4 -> PxEZApp.instance.applicationScope.launch { PxEZApp.instance.clearDownload(item) }
-                    }
+        holder.binding.root.setOnLongClickListener { showTaskActions(it, holder) }
+        holder.binding.taskActions.setOnClickListener { showTaskActions(it, holder) }
+    }
+
+    private fun showTaskActions(
+        view: View,
+        holder: Holder,
+    ): Boolean {
+        val item = holder.item ?: return false
+        if (holder.bindingAdapterPosition == RecyclerView.NO_POSITION) return false
+        MaterialDialogs(view.context).show {
+            setTitle(item.fileName)
+            setItems(R.array.download_task_choice) { _, index ->
+                when (index) {
+                    0 ->
+                        MaterialDialogs(context).show {
+                            setTitle(item.fileName)
+                            setMessage(if (item.status == Status.FAILED) item.failureReason else item.metaData)
+                            setPositiveButton(R.string.ok) { _, _ -> }
+                        }
+                    1 -> view.context.withDownloadRoot { PxEZApp.instance.retryDownload(item) }
+                    2 -> PxEZApp.instance.ketch.pause(item.id)
+                    3 -> view.context.withDownloadRoot { PxEZApp.instance.resumeDownload(item) }
+                    4 -> PxEZApp.instance.applicationScope.launch { PxEZApp.instance.clearDownload(item) }
                 }
             }
-            true
         }
+        return true
     }
 
     override fun onBindViewHolder(
@@ -93,7 +102,7 @@ class DownloadTaskAdapter : ListAdapter<DownloadModel, DownloadTaskAdapter.Holde
     ) {
         val item = getItem(position)
         holder.item = item
-        bindProgress(holder.binding, item)
+        bindProgress(holder, item)
         holder.binding.title.text = item.fileName
         try {
             val illust = gson.decodeFromString<IllustD>(item.metaData)
@@ -111,7 +120,7 @@ class DownloadTaskAdapter : ListAdapter<DownloadModel, DownloadTaskAdapter.Holde
         if (ProgressChanged in payloads) {
             val item = getItem(position)
             holder.item = item
-            bindProgress(holder.binding, item)
+            bindProgress(holder, item)
         } else {
             onBindViewHolder(holder, position)
         }
@@ -243,9 +252,14 @@ class DownloadTaskAdapter : ListAdapter<DownloadModel, DownloadTaskAdapter.Holde
 
     @SuppressLint("SetTextI18n")
     private fun bindProgress(
-        binding: ItemDownloadTaskBinding,
+        holder: Holder,
         item: DownloadModel,
     ) {
+        val binding = holder.binding
+        val display = item.status.progressDisplay()
+        binding.loadingIndicator.isVisible = display == DownloadProgressDisplay.Waiting
+        binding.progress.isVisible = display != DownloadProgressDisplay.Waiting
+        binding.progress.waveAmplitude = if (display == DownloadProgressDisplay.Active) holder.progressWaveAmplitude else 0
         binding.progress.progress = item.progress
         binding.progressFont.text =
             item.progress.toString() + "%/" + getTotalLengthText(item.total)
@@ -258,3 +272,12 @@ class DownloadTaskAdapter : ListAdapter<DownloadModel, DownloadTaskAdapter.Holde
             )
     }
 }
+
+internal enum class DownloadProgressDisplay { Waiting, Active, Resting }
+
+internal fun Status.progressDisplay() =
+    when (this) {
+        Status.QUEUED, Status.STARTED -> DownloadProgressDisplay.Waiting
+        Status.PROGRESS -> DownloadProgressDisplay.Active
+        Status.SUCCESS, Status.CANCELLED, Status.FAILED, Status.PAUSED, Status.DEFAULT -> DownloadProgressDisplay.Resting
+    }

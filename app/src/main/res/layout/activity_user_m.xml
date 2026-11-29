@@ -20,7 +20,7 @@
             android:layout_width="match_parent"
             android:layout_height="220dp"
             android:background="?attr/colorSurface"
-            app:contentScrim="?attr/colorPrimary"
+            app:contentScrim="?attr/colorSurface"
             app:layout_scrollFlags="scroll|exitUntilCollapsed"
             app:titleEnabled="false"
             app:toolbarId="@+id/toolbar">
@@ -41,8 +41,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="bottom"
-                android:layout_marginBottom="40dp"
-                app:layout_scrollFlags="scroll">
+                android:layout_marginBottom="16dp">
 
                 <ImageView
                     android:id="@+id/imageview_userimage"
@@ -60,26 +59,32 @@
 
                 <TextView
                     android:id="@+id/textview_username"
-                    android:layout_width="wrap_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_alignStart="@id/imageview_userimage"
                     android:layout_alignParentTop="true"
                     android:layout_marginStart="8dp"
                     android:layout_marginBottom="8dp"
+                    android:layout_marginEnd="8dp"
+                    android:maxLines="2"
+                    android:ellipsize="end"
                     android:gravity="center"
+                    android:textAppearance="?attr/textAppearanceTitleLargeEmphasized"
                     tools:text="@string/username"
                     app:layout_constraintBottom_toBottomOf="@+id/imageview_userimage"
+                    app:layout_constraintEnd_toStartOf="@+id/fab"
                     app:layout_constraintStart_toEndOf="@+id/imageview_userimage" />
 
-                <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/fab"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="end|top"
-                    android:layout_marginHorizontal="40dp"
+                    android:layout_marginEnd="16dp"
                     android:text="@string/follow"
                     android:visibility="gone"
                     app:icon="@drawable/ic_add_white_24dp"
+                    app:iconTint="?attr/colorOnSecondaryContainer"
+                    style="?attr/materialButtonTonalStyle"
                     app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintBottom_toBottomOf="@+id/textview_username"
                     tools:visibility="visible" />
@@ -87,30 +92,41 @@
             </androidx.constraintlayout.widget.ConstraintLayout>
 
 
-            <androidx.appcompat.widget.Toolbar
+            <com.google.android.material.appbar.MaterialToolbar
                 android:id="@+id/toolbar"
                 android:layout_width="match_parent"
-                android:layout_height="40dp"
+                android:layout_height="?attr/actionBarSize"
                 android:theme="@style/MyToolbar"
                 app:layout_collapseMode="pin" />
 
-            <com.google.android.material.tabs.TabLayout
-                android:id="@+id/tablayout"
-                android:layout_width="wrap_content"
-                android:layout_height="40dp"
-                android:layout_gravity="bottom|center_horizontal"
-                android:background="#00000000"
-                app:layout_scrollFlags="exitUntilCollapsed"
-                app:tabGravity="center"
-                app:tabMode="scrollable" />
         </com.google.android.material.appbar.CollapsingToolbarLayout>
+
+        <com.google.android.material.tabs.TabLayout
+            android:id="@+id/tablayout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/colorSurface"
+            app:tabGravity="center"
+            app:tabMode="auto" />
 
     </com.google.android.material.appbar.AppBarLayout>
 
-    <androidx.viewpager2.widget.ViewPager2
-        android:id="@+id/viewpager"
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        app:layout_behavior="@string/appbar_scrolling_view_behavior" />
+        app:layout_behavior="@string/appbar_scrolling_view_behavior">
+
+        <androidx.viewpager2.widget.ViewPager2
+            android:id="@+id/viewpager"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <com.google.android.material.loadingindicator.LoadingIndicator
+            android:id="@+id/user_detail_loading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:visibility="gone" />
+    </FrameLayout>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

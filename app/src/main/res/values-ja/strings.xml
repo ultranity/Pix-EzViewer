@@ -209,6 +209,7 @@
     <string name="summary_thanks">ご支援誠にありがとうございます: </string>
     <string name="followings">フォロー中</string>
     <string name="followers">フォロワー</string>
+    <string name="user_stat_count">%1$s %2$d</string>
     <string name="pixivision_desc2">毎日に退屈したくない人のための\n創作系メディア！</string>
     <string name="change_to_first">最初のものに変更</string>
     <string name="notsf_subtext">開発、テスト、リリース</string>

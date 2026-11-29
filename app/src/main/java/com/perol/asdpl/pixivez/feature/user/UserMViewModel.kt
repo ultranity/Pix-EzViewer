@@ -52,6 +52,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 class UserMViewModel : BaseViewModel() {
     private val _userDetail = MutableStateFlow<UserDetail?>(null)
     val userDetail = _userDetail.asStateFlow()
+    private val _userDetailLoading = MutableStateFlow(false)
+    val userDetailLoading = _userDetailLoading.asStateFlow()
     private val _follow = MutableStateFlow(false)
     val follow = _follow.asStateFlow()
     private val _privateFollowed = MutableStateFlow(false)
@@ -76,6 +78,8 @@ class UserMViewModel : BaseViewModel() {
     }
 
     fun getData(userid: Int) {
+        if (_userDetailLoading.value) return
+        _userDetailLoading.value = true
         viewModelScope.launch {
             try {
                 retrofit.api.getUserDetail(userid).let {
@@ -90,6 +94,8 @@ class UserMViewModel : BaseViewModel() {
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
+            } finally {
+                _userDetailLoading.value = false
             }
         }
     }

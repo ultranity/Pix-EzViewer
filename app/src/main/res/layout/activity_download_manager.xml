@@ -10,24 +10,23 @@
             android:layout_width="match_parent"
         android:layout_height="wrap_content">
 
-        <androidx.appcompat.widget.Toolbar
+        <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            android:background="?attr/colorPrimary"
-            android:theme="@style/MyToolbar"
+            android:background="?attr/colorSurface"
             app:title="@string/download_progress"
-            app:titleTextColor="?android:attr/textColorPrimaryInverse">
+            app:titleTextColor="?attr/colorOnSurface">
 
             <TextView
                 android:id="@+id/progress"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="25dp"
+                android:layout_marginStart="16dp"
                 android:text="\?/\?"
-                android:textColor="?android:attr/textColorPrimaryInverse"
-                android:textSize="20sp" />
-        </androidx.appcompat.widget.Toolbar>
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textAppearance="?attr/textAppearanceTitleSmall" />
+        </com.google.android.material.appbar.MaterialToolbar>
     </com.google.android.material.appbar.AppBarLayout>
 
     <FrameLayout

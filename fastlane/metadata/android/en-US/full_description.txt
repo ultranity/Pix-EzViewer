@@ -1,6 +1,6 @@
  !!this app requires an existing Pixiv account (No registration in app).
 
- A third-party Pixiv.net Android client. (Android 5.0+)  with:
+ A third-party Pixiv.net Android client. (Android 6.0+)  with:
 * Multilingual support (zh-cn, zh-tw, ja-jp, en-us)
 * Material 2/3 UI, dark mode, custom theme color
 * Custom UI, horizontal view, top/bottom navbar

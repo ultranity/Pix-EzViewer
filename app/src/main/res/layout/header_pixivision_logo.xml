@@ -7,11 +7,10 @@
     android:layout_margin="0dp"
     android:layout_gravity="center"
     android:padding="0dp"
-    app:cardCornerRadius="5dp"
-    app:cardElevation="3dp">
+    app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+    app:shapeAppearance="?attr/shapeAppearanceCornerMedium">
 
     <ImageView
-        android:background="#fffafafa"
         android:id="@+id/logo"
         android:layout_width="wrap_content"
         android:layout_height="210dp"
@@ -31,6 +30,6 @@
         android:layout_marginBottom="15dp"
         android:text="@string/pixivision_desc2"
         android:textAlignment="center"
-        android:textColor="@color/dark"
-        android:textSize="16sp" />
+        android:textColor="?attr/colorOnSurface"
+        android:textAppearance="?attr/textAppearanceTitleMedium" />
 </com.google.android.material.card.MaterialCardView>

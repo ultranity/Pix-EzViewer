@@ -208,6 +208,7 @@
     <string name="summary_thanks">非常感謝你們的支持:</string>
     <string name="followings">關注用戶</string>
     <string name="followers">關注者</string>
+    <string name="user_stat_count">%1$s %2$d</string>
     <string name="pixivision_desc2">為不甘於沉悶生活的人提供的\n創作型媒體！</string>
     <string name="change_to_first">更改為第1個</string>
     <string name="notsf_subtext">開發,測試,發布</string>

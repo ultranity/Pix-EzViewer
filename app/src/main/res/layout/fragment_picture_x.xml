@@ -20,7 +20,7 @@
                 android:id="@+id/recyclerview"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:background="?android:attr/colorBackground" />
+                android:background="?attr/colorSurface" />
 
             <androidx.constraintlayout.widget.ConstraintLayout
                 android:id="@+id/constraint_layout_fold"
@@ -28,7 +28,7 @@
                 android:layout_height="68dp"
                 android:visibility="invisible"
                 tools:visibility="visible"
-                android:background="?android:attr/colorBackground"
+                android:background="?attr/colorSurface"
                 android:layout_gravity="bottom"
                 app:layout_constraintBottom_toBottomOf="parent">
 
@@ -65,6 +65,7 @@
                 android:layout_marginEnd="8dp"
                 android:ellipsize="end"
                 android:lines="1"
+                android:textAppearance="?attr/textAppearanceTitleSmall"
                 tools:text="{illust.title}"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toEndOf="@+id/imageview_user_picX"
@@ -81,6 +82,7 @@
                     tools:text="{illust.user.name}"
                     android:layout_toEndOf="@id/imageview_user_picX"
                     android:textColor="?attr/colorPrimary"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
                     app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintStart_toEndOf="@+id/imageview_user_picX"
                     app:layout_constraintTop_toBottomOf="@+id/textView_title" />
@@ -92,8 +94,7 @@
                 android:layout_marginStart="8dp"
                 android:layout_marginEnd="8dp"
                 tools:text="{illust.create_date}"
-                android:textColor="@android:color/darker_gray"
-                android:textSize="12sp"
+                android:textAppearance="?attr/textAppearanceBodySmall"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toEndOf="@+id/imageview_user_picX"
                 app:layout_constraintTop_toBottomOf="@+id/textView_user_name" />
@@ -105,7 +106,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent">
 
-            <ProgressBar
+            <com.google.android.material.loadingindicator.LoadingIndicator
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center" />

@@ -1,14 +1,14 @@
 package com.perol.asdpl.pixivez.feature.novel
 
-import android.app.Dialog
 import android.os.Bundle
 import android.text.Html
 import android.util.TypedValue
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
-import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -18,7 +18,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.RetrofitRepository
 import com.perol.asdpl.pixivez.data.model.CommentsBean
@@ -36,11 +36,23 @@ import com.perol.asdpl.pixivez.ui.common.paging.loadMoreNearEnd
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-class NovelCommentsDialog : DialogFragment() {
+class NovelCommentsDialog : BottomSheetDialogFragment() {
     private var novelId: Int by argument()
 
-    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        val views = DialogNovelCommentsBinding.inflate(layoutInflater)
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View = DialogNovelCommentsBinding.inflate(inflater, container, false).root
+
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
+        super.onViewCreated(view, savedInstanceState)
+        val views = DialogNovelCommentsBinding.bind(view)
+        ViewCompat.setAccessibilityPaneTitle(view, getString(R.string.view_comment))
+        val scope = viewLifecycleOwner.lifecycleScope
         val repository = RetrofitRepository.getInstance()
         val pager =
             NextUrlPager(
@@ -49,7 +61,7 @@ class NovelCommentsDialog : DialogFragment() {
             )
         val comments = NovelCommentAdapter { userId -> UserMActivity.start(requireActivity(), userId) }
         val loadMore: () -> Unit = {
-            lifecycleScope.launch {
+            scope.launch {
                 if (pager.state.value.loadState is LoadState.Error) pager.retry() else pager.loadMore()
             }
         }
@@ -67,9 +79,9 @@ class NovelCommentsDialog : DialogFragment() {
                 canLoad = { pager.state.value.let { it.loadState == LoadState.Idle && it.nextUrl != null } },
                 loadMore = loadMore,
             )
-        views.retry.setOnClickListener { lifecycleScope.launch { pager.retry() } }
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
+        views.retry.setOnClickListener { scope.launch { pager.retry() } }
+        scope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 pager.state.collect { state ->
                     val loading = state.loadState == LoadState.LoadingFirst
                     val firstPageFailed = (state.loadState as? LoadState.Error)?.isFirstPage == true
@@ -81,12 +93,7 @@ class NovelCommentsDialog : DialogFragment() {
                 }
             }
         }
-        lifecycleScope.launch { pager.refresh() }
-        return MaterialAlertDialogBuilder(requireActivity())
-            .setTitle(R.string.view_comment)
-            .setView(views.root)
-            .setPositiveButton(android.R.string.ok, null)
-            .create()
+        scope.launch { pager.refresh() }
     }
 
     companion object {

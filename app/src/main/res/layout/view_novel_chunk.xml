@@ -5,9 +5,9 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:lineSpacingMultiplier="1.4"
+    android:textAppearance="?attr/textAppearanceBodyMedium"
     android:paddingStart="16dp"
     android:paddingEnd="16dp"
     android:paddingBottom="24dp"
     android:textIsSelectable="true"
-    android:textSize="16sp"
     tools:text="正文分块……" />

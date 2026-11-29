@@ -26,7 +26,6 @@ package com.perol.asdpl.pixivez.feature.home.pixivision
 
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
-import android.graphics.Color
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -40,6 +39,9 @@ import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade
+import com.google.android.material.color.MaterialColors
+import com.google.android.material.motion.MotionUtils
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.SpotlightArticlesBean
 import com.perol.asdpl.pixivez.databinding.ViewPixivisionItemBinding
 import com.perol.asdpl.pixivez.databinding.ViewPixivisionItemSmallBinding
@@ -50,7 +52,6 @@ class PixiVisionAdapter(
     private val onArticleClick: (SpotlightArticlesBean) -> Unit,
 ) : ListAdapter<SpotlightArticlesBean, PixiVisionAdapter.Holder>(Diff) {
     private val viewed = mutableSetOf<String>()
-    private val entryInterpolator = DecelerateInterpolator()
     private var lastAnimatedPosition = RecyclerView.NO_POSITION
 
     override fun onCreateViewHolder(
@@ -75,7 +76,7 @@ class PixiVisionAdapter(
     override fun onViewAttachedToWindow(holder: Holder) {
         super.onViewAttachedToWindow(holder)
         val position = holder.bindingAdapterPosition
-        if (position > lastAnimatedPosition) {
+        if (appSettings.animation && position > lastAnimatedPosition) {
             lastAnimatedPosition = position
             holder.animateEntry()
         }
@@ -100,7 +101,8 @@ class PixiVisionAdapter(
         private val viewedIndicator: View,
     ) : RecyclerView.ViewHolder(root) {
         private var article: SpotlightArticlesBean? = null
-        private val primaryColor = ThemeUtil.getColorPrimary(root.context)
+        private val primaryColor = MaterialColors.getColor(root, androidx.appcompat.R.attr.colorPrimary)
+        private val viewedColor = MaterialColors.getColor(root, com.google.android.material.R.attr.colorSecondary)
 
         // Owned by the holder: RecyclerView's item animator cancels View.animate(), which would
         // leave the card stuck at a partial scale.
@@ -111,8 +113,19 @@ class PixiVisionAdapter(
                     PropertyValuesHolder.ofFloat(View.SCALE_X, 0.5f, 1f),
                     PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.5f, 1f),
                 ).apply {
-                    duration = 300
-                    interpolator = entryInterpolator
+                    duration =
+                        MotionUtils
+                            .resolveThemeDuration(
+                                root.context,
+                                com.google.android.material.R.attr.motionDurationMedium2,
+                                300,
+                            ).toLong()
+                    interpolator =
+                        MotionUtils.resolveThemeInterpolator(
+                            root.context,
+                            com.google.android.material.R.attr.motionEasingEmphasizedDecelerateInterpolator,
+                            DecelerateInterpolator(),
+                        )
                 }
 
         fun animateEntry() = entry.start()
@@ -148,7 +161,7 @@ class PixiVisionAdapter(
         }
 
         fun showViewed(item: SpotlightArticlesBean) {
-            viewedIndicator.setBackgroundColor(if (item.article_url in viewed) Color.YELLOW else primaryColor)
+            viewedIndicator.setBackgroundColor(if (item.article_url in viewed) viewedColor else primaryColor)
         }
 
         fun recycle() {

@@ -44,7 +44,7 @@ android {
     compileSdk = 35
     defaultConfig {
         applicationId = "com.perol.asdpl.play.pixivez"
-        minSdk = 21
+        minSdk = 23
         //noinspection ExpiredTargetSdkVersion
         targetSdk = 35
         versionCode = 230

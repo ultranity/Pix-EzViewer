@@ -24,7 +24,7 @@
 
 <resources>
 
-    <style name="AppThemeBase3" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="AppThemeBase3" parent="Theme.Material3Expressive.DayNight.NoActionBar">
         <!-- enable window content transitions -->
         <item name="android:windowActivityTransitions">true</item>
         <item name="android:windowContentTransitions">true</item>
@@ -37,7 +37,7 @@
         <item name="android:windowAnimationStyle">@style/windowAnimationStyle</item>
     </style>
 
-    <style name="AppThemeBase" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <style name="AppThemeBase" parent="Theme.Material3Expressive.DayNight.NoActionBar">
         <item name="colorPrimary">@color/colorPrimary</item>
         <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
         <item name="colorAccent">@color/colorAccent</item>

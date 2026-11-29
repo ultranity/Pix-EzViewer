@@ -37,7 +37,6 @@ import android.view.ViewGroup
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.core.view.postDelayed
-import androidx.core.view.size
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -158,19 +157,27 @@ class UserInfoFragment : Fragment() {
         }
         binding.textviewId.text = "ID:$userid"
 
-        binding.textviewFans.setOnClickListener {
-            UserListFragment.start(requireContext(), userid, null, true)
-        }
-        binding.textviewFansNum.text = userDetail.profile.total_mypixiv_users.toString()
-
-        binding.textviewFollower.setOnClickListener {
-            UserListFragment.start(requireContext(), userid, false)
-        }
-        binding.textviewFollowingNum.text = userDetail.profile.total_follow_users.toString()
-        binding.textviewFollowing.setOnClickListener {
-            UserListFragment.start(requireContext(), userid, true)
-        }
-        // binding.textviewFollowingNum.setOnClickListener { binding.textviewFollowing.callOnClick() }
+        binding.chipgroup.addView(
+            getChip(
+                getString(R.string.followers),
+            ) {
+                UserListFragment.start(requireContext(), userid, false)
+            },
+        )
+        binding.chipgroup.addView(
+            getChip(
+                getString(R.string.user_stat_count, getString(R.string.goodpfriend), userDetail.profile.total_mypixiv_users),
+            ) {
+                UserListFragment.start(requireContext(), userid, null, true)
+            },
+        )
+        binding.chipgroup.addView(
+            getChip(
+                getString(R.string.user_stat_count, getString(R.string.followings), userDetail.profile.total_follow_users),
+            ) {
+                UserListFragment.start(requireContext(), userid, true)
+            },
+        )
 
         if (!userDetail.profile.twitter_account.isNullOrBlank()) {
             binding.chipgroup.addView(
@@ -192,14 +199,14 @@ class UserInfoFragment : Fragment() {
         }
         if (userDetail.profile.total_illusts > 0) {
             binding.chipgroup.addView(
-                getChip("ta的插画 ${userDetail.profile.total_illusts}", "total_illusts") {
+                getChip(getString(R.string.user_stat_count, getString(R.string.illust), userDetail.profile.total_illusts)) {
                     viewModel.currentTab.value = 0
                 },
             )
         }
         if (userDetail.profile.total_manga > 0) {
             binding.chipgroup.addView(
-                getChip("ta的漫画 ${userDetail.profile.total_manga}", "total_manga") {
+                getChip(getString(R.string.user_stat_count, getString(R.string.manga), userDetail.profile.total_manga)) {
                     viewModel.currentTab.value = 1
                 },
             )
@@ -207,8 +214,7 @@ class UserInfoFragment : Fragment() {
         if (userDetail.profile.total_illust_bookmarks_public > 0) {
             binding.chipgroup.addView(
                 getChip(
-                    "ta的收藏" + userDetail.profile.total_illust_bookmarks_public,
-                    "total_bookmarks",
+                    getString(R.string.user_stat_count, getString(R.string.bookmark), userDetail.profile.total_illust_bookmarks_public),
                 ) {
                     viewModel.currentTab.value = 3
                 },
@@ -233,11 +239,6 @@ class UserInfoFragment : Fragment() {
             }
         chips.filter { it.first.isNullOrBlank().not() }.forEach {
             binding.chipgroup.addView(getChip(it.first!!, it.second))
-        }
-        if (binding.chipgroup.size <= 2) {
-            binding.chipgroup.addView(
-                getChip("╮(╯▽╰)╭", "2333"),
-            )
         }
         binding.chipgroup.addView(
             getChip(getString(R.string.related), "user_related") {

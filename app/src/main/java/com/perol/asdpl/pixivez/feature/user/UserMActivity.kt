@@ -44,7 +44,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.viewpager2.widget.ViewPager2
-import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.perol.asdpl.pixivez.R
@@ -61,12 +60,10 @@ import com.perol.asdpl.pixivez.feature.account.showAccountLoading
 import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.feature.download.withDownloadRoot
 import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
-import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
 import com.perol.asdpl.pixivez.networks.ServiceFactory
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.UpToTopListener
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
-import com.perol.asdpl.pixivez.ui.common.view.AppBarStateChangeListener
 import com.perol.asdpl.pixivez.ui.common.view.AutoTabLayoutMediator
 import com.perol.asdpl.pixivez.ui.common.view.loadBGImage
 import com.perol.asdpl.pixivez.ui.common.view.loadUserImage
@@ -153,7 +150,7 @@ class UserMActivity : RinkActivity() {
             if (viewModel.currentTab.value == null) viewModel.currentTab.value = 3
             binding.fab.visibility = View.GONE
         } else {
-            binding.fab.show()
+            binding.fab.visibility = View.VISIBLE
         }
     }
 
@@ -222,6 +219,11 @@ class UserMActivity : RinkActivity() {
                     }
                 }
                 launch {
+                    viewModel.userDetailLoading.collect { loading ->
+                        binding.userDetailLoading.visibility = if (loading) View.VISIBLE else View.GONE
+                    }
+                }
+                launch {
                     combine(viewModel.follow, viewModel.privateFollowed, ::Pair)
                         .collect { (followed, private) ->
                             binding.fab.setIconResource(
@@ -283,37 +285,6 @@ class UserMActivity : RinkActivity() {
                     }
                 }.show()
         }
-
-        val defaultTablayoutColors = binding.tablayout.tabTextColors
-        binding.appBarLayout.addOnOffsetChangedListener(
-            object : AppBarStateChangeListener(140) {
-                override fun onStateChanged(
-                    appBarLayout: AppBarLayout,
-                    state: State,
-                ) {
-                    when (state) {
-                        State.COLLAPSED -> {
-                            binding.tablayout.setTag(
-                                R.id.tag_first,
-                                binding.tablayout.tabTextColors,
-                            )
-                            binding.tablayout.setTabTextColors(
-                                ThemeUtil.getTextColorPrimary(this@UserMActivity),
-                                ThemeUtil.getTextColorPrimaryInverse(this@UserMActivity),
-                            )
-                            binding.tablayout.translationX = -15f
-                        }
-
-                        State.EXPANDED -> {
-                            binding.tablayout.tabTextColors = defaultTablayoutColors
-                            binding.tablayout.translationX = 0f
-                        }
-
-                        else -> {}
-                    }
-                }
-            },
-        )
     }
 
     override fun applyContentInsets(content: View) {

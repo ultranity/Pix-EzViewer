@@ -35,6 +35,7 @@ import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade
 import com.bumptech.glide.request.RequestListener
 import com.bumptech.glide.request.target.Target
+import com.google.android.material.chip.Chip
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.perol.asdpl.pixivez.R
@@ -425,23 +426,15 @@ private class NovelReaderAdapter(
         b.novelSeries.text = n.series?.title
         b.novelCaption.visibility = if (n.caption.isBlank()) View.GONE else View.VISIBLE
         b.novelCaption.text = HtmlCompat.fromHtml(n.caption, HtmlCompat.FROM_HTML_MODE_LEGACY)
-        // 每个标签一段 ClickableSpan → 小说搜索
-        val sb = SpannableStringBuilder()
+        b.novelTags.removeAllViews()
         for (tag in n.tags) {
-            if (sb.isNotEmpty()) sb.append("  ")
-            val start = sb.length
-            sb.append("#${tag.name}")
-            sb.setSpan(
-                object : ClickableSpan() {
-                    override fun onClick(widget: View) = NovelSearchResultActivity.start(widget.context, tag.name)
+            b.novelTags.addView(
+                Chip(b.root.context).apply {
+                    text = tag.name
+                    setOnClickListener { NovelSearchResultActivity.start(context, tag.name) }
                 },
-                start,
-                sb.length,
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
             )
         }
-        b.novelTags.text = sb
-        b.novelTags.movementMethod = LinkMovementMethod.getInstance()
     }
 
     private fun bindImage(

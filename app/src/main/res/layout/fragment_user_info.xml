@@ -11,14 +11,13 @@
         android:orientation="vertical"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?android:attr/colorBackground">
+        android:background="?attr/colorSurface">
 
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_margin="14dp"
-            app:cardCornerRadius="5dp"
-            app:cardElevation="3dp"
+            app:shapeAppearance="?attr/shapeAppearanceMediumComponent"
             app:contentPadding="8dp">
 
             <androidx.constraintlayout.widget.ConstraintLayout
@@ -32,6 +31,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/user_info"
+                    android:textAppearance="?attr/textAppearanceTitleMediumEmphasized"
                     app:layout_constraintTop_toTopOf="parent"
                     app:layout_constraintStart_toStartOf="parent" />
 
@@ -56,60 +56,8 @@
                     app:layout_constraintStart_toEndOf="@+id/textview_username"
                     tools:ignore="HardcodedText" />
 
-                <com.google.android.material.chip.Chip
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:id="@+id/textview_follower"
-                    android:text="@string/followers"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintBottom_toTopOf="@id/chipgroup"
-                    app:layout_constraintTop_toBottomOf="@+id/textView1" />
-
-                <com.google.android.material.chip.Chip
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:id="@+id/textview_following"
-                    android:layout_marginStart="8dp"
-                    android:text="@string/followings"
-                    app:layout_constraintBaseline_toBaselineOf="@+id/textview_follower"
-                    app:layout_constraintStart_toEndOf="@+id/textview_follower" />
-
-                <TextView
-                    android:id="@+id/textview_following_num"
-                    android:layout_width="wrap_content"
-                    android:layout_height="25dp"
-                    android:layout_marginBottom="0dp"
-                    android:layout_marginStart="8dp"
-                    tools:text="0"
-                    android:textColor="?attr/colorPrimary"
-                    android:textSize="20sp"
-                    app:layout_constraintBaseline_toBaselineOf="@+id/textview_following"
-                    app:layout_constraintStart_toEndOf="@+id/textview_following" />
-
-                <com.google.android.material.chip.Chip
-                    android:id="@+id/textview_fans"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:text="@string/goodpfriend"
-                    app:layout_constraintBaseline_toBaselineOf="@+id/textview_following"
-                    app:layout_constraintStart_toEndOf="@+id/textview_following_num" />
-
-                <TextView
-                    android:id="@+id/textview_fans_num"
-                    android:layout_width="wrap_content"
-                    android:layout_height="25dp"
-
-                    android:layout_marginBottom="0dp"
-                    android:layout_marginStart="8dp"
-                    tools:text="0"
-                    android:textColor="?attr/colorPrimary"
-                    android:textSize="20sp"
-                    app:layout_constraintBaseline_toBaselineOf="@+id/textview_following"
-                    app:layout_constraintStart_toEndOf="@+id/textview_fans" />
-
                 <com.google.android.material.chip.ChipGroup
-                    android:minHeight="100dp"
+                    android:minHeight="0dp"
                     app:chipSpacing="2dp"
                     android:layout_marginTop="8dp"
                     android:layout_marginStart="8dp"
@@ -118,7 +66,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     tools:layout_height="20dp"
-                    app:layout_constraintTop_toBottomOf="@id/textview_fans" />
+                    app:layout_constraintTop_toBottomOf="@id/textView1" />
             </androidx.constraintlayout.widget.ConstraintLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -130,8 +78,7 @@
             android:minHeight="150dp"
             android:id="@+id/cardView_usercomment"
 
-            app:cardCornerRadius="5dp"
-            app:cardElevation="3dp"
+            app:shapeAppearance="?attr/shapeAppearanceMediumComponent"
             app:contentPadding="8dp">
 
             <TextView
@@ -146,6 +93,7 @@
                 android:layout_height="wrap_content"
                 android:textIsSelectable="true"
                 android:paddingTop="15dp"
+                android:textAppearance="?attr/textAppearanceBodyLarge"
                 android:text="~" />
 
         </com.google.android.material.card.MaterialCardView>

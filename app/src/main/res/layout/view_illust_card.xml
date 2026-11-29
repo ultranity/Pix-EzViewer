@@ -7,7 +7,8 @@
     android:layout_marginStart="4dp"
     android:layout_marginTop="4dp"
     android:layout_marginEnd="2dp"
-    app:cardElevation="5dp">
+    app:checkedIcon="@null"
+    style="?attr/materialCardViewElevatedStyle">
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/content"
@@ -27,6 +28,28 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
+        <FrameLayout
+            android:id="@+id/selection_overlay"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:importantForAccessibility="no"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="@id/image"
+            app:layout_constraintEnd_toEndOf="@id/image"
+            app:layout_constraintStart_toStartOf="@id/image"
+            app:layout_constraintTop_toTopOf="@id/image">
+
+            <ImageView
+                android:id="@+id/selection_check"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_gravity="center"
+                android:background="@drawable/card_selection_check"
+                android:importantForAccessibility="no"
+                android:padding="12dp"
+                android:src="@drawable/ic_done_black" />
+        </FrameLayout>
+
         <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/avatar"
             android:layout_width="32dp"
@@ -38,17 +61,25 @@
             app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.PixEz.Circle"
             app:strokeWidth="2dp" />
 
-        <androidx.appcompat.widget.AppCompatImageButton
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/bookmark"
             android:layout_width="40dp"
             android:layout_height="40dp"
-            android:background="@drawable/card_bookmark_ripple"
+            android:checkable="true"
             android:contentDescription="@string/bookmark"
-            android:padding="8dp"
-            android:scaleType="fitCenter"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:insetLeft="0dp"
+            android:insetRight="0dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:padding="0dp"
+            app:iconPadding="0dp"
+            app:toggleCheckedStateOnClick="false"
+            style="?attr/materialIconButtonFilledTonalStyle"
             app:layout_constraintBottom_toBottomOf="@id/image"
             app:layout_constraintEnd_toEndOf="@id/image"
-            app:srcCompat="@drawable/ic_love_outline" />
+            app:icon="@drawable/ic_love_outline" />
 
         <FrameLayout
             android:id="@+id/download_status"
@@ -68,7 +99,7 @@
                 android:max="1000"
                 app:indicatorInset="0dp"
                 app:indicatorSize="40dp"
-                app:trackColor="#66FFFFFF"
+                app:trackColor="?attr/colorOutlineVariant"
                 app:trackCornerRadius="1dp"
                 app:trackThickness="2dp" />
 
@@ -82,7 +113,7 @@
                 android:padding="2dp"
                 android:visibility="invisible"
                 app:srcCompat="@drawable/ic_done_black"
-                app:tint="@android:color/white" />
+                app:tint="?attr/colorOnSurfaceInverse" />
 
         </FrameLayout>
 
@@ -95,8 +126,8 @@
             android:maxLines="1"
             android:paddingStart="5dp"
             android:paddingEnd="5dp"
-            android:textColor="@android:color/white"
-            android:textSize="12sp"
+            android:textColor="?attr/colorOnSurfaceInverse"
+            android:textAppearance="?attr/textAppearanceLabelMedium"
             app:layout_constraintEnd_toEndOf="@id/image"
             app:layout_constraintTop_toTopOf="@id/image" />
 
@@ -110,7 +141,7 @@
             android:paddingBottom="4dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textAppearance="?attr/textAppearanceSubtitle2"
+            android:textAppearance="?attr/textAppearanceTitleSmall"
             android:visibility="gone"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
@@ -126,7 +157,7 @@
             android:paddingBottom="4dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textAppearance="?attr/textAppearanceCaption"
+            android:textAppearance="?attr/textAppearanceBodySmall"
             android:visibility="gone"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"

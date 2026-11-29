@@ -31,7 +31,6 @@ import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.os.Build
 import android.text.Html
 import android.text.method.LinkMovementMethod
@@ -43,6 +42,7 @@ import android.view.ViewGroup
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.chip.Chip
+import com.google.android.material.color.MaterialColors
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.entity.BlockTagEntity
@@ -119,7 +119,7 @@ internal class PictureInfoAdapter(
                 } else {
                     ThemeUtil.getTextColorPrimary(mContext)
                 }
-            binding.imagebuttonDownload.imageTintList = ColorStateList.valueOf(tint)
+            binding.imagebuttonDownload.iconTint = ColorStateList.valueOf(tint)
         }
 
         @SuppressLint("SetTextI18n")
@@ -143,13 +143,13 @@ internal class PictureInfoAdapter(
                 bookmarkedUserNum.text = illust.total_bookmarks.toString()
                 san.text = illust.sanity_level.toString()
                 if (illust.sanity_level > 5) {
-                    san.setTextColor(Color.RED)
+                    san.setTextColor(MaterialColors.getColor(san, androidx.appcompat.R.attr.colorError))
                 }
                 if (illust.illust_ai_type > 0) {
                     AIText.visibility = View.VISIBLE
                     AILevel.text = AIType.entries[illust.illust_ai_type].toString()
                     if (illust.illust_ai_type == 2) {
-                        AILevel.setTextColor(Color.RED)
+                        AILevel.setTextColor(MaterialColors.getColor(AILevel, androidx.appcompat.R.attr.colorError))
                     }
                 }
             }
@@ -210,12 +210,11 @@ internal class PictureInfoAdapter(
                 val chip =
                     Chip(mContext).apply {
                         text = "#${tag.name}"
-                        setEnsureMinTouchTargetSize(false)
                         if (!tag.translated_name.isNullOrBlank()) {
                             text = "$text|${tag.translated_name}"
                         }
                         if (tag.name == "R-18" || tag.name == "R-18G") {
-                            setTextColor(Color.RED)
+                            setTextColor(MaterialColors.getColor(this, androidx.appcompat.R.attr.colorError))
                         }
                         setOnClickListener {
                             SearchActivity.start(mContext, tag.name)

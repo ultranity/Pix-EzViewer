@@ -1,6 +1,6 @@
 !!注意：需要在pixiv.net注册帐户（不提供应用内注册）。
 
-一个支持免代理直连及查看动图的第三方 Pixiv.net Android 客户端。（Android 5.0+）
+一个支持免代理直连及查看动图的第三方 Pixiv.net Android 客户端。（Android 6.0+）
 功能特性:
 * 多语言支持（简繁日英）
 * Material 2/3切换，夜间模式，自定义主题

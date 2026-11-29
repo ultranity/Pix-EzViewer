@@ -128,7 +128,7 @@ class ImgManagerActivity : RinkActivity() {
                         .combine(viewModel.editing) { loading, editing ->
                             loading to editing
                         }.collectLatest { (loading, editing) ->
-                            binding.swipeRefreshLayout.isRefreshing = loading
+                            binding.loading.visibility = if (loading) View.VISIBLE else View.GONE
                             binding.fabStart.isEnabled = !loading && !editing
                             binding.swithFilter.isEnabled = !editing
                             binding.swithOnce.isEnabled = !editing

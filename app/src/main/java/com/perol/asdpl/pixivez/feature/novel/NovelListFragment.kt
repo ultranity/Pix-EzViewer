@@ -107,7 +107,9 @@ class NovelListFragment : BaseVBFragment<FragmentNovelListBinding>() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.state.collect { state ->
-                    binding.swipeRefreshLayout.isRefreshing = state.loadState == LoadState.LoadingFirst
+                    binding.swipeRefreshLayout.isRefreshing = state.loadState == LoadState.LoadingFirst && state.items.isNotEmpty()
+                    binding.initialLoading.visibility =
+                        if (state.loadState == LoadState.LoadingFirst && state.items.isEmpty()) View.VISIBLE else View.GONE
                     footerAdapter.render(
                         state,
                         hasItems = state.items.isNotEmpty() || state.loadState is LoadState.Error,

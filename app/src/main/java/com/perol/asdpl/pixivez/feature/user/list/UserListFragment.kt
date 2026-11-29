@@ -229,7 +229,9 @@ class UserListFragment : BaseVBFragment<FragmentListBinding>() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(viewModel.visibleItems, viewModel.pagerState, ::Pair).collect { (items, state) ->
-                    binding.swipeRefreshLayout.isRefreshing = state.loadState == LoadState.LoadingFirst
+                    val loading = state.loadState == LoadState.LoadingFirst
+                    binding.loading.visibility = if (loading && items.isEmpty()) View.VISIBLE else View.GONE
+                    binding.swipeRefreshLayout.isRefreshing = loading && items.isNotEmpty()
                     footerAdapter.render(state)
                     userListAdapter.submitList(items) { if (grid.adapter != null) checkLoadMore() }
                 }

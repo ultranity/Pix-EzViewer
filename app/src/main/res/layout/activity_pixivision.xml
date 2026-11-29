@@ -7,16 +7,14 @@
     tools:context=".ui.home.pixivision.PixivsionActivity">
 
     <com.google.android.material.appbar.AppBarLayout
-            android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:elevation="5dp"
-        android:background="@color/white">
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
 
         <com.google.android.material.appbar.CollapsingToolbarLayout
             android:layout_width="match_parent"
 
             android:layout_height="wrap_content"
-            app:contentScrim="?attr/colorPrimary"
+            app:contentScrim="?attr/colorSurface"
             app:layout_scrollFlags="scroll|exitUntilCollapsed">
 
             <TextView
@@ -24,7 +22,8 @@
                 android:layout_marginTop="18dp"
                 android:layout_marginBottom="18dp"
                 android:layout_marginEnd="25dp"
-                android:textColor="@color/dark"
+                android:textAppearance="?attr/textAppearanceBodyLarge"
+                android:textColor="?attr/colorOnSurface"
                 android:text="@string/pixivision_desc2"
                 android:layout_gravity="bottom|center"
                 android:layout_width="wrap_content"
@@ -44,12 +43,23 @@
     </com.google.android.material.appbar.AppBarLayout>
 
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/recyclerview_pixivision"
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        app:layout_behavior="@string/appbar_scrolling_view_behavior"
+        app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
-        />
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recyclerview_pixivision"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <com.google.android.material.loadingindicator.LoadingIndicator
+            android:id="@+id/loading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|center_horizontal"
+            android:contentDescription="@string/loading"
+            android:visibility="gone" />
+    </FrameLayout>
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

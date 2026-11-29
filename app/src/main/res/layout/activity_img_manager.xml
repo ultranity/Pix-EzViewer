@@ -21,10 +21,9 @@
                 android:id="@+id/toolbar"
                 android:layout_width="match_parent"
                 android:layout_height="?attr/actionBarSize"
-                android:background="?attr/colorPrimary"
-                android:theme="@style/MyToolbar"
+                android:background="?attr/colorSurface"
                 app:title="@string/img_manager"
-                app:titleTextColor="?android:attr/textColorPrimaryInverse" />
+                app:titleTextColor="?attr/colorOnSurface" />
         </com.google.android.material.appbar.AppBarLayout>
 
         <com.google.android.material.switchmaterial.SwitchMaterial
@@ -64,41 +63,44 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@+id/swith_filter" />
 
+        <com.google.android.material.loadingindicator.LoadingIndicator
+            android:id="@+id/loading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/loading"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="@id/recyclerview_img_manager"
+            app:layout_constraintEnd_toEndOf="@id/recyclerview_img_manager"
+            app:layout_constraintStart_toStartOf="@id/recyclerview_img_manager"
+            app:layout_constraintTop_toTopOf="@id/recyclerview_img_manager" />
+
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/fab_start"
-            android:layout_width="100dp"
+            style="@style/Widget.Material3Expressive.FloatingActionButton"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_alignParentEnd="true"
-            android:layout_alignParentBottom="true"
-            android:layout_gravity="end|bottom"
             android:layout_marginEnd="140dp"
             android:layout_marginBottom="18dp"
-            android:backgroundTint="@color/md_red_600"
             android:src="@drawable/ic_action_search"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent" />
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/fab_settings"
-            android:layout_width="100dp"
+            style="@style/Widget.Material3Expressive.FloatingActionButton"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_alignParentEnd="true"
-            android:layout_alignParentBottom="true"
-            android:layout_gravity="end|bottom"
             android:layout_marginEnd="80dp"
             android:layout_marginBottom="18dp"
-            android:backgroundTint="@color/yellow"
             android:src="@drawable/ic_settings_outline"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent" />
 
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/fab_folder"
-            android:layout_width="100dp"
+            style="@style/Widget.Material3Expressive.FloatingActionButton"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_alignParentEnd="true"
-            android:layout_alignParentBottom="true"
-            android:layout_gravity="end|bottom"
             android:layout_marginEnd="20dp"
             android:layout_marginBottom="18dp"
             android:src="@drawable/ic_action_folder"

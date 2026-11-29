@@ -1,7 +1,7 @@
 #  PixEz 阅读器 ![PixEz](https://github.com/Notsfsssf/Pix-EzViewer/raw/master/app/src/main/res/mipmap-xxhdpi/ic_launcherep.png)
 
-一个支持免代理直连 + 多种额外特性功能优化的第三方 Pixiv android 客户端 。（Android 5.0+）
- >A third-party Pixiv Android client with modern design and many other enhancements. (Android 5.0+)
+一个支持免代理直连 + 多种额外特性功能优化的第三方 Pixiv android 客户端 。（Android 6.0+）
+ >A third-party Pixiv Android client with modern design and many other enhancements. (Android 6.0+)
  
 [![当前版本](https://img.shields.io/github/v/release/ultranity/Pix-EzViewer.svg)](https://github.com/ultranity/Pix-EzViewer/releases/latest)
  [![Codacy Badge](https://api.codacy.com/project/badge/Grade/a030ea8419b84907aeed53472abdcd91)](https://app.codacy.com/manual/ultranity/Pix-EzViewer?utm_source=github.com&utm_medium=referral&utm_content=ultranity/Pix-EzViewer&utm_campaign=Badge_Grade_Dashboard)

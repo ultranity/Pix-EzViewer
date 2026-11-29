@@ -170,7 +170,9 @@ class UsersFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.state.collect { state ->
-                    binding.swipeRefreshLayout.isRefreshing = state.loadState == LoadState.LoadingFirst
+                    val loading = state.loadState == LoadState.LoadingFirst
+                    binding.loading.visibility = if (loading && state.items.isEmpty()) View.VISIBLE else View.GONE
+                    binding.swipeRefreshLayout.isRefreshing = loading && state.items.isNotEmpty()
                     footer.render(state)
                     usersAdapter.submitList(state.items) { if (grid.adapter != null) checkMore() }
                 }

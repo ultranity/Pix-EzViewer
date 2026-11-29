@@ -7,10 +7,8 @@
     android:layout_height="wrap_content"
     android:layout_margin="5dp"
     android:clipToPadding="true"
-    android:paddingStart="8dp"
-    android:paddingTop="8dp"
-    android:paddingEnd="8dp"
-    app:cardElevation="3dp">
+    app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+    app:shapeAppearance="?attr/shapeAppearanceCornerMedium">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -38,8 +36,8 @@
             android:maxWidth="220dp"
             android:singleLine="true"
             tools:text="膝枕を描いたイラスト特集"
-            android:textColor="?android:textColorPrimary"
-            android:textSize="14sp" />
+            android:textColor="?attr/colorOnSurface"
+            android:textAppearance="?attr/textAppearanceTitleSmall" />
 
         <View
             android:id="@+id/pixivision_viewed"

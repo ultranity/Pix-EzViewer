@@ -328,6 +328,7 @@ open class PicListFragment : Fragment() {
         rows: List<WorkRow>,
     ) {
         binding.swipeRefreshLayout.isRefreshing =
+            rows.isNotEmpty() &&
             viewModel.selectedIds.value.isEmpty() &&
             page.loadState == LoadState.LoadingFirst
         val message =
@@ -347,7 +348,10 @@ open class PicListFragment : Fragment() {
             val loading = page.loadState == LoadState.LoadingFirst
             stateView.findViewById<View>(R.id.list_state_loading).visibility =
                 if (loading) View.VISIBLE else View.GONE
-            stateView.findViewById<TextView>(R.id.list_state_message).setText(message)
+            stateView.findViewById<TextView>(R.id.list_state_message).apply {
+                visibility = if (loading) View.GONE else View.VISIBLE
+                if (!loading) setText(message)
+            }
             stateView.findViewById<View>(R.id.list_state_retry).visibility =
                 if (loading) View.GONE else View.VISIBLE
         }

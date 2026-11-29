@@ -21,6 +21,12 @@ class PagerFooterTest {
     }
 
     @Test
+    fun footerShowsFirstPageLoadingWhenItIsTheOnlyIndicator() {
+        val loading = firstPage.copy(loadState = LoadState.LoadingFirst)
+        assertEquals(PagerFooterStatus.Loading, loading.footerStatus(hasItems = false, showInitialLoading = true))
+    }
+
+    @Test
     fun workGridUsesItsExistingEmptyStateForAListWithoutRows() {
         val failed = nextPage.copy(loadState = LoadState.Error(IllegalStateException(), isFirstPage = false))
         val ended = nextPage.copy(nextUrl = null, loadState = LoadState.End)

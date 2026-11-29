@@ -45,10 +45,13 @@ internal enum class PagerFooterStatus(
     End(R.string.list_load_end),
 }
 
-internal fun PagerState<*>.footerStatus(hasItems: Boolean): PagerFooterStatus? =
+internal fun PagerState<*>.footerStatus(
+    hasItems: Boolean,
+    showInitialLoading: Boolean = false,
+): PagerFooterStatus? =
     when (loadState) {
         LoadState.Idle -> if (nextUrl != null) PagerFooterStatus.More else null
-        LoadState.LoadingFirst -> null
+        LoadState.LoadingFirst -> if (showInitialLoading) PagerFooterStatus.Loading else null
         LoadState.LoadingMore -> PagerFooterStatus.Loading
         is LoadState.Error -> if (hasItems) PagerFooterStatus.Retry else null
         LoadState.End -> if (hasItems) PagerFooterStatus.End else null
@@ -62,7 +65,8 @@ internal class PagerFooterAdapter(
     fun render(
         state: PagerState<*>,
         hasItems: Boolean = true,
-    ) = render(state.footerStatus(hasItems))
+        showInitialLoading: Boolean = false,
+    ) = render(state.footerStatus(hasItems, showInitialLoading))
 
     private fun render(next: PagerFooterStatus?) {
         val previous = status
@@ -100,8 +104,12 @@ internal class PagerFooterAdapter(
         }
 
         fun bind(status: PagerFooterStatus) {
-            binding.message.setText(status.label)
-            binding.progress.isVisible = status == PagerFooterStatus.Loading
+            val loading = status == PagerFooterStatus.Loading
+            binding.progress.isVisible = loading
+            binding.message.isVisible = !loading
+            if (!loading) {
+                binding.message.setText(status.label)
+            }
             binding.root.isClickable = status.canClick
         }
     }

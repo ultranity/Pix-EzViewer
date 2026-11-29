@@ -63,7 +63,7 @@ class SchemeContent(
 fun isLightTheme(context: Context): Boolean =
     MaterialAttributes.resolveBoolean(
         context,
-        R.attr.isLightTheme, // defaultValue=
+        androidx.appcompat.R.attr.isLightTheme,
         true,
     )
 

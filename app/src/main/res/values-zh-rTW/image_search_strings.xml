@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="image_search_pick">選擇圖片</string>
+    <string name="image_search_settings">圖片搜尋設定</string>
+    <string name="image_search_query">用於搜尋的圖片</string>
+    <string name="image_search_api_key">SauceNAO API 金鑰（選填）</string>
+    <string name="image_search_browser">在瀏覽器中開啟</string>
+    <string name="image_search_handoff">在 %1$s 中開啟</string>
+    <string name="image_search_episode">第 %1$s 集</string>
+    <string name="image_search_link_copied">已複製連結</string>
+    <string name="image_search_unreadable">無法讀取圖片，請重新選擇</string>
+    <string name="image_search_none_enabled">請在圖片搜尋設定中啟用至少一個引擎</string>
+    <string name="image_search_all_failed">所有引擎皆搜尋失敗</string>
+    <string name="image_search_no_matches">沒有相符結果</string>
+    <string name="image_search_network_error">無法連線至引擎</string>
+    <string name="image_search_response_error">引擎傳回無法辨識的結果</string>
+    <string name="image_search_rate_limit">請求過於頻繁，請稍後再試</string>
+    <string name="image_search_sauce_daily_limit">已達 SauceNAO 每日用量上限</string>
+    <string name="image_search_invalid_key">SauceNAO API 金鑰無效</string>
+    <string name="image_search_cloudflare">Cloudflare 要求驗證，請在瀏覽器中開啟</string>
+    <plurals name="image_search_count">
+        <item quantity="other">%1$d 筆結果</item>
+    </plurals>
+    <plurals name="image_search_show_low">
+        <item quantity="other">顯示 %1$d 筆低相似度結果</item>
+    </plurals>
+</resources>

@@ -137,9 +137,9 @@
             android:exported="true"
             android:windowSoftInputMode="adjustResize|stateHidden" />
         <activity
-            android:name=".feature.search.SaucenaoActivity"
+            android:name=".feature.search.ImageSearchActivity"
             android:exported="true"
-            android:label="@string/title_activity_saucenao">
+            android:label="@string/searchsource">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
 

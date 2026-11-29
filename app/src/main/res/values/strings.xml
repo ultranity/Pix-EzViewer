@@ -34,7 +34,6 @@
     <string name="wechat">跳转到微信</string>
     <string name="thanks_to">感谢</string>
     <string name="thanks">感谢腐奇，爱酱,Snake，PoisonBCat,涛灬,万物皆虚,繁落,碘酒,betray,right now,niconiconi,firok,YAMAHA,OneMice,SC61帮助我测试的弹幕委员会的热心你群群友们,以及提供会员帐号的果干辣，还有积极提供建议的吸血姬，逢田梨香子的老公,吃猫的咸鱼等热心用户们</string>
-    <string name="title_activity_saucenao" translatable="false">Saucenao Search</string>
     <string name="nav_header_title" translatable="false">PxEz</string>
     <string name="nav_header_subtitle" translatable="false">Pix-Ez@outlook.com</string>
     <string name="nav_header_desc" translatable="false">Navigation header</string>
@@ -195,9 +194,6 @@
     <string name="error_unknown">其他错误，检查接入点APN是否为Net而不是Wap,检查网络是否通畅</string>
     <string name="login_success">登录成功</string>
     <string name="share">分享</string>
-    <string name="saucenao_compress_success">解析成功正在上传</string>
-    <string name="saucenao_upload_success">上传成功，正在进行匹配</string>
-    <string name="saucenao_upload_error">服务器或本地发生错误</string>
     <string name="uploading">Uploading</string>
     <string name="upload_success">Upload Success,Plz re-enter this page</string>
     <string name="copied">Copied</string>

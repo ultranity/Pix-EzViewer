@@ -176,9 +176,6 @@
     <string name="error_unknown">其他錯誤，檢查接入點APN是否為Net而不是Wap,檢查網絡是否通暢</string>
     <string name="login_success">登錄成功</string>
     <string name="share">分享</string>
-    <string name="saucenao_compress_success">解析成功正在上傳</string>
-    <string name="saucenao_upload_success">上傳成功，正在進行匹配</string>
-    <string name="saucenao_upload_error">服務器或本地發生錯誤</string>
     <string name="uploading">上傳</string>
     <string name="upload_success">上傳成功，PLZ重新進入此頁面</string>
     <string name="copied">複製</string>

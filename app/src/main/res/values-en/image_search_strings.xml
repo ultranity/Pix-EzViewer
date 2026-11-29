@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="image_search_pick">Choose image</string>
+    <string name="image_search_settings">Image search settings</string>
+    <string name="image_search_query">Query image</string>
+    <string name="image_search_api_key">SauceNAO API key (optional)</string>
+    <string name="image_search_browser">Open in browser</string>
+    <string name="image_search_handoff">Open in %1$s</string>
+    <string name="image_search_episode">Episode %1$s</string>
+    <string name="image_search_link_copied">Link copied</string>
+    <string name="image_search_unreadable">Couldn’t read the image. Choose another.</string>
+    <string name="image_search_none_enabled">Enable an engine in image search settings.</string>
+    <string name="image_search_all_failed">All engines failed</string>
+    <string name="image_search_no_matches">No matches</string>
+    <string name="image_search_network_error">Couldn’t reach the engine</string>
+    <string name="image_search_response_error">The engine returned an unrecognizable response</string>
+    <string name="image_search_rate_limit">Too many requests. Try again later.</string>
+    <string name="image_search_sauce_daily_limit">SauceNAO daily limit reached</string>
+    <string name="image_search_invalid_key">Invalid SauceNAO API key</string>
+    <string name="image_search_cloudflare">Cloudflare verification required. Open in browser.</string>
+    <plurals name="image_search_count">
+        <item quantity="one">%1$d result</item>
+        <item quantity="other">%1$d results</item>
+    </plurals>
+    <plurals name="image_search_show_low">
+        <item quantity="one">Show %1$d low-similarity result</item>
+        <item quantity="other">Show %1$d low-similarity results</item>
+    </plurals>
+</resources>

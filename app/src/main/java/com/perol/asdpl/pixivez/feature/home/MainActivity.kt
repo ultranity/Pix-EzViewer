@@ -75,7 +75,7 @@ import com.perol.asdpl.pixivez.feature.download.DownloadManagerActivity
 import com.perol.asdpl.pixivez.feature.illust.list.ListSource
 import com.perol.asdpl.pixivez.feature.novel.NovelMainViewPager
 import com.perol.asdpl.pixivez.feature.novel.NovelRankFragment
-import com.perol.asdpl.pixivez.feature.search.SaucenaoActivity
+import com.perol.asdpl.pixivez.feature.search.ImageSearchActivity
 import com.perol.asdpl.pixivez.feature.search.SearchActivity
 import com.perol.asdpl.pixivez.feature.search.SearchRouter
 import com.perol.asdpl.pixivez.feature.search.clipboardTarget
@@ -126,7 +126,7 @@ class MainActivity :
                 startActivity(
                     Intent(
                         this,
-                        SaucenaoActivity::class.java,
+                        ImageSearchActivity::class.java,
                     ).setAction("your.custom.action"),
                 )
             }

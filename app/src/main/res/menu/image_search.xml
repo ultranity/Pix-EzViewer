@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/image_search_pick"
+        android:icon="@drawable/ic_gallery"
+        android:title="@string/image_search_pick"
+        app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/image_search_settings"
+        android:title="@string/image_search_settings"
+        app:showAsAction="never" />
+
+</menu>

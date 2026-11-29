@@ -34,7 +34,7 @@
     <string name="pic_quality">画像サムネイルの画質</string>
     <string name="pic_quality_download">ダウンロード時の画質</string>
     <string name="origin">元のイラストを読み込む</string>
-    <string name="searchsource">元イラストを検索</string>
+    <string name="searchsource">画像で検索</string>
     <string name="clear_cache">キャッシュを削除</string>
     <string name="view_history">閲覧履歴</string>
     <string name="appsetting">設定</string>
@@ -177,9 +177,6 @@
     <string name="error_unknown">その他のエラー: アクセスポイント名 (APN) が「Wap」ではなく「Net」に設定されているか、またネットワークが正常に接続されているかをご確認ください。ん</string>
     <string name="login_success">ログイン成功</string>
     <string name="share">共有</string>
-    <string name="saucenao_compress_success">画像処理完了、アップロード中…</string>
-    <string name="saucenao_upload_success">アップロード完了、検索中…</string>
-    <string name="saucenao_upload_error">サーバーまたはローカルでエラーが発生しました。</string>
     <string name="uploading">アップロード中</string>
     <string name="upload_success">アップロード完了。このページを再読み込みしてください。</string>
     <string name="copied">コピーされました</string>

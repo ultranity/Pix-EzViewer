@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="image_search_pick">选择图片</string>
+    <string name="image_search_settings">搜图设置</string>
+    <string name="image_search_query">用于搜索的图片</string>
+    <string name="image_search_api_key">SauceNAO API Key（选填）</string>
+    <string name="image_search_browser">在浏览器中打开</string>
+    <string name="image_search_handoff">在 %1$s 中打开</string>
+    <string name="image_search_episode">第 %1$s 集</string>
+    <string name="image_search_link_copied">已复制链接</string>
+    <string name="image_search_unreadable">无法读取图片，请重新选择</string>
+    <string name="image_search_none_enabled">请在搜图设置中启用至少一个引擎</string>
+    <string name="image_search_all_failed">所有引擎均搜索失败</string>
+    <string name="image_search_no_matches">没有匹配结果</string>
+    <string name="image_search_network_error">无法连接到引擎</string>
+    <string name="image_search_response_error">引擎返回了无法识别的结果</string>
+    <string name="image_search_rate_limit">请求过于频繁，请稍后再试</string>
+    <string name="image_search_sauce_daily_limit">已达到 SauceNAO 每日用量上限</string>
+    <string name="image_search_invalid_key">SauceNAO API Key 无效</string>
+    <string name="image_search_cloudflare">Cloudflare 要求验证，请在浏览器中打开</string>
+    <plurals name="image_search_count">
+        <item quantity="other">%1$d 条结果</item>
+    </plurals>
+    <plurals name="image_search_show_low">
+        <item quantity="other">显示 %1$d 条低相似度结果</item>
+    </plurals>
+</resources>

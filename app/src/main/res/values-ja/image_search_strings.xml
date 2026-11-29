@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="image_search_pick">画像を選ぶ</string>
+    <string name="image_search_settings">画像検索の設定</string>
+    <string name="image_search_query">検索に使う画像</string>
+    <string name="image_search_api_key">SauceNAO の API キー（任意）</string>
+    <string name="image_search_browser">ブラウザで開く</string>
+    <string name="image_search_handoff">%1$s で開く</string>
+    <string name="image_search_episode">第%1$s話</string>
+    <string name="image_search_link_copied">リンクをコピーしました</string>
+    <string name="image_search_unreadable">画像を読み込めませんでした。選び直してください。</string>
+    <string name="image_search_none_enabled">画像検索の設定で検索エンジンを有効にしてください。</string>
+    <string name="image_search_all_failed">すべての検索エンジンで失敗しました</string>
+    <string name="image_search_no_matches">一致する結果はありません</string>
+    <string name="image_search_network_error">検索エンジンに接続できませんでした</string>
+    <string name="image_search_response_error">検索エンジンの応答を読み取れませんでした</string>
+    <string name="image_search_rate_limit">リクエストが多すぎます。しばらくしてからお試しください。</string>
+    <string name="image_search_sauce_daily_limit">SauceNAO の1日あたりの上限に達しました</string>
+    <string name="image_search_invalid_key">SauceNAO の API キーが無効です</string>
+    <string name="image_search_cloudflare">Cloudflare の認証が必要です。ブラウザで開いてください。</string>
+    <plurals name="image_search_count">
+        <item quantity="other">%1$d 件</item>
+    </plurals>
+    <plurals name="image_search_show_low">
+        <item quantity="other">一致度の低い結果を %1$d 件表示</item>
+    </plurals>
+</resources>

@@ -88,6 +88,12 @@ internal class AppSettings(
     var downloadFilterExplained by boolean("init_download_filter", false)
     var lastUpdateCheck by long("last_check_update", 0)
 
+    var disabledImageSearchEngines by binding(
+        read = { preferences.getStringSet("disabled_image_search_engines", emptySet())!! },
+        write = { value -> preferences.edit { putStringSet("disabled_image_search_engines", value) } },
+    )
+    var sauceNaoApiKey by nullableText("saucenao_api_key")
+
     var dnsMode by binding(
         read = { DnsMode.fromCode(preferences.getString(DNS_MODE, null)) },
         write = { preferences.edit { putString(DNS_MODE, it.code) } },

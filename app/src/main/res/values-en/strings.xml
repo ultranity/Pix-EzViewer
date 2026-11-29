@@ -35,7 +35,7 @@
     <string name="pic_quality">Picture quality</string>
     <string name="pic_quality_download">Download picture quality</string>
     <string name="origin">Show original</string>
-    <string name="searchsource">SauceNAO</string>
+    <string name="searchsource">Reverse image search</string>
     <string name="clear_cache">Clear cache</string>
     <string name="view_history">History</string>
     <string name="appsetting">Settings</string>
@@ -177,9 +177,6 @@
     <string name="error_unknown">Unknown error, please check your connection</string>
     <string name="login_success">Login successful</string>
     <string name="share">Share</string>
-    <string name="saucenao_compress_success" tools:ignore="TypographyEllipsis">Uploading...</string>
-    <string name="saucenao_upload_success" tools:ignore="TypographyEllipsis">Uploaded, processing...</string>
-    <string name="saucenao_upload_error">"Upload failed: "</string>
     <string name="uploading">Uploading</string>
     <string name="upload_success">Upload finished, please reload this page</string>
     <string name="copied">Copied</string>

@@ -226,7 +226,7 @@ class SearchActivity : RinkActivity() {
         binding.searchTrailing.setOnClickListener {
             if (binding.searchInput.text.isNullOrEmpty()) {
                 hideKeyboard()
-                startActivity(Intent(this, SaucenaoActivity::class.java))
+                startActivity(Intent(this, ImageSearchActivity::class.java))
             } else {
                 setInputText("")
                 binding.searchInput.requestFocus()

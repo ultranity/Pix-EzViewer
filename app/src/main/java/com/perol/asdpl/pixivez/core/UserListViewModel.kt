@@ -33,14 +33,18 @@ import com.perol.asdpl.pixivez.core.paging.PagerState
 import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.model.SearchUserResponse
 import com.perol.asdpl.pixivez.data.model.UserPreviewsBean
+import com.perol.asdpl.pixivez.objects.UserCacheRepo
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.properties.Delegates
+
+data class UserPreviewRow(val preview: UserPreviewsBean, val followed: Boolean = preview.user.is_followed)
 
 class UserListViewModel : BaseViewModel() {
     var needHeader: Boolean = false
@@ -58,12 +62,23 @@ class UserListViewModel : BaseViewModel() {
     val pagerState: StateFlow<PagerState<UserPreviewsBean>>
         get() = pager.state
 
-    val visibleItems: StateFlow<List<UserPreviewsBean>> = combine(
-        pagerState,
-        blockedUserIds
-    ) { state, blocked ->
-        state.items.filter { it.user.id !in blocked }
+    private val followRevision = MutableStateFlow(0)
+
+    val visibleItems: StateFlow<List<UserPreviewRow>> = combine(
+        pagerState, blockedUserIds, followRevision,
+    ) { state, blocked, _ ->
+        state.items.filter { it.user.id !in blocked }.map { UserPreviewRow(it) }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    init {
+        viewModelScope.launch {
+            UserCacheRepo.changes.collect { change ->
+                if (pagerState.value.items.any { it.user.id == change.id }) {
+                    followRevision.update { it + 1 }
+                }
+            }
+        }
+    }
 
     fun setonLoadFirstRx(mode: String) {
         if (mode == "Following") needHeader = AppDataRepo.isSelfPage(userid)

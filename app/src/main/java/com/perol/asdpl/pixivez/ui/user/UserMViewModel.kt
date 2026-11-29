@@ -26,11 +26,9 @@
 package com.perol.asdpl.pixivez.ui.user
 
 import android.net.Uri
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseViewModel
-import com.perol.asdpl.pixivez.base.DMutableLiveData
 import com.perol.asdpl.pixivez.core.Restrict
 import com.perol.asdpl.pixivez.data.HistoryDatabase
 import com.perol.asdpl.pixivez.data.entity.HistoryEntity
@@ -39,9 +37,12 @@ import com.perol.asdpl.pixivez.data.model.UserDetail
 import com.perol.asdpl.pixivez.objects.InteractionUtil
 import com.perol.asdpl.pixivez.objects.Storage
 import com.perol.asdpl.pixivez.objects.Toasty
+import com.perol.asdpl.pixivez.objects.UserCacheRepo
 import com.perol.asdpl.pixivez.services.PxEZApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -49,20 +50,40 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 
 class UserMViewModel : BaseViewModel() {
-    val userDetail = MutableLiveData<UserDetail>()
-    val follow = MutableLiveData<Boolean>()
-    val privateFollowed = MutableLiveData<Boolean>()
-    val currentTab = DMutableLiveData(0, false)
+    private val _userDetail = MutableStateFlow<UserDetail?>(null)
+    val userDetail = _userDetail.asStateFlow()
+    private val _follow = MutableStateFlow(false)
+    val follow = _follow.asStateFlow()
+    private val _privateFollowed = MutableStateFlow(false)
+    val privateFollowed = _privateFollowed.asStateFlow()
+    val currentTab = MutableStateFlow<Int?>(null)
+    private var userId: Int? = null
+
+    init {
+        viewModelScope.launch {
+            UserCacheRepo.changes.collect { change ->
+                if (change.id == userId) {
+                    _follow.value = change.followed
+                    if (!change.followed) _privateFollowed.value = false
+                }
+            }
+        }
+    }
+
+    fun showUser(user: User) {
+        userId = user.id
+        _follow.value = UserCacheRepo.get(user.id)?.is_followed ?: user.is_followed
+    }
 
     fun getData(userid: Int) {
         viewModelScope.launch {
             try {
                 retrofit.api.getUserDetail(userid).let {
-                    userDetail.value = it
-                    follow.value = it.user.is_followed
-                    if (it.user.is_followed) {
+                    showUser(it.user)
+                    _userDetail.value = it
+                    if (_follow.value) {
                         retrofit.api.getFollowDetail(userid).let {
-                            privateFollowed.value =
+                            _privateFollowed.value = _follow.value &&
                                 it.follow_detail.restrict == Restrict.Private.apiValue
                         }
                     }
@@ -73,25 +94,16 @@ class UserMViewModel : BaseViewModel() {
         }
     }
 
-    // userDetail is null until the profile request completes, and the loader above swallows its
-    // exceptions, so a failed request leaves it null permanently. The FAB is wired up in onCreate
-    // and is clickable straight away, so the previous `userDetail.value!!` crashed the app on any
-    // tap before - or without - a successful load. Both handlers now no-op until the data exists.
-
     fun onFabClick() {
         val user = userDetail.value?.user ?: return
-        // Null follow state is treated as "not following", matching the previous non-null path.
-        if (follow.value != true) {
-            InteractionUtil.follow(user, false) //{ follow.value = true }
-        } else {
-            InteractionUtil.unfollow(user) //{ follow.value = false }
-        }
+        if (follow.value) InteractionUtil.unfollow(user)
+        else InteractionUtil.follow(user) { _privateFollowed.value = false }
     }
 
     fun onFabLongClick() {
         val user = userDetail.value?.user ?: return
-        val privateFollow = privateFollowed.value != true
-        InteractionUtil.follow(user, privateFollow) { privateFollowed.value = privateFollow }
+        val privateFollow = !privateFollowed.value
+        InteractionUtil.follow(user, privateFollow) { _privateFollowed.value = privateFollow }
     }
 
     fun tryToChangeProfile(uri: Uri) {

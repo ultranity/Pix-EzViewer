@@ -24,27 +24,64 @@
 
 package com.perol.asdpl.pixivez.ui.settings
 
-import android.widget.ImageView
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
 import androidx.core.graphics.drawable.toDrawable
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
-import com.chad.brvah.BaseQuickAdapter
-import com.chad.brvah.viewholder.BaseViewHolder
-import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.entity.HistoryEntity
+import com.perol.asdpl.pixivez.databinding.ViewHistoryItemBinding
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 
-// TODO: reuse
-class HistoryAdapter :
-    BaseQuickAdapter<HistoryEntity, BaseViewHolder>(R.layout.view_history_item) {
-    override fun convert(holder: BaseViewHolder, item: HistoryEntity) {
-        val imageView = holder.getView<ImageView>(R.id.item_img)
-        Glide.with(imageView.context).load(item.thumb)
-            .placeholder(ThemeUtil.HALF_TRANS.toDrawable()).into(imageView)
-        holder.setText(R.id.title, item.title)
-        holder.setTextColor(
-            R.id.title,
-            if (item.isUser) ThemeUtil.getColorHighlight(context)
-            else ThemeUtil.getTextColorPrimary(context)
+class HistoryAdapter(
+    private val onClick: (HistoryEntity, View) -> Unit,
+    private val onLongClick: (HistoryEntity) -> Unit,
+) : ListAdapter<HistoryEntity, HistoryAdapter.Holder>(DIFF) {
+    class Holder(val binding: ViewHistoryItemBinding) : RecyclerView.ViewHolder(binding.root) {
+        var item: HistoryEntity? = null
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = Holder(
+        ViewHistoryItemBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+    ).also { holder ->
+        holder.binding.root.setOnClickListener { view ->
+            if (holder.bindingAdapterPosition != RecyclerView.NO_POSITION) {
+                holder.item?.let { onClick(it, view) }
+            }
+        }
+        holder.binding.root.setOnLongClickListener {
+            val item = holder.item ?: return@setOnLongClickListener false
+            if (holder.bindingAdapterPosition == RecyclerView.NO_POSITION) return@setOnLongClickListener false
+            onLongClick(item)
+            true
+        }
+    }
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        val item = getItem(position)
+        holder.item = item
+        val context = holder.binding.root.context
+        Glide.with(context).load(item.thumb)
+            .placeholder(ThemeUtil.HALF_TRANS.toDrawable()).into(holder.binding.itemImg)
+        holder.binding.title.text = item.title
+        holder.binding.title.setTextColor(
+            if (item.isUser) ThemeUtil.getColorHighlight(context) else ThemeUtil.getTextColorPrimary(context)
         )
+    }
+
+    override fun onViewRecycled(holder: Holder) {
+        holder.item = null
+        Glide.with(holder.itemView.context.applicationContext).clear(holder.binding.itemImg)
+        super.onViewRecycled(holder)
+    }
+
+    companion object {
+        private val DIFF = object : DiffUtil.ItemCallback<HistoryEntity>() {
+            override fun areItemsTheSame(oldItem: HistoryEntity, newItem: HistoryEntity) = oldItem.id == newItem.id && oldItem.isUser == newItem.isUser
+            override fun areContentsTheSame(oldItem: HistoryEntity, newItem: HistoryEntity) = oldItem.title == newItem.title && oldItem.thumb == newItem.thumb && oldItem.isUser == newItem.isUser
+        }
     }
 }

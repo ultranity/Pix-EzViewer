@@ -9,6 +9,8 @@ import com.perol.asdpl.pixivez.core.paging.Page
 import com.perol.asdpl.pixivez.core.paging.PagerSessionRegistry
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.objects.FileUtil
+import com.perol.asdpl.pixivez.objects.IllustCacheRepo
+import com.perol.asdpl.pixivez.objects.UserCacheRepo
 import java.util.UUID
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +27,8 @@ import kotlinx.coroutines.launch
 data class WorkRow(
     val illust: Illust,
     val visibility: WorkVisibility,
+    val bookmarked: Boolean = illust.is_bookmarked,
+    val followed: Boolean = illust.user.is_followed,
 ) {
     val selectionId: Long?
         get() = if (visibility == WorkVisibility.Blocked) null else illust.id.toLong()
@@ -60,6 +64,19 @@ open class PicListViewModel(
             items, filter, sort, _ ->
         visibleRows(items, filter, sort)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    init {
+        viewModelScope.launch {
+            IllustCacheRepo.changes.collect { change ->
+                if (pageState.value.items.any { it.id == change.id }) refreshVisibility()
+            }
+        }
+        viewModelScope.launch {
+            UserCacheRepo.changes.collect { change ->
+                if (pageState.value.items.any { it.user.id == change.id }) refreshVisibility()
+            }
+        }
+    }
 
     private fun visibleRows(items: List<Illust>, filter: FilterState, sort: LocalSort?): List<WorkRow> {
         val rows = items.asSequence().distinctBy { it.id }.mapNotNull { item ->

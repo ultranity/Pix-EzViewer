@@ -37,16 +37,19 @@ import android.widget.ImageView
 import androidx.core.view.size
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.google.android.material.chip.Chip
 import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.base.KotlinUtil.asMutableList
 import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.FragmentSearchTrendBinding
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.objects.getMaxColumn
 import com.perol.asdpl.pixivez.ui.pic.PictureActivity
+import kotlinx.coroutines.launch
 
 class TrendTagFragment : Fragment() {
 
@@ -71,45 +74,48 @@ class TrendTagFragment : Fragment() {
                 getMaxColumn(50 + requireContext().resources.configuration.orientation * 100),
                 StaggeredGridLayoutManager.VERTICAL
             )
-        val trendTagAdapter = TrendingTagAdapter(null)
+        lateinit var trendTagAdapter: TrendingTagAdapter
+        trendTagAdapter = TrendingTagAdapter(
+            onClick = { tag ->
+                upToPage(tag.tag)
+                viewModel.addHistory(tag.tag)
+            },
+            onLongClick = { _, position, view ->
+                val options = if (appSettings.animation) {
+                    val mainimage = view.findViewById<ImageView>(R.id.imageview_trendingtag)
+                    ActivityOptions.makeSceneTransitionAnimation(
+                        context as Activity,
+                        Pair(mainimage, "mainimage")
+                    ).toBundle()
+                } else null
+                PictureActivity.start(
+                    requireContext(),
+                    trendTagAdapter.currentList.map { it.illust.id }.toIntArray(),
+                    position,
+                    squareThumbHint = true,
+                    options = options
+                )
+            }
+        )
         binding.recyclerview.adapter = trendTagAdapter
-        trendTagAdapter.setOnItemClickListener { adapter, view, position ->
-            val keyword = trendTagAdapter.data[position].tag
-            upToPage(keyword)
-            viewModel.addHistory(keyword)
-        }
-        trendTagAdapter.setOnItemLongClickListener { adapter, view, position ->
-            val options = if (appSettings.animation) {
-                val mainimage = view.findViewById<ImageView>(R.id.imageview_trendingtag)
-                ActivityOptions.makeSceneTransitionAnimation(
-                    context as Activity,
-                    Pair(mainimage, "mainimage")
-                ).toBundle()
-            } else null
-            PictureActivity.start(
-                requireContext(),
-                trendTagAdapter.data.map { it.illust.id }.toIntArray(),
-                position,
-                squareThumbHint = true,
-                options = options
-            )
-            true
-        }
-        viewModel.trendTags.observe(viewLifecycleOwner) {
-            if (it != null) {
-                trendTagAdapter.setNewInstance(it)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    viewModel.trendTags.collect {
+                        if (it != null) trendTagAdapter.submitList(it)
+                    }
+                }
+                launch {
+                    viewModel.searchHistory.collect {
+                        binding.chipgroup.removeAllViews()
+                        it.take(foldedChipIndex).forEach { word ->
+                            binding.chipgroup.addView(getChip(word))
+                        }
+                        if (it.size > foldedChipIndex) binding.chipgroup.addView(getExpandChip())
+                        if (it.isNotEmpty()) binding.chipgroup.addView(getClearChip())
+                    }
+                }
             }
-        }
-        viewModel.searchHistory.observe(viewLifecycleOwner) {
-            binding.chipgroup.removeAllViews()
-            it.take(foldedChipIndex).forEachIndexed { index, s ->
-                val chip = getChip(s)
-                binding.chipgroup.addView(chip)
-            }
-            //NOT WORK: if (binding.chipgroup.getRowIndex(chip) > 3){
-            //binding.chipgroup.removeViewAt(index)
-            if (it.size > foldedChipIndex) binding.chipgroup.addView(getExpandChip())
-            if (it.isNotEmpty()) binding.chipgroup.addView(getClearChip())
         }
         viewModel.getIllustTrendTags()
     }
@@ -155,11 +161,11 @@ class TrendTagFragment : Fragment() {
         chip.iconEndPadding = 0F
         chip.setOnClickListener {
             binding.chipgroup.removeViewAt(foldedChipIndex)
-            viewModel.searchHistory.value!!.drop(foldedChipIndex).forEachIndexed { index, s ->
+            viewModel.searchHistory.value.drop(foldedChipIndex).forEachIndexed { index, s ->
                 val chip = getChip(s)
                 binding.chipgroup.addView(chip, index + foldedChipIndex)
             }
-            binding.chipgroup.addView(getFoldChip(), viewModel.searchHistory.value!!.size)
+            binding.chipgroup.addView(getFoldChip(), viewModel.searchHistory.value.size)
         }
         return chip
     }

@@ -24,16 +24,38 @@
 
 package com.perol.asdpl.pixivez.ui.user
 
-
-import com.chad.brvah.viewholder.BaseViewHolder
-import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.base.LBaseQuickAdapter
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
 import com.perol.asdpl.pixivez.data.model.BookmarkTagsBean
+import com.perol.asdpl.pixivez.databinding.ViewTagsShowItemBinding
 
-class TagsShowAdapter(layoutResId: Int, data: MutableList<BookmarkTagsBean>?) :
-    LBaseQuickAdapter<BookmarkTagsBean, BaseViewHolder>(layoutResId, data) {
-    override fun convert(holder: BaseViewHolder, item: BookmarkTagsBean) {
-        holder.setText(R.id.textview_tag_name, item.name)
-            .setText(R.id.textview_tag_num, item.count.toString())
+class TagsShowAdapter(private val onTagClick: (BookmarkTagsBean) -> Unit) :
+    ListAdapter<BookmarkTagsBean, TagsShowAdapter.Holder>(Diff) {
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
+        Holder(ViewTagsShowItemBinding.inflate(LayoutInflater.from(parent.context), parent, false), onTagClick)
+
+    override fun onBindViewHolder(holder: Holder, position: Int) = holder.bind(getItem(position))
+
+    class Holder(
+        private val binding: ViewTagsShowItemBinding,
+        onTagClick: (BookmarkTagsBean) -> Unit,
+    ) : RecyclerView.ViewHolder(binding.root) {
+        private var item: BookmarkTagsBean? = null
+        init {
+            binding.root.setOnClickListener { item?.let(onTagClick) }
+        }
+        fun bind(tag: BookmarkTagsBean) {
+            item = tag
+            binding.textviewTagName.text = tag.name
+            binding.textviewTagNum.text = tag.count.toString()
+        }
+    }
+
+    private object Diff : DiffUtil.ItemCallback<BookmarkTagsBean>() {
+        override fun areItemsTheSame(oldItem: BookmarkTagsBean, newItem: BookmarkTagsBean) = oldItem.name == newItem.name
+        override fun areContentsTheSame(oldItem: BookmarkTagsBean, newItem: BookmarkTagsBean) = oldItem == newItem
     }
 }

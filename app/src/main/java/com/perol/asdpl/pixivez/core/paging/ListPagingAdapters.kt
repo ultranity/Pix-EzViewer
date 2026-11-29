@@ -9,14 +9,17 @@ import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.databinding.ItemPagerFooterBinding
 
-internal class SingleViewAdapter(private val view: View) :
+internal class SingleViewAdapter(
+    private val view: View,
+    private val width: Int = ViewGroup.LayoutParams.MATCH_PARENT,
+) :
     RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     override fun getItemCount() = 1
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         view.layoutParams = requireNotNull((parent as RecyclerView).layoutManager)
             .generateDefaultLayoutParams().apply {
-                width = ViewGroup.LayoutParams.MATCH_PARENT
+                width = this@SingleViewAdapter.width
                 (this as? StaggeredGridLayoutManager.LayoutParams)?.isFullSpan = true
             }
         return object : RecyclerView.ViewHolder(view) {}

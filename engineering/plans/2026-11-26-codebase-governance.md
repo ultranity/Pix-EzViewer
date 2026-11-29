@@ -49,7 +49,7 @@
 - CI：PR 和 push 构建运行 `:app:testGitDebugUnitTest`，push 触发加上 `feat/**`；格式化后再评估 lint 门禁。补测试：BitSet 工具函数（直接能抓到 0.5）、Room 的 `migration7to8`/`migration1to2`（用 MigrationTestHelper）、备份往返。
 - 删掉没用的依赖：FastAdapter 的 diff/paged/scroll/swipe 扩展、app 模块里的 `work-runtime-ktx`、`fileTree("libs")`、版本目录里没用到的条目、大段注释掉的依赖。移除无源码引用的 BlockCanary，同时移除其 Manifest 自动初始化。
 - 删死代码：`CloudflareService`、`DnsQueryResponse`、`ApiService`、`PixivAccounts*Response`、`FastKVUtil.Default`、`SupportDialog.sendPictureStoredBroadcast`、`MyContextWrapper`、`EasyFormatter`（换成 Json prettyPrint）、空的示例测试、`SpacesItemDecoration`/`GridItemDecoration`、Ketch 里没人引用的 `notification/` 包，以及 Manifest 里对应的 receiver。
-- 根目录加 `AGENTS.md`（CLAUDE.md 指向它）：构建命令、模块地图（BRVAH 是仓库里自带的库源码、Ketch 是 fork 的子模块）、约定。GitHub Pages 继续从 master 的 `docs/` 发布站点，工程文档移到 `engineering/`；README 补上构建说明，删掉“aria 下载加速”这类过时说法。
+- 根目录加 `AGENTS.md`（CLAUDE.md 指向它）：构建命令、模块地图（BaseRecyclerViewAdapterHelper 是仓库里自带的库源码、Ketch 是 fork 的子模块）、约定。GitHub Pages 继续从 master 的 `docs/` 发布站点，工程文档移到 `engineering/`；README 补上构建说明，删掉“aria 下载加速”这类过时说法。
 - `aboutlibraries.json` 改成构建时生成（现在是 2023 年手动生成的）。
 
 ## 阶段 2：存储只保留 SAF，并提高 targetSdk（需要你拍板，影响已发布用户）
@@ -77,18 +77,18 @@
 **不用 Paging 3。** 这一条推翻了上一次会话的建议，原因：已加载的数据要在本地重新排序（`FilterViewModel.kt:274-285`）；批量下载模式要把“已加载的列表 + nextUrl”交给新页面接着加载；过滤后连续出现空页时要暂停自动加载；收藏状态靠共享的可变 Illust 对象同步。这几点 PagingData 都不好做。pixiv 的翻页只是一个 next_url 字符串，手写一个约 100 行的分页器就能在 8 个左右的列表页复用。
 
 1. 删 FastAdapter（实际只用在 `base/BaseAdapter.kt` 和 `MaterialDialogs.setItems`），换成 ListAdapter + ItemTouchHelper；删 afollestad material-dialogs（还剩 6 个文件），统一用 `base/MaterialDialogs.kt`。
-2. 引入 `NextUrlPager<T>`（StateFlow；正在请求时不重复发起；刷新时递增版本号，丢弃过期结果）和 sealed `ListSource`，替掉按 Fragment TAG 字符串分派（`PicListViewModel.kt:56-65`）。ViewModel 用 `combine(items, filter, sort)` 算出可见列表，Adapter 只负责显示。删掉 BitSet，选中状态改成用作品 id 记录。这一步还沿用 BRVAH。
+2. 引入 `NextUrlPager<T>`（StateFlow；正在请求时不重复发起；刷新时递增版本号，丢弃过期结果）和 sealed `ListSource`，替掉按 Fragment TAG 字符串分派（`PicListViewModel.kt:56-65`）。ViewModel 用 `combine(items, filter, sort)` 算出可见列表，Adapter 只负责显示。删掉 BitSet，选中状态改成用作品 id 记录。这一步还沿用 BaseRecyclerViewAdapterHelper。
 3. `DataHolder`：Intent 只传 id 数组和位置，作品对象从 `IllustCacheRepo` 取，旋转、进程被杀都不会丢列表（现在 `PictureActivity.kt:140` 会丢）。批量下载改成在同一个列表页里进入选择模式，接入 androidx recyclerview-selection，替换已停止维护的 drag-select-recyclerview。
 4. `PicListAdapter` 和 4 个子类、`DownPicListAdapter` 合并成一个 `IllustGridAdapter : ListAdapter`，用配置项区分显示方式。ViewHolder 记住自己当前绑定的作品，点击监听只绑一次，从结构上杜绝 #132 这类错位；表头和底部加载状态用 ConcatAdapter 拼接。稳定后删掉 `SafeStaggeredGridLayoutManager`（它现在把 RecyclerView 的数据不一致异常吞掉了）。
 5. 迁移其余列表页；`Illust`/`User` 上挂的 LiveData 改成 `IllustCacheRepo` 按 id 发变更事件；每迁一个屏幕就改成 StateFlow + `repeatOnLifecycle`。
-6. `PictureXAdapter`（736 行）按现有的 viewType 拆成几个 Adapter，用 ConcatAdapter 拼起来；删除 BRVAH 模块（约 5100 行）、`DMutableLiveData`、`SMutableLiveData`。
+6. `PictureXAdapter`（736 行）按现有的 viewType 拆成几个 Adapter，用 ConcatAdapter 拼起来；删除第三方 RecyclerView 适配器模块及旧 LiveData 基类。
 
 ## 阶段 5：其余重构（可以穿插在任何阶段）
 
 - `CrashHandler`：日志换成 Timber；崩溃处理改成写完文件后交还给系统默认处理器（现在会在崩溃线程上 sleep 5 秒，没有 message 的异常也不记录）。
-- `Toasty` 里 10 个几乎一样的函数、`ToastQ`、`showInMain` 合并成一个。
-- 多语言改用 `AppCompatDelegate.setApplicationLocales`，可以删掉 `LanguageUtil` 和大部分 `ActivityCollector.recreate()`。
-- `NiceImageView`（390 行）换成 Material 的 `ShapeableImageView`；`chrynan parcelable` 换成 kotlin-parcelize（这样也不用再加 repsy 仓库）。
+- Toast 提示统一用 `Toasty.show`。
+- 多语言改用 `AppCompatDelegate.setApplicationLocales`，移除旧语言工具和大部分 `ActivityCollector.recreate()` 调用。
+- 图片视图改用 Material 的 `ShapeableImageView`，页面传参改用 JSON 字符串，移除旧 Parcelable 依赖和 repsy 仓库。
 - 包按功能重新划分：`core/` 实际是作品列表功能；`services/`、`objects/`、`base/` 里混着 Application、Retrofit 接口、下载调度、桌面小部件、对话框等不相关的东西。
 - `MainActivity`：权限申请改用 ActivityResult API，缓存清理抽出去。
 

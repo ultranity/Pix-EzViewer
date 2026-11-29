@@ -40,10 +40,11 @@ import androidx.core.view.postDelayed
 import androidx.core.view.size
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.chip.Chip
 import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.base.KotlinUtil.observeOnce
-import com.perol.asdpl.pixivez.base.LazyFragment
 import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.core.UserListFragment
 import com.perol.asdpl.pixivez.data.model.UserDetail
@@ -51,6 +52,8 @@ import com.perol.asdpl.pixivez.databinding.FragmentUserInfoBinding
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.objects.argument
 import com.perol.asdpl.pixivez.view.loadBGImage
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
 private val userDetailJson = Json {
@@ -65,7 +68,7 @@ internal fun formatUserDetail(userDetail: UserDetail): String = userDetailJson.e
  * Use the [UserInfoFragment.newInstance] factory method to
  * create an instance of this fragment.
  */
-class UserInfoFragment : LazyFragment() { // Required empty public constructor
+class UserInfoFragment : Fragment() {
 
     // TODO: Rename and change types of parameters
     private val viewModel: UserMViewModel by viewModels({ requireActivity() })
@@ -106,21 +109,21 @@ class UserInfoFragment : LazyFragment() { // Required empty public constructor
         return chip
     }
 
-    @SuppressLint("SetTextI18n")
-    override fun loadData() {
-        viewModel.userDetail.value?.let {
-            userDetail = it
-        }
-        if (::userDetail.isInitialized.not()) {
-            isLoaded = false
-            viewModel.userDetail.observeOnce(viewLifecycleOwner) {
-                if (::userDetail.isInitialized.not()) {
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.userDetail.filterNotNull().collect {
                     userDetail = it
-                    loadData()
+                    renderUserDetail()
                 }
             }
-            return
         }
+    }
+
+    @SuppressLint("SetTextI18n")
+    private fun renderUserDetail() {
+        binding.chipgroup.removeAllViews()
         binding.textViewUsercomment.run {
             autoLinkMask = Linkify.WEB_URLS
             text =
@@ -243,15 +246,21 @@ class UserInfoFragment : LazyFragment() { // Required empty public constructor
 
     private var userid: Int by argument()
 
-    private lateinit var binding: FragmentUserInfoBinding
+    private var _binding: FragmentUserInfoBinding? = null
+    private val binding get() = requireNotNull(_binding)
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
         // Inflate the layout for this fragment
-        binding = FragmentUserInfoBinding.inflate(inflater, container, false)
+        _binding = FragmentUserInfoBinding.inflate(inflater, container, false)
         return binding.root
+    }
+
+    override fun onDestroyView() {
+        _binding = null
+        super.onDestroyView()
     }
 
     companion object {

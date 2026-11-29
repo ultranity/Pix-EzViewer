@@ -24,24 +24,37 @@
 
 package com.perol.asdpl.pixivez.ui.search
 
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import com.perol.asdpl.pixivez.base.BaseViewModel
+import com.perol.asdpl.pixivez.base.KotlinUtil.runSuspendCatching
 import com.perol.asdpl.pixivez.data.HistoryDatabase
 import com.perol.asdpl.pixivez.data.model.Tag
 import com.perol.asdpl.pixivez.services.PxEZApp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import timber.log.Timber
 
 class SearchSuggestionViewModel : BaseViewModel() {
-    private var historyDatabase = HistoryDatabase.getInstance(PxEZApp.instance)
-    val autoCompleteTags = MutableLiveData<List<Tag>>()
+    private val historyDatabase = HistoryDatabase.getInstance(PxEZApp.instance)
+    private val _autoCompleteTags = MutableStateFlow<List<Tag>>(emptyList())
+    val autoCompleteTags = _autoCompleteTags.asStateFlow()
+    private var queryJob: Job? = null
+
+    fun clearSuggestions() {
+        queryJob?.cancel()
+        _autoCompleteTags.value = emptyList()
+    }
+
     fun onQueryTextChange(newText: String) {
-        viewModelScope.launch{
-            retrofit.api.getSearchAutoCompleteKeywords(newText).let {
-                autoCompleteTags.value = it.tags
-            }
+        clearSuggestions()
+        queryJob = viewModelScope.launch {
+            runSuspendCatching { retrofit.api.getSearchAutoCompleteKeywords(newText) }
+                .onSuccess { _autoCompleteTags.value = it.tags }
+                .onFailure { Timber.tag("Search").e(it, "Failed to load search suggestions") }
         }
     }
 

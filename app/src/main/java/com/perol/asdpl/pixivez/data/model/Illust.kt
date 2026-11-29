@@ -26,16 +26,11 @@
 package com.perol.asdpl.pixivez.data.model
 
 import android.text.Html
-import androidx.lifecycle.MutableLiveData
 import com.perol.asdpl.pixivez.base.EmptyAsNullJsonTransformingSerializer
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.objects.CopyFrom
 import com.perol.asdpl.pixivez.objects.IllustCacheRepo
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -43,7 +38,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import java.util.WeakHashMap
 
 @Serializable
 class IllustNext(
@@ -134,16 +128,6 @@ data class IllustX(
     val illust_book_style: Int, //TODO:
     val comment_access_control: Int = 0, //TODO:
 ) : CopyFrom<IllustX> {
-    @Transient
-    private val binders = WeakHashMap<MutableLiveData<Boolean>, String>()
-    fun addBinder(key: String, binder: MutableLiveData<Boolean>) {
-        binders[binder] = key
-    }
-
-    fun removeBinder(binder: MutableLiveData<Boolean>) {
-        binders.remove(binder)
-    }
-
     //santiy_level + x_restrict
     val sanity
         get() = sanity_level + x_restrict
@@ -154,17 +138,7 @@ data class IllustX(
     val isR18: Boolean
         get() = x_restrict > 0
     var is_bookmarked: Boolean = false
-        set(value) {
-            val updated = field != value
-            if (updated) {
-                field = value
-                CoroutineScope(Dispatchers.Main).launch {
-                    // An earlier IO-thread update may be queued behind a newer local action.
-                    binders.forEach { it.key.value = is_bookmarked }
-                }
-            }
 
-        }
     fun extendUgoira(size: Int): IllustX {
         //copy but replace meta with extended one
         return copy(meta = meta.toMutableList().apply {

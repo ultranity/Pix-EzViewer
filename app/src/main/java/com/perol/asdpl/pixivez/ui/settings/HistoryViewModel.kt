@@ -24,42 +24,25 @@
 
 package com.perol.asdpl.pixivez.ui.settings
 
-import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.viewModelScope
 import com.perol.asdpl.pixivez.base.BaseViewModel
 import com.perol.asdpl.pixivez.data.HistoryDatabase
 import com.perol.asdpl.pixivez.data.entity.HistoryEntity
 import com.perol.asdpl.pixivez.services.PxEZApp
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class HistoryViewModel : BaseViewModel() {
-    val history = MutableLiveData<MutableList<HistoryEntity>>()
-    private val historyDatabase = HistoryDatabase.getInstance(PxEZApp.instance)
-
-    fun first() {
-        CoroutineScope(Dispatchers.IO).launch {
-            val history = historyDatabase.viewHistoryDao().getAll() as MutableList
-            withContext(Dispatchers.Main) {
-                this@HistoryViewModel.history.value = history
-            }
-        }
-    }
+    private val historyDao = HistoryDatabase.getInstance(PxEZApp.instance).viewHistoryDao()
+    val history = historyDao.observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptyList())
 
     fun clearHistory() {
-        CoroutineScope(Dispatchers.IO).launch {
-            historyDatabase.viewHistoryDao().clear()
-        }
+        viewModelScope.launch { historyDao.clear() }
     }
 
-    fun deleteSelect(i: Int, after: () -> Unit) {
-        CoroutineScope(Dispatchers.IO).launch {
-            historyDatabase.viewHistoryDao().delete(history.value!![i])
-            withContext(Dispatchers.Main) {
-                history.value!!.removeAt(i)
-                after()
-            }
-        }
+    fun deleteSelect(item: HistoryEntity) {
+        viewModelScope.launch { historyDao.delete(item) }
     }
 }

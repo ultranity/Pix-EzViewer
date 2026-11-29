@@ -33,9 +33,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.GridLayoutManager
-import com.perol.asdpl.pixivez.core.paging.LoadState
-import com.perol.asdpl.pixivez.core.paging.renderPagerFooter
+import androidx.recyclerview.widget.ConcatAdapter
 import com.perol.asdpl.pixivez.R
+import com.perol.asdpl.pixivez.core.paging.LoadState
+import com.perol.asdpl.pixivez.core.paging.PagerFooterAdapter
+import com.perol.asdpl.pixivez.core.paging.loadMoreNearEnd
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.base.factory.sharedViewModel
 import com.perol.asdpl.pixivez.databinding.ActivityPixivisionBinding
@@ -47,6 +49,7 @@ class PixivsionActivity : RinkActivity() {
     private lateinit var binding: ActivityPixivisionBinding
     private val viewmodel: PixivisionModel by sharedViewModel("pixivision")
     private lateinit var pixiVisionAdapter: PixiVisionAdapter
+    private lateinit var footerAdapter: PagerFooterAdapter
 
     override fun applyContentInsets(content: View) {
         applySafeContentInsets(content, binding.recyclerviewPixivision)
@@ -76,39 +79,40 @@ class PixivsionActivity : RinkActivity() {
     }
 
     private fun initbind() {
-        pixiVisionAdapter = PixiVisionAdapter(
-            R.layout.view_pixivision_item,
-            null
-        )
-        pixiVisionAdapter.setOnLoadMoreListener {
+        pixiVisionAdapter = PixiVisionAdapter() { article ->
+            startActivity(
+                Intent(this, WebViewActivity::class.java)
+                    .setAction("your.custom.action")
+                    .putExtra("url", article.article_url)
+            )
+        }
+        footerAdapter = PagerFooterAdapter {
             if (viewmodel.pager.state.value.loadState is LoadState.Error) {
                 viewmodel.retry()
             } else {
                 viewmodel.onLoadMoreBannerRequested()
             }
         }
+        val loadMoreNearEnd = binding.recyclerviewPixivision.loadMoreNearEnd(
+            canLoad = { viewmodel.pager.state.value.loadState == LoadState.Idle &&
+                viewmodel.pager.state.value.nextUrl != null },
+            loadMore = viewmodel::onLoadMoreBannerRequested
+        )
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewmodel.pager.state.collect { state ->
-                    if (pixiVisionAdapter.data != state.items) {
-                        pixiVisionAdapter.setNewInstance(state.items.toMutableList())
-                    }
-                    pixiVisionAdapter.isAutoLoadMore = state.loadState == LoadState.Idle
-                    pixiVisionAdapter.renderPagerFooter(state)
+                    footerAdapter.render(state)
+                    pixiVisionAdapter.submitList(state.items) { loadMoreNearEnd() }
                 }
             }
         }
         binding.recyclerviewPixivision.layoutManager =
-            GridLayoutManager(this, resources.configuration.orientation)
-        binding.recyclerviewPixivision.adapter = pixiVisionAdapter
-        pixiVisionAdapter.addChildClickViewIds(R.id.imageView_pixivision)
-        pixiVisionAdapter.setOnItemChildClickListener { adapter, view, position ->
-            val intent = Intent(
-                this@PixivsionActivity,
-                WebViewActivity::class.java
-            ).setAction("your.custom.action")
-            intent.putExtra("url", pixiVisionAdapter.data[position].article_url)
-            startActivity(intent)
-        }
+            GridLayoutManager(this, resources.configuration.orientation).apply {
+                spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                    override fun getSpanSize(position: Int) =
+                        if (position >= pixiVisionAdapter.itemCount) spanCount else 1
+                }
+            }
+        binding.recyclerviewPixivision.adapter = ConcatAdapter(pixiVisionAdapter, footerAdapter)
     }
 }

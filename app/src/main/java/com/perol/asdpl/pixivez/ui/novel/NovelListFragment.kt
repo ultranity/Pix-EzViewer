@@ -6,6 +6,7 @@ import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseVBFragment
@@ -14,7 +15,8 @@ import com.perol.asdpl.pixivez.databinding.FragmentNovelListBinding
 import com.perol.asdpl.pixivez.objects.argument
 import com.perol.asdpl.pixivez.objects.argumentNullable
 import com.perol.asdpl.pixivez.core.paging.LoadState
-import com.perol.asdpl.pixivez.core.paging.renderPagerFooter
+import com.perol.asdpl.pixivez.core.paging.PagerFooterAdapter
+import com.perol.asdpl.pixivez.core.paging.loadMoreNearEnd
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
@@ -24,6 +26,8 @@ class NovelListFragment : BaseVBFragment<FragmentNovelListBinding>() {
     private var novelTag: String by argument(NOVEL_TAG.UserNovels.name)
     private var extraArgs: MutableMap<String, Any?>? by argumentNullable()
     private lateinit var novelListAdapter: NovelListAdapter
+    private lateinit var footerAdapter: PagerFooterAdapter
+    private lateinit var scheduleLoadMore: () -> Unit
     private val viewModel: NovelListViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,15 +47,21 @@ class NovelListFragment : BaseVBFragment<FragmentNovelListBinding>() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        novelListAdapter = NovelListAdapter(R.layout.view_novel_item)
-        initViewModel()
+        novelListAdapter = NovelListAdapter()
+        footerAdapter = PagerFooterAdapter(viewModel::loadMore)
         binding.recyclerview.apply {
-            adapter = novelListAdapter
+            adapter = ConcatAdapter(novelListAdapter, footerAdapter)
             layoutManager = LinearLayoutManager(requireContext())
         }
-        novelListAdapter.setOnLoadMoreListener {
-            viewModel.loadMore()
-        }
+        scheduleLoadMore = binding.recyclerview.loadMoreNearEnd(
+            canLoad = {
+                viewLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) &&
+                    viewModel.state.value.loadState == LoadState.Idle &&
+                    viewModel.state.value.nextUrl != null
+            },
+            loadMore = viewModel::loadMore,
+        )
+        initViewModel()
         binding.swipeRefreshLayout.setOnRefreshListener {
             viewModel.refresh()
         }
@@ -93,11 +103,9 @@ class NovelListFragment : BaseVBFragment<FragmentNovelListBinding>() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.state.collect { state ->
-                    if (novelListAdapter.data != state.items) {
-                        novelListAdapter.setList(state.items.toMutableList())
-                    }
                     binding.swipeRefreshLayout.isRefreshing = state.loadState == LoadState.LoadingFirst
-                    novelListAdapter.renderPagerFooter(state)
+                    footerAdapter.render(state, hasItems = state.items.isNotEmpty())
+                    novelListAdapter.submitList(state.items) { scheduleLoadMore() }
                 }
             }
         }

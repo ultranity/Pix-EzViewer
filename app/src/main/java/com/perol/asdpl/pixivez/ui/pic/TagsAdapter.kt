@@ -24,30 +24,48 @@
 
 package com.perol.asdpl.pixivez.ui.pic
 
-import android.widget.CheckBox
-import com.chad.brvah.BaseQuickAdapter
-import com.chad.brvah.viewholder.BaseViewHolder
-import com.perol.asdpl.pixivez.R
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
 import com.perol.asdpl.pixivez.data.model.TagsBean
+import com.perol.asdpl.pixivez.databinding.ViewTagsItemBinding
 
-class TagsAdapter(
-    layoutResId: Int,
-    data: MutableList<TagsBean>?
-) :
-    BaseQuickAdapter<TagsBean, BaseViewHolder>(
-        layoutResId,
-        data
-    ) {
-    override fun convert(
-        holder: BaseViewHolder,
-        item: TagsBean
-    ) {
-        holder.getView<CheckBox>(R.id.checkBox).let {
-            it.isChecked = item.is_registered
-            it.setOnCheckedChangeListener { buttonView, isChecked ->
-                data[holder.layoutPosition].is_registered = isChecked
+class TagsAdapter(private val onChecked: (String, Boolean) -> Unit) :
+    ListAdapter<TagsBean, TagsAdapter.Holder>(Diff) {
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
+        Holder(ViewTagsItemBinding.inflate(LayoutInflater.from(parent.context), parent, false), onChecked)
+
+    override fun onBindViewHolder(holder: Holder, position: Int) = holder.bind(getItem(position))
+
+    override fun onViewRecycled(holder: Holder) {
+        holder.item = null
+        super.onViewRecycled(holder)
+    }
+
+    class Holder(
+        private val binding: ViewTagsItemBinding,
+        private val onChecked: (String, Boolean) -> Unit,
+    ) : RecyclerView.ViewHolder(binding.root) {
+        var item: TagsBean? = null
+        private val listener = android.widget.CompoundButton.OnCheckedChangeListener { _, checked ->
+            if (bindingAdapterPosition != RecyclerView.NO_POSITION) {
+                item?.let { onChecked(it.name, checked) }
             }
         }
-        holder.setText(R.id.textview, item.name)
+
+        fun bind(item: TagsBean) {
+            this.item = item
+            binding.textview.text = item.name
+            binding.checkBox.setOnCheckedChangeListener(null)
+            binding.checkBox.isChecked = item.is_registered
+            binding.checkBox.setOnCheckedChangeListener(listener)
+        }
+    }
+
+    private object Diff : DiffUtil.ItemCallback<TagsBean>() {
+        override fun areItemsTheSame(oldItem: TagsBean, newItem: TagsBean) = oldItem.name == newItem.name
+        override fun areContentsTheSame(oldItem: TagsBean, newItem: TagsBean) = oldItem == newItem
     }
 }

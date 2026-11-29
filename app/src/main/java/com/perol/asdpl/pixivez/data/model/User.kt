@@ -23,18 +23,12 @@
  */
 package com.perol.asdpl.pixivez.data.model
 
-import androidx.lifecycle.MutableLiveData
 import com.perol.asdpl.pixivez.base.EmptyAsNullJsonTransformingSerializer
 import com.perol.asdpl.pixivez.objects.CopyFrom
 import com.perol.asdpl.pixivez.objects.UserCacheRepo
 import com.perol.asdpl.pixivez.ui.settings.BlockViewModel
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 import kotlinx.serialization.encoding.Decoder
-import java.util.WeakHashMap
 
 /**
  * id : 19887389
@@ -53,24 +47,7 @@ data class UserX(
     var comment: String = "",
     var is_access_blocking_user: Boolean = false,
 ) : CopyFrom<User> {
-    @Transient
-    private val binders = WeakHashMap<MutableLiveData<Boolean>, String>()
-    fun addBinder(key: String, binder: MutableLiveData<Boolean>) {
-        binders[binder] = key
-    }
-    fun removeBinder(binder: MutableLiveData<Boolean>) {
-        binders.remove(binder)
-    }
     var is_followed: Boolean = false
-        set(value) {
-            val updated = field != value
-            if (updated) {
-                field = value
-                CoroutineScope(Dispatchers.Main).launch {
-                    binders.forEach { it.key.value = value }
-                }
-            }
-        }
 
     var is_blocked: Boolean? = null
         get() {

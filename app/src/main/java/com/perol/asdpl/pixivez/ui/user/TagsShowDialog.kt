@@ -6,12 +6,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.ConcatAdapter
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayout
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseDialogFragment
 import com.perol.asdpl.pixivez.core.paging.LoadState
-import com.perol.asdpl.pixivez.core.paging.renderPagerFooter
+import com.perol.asdpl.pixivez.core.paging.PagerFooterAdapter
+import com.perol.asdpl.pixivez.core.paging.loadMoreNearEnd
 import com.perol.asdpl.pixivez.databinding.ViewTagsShowBinding
 import com.perol.asdpl.pixivez.objects.InteractionUtil.visRestrictTag
 import com.perol.asdpl.pixivez.objects.argument
@@ -45,16 +47,23 @@ class TagsShowDialog : BaseDialogFragment<ViewTagsShowBinding>() {
         }
         if (initialized) viewModel.refresh(initialRestrict)
 
-        val tagsShowAdapter = TagsShowAdapter(R.layout.view_tags_show_item, null)
-        tagsShowAdapter.setOnItemClickListener { _, _, position ->
+        val tagsShowAdapter = TagsShowAdapter { tag ->
             sendTagResult(
-                tagsShowAdapter.data[position].name,
+                tag.name,
                 visRestrictTag(binding.tablayout.selectedTabPosition != 0)
             )
         }
-        binding.recyclerviewTags.adapter = tagsShowAdapter
+        val footerAdapter = PagerFooterAdapter { viewModel.loadMore() }
+        binding.recyclerviewTags.adapter = ConcatAdapter(tagsShowAdapter, footerAdapter)
         binding.recyclerviewTags.layoutManager = GridLayoutManager(context, 1)
-        tagsShowAdapter.setOnLoadMoreListener { viewModel.loadMore() }
+        val scheduleLoad = binding.recyclerviewTags.loadMoreNearEnd(
+            canLoad = {
+                viewModel.state.value.loadState == LoadState.Idle &&
+                    viewModel.state.value.nextUrl != null &&
+                    viewModel.isSelectable(viewModel.selectedRestrict.value)
+            },
+            loadMore = viewModel::loadMore,
+        )
 
         binding.all.setOnClickListener {
             sendTagResult(
@@ -89,12 +98,11 @@ class TagsShowDialog : BaseDialogFragment<ViewTagsShowBinding>() {
                     } else {
                         emptyList()
                     }
-                    if (tagsShowAdapter.data != visibleTags) {
-                        tagsShowAdapter.setNewInstance(visibleTags.toMutableList())
-                    }
-                    tagsShowAdapter.isAutoLoadMore =
-                        selectedRestrict == loadedRestrict && state.loadState == LoadState.Idle
-                    tagsShowAdapter.renderPagerFooter(state)
+                    footerAdapter.render(
+                        state,
+                        hasItems = visibleTags.isNotEmpty() || state.loadState is LoadState.Error,
+                    )
+                    tagsShowAdapter.submitList(visibleTags) { scheduleLoad() }
                 }
             }
         }

@@ -60,28 +60,31 @@ object InteractionUtil {
         follow(item.user, item.restricted, callback)
     }
 
-    fun follow(user: User, private: Boolean = false, callback: () -> Unit = {}) =
+    fun follow(user: User, private: Boolean = false, callback: () -> Unit = {}) {
+        val mutation = UserCacheRepo.beginFollowMutation()
         MainScope().launchCatching({
             retrofit.api.postFollowUser(user.id, visRestrictTag(private))
         }, {
-            user.is_followed = true
-            callback()
+            if (UserCacheRepo.confirmFollow(user, true, mutation)) callback()
         }, {
             failedActions.add(Pair(user.id, "follow"))
             val message = "failed to follow ${user.id} ${user.name}"
             Timber.tag("interaction").e(it, message)
             Toasty.show(message + (it.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
         }, retryCount = 3)
+    }
 
-    fun unfollow(user: User, callback: () -> Unit = {}) = MainScope().launchCatching({
-        retrofit.api.postUnfollowUser(user.id)
-    }, {
-        user.is_followed = false
-        callback()
-    }, {
-        failedActions.add(Pair(user.id, "unfollow"))
-        val message = "failed to unfollow ${user.id} ${user.name}"
-        Timber.tag("interaction").e(it, message)
-        Toasty.show(message + (it.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
-    }, retryCount = 1)
+    fun unfollow(user: User, callback: () -> Unit = {}) {
+        val mutation = UserCacheRepo.beginFollowMutation()
+        MainScope().launchCatching({
+            retrofit.api.postUnfollowUser(user.id)
+        }, {
+            if (UserCacheRepo.confirmFollow(user, false, mutation)) callback()
+        }, {
+            failedActions.add(Pair(user.id, "unfollow"))
+            val message = "failed to unfollow ${user.id} ${user.name}"
+            Timber.tag("interaction").e(it, message)
+            Toasty.show(message + (it.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
+        }, retryCount = 1)
+    }
 }

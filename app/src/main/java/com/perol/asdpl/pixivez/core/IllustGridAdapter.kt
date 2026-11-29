@@ -38,8 +38,6 @@ import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.isVisible
-import androidx.lifecycle.MutableLiveData
-import androidx.lifecycle.Observer
 import androidx.recyclerview.selection.SelectionTracker
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
@@ -81,28 +79,38 @@ internal data class IllustGridConfig(val showAuthor: Boolean, val showButtons: B
 
 internal enum class GridPayload { Actions, WorkReference, Visibility }
 
-internal object IllustGridDiff : DiffUtil.ItemCallback<Illust>() {
-    override fun areItemsTheSame(oldItem: Illust, newItem: Illust) = oldItem.id == newItem.id
+internal object IllustGridDiff : DiffUtil.ItemCallback<WorkRow>() {
+    override fun areItemsTheSame(oldItem: WorkRow, newItem: WorkRow) =
+        oldItem.illust.id == newItem.illust.id
 
-    // Cached works are mutable. In-place bookmark/follow changes arrive through their binders.
-    // A replaced object must reach the holder even when its visible content matches.
-    override fun areContentsTheSame(oldItem: Illust, newItem: Illust) =
-        oldItem === newItem
+    override fun areContentsTheSame(oldItem: WorkRow, newItem: WorkRow) =
+        oldItem.illust === newItem.illust && oldItem == newItem
 
-    override fun getChangePayload(oldItem: Illust, newItem: Illust): Any? =
-        if (oldItem.title == newItem.title &&
-            oldItem.type == newItem.type &&
-            oldItem.width == newItem.width &&
-            oldItem.height == newItem.height &&
-            oldItem.meta.size == newItem.meta.size &&
-            oldItem.meta.first().medium == newItem.meta.first().medium &&
-            oldItem.meta.first().square_medium == newItem.meta.first().square_medium &&
-            oldItem.user.profile_image_urls == newItem.user.profile_image_urls
-        ) {
-            if (oldItem.is_bookmarked != newItem.is_bookmarked ||
-                oldItem.user.is_followed != newItem.user.is_followed
-            ) GridPayload.Actions else GridPayload.WorkReference
-        } else null
+    override fun getChangePayload(oldItem: WorkRow, newItem: WorkRow): Any? {
+        val oldWork = oldItem.illust
+        val newWork = newItem.illust
+        if (oldWork !== newWork && (
+                oldWork.title != newWork.title ||
+                    oldWork.type != newWork.type ||
+                    oldWork.width != newWork.width ||
+                    oldWork.height != newWork.height ||
+                    oldWork.meta.size != newWork.meta.size ||
+                    oldWork.meta.firstOrNull()?.medium != newWork.meta.firstOrNull()?.medium ||
+                    oldWork.meta.firstOrNull()?.square_medium != newWork.meta.firstOrNull()?.square_medium ||
+                    oldWork.user.profile_image_urls != newWork.user.profile_image_urls
+                )
+        ) return null
+
+        val actionsChanged = oldItem.bookmarked != newItem.bookmarked ||
+            oldItem.followed != newItem.followed
+        val visibilityChanged = oldItem.visibility != newItem.visibility
+        return when {
+            actionsChanged && visibilityChanged -> null
+            actionsChanged -> GridPayload.Actions
+            visibilityChanged -> GridPayload.Visibility
+            else -> GridPayload.WorkReference
+        }
+    }
 }
 
 internal class IllustGridAdapter(
@@ -111,11 +119,10 @@ internal class IllustGridAdapter(
     private val onOpenWork: (View, Illust) -> Unit,
     private val onOpenAuthor: (View, User) -> Unit,
     private val slideIn: Boolean,
-) : ListAdapter<Illust, IllustGridAdapter.Holder>(IllustGridDiff) {
+) : ListAdapter<WorkRow, IllustGridAdapter.Holder>(IllustGridDiff) {
     private var submittedRows: List<WorkRow>? = null
     var hasPendingRows = false
         private set
-    private var visibilityById = emptyMap<Int, WorkVisibility>()
     private var recyclerView: RecyclerView? = null
     private var lastAnimatedPosition = RecyclerView.NO_POSITION
     var selectionTracker: SelectionTracker<Long>? = null
@@ -137,28 +144,15 @@ internal class IllustGridAdapter(
         if (submittedRows === rows) return
         submittedRows = rows
         hasPendingRows = true
-        val nextVisibility = rows.associate { it.illust.id to it.visibility }
-        val previousVisibility = visibilityById
-        // Keep visibility for any old holder until the differ commits removals.
-        visibilityById = previousVisibility + nextVisibility
-        currentList.forEachIndexed { position, item ->
-            val next = nextVisibility[item.id]
-            if (next != null && next != previousVisibility[item.id]) {
-                notifyItemChanged(position, GridPayload.Visibility)
-            }
-        }
-        submitList(rows.map(WorkRow::illust)) {
-            visibilityById = nextVisibility
+        submitList(rows) {
             hasPendingRows = false
             onCommitted()
         }
     }
 
-    fun selectableWorkIdAt(position: Int): Long? = currentList.getOrNull(position)
-        ?.takeUnless { visibilityById.getValue(it.id) == WorkVisibility.Blocked }
-        ?.id?.toLong()
+    fun selectableWorkIdAt(position: Int): Long? = currentList.getOrNull(position)?.selectionId
 
-    fun positionOfWorkId(id: Long) = currentList.indexOfFirst { it.id.toLong() == id }
+    fun positionOfWorkId(id: Long) = currentList.indexOfFirst { it.illust.id.toLong() == id }
 
     override fun getItemViewType(position: Int) = config.layout
 
@@ -179,8 +173,9 @@ internal class IllustGridAdapter(
         onBindViewHolder(holder, position, emptyList())
 
     override fun onBindViewHolder(holder: Holder, position: Int, payloads: List<Any>) {
-        val item = getItem(position)
-        val visibility = visibilityById.getValue(item.id)
+        val row = getItem(position)
+        val item = row.illust
+        val visibility = row.visibility
         holder.bindWork(item)
         if (payloads.isEmpty() || GridPayload.Visibility in payloads) {
             val grid = requireNotNull(recyclerView)
@@ -188,14 +183,13 @@ internal class IllustGridAdapter(
             holder.bindImage(item, visibility, grid.width / spanCount, glide)
         }
         if (payloads.isEmpty()) holder.bindDetails(item, glide)
-        if (payloads.isEmpty() || GridPayload.Actions in payloads) holder.bindActions(item)
+        if (payloads.isEmpty() || GridPayload.Actions in payloads) holder.bindActions(row)
         holder.bindSelection(visibility != WorkVisibility.Blocked &&
             selectionTracker?.isSelected(item.id.toLong()) == true)
     }
 
     override fun onViewAttachedToWindow(holder: Holder) {
         super.onViewAttachedToWindow(holder)
-        holder.startObserving()
         val position = holder.bindingAdapterPosition
         if (slideIn && position > lastAnimatedPosition) {
             lastAnimatedPosition = position
@@ -203,20 +197,15 @@ internal class IllustGridAdapter(
         }
     }
 
-    override fun onViewDetachedFromWindow(holder: Holder) {
-        holder.stopObserving()
-        super.onViewDetachedFromWindow(holder)
-    }
-
     override fun onViewRecycled(holder: Holder) {
         holder.recycle(glide)
         super.onViewRecycled(holder)
     }
 
-    private fun clickWork(view: View, work: Illust) {
+    private fun clickWork(view: View, work: Illust, position: Int) {
         val tracker = selectionTracker
         if (tracker?.hasSelection() == true) {
-            if (visibilityById.getValue(work.id) != WorkVisibility.Blocked) {
+            if (getItem(position).selectionId != null) {
                 val id = work.id.toLong()
                 if (tracker.isSelected(id)) tracker.deselect(id) else tracker.select(id)
             }
@@ -234,20 +223,8 @@ internal class IllustGridAdapter(
         private val primary = ThemeUtil.getColorPrimary(context)
         private val highlight = ThemeUtil.getColorHighlight(context)
         private val quality = appSettings.imageQuality
-        private val bookmark = MutableLiveData<Boolean>()
-        private val follow = MutableLiveData<Boolean>()
-        private var observing = false
-        private var displayedBookmark = false
-        private var displayedFollow = false
         private var work: Illust? = null
         private var entryAnimation: ObjectAnimator? = null
-        private val refreshActions = Runnable {
-            val adapter = bindingAdapter as? IllustGridAdapter ?: return@Runnable
-            val position = bindingAdapterPosition
-            if (position != RecyclerView.NO_POSITION && adapter.currentList.getOrNull(position) === work) {
-                adapter.notifyItemChanged(position, GridPayload.Actions)
-            }
-        }
 
         init {
             views.card.apply {
@@ -257,7 +234,7 @@ internal class IllustGridAdapter(
                 checkedIconGravity = MaterialCardView.CHECKED_ICON_GRAVITY_TOP_START
                 setStrokeColor(primary)
                 setOnClickListener { view ->
-                    withWork { (bindingAdapter as IllustGridAdapter).clickWork(view, it) }
+                    withWork { (bindingAdapter as IllustGridAdapter).clickWork(view, it, bindingAdapterPosition) }
                 }
             }
             views.like?.setOnClickListener {
@@ -304,49 +281,10 @@ internal class IllustGridAdapter(
         }
 
         fun bindWork(item: Illust) {
-            if (work === item) return
-            val attached = observing
-            stopObserving()
             work = item
-            if (attached) startObserving()
-        }
-
-        fun startObserving() {
-            val item = requireNotNull(work)
-            observing = true
-            bindActions(item)
-            bookmark.observeForever(statusObserver)
-            item.addBinder(item.id.toString(), bookmark)
-            if (views.author != null) {
-                follow.observeForever(statusObserver)
-                item.user.addBinder(item.id.toString(), follow)
-            }
-        }
-
-        // Bind and attach can run during layout. Post adapter updates to the next main-loop turn.
-        private val statusObserver = Observer<Boolean> {
-            val item = requireNotNull(work)
-            if (displayedBookmark != item.is_bookmarked ||
-                (views.author != null && displayedFollow != item.user.is_followed)
-            ) {
-                itemView.removeCallbacks(refreshActions)
-                itemView.post(refreshActions)
-            }
-        }
-
-        fun stopObserving() {
-            if (!observing) return
-            val item = requireNotNull(work)
-            observing = false
-            item.removeBinder(bookmark)
-            item.user.removeBinder(follow)
-            bookmark.removeObserver(statusObserver)
-            follow.removeObserver(statusObserver)
-            itemView.removeCallbacks(refreshActions)
         }
 
         fun recycle(glide: RequestManager) {
-            stopObserving()
             work = null
             glide.clear(views.image)
             views.author?.let(glide::clear)
@@ -379,15 +317,13 @@ internal class IllustGridAdapter(
             }
         }
 
-        fun bindActions(item: Illust) {
-            displayedBookmark = item.is_bookmarked
-            displayedFollow = item.user.is_followed
-            views.like?.setTextColor(if (displayedBookmark) highlight else primary)
-            views.author?.strokeColor = ColorStateList.valueOf(if (displayedFollow) highlight else primary)
-            val downloaded = FileUtil.isDownloaded(item)
+        fun bindActions(row: WorkRow) {
+            views.like?.setTextColor(if (row.bookmarked) highlight else primary)
+            views.author?.strokeColor = ColorStateList.valueOf(if (row.followed) highlight else primary)
+            val downloaded = FileUtil.isDownloaded(row.illust)
             views.save?.setTextColor(if (downloaded) highlight else primary)
             views.heart?.apply {
-                setImageResource(if (displayedBookmark) R.drawable.ic_love else R.drawable.ic_love_outline)
+                setImageResource(if (row.bookmarked) R.drawable.ic_love else R.drawable.ic_love_outline)
                 strokeColor = ColorStateList.valueOf(if (downloaded) highlight else ThemeUtil.HALF_TRANS)
             }
         }

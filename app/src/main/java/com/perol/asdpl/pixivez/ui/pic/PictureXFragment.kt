@@ -27,9 +27,8 @@ package com.perol.asdpl.pixivez.ui.pic
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.ActivityOptions
 import android.content.res.ColorStateList
-import android.graphics.Color
+import android.app.ActivityOptions
 import android.os.Bundle
 import android.util.Pair
 import android.view.LayoutInflater
@@ -44,11 +43,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.bumptech.glide.Glide
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseFragment
 import com.perol.asdpl.pixivez.base.MaterialDialogs
@@ -58,6 +57,9 @@ import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.entity.HistoryEntity
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.FragmentPictureXBinding
+import com.perol.asdpl.pixivez.databinding.ViewPicturexBlankBinding
+import com.perol.asdpl.pixivez.core.paging.PagerState
+import com.perol.asdpl.pixivez.core.paging.SingleViewAdapter
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.services.Event
 import com.perol.asdpl.pixivez.services.FlowEventBus
@@ -69,6 +71,7 @@ import com.perol.asdpl.pixivez.view.BounceEdgeEffectFactory
 import com.perol.asdpl.pixivez.view.loadUserImage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlin.properties.Delegates
 
@@ -86,28 +89,32 @@ class PictureXFragment : BaseFragment() {
         pictureXViewModel.firstGet(illustid)
     }
 
-    override fun onDestroy() {
-        pictureXAdapter?.imageViewGif?.visibility = View.INVISIBLE
+    override fun onDestroyView() {
+        pageAdapter?.pauseAnimation()
+        binding.recyclerview.adapter = null
+        pageAdapter = null
+        infoAdapter = null
+        relatedAdapter = null
         _binding = null
-        pictureXAdapter?.setOnLoadListener { }
-        pictureXAdapter?.setViewCommentListen { }
-        pictureXAdapter?.setUserPicLongClick { }
-        super.onDestroy()
+        illustLoaded = false
+        super.onDestroyView()
     }
 
     override fun onResume() {
         isLoaded = pictureXViewModel.illustDetail.value != null
         super.onResume()
-        pictureXAdapter?.refreshDownloadIndicator(binding.recyclerview)
-        pictureXAdapter?.imageViewGif?.startPlay()
+        infoAdapter?.refreshDownloadIndicator()
+        pageAdapter?.resumeAnimation()
     }
 
     override fun onPause() {
-        pictureXAdapter?.imageViewGif?.pausePlay()
+        pageAdapter?.pauseAnimation()
         super.onPause()
     }
 
-    private var pictureXAdapter: PictureXAdapter? = null
+    private var pageAdapter: PicturePageAdapter? = null
+    private var infoAdapter: PictureInfoAdapter? = null
+    private var relatedAdapter: PictureRelatedAdapter? = null
 
     /**
      * Block view and return true if need block.
@@ -131,6 +138,8 @@ class PictureXFragment : BaseFragment() {
         } else {
             binding.blockView.visibility = View.GONE
             binding.recyclerview.visibility = View.VISIBLE
+        }
+        if (!illustBlocked && !illustLoaded) {
             val historyDatabase = HistoryDatabase.getInstance(PxEZApp.instance)
             CoroutineScope(Dispatchers.IO).launch {
                 val ee = historyDatabase.viewHistoryDao().getEntity(illust.id)
@@ -145,66 +154,62 @@ class PictureXFragment : BaseFragment() {
         loadIllust(illust)
     }
 
-    @SuppressLint("SetTextI18n")
     private fun initViewModel() {
-        pictureXViewModel.illustDetail.observe(viewLifecycleOwner) {
-            binding.progressView.visibility = View.GONE
-            if (it != null) {
-                page_size = it.meta.size
-                // stop loading here if blocked
-                checkBlockThenLoad(it)
-            } else {
-                // step back
-                if (parentFragmentManager.backStackEntryCount <= 1) {
-                    activity?.finish()
-                } else {
-                    parentFragmentManager.popBackStack()
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    pictureXViewModel.illustDetail.filterNotNull().collect {
+                        binding.progressView.visibility = View.GONE
+                        page_size = it.meta.size
+                        if (!illustLoaded) checkBlockThenLoad(it)
+                    }
+                }
+                launch {
+                    pictureXViewModel.detailFailed.collect { failed ->
+                        if (failed) {
+                            binding.progressView.visibility = View.GONE
+                            if (parentFragmentManager.backStackEntryCount <= 1) activity?.finish()
+                            else parentFragmentManager.popBackStack()
+                        }
+                    }
+                }
+                launch { pictureXViewModel.related.collect(::renderRelated) }
+                launch {
+                    pictureXViewModel.likeIllust.collect { bookmarked ->
+                        binding.fab.setImageResource(
+                            if (bookmarked) R.drawable.ic_love else R.drawable.ic_love_outline,
+                        )
+                    }
+                }
+                launch { pictureXViewModel.followUser.collect(::renderFollow) }
+                launch { pictureXViewModel.progress.collect { pageAdapter?.setProgress(it) } }
+                launch {
+                    pictureXViewModel.ugoiraLoadState.collect { pageAdapter?.renderAnimationState(it) }
                 }
             }
         }
 
         FlowEventBus.observe<Event.BlockTagsChanged>(viewLifecycleOwner) {
-            pictureXViewModel.illustDetail.value?.let {
-                checkBlockThenLoad(it)
-            }
+            pictureXViewModel.illustDetail.value?.let(::checkBlockThenLoad)
+            renderRelated(pictureXViewModel.related.value)
         }
+    }
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                pictureXViewModel.related.collect { state ->
-                    val blockedUsers = BlockViewModel.getBlockUIDs()
-                    val blockedTags = BlockViewModel.getBlockTagString()
-                    val items = state.items.filterNot { illust ->
-                        illust.user.id in blockedUsers || firstCommonTags(blockedTags, illust.tags) != null
-                    }.distinctBy { it.id }
-                    pictureXAdapter?.renderRelated(items, state)
-                }
-            }
-        }
-        pictureXViewModel.likeIllust.observe(viewLifecycleOwner) {
-            if (it) {
-                Glide.with(this).load(R.drawable.ic_love).into(binding.fab)
-            } else {
-                Glide.with(this).load(R.drawable.ic_love_outline).into(binding.fab)
-                //binding.fab.setImageResource(R.drawable.ic_action_heart)
-            }
-        }
-        pictureXViewModel.followUser.observe(viewLifecycleOwner) {
-            binding.imageviewUserPicX.setStrokeColor(
-                ColorStateList.valueOf(if (it) {
-                    ThemeUtil.getColorHighlight(requireContext())
-                } else {
-                    ThemeUtil.getColorPrimary(requireContext())
-                })
-            )
-            pictureXAdapter?.setUserDataIsFollowed(it)
-        }
-        pictureXViewModel.progress.observe(viewLifecycleOwner) {
-            pictureXAdapter?.setProgress(it)
-        }
-        pictureXViewModel.downloadUgoiraZipSuccess.observe(viewLifecycleOwner) {
-            pictureXAdapter?.setProgressComplete(it)
-        }
+    private fun renderFollow(followed: Boolean) {
+        val context = requireContext()
+        binding.imageviewUserPicX.strokeColor = ColorStateList.valueOf(
+            if (followed) ThemeUtil.getColorHighlight(context) else ThemeUtil.getColorPrimary(context),
+        )
+        infoAdapter?.userFollowed = followed
+    }
+
+    private fun renderRelated(state: PagerState<Illust>) {
+        val blockedUsers = BlockViewModel.getBlockUIDs()
+        val blockedTags = BlockViewModel.getBlockTagString()
+        val items = state.items.filterNot {
+            it.user.id in blockedUsers || firstCommonTags(blockedTags, it.tags) != null
+        }.distinctBy { it.id }
+        relatedAdapter?.render(items, state)
     }
 
     private var illustLoaded = false
@@ -219,51 +224,39 @@ class PictureXFragment : BaseFragment() {
             textViewIllustCreateDate.text = it.create_date
         }
 
-        pictureXAdapter = PictureXAdapter(pictureXViewModel, requireContext()).apply {
-            setOnLoadListener {
-                // activity?.supportStartPostponedEnterTransition()
-                //TODO: why need scrollToPosition?
-                if (!hasMoved) {
-                    binding.recyclerview.scrollToPosition(0)
-                    (binding.recyclerview.layoutManager as LinearLayoutManager?)
-                        ?.scrollToPositionWithOffset(0, 0)
-                }
-                if (autoLoadRelated)
-                    pictureXViewModel.getRelated()
+        val list = binding.recyclerview
+        val pages = PicturePageAdapter(it, pictureXViewModel, requireActivity()) onImageLoaded@{
+            if (_binding?.recyclerview !== list) return@onImageLoaded
+            if (!hasMoved) {
+                (list.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(0, 0)
             }
-            setViewCommentListen {
-                CommentDialog.newInstance(illustid)
-                    .show(childFragmentManager)
-            }
-            setUserPicLongClick {
-                pictureXViewModel.likeUser()
-            }
+            if (autoLoadRelated) pictureXViewModel.getRelated()
         }
-        binding.recyclerview.adapter = pictureXAdapter
-        binding.recyclerview.edgeEffectFactory = BounceEdgeEffectFactory(0.3F)
-        pictureXAdapter!!.setInstance(it)
-        if (resources.configuration.screenWidthDp > 840) { //double pannel in wide screen
-            binding.recyclerview.layoutManager = GridLayoutManager(
-                requireContext(), 2,
-                //RecyclerView.HORIZONTAL, false
-            ).apply {
+        val info = PictureInfoAdapter(
+            data = it,
+            mContext = requireContext(),
+            onOpenRelated = pictureXViewModel::getRelated,
+            mViewCommentListen = { CommentDialog.newInstance(illustid).show(childFragmentManager) },
+            mUserPicLongClick = pictureXViewModel::likeUser,
+            onDownloadAnimation = pages::downloadAnimation,
+        )
+        val related = PictureRelatedAdapter(requireContext(), pictureXViewModel::onLoadMoreRelated)
+        pageAdapter = pages
+        infoAdapter = info
+        relatedAdapter = related
+        if (resources.configuration.screenWidthDp > 840) {
+            list.layoutManager = GridLayoutManager(requireContext(), 2).apply {
                 spanSizeLookup = object : SpanSizeLookup() {
-                    override fun isSpanIndexCacheEnabled(): Boolean = true
-                    override fun isSpanGroupIndexCacheEnabled(): Boolean = true
-                    override fun getSpanSize(position: Int): Int {
-                        if (pictureXAdapter!!.getItemViewType(position) ==
-                            PictureXAdapter.ITEM_TYPE.ITEM_TYPE_RELATED.ordinal
-                        )
-                            return 2
-                        return 1
-                    }
+                    override fun getSpanSize(position: Int): Int =
+                        if (position == pages.itemCount + info.itemCount) spanCount else 1
                 }
             }
-            //TODO: padding when only single image
         }
-        if (it.user.is_followed) {
-            binding.imageviewUserPicX.setStrokeColor(ColorStateList.valueOf(Color.YELLOW))
-        }
+        val spacer = ViewPicturexBlankBinding.inflate(layoutInflater, list, false)
+        list.adapter = ConcatAdapter(pages, info, related, SingleViewAdapter(spacer.root))
+        list.edgeEffectFactory = BounceEdgeEffectFactory(0.3F)
+        renderFollow(pictureXViewModel.followUser.value)
+        renderRelated(pictureXViewModel.related.value)
         binding.imageviewUserPicX.setOnLongClickListener {
             pictureXViewModel.likeUser()
             true
@@ -280,8 +273,6 @@ class PictureXFragment : BaseFragment() {
         binding.fab.show()
 
         // 数据绑定
-        it.addBinder("F${it.id}|${this.hashCode()}", pictureXViewModel.likeIllust)
-        it.user.addBinder("U${it.id}-${this.hashCode()}", pictureXViewModel.followUser)
     }
 
     var hasMoved = false
@@ -290,7 +281,7 @@ class PictureXFragment : BaseFragment() {
             pictureXViewModel.fabClick()
         }
         binding.fab.setOnLongClickListener {
-            if (pictureXViewModel.illustDetail.value!!.is_bookmarked) {
+            if (pictureXViewModel.illustDetail.value == null || pictureXViewModel.likeIllust.value) {
                 return@setOnLongClickListener true
             }
             val tagsBookMarkDialog = TagsBookMarkDialog()
@@ -362,9 +353,7 @@ class PictureXFragment : BaseFragment() {
         savedInstanceState: Bundle?
     ): View {
         // Inflate the layout for this fragment
-        if (_binding == null) {
-            _binding = FragmentPictureXBinding.inflate(inflater, container, false)
-        }
+        _binding = FragmentPictureXBinding.inflate(inflater, container, false)
         return binding.root
     }
 

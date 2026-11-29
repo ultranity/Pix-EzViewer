@@ -25,57 +25,59 @@
 
 package com.perol.asdpl.pixivez.ui.search
 
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import com.perol.asdpl.pixivez.base.BaseViewModel
 import com.perol.asdpl.pixivez.base.KotlinUtil.asMutableList
 import com.perol.asdpl.pixivez.data.HistoryDatabase
 import com.perol.asdpl.pixivez.data.model.TrendTagsBean
 import com.perol.asdpl.pixivez.services.PxEZApp
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class TrendTagViewModel : BaseViewModel() {
     private var historyDatabase = HistoryDatabase.getInstance(PxEZApp.instance)
-    val searchHistory = MutableLiveData<MutableList<String>>()
-    val trendTags = MutableLiveData<MutableList<TrendTagsBean>?>()
+    private val _searchHistory = MutableStateFlow<List<String>>(emptyList())
+    val searchHistory = _searchHistory.asStateFlow()
+    private val _trendTags = MutableStateFlow<List<TrendTagsBean>?>(null)
+    val trendTags = _trendTags.asStateFlow()
 
     init {
         reloadSearchHistory()
     }
 
     fun getIllustTrendTags() = viewModelScope.launch {
-        trendTags.value = try{
+        _trendTags.value = try{
             retrofit.api.getIllustTrendTags().trend_tags
         } catch (e:Exception){
             null
         }
     }
 
-    fun addHistory(keyword: String) {
-        CoroutineScope(Dispatchers.IO).launch {
+    fun addHistory(keyword: String) = viewModelScope.launch {
+        withContext(Dispatchers.IO) {
             historyDatabase.searchHistoryDao().insert(keyword)
-            searchHistory.value?.add(0, keyword)
         }
+        _searchHistory.value = listOf(keyword) + _searchHistory.value.filterNot { it == keyword }
     }
 
-    fun clearHistory() {
-        CoroutineScope(Dispatchers.IO).launch { historyDatabase.searchHistoryDao().clear() }
+    fun clearHistory() = viewModelScope.launch {
+        withContext(Dispatchers.IO) { historyDatabase.searchHistoryDao().clear() }
+        _searchHistory.value = emptyList()
     }
 
     private fun reloadSearchHistory() {
         viewModelScope.launch {
             val history = historyDatabase.searchHistoryDao().getAll()
                 .asReversed().map { it.word }.asMutableList()
-            withContext(Dispatchers.Main) {
-                searchHistory.value = history
-            }
+            _searchHistory.value = history
         }
     }
 
-    fun deleteHistory(word: String) = CoroutineScope(Dispatchers.IO).launch {
-        historyDatabase.searchHistoryDao().delete(word)
+    fun deleteHistory(word: String) = viewModelScope.launch {
+        withContext(Dispatchers.IO) { historyDatabase.searchHistoryDao().delete(word) }
+        _searchHistory.value = _searchHistory.value.filterNot { it == word }
     }
 }

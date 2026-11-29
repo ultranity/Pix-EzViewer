@@ -94,23 +94,28 @@ class ImgManagerActivity : RinkActivity() {
         initBind()
     }
 
-    private val imgManagerAdapter = ImgManagerAdapter(R.layout.view_imgmanager_item) { row, checked ->
-        viewModel.setChecked(row.uri, checked)
-    }
+    private val imgManagerAdapter = ImgManagerAdapter(
+        onClick = ::openRow,
+        onCheckedChanged = { row, checked -> viewModel.setChecked(row.uri, checked) },
+    )
     private fun initView() {
         setSupportActionBar(binding.toolbar)
         supportActionBar!!.setDisplayHomeAsUpEnabled(true)
         binding.recyclerviewImgManager.layoutManager =
             LinearLayoutManager(this)
-        binding.recyclerviewImgManager.adapter = imgManagerAdapter
-        imgManagerAdapter.addFooterView(LayoutInflater.from(this).inflate(R.layout.foot_list, null))
+        binding.recyclerviewImgManager.adapter = androidx.recyclerview.widget.ConcatAdapter(
+            imgManagerAdapter,
+            com.perol.asdpl.pixivez.core.paging.SingleViewAdapter(
+                LayoutInflater.from(this).inflate(R.layout.foot_list, binding.recyclerviewImgManager, false)
+            ),
+        )
 
         viewModel = ViewModelProvider(this)[ImgManagerViewModel::class.java]
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
                     viewModel.files.collectLatest {
-                        imgManagerAdapter.setList(it.toMutableList())
+                        imgManagerAdapter.submitList(it)
                         binding.imgCount.text = it.size.toString()
                     }
                 }
@@ -195,25 +200,18 @@ class ImgManagerActivity : RinkActivity() {
             }
         }
 
-        imgManagerAdapter.setOnItemClickListener { _, _, position ->
-            val items = imgManagerAdapter.data
-            val row = items.getOrNull(position) ?: return@setOnItemClickListener
-            if (row.isDirectory) {
-                reset()
-                if (row.name == PARENT) viewModel.up() else viewModel.open(row.uri)
-            } else {
-                val pid = row.pid
-                if (pid != null) {
-                    val arrayList = items.subList(
-                        max(position - 30, 0),
-                        min(
-                            items.size,
-                            max(position - 30, 0) + 60
-                        )
-                    ).mapNotNull { it.pid }.toIntArray()
-                    PictureActivity.start(this, arrayList, arrayList.indexOf(pid))
-                }
-            }
+    }
+
+    private fun openRow(row: ImgManagerRow, position: Int) {
+        if (row.isDirectory) {
+            reset()
+            if (row.name == PARENT) viewModel.up() else viewModel.open(row.uri)
+        } else {
+            val pid = row.pid ?: return
+            val items = imgManagerAdapter.currentList
+            val start = max(position - 30, 0)
+            val works = items.subList(start, min(items.size, start + 60)).mapNotNull { it.pid }
+            PictureActivity.start(this, works.toIntArray(), works.indexOf(pid))
         }
     }
 

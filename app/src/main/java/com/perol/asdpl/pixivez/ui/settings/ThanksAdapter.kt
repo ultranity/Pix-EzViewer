@@ -24,14 +24,28 @@
 
 package com.perol.asdpl.pixivez.ui.settings
 
-import com.chad.brvah.BaseQuickAdapter
-import com.chad.brvah.viewholder.BaseViewHolder
-import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.base.KotlinUtil.asMutableList
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
+import com.perol.asdpl.pixivez.databinding.SimpleListItemBinding
 
-class ThanksAdapter(layoutResId: Int, data: List<String>?) :
-    BaseQuickAdapter<String, BaseViewHolder>(layoutResId, data?.asMutableList()) {
-    override fun convert(holder: BaseViewHolder, item: String) {
-        holder.setText(R.id.name, item)
+class ThanksAdapter : ListAdapter<String, ThanksAdapter.Holder>(DIFF) {
+    class Holder(val binding: SimpleListItemBinding) : RecyclerView.ViewHolder(binding.root)
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = Holder(
+        SimpleListItemBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+    )
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        holder.binding.name.text = getItem(position)
+    }
+
+    companion object {
+        private val DIFF = object : DiffUtil.ItemCallback<String>() {
+            override fun areItemsTheSame(oldItem: String, newItem: String) = oldItem == newItem
+            override fun areContentsTheSame(oldItem: String, newItem: String) = oldItem == newItem
+        }
     }
 }

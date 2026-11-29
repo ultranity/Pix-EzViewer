@@ -35,6 +35,14 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.ConcatAdapter
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import com.perol.asdpl.pixivez.core.paging.NextUrlPager
+import com.perol.asdpl.pixivez.core.paging.Page
+import com.perol.asdpl.pixivez.core.paging.LoadState
+import com.perol.asdpl.pixivez.core.paging.PagerFooterAdapter
+import com.perol.asdpl.pixivez.core.paging.loadMoreNearEnd
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseDialogFragment
@@ -42,13 +50,17 @@ import com.perol.asdpl.pixivez.base.KotlinUtil.launchCatching
 import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.data.RetrofitRepository
 import com.perol.asdpl.pixivez.data.appSettings
+import com.perol.asdpl.pixivez.data.model.CommentsBean
 import com.perol.asdpl.pixivez.databinding.DialogCommentBinding
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.objects.argument
-import com.perol.asdpl.pixivez.objects.argumentNullable
 import com.perol.asdpl.pixivez.ui.user.UserMActivity
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import retrofit2.HttpException
+import timber.log.Timber
 
 // TODO: Refactor as Bottom Sheet
 // TODO: comment select emoji
@@ -56,52 +68,34 @@ import retrofit2.HttpException
 class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
 
     private var pid: Int by argument()
-    private var parent_comment_id = 1
+    private var replyToCommentId: Int? = null
     private val retrofit = RetrofitRepository.getInstance()
-    var nextUrl: String? by argumentNullable()
 
-    private fun getData(commentAdapter: CommentAdapter) {
+    private fun submitComment(
+        pager: NextUrlPager<CommentsBean>,
+        submitting: MutableStateFlow<Boolean>,
+    ) {
+        val text = binding.edittextComment.text.toString()
+        val replyTo = replyToCommentId
+        submitting.value = true
         lifecycleScope.launchCatching({
-            retrofit.api.getIllustComments(pid, 0, true)
+            retrofit.api.postIllustComment(pid, text, replyTo)
         }, {
-            Toasty.show("${it.comments.size}/${it.total_comments} comments in total")
-            commentAdapter.setNewInstance(it.comments)
-            nextUrl = it.next_url
-            binding.button.isEnabled = true
-        }, {
-            it.printStackTrace()
-            binding.button.isEnabled = true
-        })
-    }
-
-    private fun commit(commentAdapter: CommentAdapter) {
-        lifecycleScope.launchCatching({
-            retrofit.api.postIllustComment(
-                pid,
-                binding.edittextComment.text.toString(),
-                if (parent_comment_id == 1) null else parent_comment_id
-            )
-        }, {
-            lifecycleScope.launchCatching({ retrofit.api.getIllustComments(pid) }, {
-                commentAdapter.setNewInstance(it.comments)
-                Toasty.show(R.string.comment_successful, context = requireContext())
-                binding.edittextComment.setText("")
-                parent_comment_id = 1
-                binding.edittextComment.hint = ""
-            }, { e ->
-                when ((e as HttpException).response()!!.code()) {
-                    403 -> {
-                        Toasty.show(R.string.rate_limited, Toast.LENGTH_LONG, context = requireContext())
-                    }
-
-                    404 -> {
-                        //TODO: why 404
-                        e.printStackTrace()
-                    }
-                }
-            })
-        }, {
-            binding.button.isEnabled = true
+            Toasty.show(R.string.comment_successful, context = requireContext())
+            binding.edittextComment.setText("")
+            replyToCommentId = null
+            binding.edittextComment.hint = ""
+            pager.refresh()
+            submitting.value = false
+        }, { error ->
+            submitting.value = false
+            if ((error as? HttpException)?.code() == 403) {
+                Toasty.show(R.string.rate_limited, Toast.LENGTH_LONG, context = requireContext())
+            } else {
+                val message = "Failed to submit a comment for $pid"
+                Timber.tag("Comment").e(error, message)
+                Toasty.show(message + (error.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
+            }
         })
     }
 
@@ -119,9 +113,43 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
     }
 
     override fun onCreateDialogBinding(builder: MaterialAlertDialogBuilder) {
-        val commentAdapter = CommentAdapter(R.layout.view_comment_item, null)
+        val commentAdapter = CommentAdapter(
+            onCommentClick = { comment ->
+                MaterialDialogs(requireContext()).show { setMessage(comment.comment) }
+            },
+            onUserClick = { comment, view ->
+                val options = if (appSettings.animation) {
+                    ActivityOptions.makeSceneTransitionAnimation(
+                        requireActivity(),
+                        Pair(view, "shared_element_container")
+                    ).toBundle()
+                } else null
+                UserMActivity.start(requireContext(), comment.user.id, options)
+            },
+            onReplyClick = { comment ->
+                replyToCommentId = comment.id
+                binding.edittextComment.hint = getString(R.string.reply_to) + ":" + comment.user.name
+            },
+        )
+        val pager = NextUrlPager(
+            firstPage = {
+                retrofit.api.getIllustComments(pid, 0, true).let {
+                    Toasty.show("${it.comments.size}/${it.total_comments} comments in total")
+                    Page(it.comments, it.next_url)
+                }
+            },
+            nextPage = { url -> retrofit.getNextIllustComments(url).let { Page(it.comments, it.next_url) } },
+        )
+        val loadMore: () -> Unit = {
+            lifecycleScope.launch {
+                if (pager.state.value.loadState is LoadState.Error) pager.retry()
+                else pager.loadMore()
+            }
+        }
+        val footerAdapter = PagerFooterAdapter(loadMore)
+        val submitting = MutableStateFlow(false)
         binding.recyclerviewComments.apply {
-            adapter = commentAdapter
+            adapter = ConcatAdapter(commentAdapter, footerAdapter)
             isNestedScrollingEnabled = false
             layoutManager =
                 GridLayoutManager(
@@ -129,60 +157,35 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
                     resources.configuration.orientation,
                     RecyclerView.VERTICAL,
                     false
-                )
+                ).apply {
+                    spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                        override fun getSpanSize(position: Int) =
+                            if (position >= commentAdapter.itemCount) spanCount else 1
+                    }
+                }
             addItemDecoration(DividerItemDecoration(context, DividerItemDecoration.HORIZONTAL))
             //layoutParams.height = screenHeightPx()/2 - 50
         }
-        commentAdapter.setOnItemClickListener { adapter, view, position ->
-            val comment = commentAdapter.data[position].comment
-            MaterialDialogs(requireContext()).show {
-                setMessage(comment)
-            }
-        }
-        commentAdapter.addChildClickViewIds(R.id.commentuserimage, R.id.reply_to_hit)
-        commentAdapter.setOnItemChildClickListener { adapter, view, position ->
-            if (view.id == R.id.commentuserimage) {
-                val options = if (appSettings.animation) {
-                    ActivityOptions.makeSceneTransitionAnimation(
-                        requireActivity(),
-                        Pair(view, "shared_element_container")//"userimage")
-                    ).toBundle()
-                } else null
-                UserMActivity.start(
-                    requireContext(),
-                    commentAdapter.data[position].user.id,
-                    options
-                )
-            }
-            if (view.id == R.id.reply_to_hit) {
-                parent_comment_id = commentAdapter.data[position].id
-                binding.edittextComment.hint =
-                    getString(R.string.reply_to) + ":" + commentAdapter.data[position].user.name
-            }
-        }
-        commentAdapter.setOnLoadMoreListener {
-            if (!nextUrl.isNullOrBlank()) {
-                lifecycleScope.launchCatching({
-                    retrofit.getNextIllustComments(nextUrl!!)
-                }, {
-                    commentAdapter.addData(it.comments)
-                    nextUrl = it.next_url
-                    commentAdapter.loadMoreComplete()
-                }, {
-                    commentAdapter.loadMoreFail()
-                })
-            } else {
-                commentAdapter.loadMoreEnd()
+        val scheduleLoad = binding.recyclerviewComments.loadMoreNearEnd(
+            canLoad = { pager.state.value.loadState == LoadState.Idle && pager.state.value.nextUrl != null },
+            loadMore = loadMore,
+        )
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                combine(pager.state, submitting) { state, posting -> state to posting }.collect { (state, isSubmitting) ->
+                    footerAdapter.render(state, hasItems = state.items.isNotEmpty() || state.loadState is LoadState.Error)
+                    commentAdapter.submitList(state.items) { scheduleLoad() }
+                    binding.button.isEnabled = !isSubmitting && state.loadState != LoadState.LoadingFirst
+                }
             }
         }
         binding.button.setOnClickListener {
-            if (!binding.edittextComment.text.isNullOrBlank()) {
-                commit(commentAdapter)
-                binding.button.isEnabled = false
+            if (!submitting.value && !binding.edittextComment.text.isNullOrBlank()) {
+                submitComment(pager, submitting)
             }
         }
         binding.button.isEnabled = false
-        getData(commentAdapter)
+        lifecycleScope.launch { pager.refresh() }
     }
 
     companion object {

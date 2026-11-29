@@ -1,12 +1,9 @@
 package com.perol.asdpl.pixivez.objects
 
-import androidx.arch.core.executor.ArchTaskExecutor
-import androidx.arch.core.executor.TaskExecutor
-import androidx.lifecycle.MutableLiveData
 import com.perol.asdpl.pixivez.data.model.*
-import com.perol.asdpl.pixivez.objects.IllustCacheRepo
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.*
 import kotlinx.serialization.json.*
 import org.junit.*
@@ -15,17 +12,11 @@ import org.junit.Assert.*
 @OptIn(ExperimentalCoroutinesApi::class)
 class BookmarkStateTest {
 
-    private val dispatcher = UnconfinedTestDispatcher()
     private val id = -128
-    @Before fun setup() {
-        ArchTaskExecutor.getInstance().setDelegate(object : TaskExecutor() {
-            override fun executeOnDiskIO(runnable: Runnable) = runnable.run()
-            override fun postToMainThread(runnable: Runnable) = runnable.run()
-            override fun isMainThread() = true
-        })
-        Dispatchers.setMain(dispatcher); IllustCacheRepo.clear()
-    }
-    @After fun cleanup() { IllustCacheRepo.clear(); Dispatchers.resetMain(); ArchTaskExecutor.getInstance().setDelegate(null) }
+
+    @Before fun setup() = IllustCacheRepo.clear()
+    @After fun cleanup() = IllustCacheRepo.clear()
+
     private fun confirm(item: IllustX, value: Boolean) {
         // Same entry point as the successful InteractionUtil callback.
         IllustCacheRepo.confirmBookmark(item, value, IllustCacheRepo.beginBookmarkMutation())
@@ -48,24 +39,21 @@ class BookmarkStateTest {
       "meta_single_page":{"original_image_url":""},
       "image_urls":{"large":"","medium":"","square_medium":""}
     }"""
-    @Test fun sharedInstanceNotifiesBothScreens() {
+    @Test fun bookmarkEventReachesBothSubscribedScreens() = runTest {
         val current = IllustCacheRepo.update(id, fixture())
-        val a = MutableLiveData(false); val b = MutableLiveData(false)
-        current.addBinder("A", a); current.addBinder("B", b)
+        val first = mutableListOf<IllustCacheRepo.Change>()
+        val second = mutableListOf<IllustCacheRepo.Change>()
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        backgroundScope.launch(dispatcher) { IllustCacheRepo.changes.collect { first.add(it) } }
+        backgroundScope.launch(dispatcher) { IllustCacheRepo.changes.collect { second.add(it) } }
+
         confirm(current, true)
-        assertEquals(true, a.value); assertEquals(true, b.value)
-    }
-    @Test fun staleObjectCannotOverwriteSuccessfulBookmarkAndBothScreens() {
-        val current = IllustCacheRepo.update(id, fixture())
-        val stale = fixture()
-        val a = MutableLiveData(false); val b = MutableLiveData(false)
-        current.addBinder("A", a); current.addBinder("B", b)
-        confirm(current, true)
-        assertEquals(true, a.value)
-        val resolved = IllustCacheRepo.update(id, stale)
+        val resolved = IllustCacheRepo.update(id, fixture())
+
         assertSame(current, resolved)
         assertTrue(current.is_bookmarked)
-        assertEquals(true, a.value); assertEquals(true, b.value)
+        assertEquals(listOf(IllustCacheRepo.Change(id, true)), first)
+        assertEquals(first, second)
     }
     @Test fun delayedSerializedSnapshotCannotOverwriteSuccessfulBookmark() {
         val current = IllustCacheRepo.update(id, fixture())
@@ -84,15 +72,19 @@ class BookmarkStateTest {
         assertSame(current, resolved)
         assertFalse(current.is_bookmarked)
     }
-    @Test fun mutationOnDetachedInstanceUpdatesCanonicalAndBinder() {
+    @Test fun mutationOnDetachedInstanceUpdatesCanonicalAndEmitsItsId() = runTest {
         val canonical = IllustCacheRepo.update(id, fixture())
-        val binder = MutableLiveData(false)
-        canonical.addBinder("screen", binder)
         val detached = fixture()
+        val events = mutableListOf<IllustCacheRepo.Change>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            IllustCacheRepo.changes.collect { events.add(it) }
+        }
+
         confirm(detached, true)
+
         assertTrue(canonical.is_bookmarked)
         assertTrue(detached.is_bookmarked)
-        assertEquals(true, binder.value)
+        assertEquals(listOf(IllustCacheRepo.Change(id, true)), events)
     }
 
     @Test fun staleSuccessCannotOverrideNewerSuccessfulAction() {
@@ -134,20 +126,17 @@ class BookmarkStateTest {
         assertTrue(IllustCacheRepo.update(id, fixture()).is_bookmarked)
     }
 
-    @Test fun queuedNotificationsDeliverLatestStateInsteadOfOldCapturedValues() {
-        val scheduler = TestCoroutineScheduler()
-        Dispatchers.setMain(StandardTestDispatcher(scheduler))
+    @Test fun rapidChangesEmitInOrderAndCacheKeepsLatestValue() = runTest {
         val item = IllustCacheRepo.update(id, fixture())
-        val events = mutableListOf<Boolean>()
-        val binder = MutableLiveData(false)
-        val observer = androidx.lifecycle.Observer<Boolean> { events.add(it) }
-        binder.observeForever(observer)
-        item.addBinder("screen", binder)
-        item.is_bookmarked = true
-        item.is_bookmarked = false
-        scheduler.runCurrent()
-        assertFalse(events.contains(true))
-        binder.removeObserver(observer)
-    }
+        val events = mutableListOf<IllustCacheRepo.Change>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            IllustCacheRepo.changes.collect { events.add(it) }
+        }
 
+        confirm(item, true)
+        confirm(item, false)
+
+        assertEquals(listOf(IllustCacheRepo.Change(id, true), IllustCacheRepo.Change(id, false)), events)
+        assertFalse(item.is_bookmarked)
+    }
 }

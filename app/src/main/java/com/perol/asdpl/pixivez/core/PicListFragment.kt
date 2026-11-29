@@ -323,9 +323,13 @@ open class PicListFragment : Fragment() {
 
     private fun configureRanking() {
         val calendar: CalendarViewModel by viewModels({ requireParentFragment() })
-        calendar.picDateShare.observe(viewLifecycleOwner) { date ->
-            val source = viewModel.source as ListSource.Rank
-            if (source.date != date) viewModel.refresh(source.copy(date = date))
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                calendar.picDateShare.collect { date ->
+                    val source = viewModel.source as ListSource.Rank
+                    if (source.date != date) viewModel.refresh(source.copy(date = date))
+                }
+            }
         }
         headerBinding.imgBtnR.apply {
             setText(R.string.choose_date)
@@ -390,7 +394,7 @@ open class PicListFragment : Fragment() {
     } else null
 
     private fun openWork(view: View?, clicked: Illust) {
-        val ids = gridAdapter.currentList.map { it.id }.toIntArray()
+        val ids = gridAdapter.currentList.map { it.illust.id }.toIntArray()
         val index = ids.indexOf(clicked.id)
         if (index < 0) return
         PictureActivity.start(

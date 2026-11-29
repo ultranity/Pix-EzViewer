@@ -25,49 +25,71 @@
 
 package com.perol.asdpl.pixivez.ui.home.pixivision
 
-import android.app.Activity
-import android.app.ActivityOptions
-import android.util.Pair
-import android.widget.ImageView
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade
-import com.chad.brvah.BaseQuickAdapter
-import com.chad.brvah.viewholder.BaseViewHolder
 import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.data.appSettings
+import com.perol.asdpl.pixivez.databinding.ViewSpotlightItemBinding
 import com.perol.asdpl.pixivez.objects.Spotlight
-import com.perol.asdpl.pixivez.ui.pic.PictureActivity
-import com.perol.asdpl.pixivez.ui.user.UserMActivity
 
-class SpotlightAdapter(layoutResId: Int, data: MutableList<Spotlight>?) :
-    BaseQuickAdapter<Spotlight, BaseViewHolder>(layoutResId, data) {
+class SpotlightAdapter(
+    private val onIllustrationClick: (Spotlight) -> Unit,
+    private val onUserClick: (Spotlight, android.view.View) -> Unit
+) : ListAdapter<Spotlight, SpotlightAdapter.Holder>(Diff) {
 
-    override fun convert(holder: BaseViewHolder, item: Spotlight) {
-        if (item.illust.meta.size > 1) {
-            holder.setText(R.id.textview_num, item.illust.meta.size.toString())
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val binding = ViewSpotlightItemBinding.inflate(
+            LayoutInflater.from(parent.context),
+            parent,
+            false
+        )
+        return Holder(binding, onIllustrationClick, onUserClick)
+    }
+
+    override fun onBindViewHolder(holder: Holder, position: Int) = holder.bind(getItem(position))
+
+    class Holder(
+        private val binding: ViewSpotlightItemBinding,
+        onIllustrationClick: (Spotlight) -> Unit,
+        onUserClick: (Spotlight, android.view.View) -> Unit
+    ) : RecyclerView.ViewHolder(binding.root) {
+        private var item: Spotlight? = null
+
+        init {
+            binding.itemImg.setOnClickListener { item?.let(onIllustrationClick) }
+            binding.imageviewUser.setOnClickListener { view -> item?.let { onUserClick(it, view) } }
         }
-        holder.setGone(R.id.textview_num, item.illust.meta.size > 1)
-        val userImage = holder.getView<ImageView>(R.id.imageview_user)
-        val mainImage = holder.getView<ImageView>(R.id.item_img)
-        holder.setText(R.id.textview_context, item.username)
-            .setText(R.id.title, item.title)
-        Glide.with(mainImage.context).load(item.illust.meta[0].medium)
-            .error(R.drawable.ai).transition(withCrossFade()).into(mainImage)
-        Glide.with(userImage.context).load(item.illust.user.profile_image_urls.medium)
-            .placeholder(R.mipmap.ic_noimage_foreground)
-            .transition(withCrossFade()).circleCrop()
-            .into(userImage)
-        mainImage.setOnClickListener {
-            PictureActivity.start(context, item.illust.id)
+
+        fun bind(spotlight: Spotlight) {
+            item = spotlight
+            binding.textviewNum.text = spotlight.illust.meta.size.toString()
+            binding.textviewNum.visibility =
+                if (spotlight.illust.meta.size > 1) android.view.View.VISIBLE else android.view.View.GONE
+            binding.textviewContext.text = spotlight.username
+            binding.title.text = spotlight.title
+            Glide.with(binding.itemImg)
+                .load(spotlight.illust.meta[0].medium)
+                .error(R.drawable.ai)
+                .transition(withCrossFade())
+                .into(binding.itemImg)
+            Glide.with(binding.imageviewUser)
+                .load(spotlight.illust.user.profile_image_urls.medium)
+                .placeholder(R.mipmap.ic_noimage_foreground)
+                .transition(withCrossFade())
+                .circleCrop()
+                .into(binding.imageviewUser)
         }
-        userImage.setOnClickListener {
-            val options = if (appSettings.animation) {
-                ActivityOptions.makeSceneTransitionAnimation(
-                    context as Activity,
-                    Pair(userImage, "shared_element_container")//"userimage")
-                ).toBundle()
-            } else null
-            UserMActivity.start(context, item.illust.user, options)
-        }
+    }
+
+    private object Diff : DiffUtil.ItemCallback<Spotlight>() {
+        override fun areItemsTheSame(oldItem: Spotlight, newItem: Spotlight) =
+            oldItem.illust.id == newItem.illust.id
+
+        override fun areContentsTheSame(oldItem: Spotlight, newItem: Spotlight) =
+            oldItem == newItem
     }
 }

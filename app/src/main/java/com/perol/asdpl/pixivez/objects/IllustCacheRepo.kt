@@ -25,9 +25,20 @@
 package com.perol.asdpl.pixivez.objects
 
 import com.perol.asdpl.pixivez.data.model.Illust
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 
 /** A successful local action outranks unversioned API/navigation snapshots in this session. */
 object IllustCacheRepo : CacheRepo<Illust>() {
+    data class Change(val id: Int, val bookmarked: Boolean)
+
+    private val _changes = MutableSharedFlow<Change>(
+        extraBufferCapacity = 64,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+    val changes = _changes.asSharedFlow()
+
     class BookmarkMutation internal constructor(internal val session: Long, internal val order: Long)
     private data class ConfirmedBookmark(val value: Boolean, val order: Long)
 
@@ -57,13 +68,19 @@ object IllustCacheRepo : CacheRepo<Illust>() {
         item.is_bookmarked = value
         val cached = get(item.id)
         if (cached == null) super.update(item.id, item) else cached.is_bookmarked = value
+        _changes.tryEmit(Change(item.id, value))
         return true
     }
 
     @Synchronized
     override fun update(id: Int, t: Illust): Illust {
         confirmedBookmarks[id]?.let { t.is_bookmarked = it.value }
-        return super.update(id, t)
+        val previous = get(id)?.is_bookmarked
+        return super.update(id, t).also {
+            if (previous != null && previous != it.is_bookmarked) {
+                _changes.tryEmit(Change(id, it.is_bookmarked))
+            }
+        }
     }
 
     @Synchronized

@@ -4,39 +4,6 @@ import android.graphics.Rect
 import android.view.View
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import androidx.recyclerview.widget.StaggeredGridLayoutManager
-
-class GridItemDecoration(private val space: Int = 1) : RecyclerView.ItemDecoration() {
-
-    override fun getItemOffsets(
-        outRect: Rect,
-        view: View,
-        parent: RecyclerView,
-        state: RecyclerView.State
-    ) {
-        super.getItemOffsets(outRect, view, parent, state)
-        val layoutParams = view.layoutParams as? StaggeredGridLayoutManager.LayoutParams ?: return
-        if (layoutParams.height == 0) {
-            // outRect.bottom = 0
-            layoutParams.topMargin = 5
-            view.layoutParams = layoutParams
-            outRect.top = 0
-        }
-        /*
-        val spanIndex = layoutParams.spanIndex
-        outRect.top = space
-        if (spanIndex == 0) {
-            // left
-            outRect.left = space
-            outRect.right = space / 2
-        }
-        else {
-            outRect.right = space
-            outRect.left = space / 2
-        }*/
-    }
-}
-
 // from:https://www.jianshu.com/p/3e0749a1cf0c
 class AverageGridItemDecoration(private val itemWidthPx: Int, private val padding: Boolean = true) :
     RecyclerView.ItemDecoration() {

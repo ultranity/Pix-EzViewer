@@ -52,16 +52,6 @@ class DownloadManagerActivity : RinkActivity() {
             uri?.let(::showImportDialog)
         }
 
-    internal class KetchDiffCallback : DiffUtil.ItemCallback<DownloadModel>() {
-        override fun areItemsTheSame(oldItem: DownloadModel, newItem: DownloadModel): Boolean {
-            return oldItem.id == newItem.id
-        }
-
-        override fun areContentsTheSame(oldItem: DownloadModel, newItem: DownloadModel): Boolean {
-            return (oldItem == newItem)
-        }
-
-    }
     override fun applyContentInsets(content: View) {
         applySafeContentInsets(content, binding.progressList)
     }
@@ -74,7 +64,6 @@ class DownloadManagerActivity : RinkActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         binding.toolbar.setNavigationOnClickListener { finish() }
         downloadTaskAdapter = DownloadTaskAdapter()
-        downloadTaskAdapter.setDiffCallback(KetchDiffCallback())
         binding.progressList.apply {
             adapter = downloadTaskAdapter
             layoutManager = LinearLayoutManager(context)
@@ -91,7 +80,7 @@ class DownloadManagerActivity : RinkActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 ketch.observeDownloads().flowOn(Dispatchers.IO).collect {
-                    downloadTaskAdapter.setDiffNewData(it.asReversed().toMutableList())
+                    downloadTaskAdapter.submitList(it.asReversed())
                     binding.progress.text = getString(
                         R.string.fractional,
                         it.count { it.status != Status.SUCCESS }, it.size

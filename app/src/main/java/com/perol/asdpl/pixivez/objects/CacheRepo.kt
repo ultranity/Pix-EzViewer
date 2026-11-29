@@ -25,7 +25,6 @@
 package com.perol.asdpl.pixivez.objects
 
 import com.perol.asdpl.pixivez.base.KotlinUtil.asMutableList
-import com.perol.asdpl.pixivez.data.model.User
 
 interface CopyFrom<T> {
     fun copyFrom(src: T)
@@ -68,5 +67,3 @@ open class CacheRepo<T : CopyFrom<T>> {
         objectStore.remove(id)
     }
 }
-
-object UserCacheRepo : CacheRepo<User>()

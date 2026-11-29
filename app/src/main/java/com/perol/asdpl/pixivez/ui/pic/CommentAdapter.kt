@@ -25,42 +25,65 @@
 package com.perol.asdpl.pixivez.ui.pic
 
 import android.text.Html
-import android.view.View
-import android.widget.ImageView
-import android.widget.TextView
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
-import com.chad.brvah.viewholder.BaseViewHolder
 import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.base.LBaseQuickAdapter
 import com.perol.asdpl.pixivez.data.model.CommentsBean
+import com.perol.asdpl.pixivez.databinding.ViewCommentItemBinding
 import com.perol.asdpl.pixivez.objects.EmojiUtil
 import com.perol.asdpl.pixivez.objects.GlideAssetsImageGetter
 
 class CommentAdapter(
-    layoutResId: Int,
-    data: MutableList<CommentsBean>?
-) : LBaseQuickAdapter<CommentsBean, BaseViewHolder>(layoutResId, data) {
-    override fun convert(holder: BaseViewHolder, item: CommentsBean) {
-        holder.setText(R.id.comment_date, item.date)
-        holder.setText(R.id.comment_username, item.user.name)
-        val comment_detail = holder.getView<TextView>(R.id.comment_detail)
-        val comment = EmojiUtil.transform(item.comment)
-        comment_detail.text = if (comment.hashCode() == item.comment.hashCode()) {
-            item.comment
-        } else {
-            Html.fromHtml(comment, GlideAssetsImageGetter(comment_detail, "Emoji"), null)
+    private val onCommentClick: (CommentsBean) -> Unit,
+    private val onUserClick: (CommentsBean, android.view.View) -> Unit,
+    private val onReplyClick: (CommentsBean) -> Unit,
+) : ListAdapter<CommentsBean, CommentAdapter.Holder>(Diff) {
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
+        Holder(ViewCommentItemBinding.inflate(LayoutInflater.from(parent.context), parent, false),
+            onCommentClick, onUserClick, onReplyClick)
+
+    override fun onBindViewHolder(holder: Holder, position: Int) = holder.bind(getItem(position))
+
+    class Holder(
+        private val binding: ViewCommentItemBinding,
+        onCommentClick: (CommentsBean) -> Unit,
+        onUserClick: (CommentsBean, android.view.View) -> Unit,
+        onReplyClick: (CommentsBean) -> Unit,
+    ) : RecyclerView.ViewHolder(binding.root) {
+        private var item: CommentsBean? = null
+
+        init {
+            binding.root.setOnClickListener { item?.let(onCommentClick) }
+            binding.commentuserimage.setOnClickListener { view -> item?.let { onUserClick(it, view) } }
+            binding.replyToHit.setOnClickListener { item?.let(onReplyClick) }
         }
 
-        if (!item.user.profile_image_urls.medium!!
-                .contentEquals("https://source.pixiv.net/common/images/no_profile.png")
-        ) {
-            Glide.with(context).load(item.user.profile_image_urls.medium)
-                .placeholder(R.mipmap.ic_noimage_foreground).circleCrop().into(
-                    (holder.getView<View>(R.id.commentuserimage) as ImageView)
-                )
-        } else {
-            Glide.with(context).load(R.mipmap.ic_noimage_round)
-                .into((holder.getView<View>(R.id.commentuserimage) as ImageView))
+        fun bind(comment: CommentsBean) {
+            item = comment
+            binding.commentDate.text = comment.date
+            binding.commentUsername.text = comment.user.name
+            val text = EmojiUtil.transform(comment.comment)
+            binding.commentDetail.text = if (text.hashCode() == comment.comment.hashCode()) {
+                comment.comment
+            } else {
+                Html.fromHtml(text, GlideAssetsImageGetter(binding.commentDetail, "Emoji"), null)
+            }
+            val avatar = comment.user.profile_image_urls.medium
+            if (!avatar.isNullOrEmpty() && avatar != "https://source.pixiv.net/common/images/no_profile.png") {
+                Glide.with(binding.root).load(avatar).placeholder(R.mipmap.ic_noimage_foreground)
+                    .circleCrop().into(binding.commentuserimage)
+            } else {
+                Glide.with(binding.root).load(R.mipmap.ic_noimage_round).into(binding.commentuserimage)
+            }
         }
+    }
+
+    private object Diff : DiffUtil.ItemCallback<CommentsBean>() {
+        override fun areItemsTheSame(oldItem: CommentsBean, newItem: CommentsBean) = oldItem.id == newItem.id
+        override fun areContentsTheSame(oldItem: CommentsBean, newItem: CommentsBean) = oldItem == newItem
     }
 }

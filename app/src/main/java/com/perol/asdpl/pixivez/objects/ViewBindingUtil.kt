@@ -19,16 +19,12 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.viewbinding.ViewBinding
-import com.chad.brvah.viewholder.BaseViewHolder
 import com.perol.asdpl.pixivez.R
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.ParameterizedType
 
 //adapted from: https://github.com/DylanCaiCoding/ViewBindingKTX/blob/master/viewbinding-base/src/main/java/com/dylanc/viewbinding/base/ViewBindingUtil.kt
 object ViewBindingUtil {
-    @Suppress("UNCHECKED_CAST")
-    fun <VB : ViewBinding> BaseViewHolder.getBinding(bind: (View) -> VB): VB =
-        itemView.getTag(R.id.tag_view_binding) as? VB ?: bind(itemView).also { itemView.setTag(R.id.tag_view_binding, it) }
     @JvmStatic
     fun <VB : ViewBinding> inflateWithGeneric(genericOwner: Any, layoutInflater: LayoutInflater): VB =
         withGenericBindingClass(genericOwner) { clazz ->

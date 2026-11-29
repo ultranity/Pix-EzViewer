@@ -36,6 +36,9 @@ import androidx.appcompat.widget.SearchView
 import androidx.core.text.isDigitsOnly
 import androidx.fragment.app.commit
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.tabs.TabLayout
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.RinkActivity
@@ -44,6 +47,7 @@ import com.perol.asdpl.pixivez.databinding.ActivitySearchBinding
 import com.perol.asdpl.pixivez.ui.novel.NovelActivity
 import com.perol.asdpl.pixivez.ui.pic.PictureActivity
 import com.perol.asdpl.pixivez.ui.user.UserMActivity
+import kotlinx.coroutines.launch
 
 class SearchActivity : RinkActivity() {
     companion object {
@@ -76,8 +80,7 @@ class SearchActivity : RinkActivity() {
 
     private val onBackPressedCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
-            searchSuggestionViewModel.autoCompleteTags.value = emptyList()
-            binding.suggestions.visibility = View.GONE
+            searchSuggestionViewModel.clearSuggestions()
         }
     }
 
@@ -127,6 +130,7 @@ class SearchActivity : RinkActivity() {
 
             override fun onTabSelected(tab: TabLayout.Tab?) {
                 if (tab != null) {
+                    searchSuggestionViewModel.clearSuggestions()
                     if (tab.position == 0) {
                         binding.searchviewText.inputType = EditorInfo.TYPE_CLASS_TEXT
                     } else {
@@ -139,8 +143,13 @@ class SearchActivity : RinkActivity() {
         })
         // binding.searchviewText.onActionViewExpanded()
         onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
-        searchSuggestionViewModel.autoCompleteTags.observe(this) {
-            onBackPressedCallback.isEnabled = !it.isNullOrEmpty()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                searchSuggestionViewModel.autoCompleteTags.collect {
+                    onBackPressedCallback.isEnabled = it.isNotEmpty()
+                    binding.suggestions.visibility = if (it.isEmpty()) View.GONE else View.VISIBLE
+                }
+            }
         }
         binding.searchviewText.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String?): Boolean {
@@ -179,9 +188,8 @@ class SearchActivity : RinkActivity() {
                 if (binding.tablayoutSearch.selectedTabPosition != 0) {
                     return true
                 }
-                if (!newText.isNullOrBlank()) {
-                    searchSuggestionViewModel.onQueryTextChange(newText)
-                }
+                if (newText.isNullOrBlank()) searchSuggestionViewModel.clearSuggestions()
+                else searchSuggestionViewModel.onQueryTextChange(newText)
                 return true
             }
         })

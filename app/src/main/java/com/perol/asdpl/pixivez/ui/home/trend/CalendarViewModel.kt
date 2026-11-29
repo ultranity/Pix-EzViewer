@@ -1,12 +1,11 @@
 package com.perol.asdpl.pixivez.ui.home.trend
 
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.Calendar
 
-class CalendarViewModel:ViewModel() {
-    //val pool = RecyclerView.RecycledViewPool()
-    var picDateShare = MutableLiveData<String?>()
+class CalendarViewModel : ViewModel() {
+    val picDateShare = MutableStateFlow<String?>(null)
 
     class YMD(
         var year: Int = -1,

@@ -26,8 +26,11 @@
 package com.perol.asdpl.pixivez.ui.manager
 
 import android.annotation.SuppressLint
-import com.chad.brvah.BaseQuickAdapter
-import com.chad.brvah.viewholder.BaseViewHolder
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
 import com.ketch.DownloadModel
 import com.ketch.Status
 import com.perol.asdpl.pixivez.R
@@ -35,26 +38,30 @@ import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.base.withDownloadRoot
 import com.perol.asdpl.pixivez.databinding.ItemDownloadTaskBinding
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
-import com.perol.asdpl.pixivez.objects.ViewBindingUtil.getBinding
 import com.perol.asdpl.pixivez.services.IllustD
 import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.ui.pic.PictureActivity
 import kotlinx.coroutines.launch
 
 @SuppressLint("CheckResult")
-class DownloadTaskAdapter :
-    BaseQuickAdapter<DownloadModel, BaseViewHolder>(R.layout.item_download_task) {
-    init {
-        this.setOnItemClickListener { adapter, view, position ->
-            val item = data[position]
+class DownloadTaskAdapter : ListAdapter<DownloadModel, DownloadTaskAdapter.Holder>(DIFF) {
+    class Holder(val binding: ItemDownloadTaskBinding) : RecyclerView.ViewHolder(binding.root) {
+        var item: DownloadModel? = null
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = Holder(
+        ItemDownloadTaskBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+    ).also { holder ->
+        holder.binding.root.setOnClickListener { view ->
+            val item = holder.item ?: return@setOnClickListener
+            if (holder.bindingAdapterPosition == RecyclerView.NO_POSITION) return@setOnClickListener
             val illust = gson.decodeFromString<IllustD>(item.metaData)
-            PictureActivity.start(context, id = illust.id)
+            PictureActivity.start(view.context, id = illust.id)
         }
-        this.setOnItemLongClickListener { adapter, view, position ->
-            val item = data[position]
-            //val illustD = gson.decodeFromString<IllustD>(item.metaData)
-            MaterialDialogs(context).show {
-                //setTitle("${illustD.id}_${illustD.part}")
+        holder.binding.root.setOnLongClickListener { view ->
+            val item = holder.item ?: return@setOnLongClickListener false
+            if (holder.bindingAdapterPosition == RecyclerView.NO_POSITION) return@setOnLongClickListener false
+            MaterialDialogs(view.context).show {
                 setTitle(item.fileName)
                 setItems(R.array.download_task_choice) { _, index ->
                     when (index) {
@@ -63,18 +70,10 @@ class DownloadTaskAdapter :
                             setMessage(if (item.status == Status.FAILED) item.failureReason else item.metaData)
                             setPositiveButton(R.string.ok) { _, _ -> }
                         }
-                        1 -> context.withDownloadRoot {
-                            PxEZApp.instance.retryDownload(item)
-                        }
+                        1 -> view.context.withDownloadRoot { PxEZApp.instance.retryDownload(item) }
                         2 -> PxEZApp.instance.ketch.pause(item.id)
-                        3 -> context.withDownloadRoot {
-                            PxEZApp.instance.resumeDownload(item)
-                        }
-                        4 -> {
-                            PxEZApp.instance.applicationScope.launch {
-                                PxEZApp.instance.clearDownload(item)
-                            }
-                        }
+                        3 -> view.context.withDownloadRoot { PxEZApp.instance.resumeDownload(item) }
+                        4 -> PxEZApp.instance.applicationScope.launch { PxEZApp.instance.clearDownload(item) }
                     }
                 }
             }
@@ -82,7 +81,45 @@ class DownloadTaskAdapter :
         }
     }
 
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        val item = getItem(position)
+        holder.item = item
+        bindProgress(holder.binding, item)
+        holder.binding.title.text = item.fileName
+        try {
+            val illust = gson.decodeFromString<IllustD>(item.metaData)
+            holder.binding.title.text = "${illust.title}${illust.pString("_p")}"
+        } catch (error: kotlinx.serialization.SerializationException) {
+            android.util.Log.w("DownloadTaskAdapter", "Invalid metadata for download ${item.id}", error)
+        }
+    }
+
+    override fun onBindViewHolder(holder: Holder, position: Int, payloads: List<Any>) {
+        if (ProgressChanged in payloads) {
+            val item = getItem(position)
+            holder.item = item
+            bindProgress(holder.binding, item)
+        } else {
+            onBindViewHolder(holder, position)
+        }
+    }
+
+    override fun onViewRecycled(holder: Holder) {
+        holder.item = null
+        super.onViewRecycled(holder)
+    }
+
+    private object ProgressChanged
+
     companion object {
+        private val DIFF = object : DiffUtil.ItemCallback<DownloadModel>() {
+            override fun areItemsTheSame(oldItem: DownloadModel, newItem: DownloadModel) = oldItem.id == newItem.id
+            override fun areContentsTheSame(oldItem: DownloadModel, newItem: DownloadModel) = oldItem == newItem
+            override fun getChangePayload(oldItem: DownloadModel, newItem: DownloadModel): Any? =
+                if (oldItem.metaData == newItem.metaData && oldItem.fileName == newItem.fileName) ProgressChanged
+                else null
+        }
+
         private const val MAX_PERCENT = 100
         private const val VALUE_60 = 60
         private const val VALUE_3 = 3
@@ -174,32 +211,8 @@ class DownloadTaskAdapter :
     }
 
     @SuppressLint("SetTextI18n")
-    override fun convert(holder: BaseViewHolder, item: DownloadModel, payloads: List<Any>) {
-        val binding = holder.getBinding(ItemDownloadTaskBinding::bind)
-        if (payloads.isNotEmpty()) {
-            val thatItem = payloads[0] as DownloadModel
-            binding.progress.progress = thatItem.progress
-            binding.progressFont.text =
-                item.progress.toString() + "%/" + getTotalLengthText(item.total)
-            binding.status.text = getCompleteText(
-                item.status,
-                item.speedInBytePerMs,
-                item.progress,
-                item.total
-            )
-        }
-    }
-
-    @SuppressLint("SetTextI18n")
-    override fun convert(holder: BaseViewHolder, item: DownloadModel) {
-        val binding = holder.getBinding(ItemDownloadTaskBinding::bind)
+    private fun bindProgress(binding: ItemDownloadTaskBinding, item: DownloadModel) {
         binding.progress.progress = item.progress
-        binding.progressFont.text =
-            context.getString(
-                R.string.fractional,
-                item.progress * item.total / 100, //TODO: add ketch feature
-                item.total
-            )
         binding.progressFont.text =
             item.progress.toString() + "%/" + getTotalLengthText(item.total)
         binding.status.text = getCompleteText(
@@ -208,11 +221,5 @@ class DownloadTaskAdapter :
             item.progress,
             item.total
         )
-        try {
-            val illustD = gson.decodeFromString<IllustD>(item.metaData)
-            binding.title.text = "${illustD.title}${illustD.pString("_p")}"
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
     }
 }

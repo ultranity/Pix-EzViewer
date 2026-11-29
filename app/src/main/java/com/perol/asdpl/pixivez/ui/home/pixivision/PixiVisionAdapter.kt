@@ -24,38 +24,125 @@
  */
 package com.perol.asdpl.pixivez.ui.home.pixivision
 
+import android.graphics.Color
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
+import android.widget.TextView
 import androidx.core.graphics.drawable.toDrawable
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
-import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
-import com.chad.brvah.viewholder.BaseViewHolder
-import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.base.LBaseQuickAdapter
+import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade
 import com.perol.asdpl.pixivez.data.model.SpotlightArticlesBean
+import com.perol.asdpl.pixivez.databinding.ViewPixivisionItemBinding
+import com.perol.asdpl.pixivez.databinding.ViewPixivisionItemSmallBinding
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 
 class PixiVisionAdapter(
-    layoutResId: Int,
-    data: MutableList<SpotlightArticlesBean>?
-) : LBaseQuickAdapter<SpotlightArticlesBean, BaseViewHolder>(layoutResId, data) {
-    override fun convert(
-        holder: BaseViewHolder,
-        item: SpotlightArticlesBean
-    ) {
-        holder.setText(R.id.textView_pixivision_title, item.title)
-        val imageView =
-            holder.getView<ImageView>(R.id.imageView_pixivision)
-        Glide.with(context).load(item.thumbnail)
-            .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
-            .placeholder(ThemeUtil.HALF_TRANS.toDrawable())
-            .transition(DrawableTransitionOptions.withCrossFade()).into(imageView)
+    private val banner: Boolean = false,
+    private val onArticleClick: (SpotlightArticlesBean) -> Unit,
+) : ListAdapter<SpotlightArticlesBean, PixiVisionAdapter.Holder>(Diff) {
+    private val viewed = mutableSetOf<String>()
+    private val entryInterpolator = DecelerateInterpolator()
+    private var lastAnimatedPosition = RecyclerView.NO_POSITION
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val inflater = LayoutInflater.from(parent.context)
+        return if (banner) {
+            val binding = ViewPixivisionItemSmallBinding.inflate(inflater, parent, false)
+            Holder(binding.root, binding.imageViewPixivision, binding.textViewPixivisionTitle, binding.pixivisionViewed)
+        } else {
+            val binding = ViewPixivisionItemBinding.inflate(inflater, parent, false)
+            Holder(binding.root, binding.imageViewPixivision, binding.textViewPixivisionTitle, binding.pixivisionViewed)
+        }
     }
 
-    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
-        super.onAttachedToRecyclerView(recyclerView)
-        animationEnable = true
-        setItemAnimation(AnimationType.ScaleIn)
+    override fun onBindViewHolder(holder: Holder, position: Int) = holder.bind(getItem(position))
+
+    override fun onViewAttachedToWindow(holder: Holder) {
+        super.onViewAttachedToWindow(holder)
+        val position = holder.bindingAdapterPosition
+        if (position > lastAnimatedPosition) {
+            lastAnimatedPosition = position
+            holder.itemView.apply {
+                scaleX = 0.5f
+                scaleY = 0.5f
+                animate().scaleX(1f).scaleY(1f).setDuration(300).setInterpolator(entryInterpolator).start()
+            }
+        }
+    }
+
+    override fun onViewRecycled(holder: Holder) {
+        holder.itemView.apply {
+            animate().cancel()
+            scaleX = 1f
+            scaleY = 1f
+        }
+        holder.recycle()
+        super.onViewRecycled(holder)
+    }
+
+    inner class Holder(
+        root: View,
+        private val image: ImageView,
+        private val title: TextView,
+        private val viewedIndicator: View,
+    ) : RecyclerView.ViewHolder(root) {
+        private var article: SpotlightArticlesBean? = null
+        private val primaryColor = ThemeUtil.getColorPrimary(root.context)
+
+        init {
+            (if (banner) root else image).setOnClickListener {
+                val item = article ?: return@setOnClickListener
+                if (bindingAdapterPosition == RecyclerView.NO_POSITION) return@setOnClickListener
+                val url = item.article_url ?: return@setOnClickListener
+                if (banner && viewed.add(url)) {
+                    notifyItemChanged(bindingAdapterPosition, Viewed)
+                    showViewed(item)
+                }
+                onArticleClick(item)
+            }
+        }
+
+        fun bind(item: SpotlightArticlesBean) {
+            article = item
+            title.text = item.title
+            showViewed(item)
+            Glide.with(image)
+                .load(item.thumbnail)
+                .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
+                .placeholder(ThemeUtil.HALF_TRANS.toDrawable())
+                .transition(withCrossFade())
+                .into(image)
+        }
+
+        fun showViewed(item: SpotlightArticlesBean) {
+            viewedIndicator.setBackgroundColor(if (item.article_url in viewed) Color.YELLOW else primaryColor)
+        }
+
+        fun recycle() {
+            article = null
+            Glide.with(image.context.applicationContext).clear(image)
+        }
+    }
+
+    override fun onBindViewHolder(holder: Holder, position: Int, payloads: List<Any>) {
+        if (Viewed in payloads) holder.showViewed(getItem(position))
+        else onBindViewHolder(holder, position)
+    }
+
+    private object Viewed
+
+    private object Diff : DiffUtil.ItemCallback<SpotlightArticlesBean>() {
+        override fun areItemsTheSame(oldItem: SpotlightArticlesBean, newItem: SpotlightArticlesBean) =
+            oldItem.id == newItem.id && oldItem.article_url == newItem.article_url
+
+        override fun areContentsTheSame(oldItem: SpotlightArticlesBean, newItem: SpotlightArticlesBean) =
+            oldItem.title == newItem.title && oldItem.thumbnail == newItem.thumbnail
     }
 }

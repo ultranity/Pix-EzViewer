@@ -36,6 +36,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewModelScope
+import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.GridLayoutManager
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseViewModel
@@ -44,7 +45,8 @@ import com.perol.asdpl.pixivez.core.paging.LoadState
 import com.perol.asdpl.pixivez.core.paging.NextUrlPager
 import com.perol.asdpl.pixivez.core.paging.Page
 import com.perol.asdpl.pixivez.core.paging.PagerState
-import com.perol.asdpl.pixivez.core.paging.renderPagerFooter
+import com.perol.asdpl.pixivez.core.paging.PagerFooterAdapter
+import com.perol.asdpl.pixivez.core.paging.loadMoreNearEnd
 import com.perol.asdpl.pixivez.data.model.ListUserResponse
 import com.perol.asdpl.pixivez.data.model.User
 import com.perol.asdpl.pixivez.databinding.FragmentListBinding
@@ -103,7 +105,6 @@ class UsersFragment : Fragment() {
     }
 
     private val viewModel: UsersViewModel by viewModels()
-    private lateinit var usersAdapter: UsersAdapter
     private var _binding: FragmentListBinding? = null
     private val binding get() = requireNotNull(_binding)
 
@@ -124,29 +125,36 @@ class UsersFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         requireActivity().actionBar?.setTitle(R.string.bookmark)
-        usersAdapter = UsersAdapter(R.layout.view_usershow_item)
-        binding.recyclerview.apply {
-            adapter = usersAdapter
-            layoutManager = GridLayoutManager(
-                requireContext(),
-                getMaxColumn(UserListAdapter.ITEM_WIDTH)
-            )
-            addItemDecoration(
-                AverageGridItemDecoration(UserListAdapter.itemWidthPx)
-            )
+        val usersAdapter = UsersAdapter()
+        val footer = PagerFooterAdapter(viewModel::loadMore)
+        val grid = binding.recyclerview
+        grid.adapter = ConcatAdapter(usersAdapter, footer)
+        grid.layoutManager = GridLayoutManager(
+            requireContext(), getMaxColumn(UserListAdapter.ITEM_WIDTH),
+        ).apply {
+            spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                override fun getSpanSize(position: Int) =
+                    if (position >= usersAdapter.itemCount) spanCount else 1
+            }
         }
-        usersAdapter.setOnLoadMoreListener { viewModel.loadMore() }
+        grid.addItemDecoration(AverageGridItemDecoration(UserListAdapter.itemWidthPx))
+        val checkMore = grid.loadMoreNearEnd(
+            preload = 1,
+            canLoad = {
+                viewLifecycleOwnerLiveData.value?.lifecycle?.currentState
+                    ?.isAtLeast(Lifecycle.State.STARTED) == true &&
+                    viewModel.state.value.let { it.loadState == LoadState.Idle && it.nextUrl != null }
+            },
+            loadMore = viewModel::loadMore,
+        )
         binding.swipeRefreshLayout.setOnRefreshListener { viewModel.refresh() }
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.state.collect { state ->
-                    if (usersAdapter.data != state.items) {
-                        usersAdapter.setNewInstance(state.items.toMutableList())
-                    }
                     binding.swipeRefreshLayout.isRefreshing = state.loadState == LoadState.LoadingFirst
-                    usersAdapter.isAutoLoadMore = state.loadState == LoadState.Idle
-                    usersAdapter.renderPagerFooter(state)
+                    footer.render(state)
+                    usersAdapter.submitList(state.items) { if (grid.adapter != null) checkMore() }
                 }
             }
         }

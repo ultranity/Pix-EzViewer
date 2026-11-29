@@ -28,9 +28,6 @@ import android.content.res.ColorStateList
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.MutableLiveData
-import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -49,18 +46,23 @@ import com.perol.asdpl.pixivez.ui.pic.SquareMediumAdapter
 class UserListAdapter(
     private val onOpenUser: (View, User) -> Unit,
     private val onOpenIllust: (View, Illust, List<Illust>) -> Unit,
-) : ListAdapter<UserPreviewsBean, UserListAdapter.Holder>(DIFF) {
+) : ListAdapter<UserPreviewRow, UserListAdapter.Holder>(DIFF) {
     companion object {
         const val ITEM_WIDTH: Int = 400
         val itemWidthPx: Int = 400.dp
 
-        private val DIFF = object : DiffUtil.ItemCallback<UserPreviewsBean>() {
-            override fun areItemsTheSame(oldItem: UserPreviewsBean, newItem: UserPreviewsBean) =
-                oldItem.user.id == newItem.user.id
+        private val DIFF = object : DiffUtil.ItemCallback<UserPreviewRow>() {
+            override fun areItemsTheSame(oldItem: UserPreviewRow, newItem: UserPreviewRow) =
+                oldItem.preview.user.id == newItem.preview.user.id
 
-            override fun areContentsTheSame(oldItem: UserPreviewsBean, newItem: UserPreviewsBean) =
-                oldItem === newItem
+            override fun areContentsTheSame(oldItem: UserPreviewRow, newItem: UserPreviewRow) =
+                oldItem == newItem
+
+            override fun getChangePayload(oldItem: UserPreviewRow, newItem: UserPreviewRow): Any? =
+                if (oldItem.preview === newItem.preview) FollowChanged else null
         }
+
+        private object FollowChanged
     }
 
     private val thumbnailsPool = RecyclerView.RecycledViewPool()
@@ -71,11 +73,9 @@ class UserListAdapter(
 
     class Holder(
         private val binding: ViewUsershowItemBinding,
-        lifecycleOwner: LifecycleOwner,
         thumbnailsPool: RecyclerView.RecycledViewPool,
     ) : RecyclerView.ViewHolder(binding.root) {
         private var preview: UserPreviewsBean? = null
-        private val follow = MutableLiveData<Boolean>()
         private val thumbnails = SquareMediumAdapter(R.layout.view_user_illust_item) { view, illust, items ->
             if (bindingAdapterPosition != RecyclerView.NO_POSITION) {
                 (bindingAdapter as UserListAdapter).onOpenIllust(view, illust, items)
@@ -88,12 +88,6 @@ class UserListAdapter(
                     preview?.let { (bindingAdapter as UserListAdapter).onOpenUser(view, it.user) }
                 }
             }
-            follow.observe(lifecycleOwner) { followed ->
-                binding.imageviewUsershow.strokeColor = ColorStateList.valueOf(
-                    if (followed) ThemeUtil.getColorHighlight(binding.root.context)
-                    else ThemeUtil.getColorPrimary(binding.root.context)
-                )
-            }
             binding.recyclerviewUsershow.apply {
                 adapter = thumbnails
                 layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false).apply {
@@ -105,12 +99,11 @@ class UserListAdapter(
             }
         }
 
-        fun bind(item: UserPreviewsBean) {
+        fun bind(row: UserPreviewRow) {
+            val item = row.preview
             val previousUser = preview?.user
-            previousUser?.removeBinder(follow)
             preview = item
-            follow.value = item.user.is_followed
-            item.user.addBinder(item.user.account, follow)
+            bindFollow(row.followed)
 
             val changedUser = previousUser?.id != item.user.id
             val strip = binding.recyclerviewUsershow
@@ -126,8 +119,14 @@ class UserListAdapter(
                 .circleCrop().transition(withCrossFade()).into(binding.imageviewUsershow)
         }
 
+        fun bindFollow(followed: Boolean) {
+            val context = binding.root.context
+            binding.imageviewUsershow.strokeColor = ColorStateList.valueOf(
+                if (followed) ThemeUtil.getColorHighlight(context) else ThemeUtil.getColorPrimary(context),
+            )
+        }
+
         fun recycle() {
-            preview?.user?.removeBinder(follow)
             preview = null
             thumbnails.submitList(null)
         }
@@ -135,14 +134,15 @@ class UserListAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
         val binding = ViewUsershowItemBinding.inflate(LayoutInflater.from(parent.context), parent, false)
-        return Holder(
-            binding,
-            requireNotNull(parent.findViewTreeLifecycleOwner()),
-            thumbnailsPool,
-        )
+        return Holder(binding, thumbnailsPool)
     }
 
     override fun onBindViewHolder(holder: Holder, position: Int) = holder.bind(getItem(position))
+
+    override fun onBindViewHolder(holder: Holder, position: Int, payloads: List<Any>) {
+        if (FollowChanged in payloads) holder.bindFollow(getItem(position).followed)
+        else onBindViewHolder(holder, position)
+    }
 
     override fun onViewRecycled(holder: Holder) {
         super.onViewRecycled(holder)

@@ -27,7 +27,7 @@ class BookmarkDetailBean(
  * is_registered : false
  */
 @Serializable
-class TagsBean(
+data class TagsBean(
     val name: String,
-    var is_registered: Boolean
+    val is_registered: Boolean
 )

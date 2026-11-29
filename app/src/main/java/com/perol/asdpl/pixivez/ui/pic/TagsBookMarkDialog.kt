@@ -25,62 +25,71 @@
 package com.perol.asdpl.pixivez.ui.pic
 
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseDialogFragment
-import com.perol.asdpl.pixivez.base.KotlinUtil.asMutableList
+import com.perol.asdpl.pixivez.data.model.BookmarkDetailBean
 import com.perol.asdpl.pixivez.data.model.TagsBean
 import com.perol.asdpl.pixivez.databinding.DialogBookmarkBinding
+import kotlinx.coroutines.launch
 
 class TagsBookMarkDialog : BaseDialogFragment<DialogBookmarkBinding>() {
 
-    private lateinit var pictureXViewModel: PictureXViewModel
     override fun onCreateDialogBinding(builder: MaterialAlertDialogBuilder) {
-        val tagsAdapter = TagsAdapter(R.layout.view_tags_item, null)
-        binding.recyclerview.apply {
+        val viewModel = ViewModelProvider(requireParentFragment())[PictureXViewModel::class.java]
+        var tags = viewModel.illustDetail.value?.tags.orEmpty().map { TagsBean(it.name, false) }
+        val edited = mutableMapOf<String, Boolean>()
+        val list = binding.recyclerview
+        val tagsAdapter = TagsAdapter { name, checked ->
+            edited[name] = checked
+            tags = tags.map { if (it.name == name) it.copy(is_registered = checked) else it }
+            (list.adapter as TagsAdapter).submitList(tags)
+        }
+        list.apply {
             layoutManager = LinearLayoutManager(activity)
             adapter = tagsAdapter
         }
+        tagsAdapter.submitList(tags)
+
         binding.add.setOnClickListener {
-            if (!(binding.editText.text.isNullOrBlank() || pictureXViewModel.tags.value == null)) {
-                tagsAdapter.addData(
-                    0,
-                    TagsBean(
-                        name = binding.editText.text.toString(),
-                        is_registered = true,
-                    )
-                )
-                binding.editText.text!!.clear()
-                binding.recyclerview.smoothScrollToPosition(0)
+            val name = binding.editText.text.toString().trim()
+            if (name.isNotEmpty()) {
+                edited[name] = true
+                tags = listOf(TagsBean(name, true)) + tags.filterNot { it.name == name }
+                tagsAdapter.submitList(tags) { if (list.isAttachedToWindow) list.scrollToPosition(0) }
+                binding.editText.text?.clear()
             }
         }
-        pictureXViewModel =
-            ViewModelProvider(requireParentFragment())[PictureXViewModel::class.java]
-        pictureXViewModel.illustDetail.value?.let {
-            tagsAdapter.setNewInstance(
-                it.tags.map {
-                    TagsBean(
-                        name = it.toString(),
-                        is_registered = false,
-                    )
-                }.asMutableList()
-            )
+
+        var rendered: BookmarkDetailBean? = null
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.tags.collect { detail ->
+                    if (detail != null && detail !== rendered) {
+                        rendered = detail
+                        val serverNames = detail.tags.mapTo(HashSet()) { it.name }
+                        val added = tags.filter { it.name in edited && it.name !in serverNames }
+                        tags = added + detail.tags.distinctBy { it.name }.map { tag ->
+                            edited[tag.name]?.let { tag.copy(is_registered = it) } ?: tag
+                        }
+                        tagsAdapter.submitList(tags)
+                    }
+                }
+            }
         }
-        pictureXViewModel.tags.observe(this) {
-            tagsAdapter.setNewInstance(it.tags)
-        }
-        pictureXViewModel.onLoadTags() //TODO: refresh when asked
-        // Create the AlertDialog object and return it
+        viewModel.onLoadTags()
+
         builder
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(android.R.string.ok) { _, _ ->
-                // if (pictureXViewModel.tags.value != null)
-                pictureXViewModel.onDialogClick(false)
+                viewModel.onDialogClick(false, tags.filter { it.is_registered }.map { it.name })
             }
             .setNeutralButton(R.string.bookmark_private) { _, _ ->
-                // if (pictureXViewModel.tags.value != null)
-                pictureXViewModel.onDialogClick(true)
+                viewModel.onDialogClick(true, tags.filter { it.is_registered }.map { it.name })
             }
     }
 

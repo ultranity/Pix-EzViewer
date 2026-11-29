@@ -25,7 +25,6 @@
 
 package com.perol.asdpl.pixivez.view
 
-import android.content.Context
 import android.graphics.drawable.Drawable
 import android.view.LayoutInflater
 import android.widget.ImageView
@@ -44,9 +43,6 @@ import com.perol.asdpl.pixivez.base.withDownloadRoot
 import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.objects.dp
-
-fun resourceIdToUri(context: Context, resourceId: Int): String =
-    "android.resource://${context.packageName}/$resourceId"
 
 //@BindingAdapter("userUrl")
 fun loadUserImage(imageView: ImageView, url: String?) {

@@ -2,7 +2,6 @@ package com.perol.asdpl.pixivez.ui.search
 
 import android.view.View
 import androidx.fragment.app.viewModels
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -17,6 +16,7 @@ import com.perol.asdpl.pixivez.objects.argument
 import com.perol.asdpl.pixivez.ui.pic.PictureActivity
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -94,8 +94,8 @@ class SearchResultViewModel(keyword: String) : PicListViewModel(ListSource.Searc
 
     var sort = 0
     var searchTarget = 0
-    val startDate = MutableLiveData<Calendar?>()
-    val endDate = MutableLiveData<Calendar?>()
+    val startDate = MutableStateFlow<Calendar?>(null)
+    val endDate = MutableStateFlow<Calendar?>(null)
     private val workId = Channel<Int>(Channel.CONFLATED)
     val openWork = workId.receiveAsFlow()
 

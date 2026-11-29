@@ -40,6 +40,10 @@ import androidx.activity.viewModels
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.viewpager2.widget.ViewPager2
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
@@ -67,6 +71,8 @@ import com.perol.asdpl.pixivez.view.AutoTabLayoutMediator
 import com.perol.asdpl.pixivez.view.loadBGImage
 import com.perol.asdpl.pixivez.view.loadUserImage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -118,8 +124,7 @@ class UserMActivity : RinkActivity() {
     private lateinit var user: User
     private fun setUser(usr: User) {
         user = usr
-        viewModel.follow.value = user.is_followed
-        user.addBinder("${user.name}|${this.hashCode()}", viewModel.follow)
+        viewModel.showUser(user)
         id = user.id
         binding.textviewUsername.text = user.name
         loadUserImage(binding.imageviewUserimage, user.profile_image_urls.medium)
@@ -127,7 +132,7 @@ class UserMActivity : RinkActivity() {
 
         if (AppDataRepo.isSelfPage(id)) {
             //binding.imageviewUserimage.transitionName = "CurrentUserImage"
-            viewModel.currentTab.value = 3
+            if (viewModel.currentTab.value == null) viewModel.currentTab.value = 3
             binding.fab.visibility = View.GONE
         } else {
             binding.fab.show()
@@ -163,7 +168,7 @@ class UserMActivity : RinkActivity() {
             id = intent.getIntExtra("uid", 0)
         }
         //避免重复加载
-        if (!viewModel.userDetail.isInitialized)
+        if (viewModel.userDetail.value == null)
             viewModel.getData(id)
         binding.viewpager.adapter = UserMPagerAdapter(this, id)
         //binding.viewpager.offscreenPageLimit = -1
@@ -171,37 +176,43 @@ class UserMActivity : RinkActivity() {
         AutoTabLayoutMediator(binding.tablayout, binding.viewpager) { tab, position ->
             tab.text = getString(UserMPagerAdapter.getPageTitle(position))
         }.attach().setOnTabReSelectedStrategy { upToTopListener.onTabReselected(it) }
-        viewModel.currentTab.observeAfterSet(this) {
-            binding.viewpager.setCurrentItem(it, false)
-        }
-        viewModel.userDetail.observe(this) {
-            if (it != null) {
-                if (!::user.isInitialized)
-                    setUser(it.user)
-                loadBGImage(binding.imageviewUserBackground, it.profile.background_image_url)
+        viewModel.currentTab.value?.let { binding.viewpager.setCurrentItem(it, false) }
+        binding.viewpager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+            override fun onPageSelected(position: Int) {
+                viewModel.currentTab.value = position
             }
-        }
-        viewModel.follow.observe(this) {
-            if (it != null) {
-                user.is_followed = it
-                binding.fab.setIconResource(
-                    if (it) R.drawable.ic_check_white_24dp
-                    else R.drawable.ic_add_white_24dp
-                )
-                if (user.is_followed)
-                    binding.fab.setText(
-                        if (viewModel.privateFollowed.value == true)
-                            R.string.following_private else R.string.following
-                    )
-                else
-                    binding.fab.setText(R.string.follow)
-
+        })
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    viewModel.currentTab.collect { tab ->
+                        tab?.let { binding.viewpager.setCurrentItem(it, false) }
+                    }
+                }
+                launch {
+                    viewModel.userDetail.collect { detail ->
+                        if (detail != null) {
+                            if (!::user.isInitialized) setUser(detail.user)
+                            loadBGImage(binding.imageviewUserBackground, detail.profile.background_image_url)
+                        }
+                    }
+                }
+                launch {
+                    combine(viewModel.follow, viewModel.privateFollowed, ::Pair)
+                        .collect { (followed, private) ->
+                            binding.fab.setIconResource(
+                                if (followed) R.drawable.ic_check_white_24dp else R.drawable.ic_add_white_24dp,
+                            )
+                            binding.fab.setText(
+                                when {
+                                    !followed -> R.string.follow
+                                    private -> R.string.following_private
+                                    else -> R.string.following
+                                },
+                            )
+                        }
+                }
             }
-        }
-        viewModel.privateFollowed.observe(this) {
-            if (it != null)
-                if (user.is_followed)
-                    binding.fab.setText(if (it) R.string.following_private else R.string.following)
         }
 
         binding.fab.setOnClickListener {

@@ -78,22 +78,16 @@ class AccountFragment : Fragment() {
                 cancelButton()
             }
         }
-        val adapter = AccountChoiceAdapter(R.layout.view_account_item) { user ->
-            changeAccount { AppDataRepo.deleteUser(user) }
-        }.apply {
-            setOnItemClickListener { _, _, position ->
-                changeAccount { AppDataRepo.selectUser(getItem(position).Id) }
-            }
-            setOnItemLongClickListener { _, _, position ->
-                showTokenDialog(context, getItem(position))
-                true
-            }
-        }
+        val adapter = AccountChoiceAdapter(
+            deleteAccount = { user -> changeAccount { AppDataRepo.deleteUser(user) } },
+            selectAccount = { user -> changeAccount { AppDataRepo.selectUser(user.Id) } },
+            showToken = { user -> showTokenDialog(requireContext(), user) },
+        )
         binding.recyclerviewAccount.layoutManager = LinearLayoutManager(requireContext())
         binding.recyclerviewAccount.adapter = adapter
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                AppDataRepo.accountState.collect { adapter.setList(AppDataRepo.getAllUser()) }
+                AppDataRepo.accountState.collect { adapter.submitList(AppDataRepo.getAllUser()) }
             }
         }
     }

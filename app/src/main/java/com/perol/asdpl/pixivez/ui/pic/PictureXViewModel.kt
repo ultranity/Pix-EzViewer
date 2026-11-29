@@ -26,7 +26,6 @@
 package com.perol.asdpl.pixivez.ui.pic
 
 import android.widget.Toast
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseViewModel
@@ -40,6 +39,7 @@ import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.UgoiraMetadataBean
 import com.perol.asdpl.pixivez.objects.InteractionUtil
 import com.perol.asdpl.pixivez.objects.IllustCacheRepo
+import com.perol.asdpl.pixivez.objects.UserCacheRepo
 import com.perol.asdpl.pixivez.objects.Storage
 import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.services.PxEZApp
@@ -47,6 +47,8 @@ import com.perol.asdpl.pixivez.services.Works
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -56,21 +58,44 @@ import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import timber.log.Timber
 
+internal enum class UgoiraLoadState { Idle, Loading, Ready, Failed }
+
 class PictureXViewModel : BaseViewModel() {
-    val illustDetail = MutableLiveData<Illust?>()
-    val ugoiraDetail = MutableLiveData<UgoiraMetadataBean>()
+    private val _illustDetail = MutableStateFlow<Illust?>(null)
+    val illustDetail = _illustDetail.asStateFlow()
+    private val _detailFailed = MutableStateFlow(false)
+    val detailFailed = _detailFailed.asStateFlow()
+    private val _ugoiraDetail = MutableStateFlow<UgoiraMetadataBean?>(null)
+    val ugoiraDetail = _ugoiraDetail.asStateFlow()
     private val relatedPager = NextUrlPager(
         firstPage = { retrofit.api.getIllustRelated(illust.id).toPage() },
         nextPage = { retrofit.getIllustNext(it).toPage() },
     )
     val related = relatedPager.state
-    val likeIllust = MutableLiveData<Boolean>()
-    val followUser = MutableLiveData<Boolean>()
-    var tags = MutableLiveData<BookmarkDetailBean>()
-    val progress = MutableLiveData<Int>()
-    val downloadUgoiraZipSuccess = MutableLiveData<Boolean>()
+    private val _likeIllust = MutableStateFlow(false)
+    val likeIllust = _likeIllust.asStateFlow()
+    private val _followUser = MutableStateFlow(false)
+    val followUser = _followUser.asStateFlow()
+    private val _tags = MutableStateFlow<BookmarkDetailBean?>(null)
+    val tags = _tags.asStateFlow()
+    private val _progress = MutableStateFlow(0)
+    val progress = _progress.asStateFlow()
+    private val _ugoiraLoadState = MutableStateFlow(UgoiraLoadState.Idle)
+    internal val ugoiraLoadState = _ugoiraLoadState.asStateFlow()
     private val encoding = AtomicBoolean()
     private val zipMutex = Mutex()
+    init {
+        viewModelScope.launch {
+            IllustCacheRepo.changes.collect { change ->
+                if (illustDetail.value?.id == change.id) _likeIllust.value = change.bookmarked
+            }
+        }
+        viewModelScope.launch {
+            UserCacheRepo.changes.collect { change ->
+                if (illustDetail.value?.user?.id == change.id) _followUser.value = change.followed
+            }
+        }
+    }
     private val illust: Illust
         get() = illustDetail.value!!
     val duration: Int
@@ -147,12 +172,13 @@ class PictureXViewModel : BaseViewModel() {
 
     suspend fun loadUgoiraMetadata(id: Int) = withContext(Dispatchers.Main) {
         val resp = retrofit.api.getUgoiraMetadata(id)
-        ugoiraDetail.value = resp.ugoira_metadata
+        _ugoiraDetail.value = resp.ugoira_metadata
         resp.ugoira_metadata
     }
 
     fun loadUgoiraZip() {
-        progress.value = 0
+        _progress.value = 0
+        _ugoiraLoadState.value = UgoiraLoadState.Loading
         viewModelScope.launch(Dispatchers.IO) {
             val success = try {
                 prepareUgoiraZip()
@@ -165,7 +191,7 @@ class PictureXViewModel : BaseViewModel() {
                 Toasty.show(message + (e.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
                 false
             }
-            downloadUgoiraZipSuccess.postValue(success)
+            _ugoiraLoadState.value = if (success) UgoiraLoadState.Ready else UgoiraLoadState.Failed
         }
     }
 
@@ -193,7 +219,7 @@ class PictureXViewModel : BaseViewModel() {
                     output.write(buffer, 0, bytes)
                     bytesCopied += bytes
                     bytes = input.read(buffer)
-                    if (totalLen > 0) progress.postValue((100 * bytesCopied / totalLen).toInt())
+                    if (totalLen > 0) _progress.value = (100 * bytesCopied / totalLen).toInt()
                 }
             }
         }
@@ -204,11 +230,13 @@ class PictureXViewModel : BaseViewModel() {
 
     private fun showIllust(illust: Illust) {
         val canonical = IllustCacheRepo.update(illust.id, illust)
-        illustDetail.value = canonical
-        likeIllust.value = canonical.is_bookmarked
+        _illustDetail.value = canonical
+        _likeIllust.value = canonical.is_bookmarked
+        _followUser.value = canonical.user.is_followed
     }
 
     fun firstGet(pid: Int) {
+        _detailFailed.value = false
         IllustCacheRepo.get(pid)?.let {
             showIllust(it)
             return
@@ -219,57 +247,48 @@ class PictureXViewModel : BaseViewModel() {
             showIllust(it.illust)
         }, {
             Toasty.show("Failed pid:$pid ${it.message}", Toast.LENGTH_LONG)
-            illustDetail.value = null
+            _detailFailed.value = true
         })
     }
 
     fun getRelated() {
         val state = related.value
-        if (state.loadState == LoadState.Idle && state.nextUrl == null) {
+        if ((state.loadState == LoadState.Idle && state.nextUrl == null) ||
+            (state.loadState as? LoadState.Error)?.isFirstPage == true
+        ) {
             viewModelScope.launch { relatedPager.refresh() }
         }
     }
 
     fun fabClick() {
-        if (!illust.is_bookmarked) {
-            InteractionUtil.like(illust, null) //{ likeIllust.value = true }
-        } else {
-            InteractionUtil.unlike(illust) //{ likeIllust.value = false }
-        }
+        val work = illustDetail.value ?: return
+        if (_likeIllust.value) InteractionUtil.unlike(work)
+        else InteractionUtil.like(work)
     }
 
     fun onLoadTags() {
         if (illustDetail.value != null) {
             viewModelScope.launch {
                 retrofit.api.getIllustBookmarkDetail(illust.id)
-                    .let { tags.value = it.bookmark_detail }
+                    .let { _tags.value = it.bookmark_detail }
             }
         }
     }
 
-    fun onDialogClick(private: Boolean) {
-        val needActionLike = !illust.is_bookmarked or private
+    fun onDialogClick(private: Boolean, selectedTags: List<String>) {
+        val needActionLike = !_likeIllust.value || private
         if (needActionLike) {
-            //TODO: default tag to add?
-            val tagList =
-                tags.value?.tags?.mapNotNull { if (it.is_registered) it.name else null }
             if (private) illust.x_restrict = 1 //TODO: add setting for mark private => x_restrict=1
-            InteractionUtil.like(illust, tagList, private) //{ likeIllust.value = true }
+            InteractionUtil.like(illust, selectedTags.takeIf { it.isNotEmpty() }, private)
         } else {
-            InteractionUtil.unlike(illust) //{ likeIllust.value = false }
+            InteractionUtil.unlike(illust)
         }
     }
 
     fun likeUser() {
         val user = illust.user
-        if (!user.is_followed)
-            InteractionUtil.follow(user) {
-                followUser.value = true
-            }
-        else
-            InteractionUtil.unfollow(user) {
-                followUser.value = false
-            }
+        if (_followUser.value) InteractionUtil.unfollow(user)
+        else InteractionUtil.follow(user)
     }
 
     fun onLoadMoreRelated() {

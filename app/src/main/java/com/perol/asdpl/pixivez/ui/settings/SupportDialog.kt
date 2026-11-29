@@ -20,6 +20,7 @@ import com.perol.asdpl.pixivez.BuildConfig
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseDialogFragment
 import com.perol.asdpl.pixivez.base.linear
+import com.perol.asdpl.pixivez.core.paging.SingleViewAdapter
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.DialogEmptyListBinding
 import com.perol.asdpl.pixivez.databinding.DialogWeixinUltranityBinding
@@ -85,9 +86,10 @@ class SupportDialog : BaseDialogFragment<DialogEmptyListBinding>() {
         bindingWX.textStatic.text = spannableString
         val array =
             requireContext().resources.openRawResource(R.raw.thanks_list).reader().readLines()
-        binding.list.linear().adapter = ThanksAdapter(R.layout.simple_list_item, array).apply {
-            setHeaderView(bindingWX.root)
-        }
+        binding.list.linear().adapter = androidx.recyclerview.widget.ConcatAdapter(
+            SingleViewAdapter(bindingWX.root),
+            ThanksAdapter().apply { submitList(array) },
+        )
         builder
             .setTitle(R.string.support_popup_title)
             .setOnDismissListener {

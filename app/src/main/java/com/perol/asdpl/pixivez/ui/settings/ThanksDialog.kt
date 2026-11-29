@@ -29,6 +29,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseDialogFragment
 import com.perol.asdpl.pixivez.base.linear
+import com.perol.asdpl.pixivez.core.paging.SingleViewAdapter
 import com.perol.asdpl.pixivez.databinding.DialogEmptyListBinding
 
 class ThanksDialog : BaseDialogFragment<DialogEmptyListBinding>() {
@@ -36,9 +37,10 @@ class ThanksDialog : BaseDialogFragment<DialogEmptyListBinding>() {
     override fun onCreateDialogBinding(builder: MaterialAlertDialogBuilder) {
         val array =
             requireContext().resources.openRawResource(R.raw.thanks_list).reader().readLines()
-        binding.list.linear().adapter = ThanksAdapter(R.layout.simple_list_item, array).apply {
-            setHeaderView(layoutInflater.inflate(R.layout.dialog_thanks_header, null))
-        }
+        binding.list.linear().adapter = androidx.recyclerview.widget.ConcatAdapter(
+            SingleViewAdapter(layoutInflater.inflate(R.layout.dialog_thanks_header, binding.list, false)),
+            ThanksAdapter().apply { submitList(array) },
+        )
 
     }
 }

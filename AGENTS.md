@@ -17,7 +17,6 @@ sh gradlew --console=plain :app:assembleGitDebug
 | 模块 | 职责 |
 | --- | --- |
 | `app/` | Pix-EzViewer Android 客户端。Kotlin 包根为 `com.perol.asdpl.pixivez`。 |
-| `BRVAH/` | 仓库自带的 BaseRecyclerViewAdapterHelper 3.x 第三方源码，计划随列表层迁移移除。 |
 | `Ketch/` | `ultranity/Ketch` 的 Git submodule，提供下载队列、任务管理和持久化。根 Gradle 工程将 `Ketch/ketch` 纳入为 `:ketch`。 |
 
 | App 包 | 职责 |

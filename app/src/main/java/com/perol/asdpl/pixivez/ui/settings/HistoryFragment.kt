@@ -8,6 +8,9 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.GridLayoutManager
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.MaterialDialogs
@@ -15,10 +18,11 @@ import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.FragmentHistoryBinding
 import com.perol.asdpl.pixivez.ui.pic.PictureActivity
 import com.perol.asdpl.pixivez.ui.user.UserMActivity
+import kotlinx.coroutines.launch
 
 class HistoryFragment : Fragment() {
-    private lateinit var historyAdapter: HistoryAdapter
-    private lateinit var binding: FragmentHistoryBinding
+    private var _binding: FragmentHistoryBinding? = null
+    private val binding get() = requireNotNull(_binding)
     private val historyMViewModel: HistoryViewModel by viewModels()
 
     override fun onCreateView(
@@ -26,23 +30,40 @@ class HistoryFragment : Fragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        binding = FragmentHistoryBinding.inflate(layoutInflater)
+        _binding = FragmentHistoryBinding.inflate(layoutInflater)
         return binding.root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        historyMViewModel.history.observe(requireActivity()) {
-            historyAdapter.setNewInstance(it)
-        }
-        historyMViewModel.first()
-
         binding.recyclerview.layoutManager =
             GridLayoutManager(requireContext(), 2 * resources.configuration.orientation)
-        historyAdapter = HistoryAdapter()
+        val historyAdapter = HistoryAdapter(
+            onClick = { item, view ->
+                val options = if (appSettings.animation) {
+                    ActivityOptions.makeSceneTransitionAnimation(
+                        requireActivity(), Pair(view, "shared_element_container")
+                    ).toBundle()
+                } else null
+                if (item.isUser) UserMActivity.start(requireContext(), item.id, options)
+                else PictureActivity.start(requireContext(), item.id, options = options)
+            },
+            onLongClick = { item ->
+                MaterialDialogs(requireContext()).show {
+                    setTitle(R.string.confirm_title)
+                    confirmButton { _, _ -> historyMViewModel.deleteSelect(item) }
+                }
+            },
+        )
         binding.recyclerview.adapter = historyAdapter
-        binding.recyclerview.smoothScrollToPosition(historyAdapter.data.size)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                historyMViewModel.history.collect { items ->
+                    historyAdapter.submitList(items)
+                }
+            }
+        }
         binding.fab.setOnClickListener {
             MaterialDialogs(requireContext()).show {
                 setTitle(R.string.clearhistory)
@@ -51,27 +72,10 @@ class HistoryFragment : Fragment() {
                 }
             }
         }
-        historyAdapter.setOnItemClickListener { _, view, position ->
-            val item = historyMViewModel.history.value!![position]
-            val options = if (appSettings.animation) {
-                ActivityOptions.makeSceneTransitionAnimation(
-                    requireActivity(),
-                    Pair(view, "shared_element_container")
-                ).toBundle()
-            } else null
-            if (item.isUser) UserMActivity.start(requireContext(), item.id, options)
-            else PictureActivity.start(requireContext(), item.id, options = options)
-        }
-        historyAdapter.setOnItemLongClickListener { _, _, i ->
-            MaterialDialogs(requireContext()).show {
-                setTitle(R.string.confirm_title)
-                confirmButton { _, _ ->
-                    historyMViewModel.deleteSelect(i) {
-                        historyAdapter.notifyItemRemoved(i)
-                    }
-                }
-            }
-            true
-        }
+    }
+    override fun onDestroyView() {
+        binding.recyclerview.adapter = null
+        _binding = null
+        super.onDestroyView()
     }
 }

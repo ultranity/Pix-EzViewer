@@ -24,45 +24,64 @@
 
 package com.perol.asdpl.pixivez.ui.account
 
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
-import com.chad.brvah.BaseQuickAdapter
-import com.chad.brvah.viewholder.BaseViewHolder
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.entity.UserEntity
 import com.perol.asdpl.pixivez.databinding.ViewAccountItemBinding
-import com.perol.asdpl.pixivez.objects.ViewBindingUtil.getBinding
 
-class AccountChoiceAdapter(layoutResId: Int, private val deleteAccount: (UserEntity) -> Unit) :
-    BaseQuickAdapter<UserEntity, BaseViewHolder>(layoutResId) {
+class AccountChoiceAdapter(
+    private val deleteAccount: (UserEntity) -> Unit,
+    private val selectAccount: (UserEntity) -> Unit,
+    private val showToken: (UserEntity) -> Unit,
+) : ListAdapter<UserEntity, AccountChoiceAdapter.Holder>(DIFF) {
+    class Holder(val binding: ViewAccountItemBinding) : RecyclerView.ViewHolder(binding.root) {
+        var item: UserEntity? = null
+    }
 
-    override fun convert(holder: BaseViewHolder, item: UserEntity) {
-        val it = holder.getBinding(ViewAccountItemBinding::bind)
-        Glide.with(context).load(item.userimage).circleCrop().into(it.imageviewUser)
-        it.textviewUser.text = item.username
-        it.textviewEmail.text = if (item.Authorization.isEmpty()) {
-            context.getString(R.string.login_expired)
-        } else {
-            item.useremail
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = Holder(
+        ViewAccountItemBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+    ).also { holder ->
+        holder.binding.root.setOnClickListener { holder.item?.let(selectAccount) }
+        holder.binding.root.setOnLongClickListener {
+            holder.item?.let(showToken)
+            true
         }
+        holder.binding.imageviewDelete.setOnClickListener { holder.item?.let { user ->
+            MaterialDialogs(holder.binding.root.context).show {
+                setTitle(R.string.confirm_title)
+                setMessage(user.username)
+                confirmButton { _, _ -> deleteAccount(user) }
+                cancelButton()
+            }
+        } }
+    }
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        val item = getItem(position)
+        holder.item = item
+        val binding = holder.binding
+        val context = binding.root.context
+        Glide.with(context).load(item.userimage).circleCrop().into(binding.imageviewUser)
+        binding.textviewUser.text = item.username
+        binding.textviewEmail.text = if (item.Authorization.isEmpty()) context.getString(R.string.login_expired) else item.useremail
         val active = AppDataRepo.accountState.value as? AccountState.Ready
         val isCurrent = active?.user?.Id == item.Id
-        it.root.isClickable = !isCurrent
-        it.imageviewDelete.apply {
-            setOnClickListener {
-                MaterialDialogs(context).show {
-                    setTitle(R.string.confirm_title)
-                    setMessage(item.username)
-                    confirmButton { _, _ -> deleteAccount(item) }
-                    cancelButton()
-                }
-            }
-            setImageResource(
-                if (isCurrent) R.drawable.ic_check_black_24dp
-                else android.R.drawable.ic_menu_close_clear_cancel
-            )
+        binding.root.isClickable = !isCurrent
+        binding.imageviewDelete.setImageResource(if (isCurrent) R.drawable.ic_check_black_24dp else android.R.drawable.ic_menu_close_clear_cancel)
+    }
+
+    companion object {
+        private val DIFF = object : DiffUtil.ItemCallback<UserEntity>() {
+            override fun areItemsTheSame(oldItem: UserEntity, newItem: UserEntity) = oldItem.Id == newItem.Id
+            override fun areContentsTheSame(oldItem: UserEntity, newItem: UserEntity) = oldItem == newItem
         }
     }
 }

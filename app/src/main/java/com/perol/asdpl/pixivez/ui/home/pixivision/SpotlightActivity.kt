@@ -37,9 +37,14 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.KotlinUtil.launchCatching
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.data.RetrofitRepository
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.ActivitySpotlightBinding
 import com.perol.asdpl.pixivez.networks.NetworkHttpClient
 import com.perol.asdpl.pixivez.objects.Spotlight
+import com.perol.asdpl.pixivez.ui.pic.PictureActivity
+import com.perol.asdpl.pixivez.ui.user.UserMActivity
+import android.app.ActivityOptions
+import android.util.Pair
 import kotlinx.coroutines.launch
 import okhttp3.Request
 import org.jsoup.Jsoup
@@ -121,7 +126,18 @@ class SpotlightActivity : RinkActivity() {
                 list.add(Spotlight(title, name, it.illust))
             }
         }
-        spotlightAdapter = SpotlightAdapter(R.layout.view_spotlight_item, list)
+        spotlightAdapter = SpotlightAdapter(
+            onIllustrationClick = { PictureActivity.start(this@SpotlightActivity, it.illust.id) },
+            onUserClick = { spotlight, image ->
+                val options = if (appSettings.animation) {
+                    ActivityOptions.makeSceneTransitionAnimation(
+                        this@SpotlightActivity,
+                        Pair(image, "shared_element_container")
+                    ).toBundle()
+                } else null
+                UserMActivity.start(this@SpotlightActivity, spotlight.illust.user, options)
+            }
+        ).also { it.submitList(list.toList()) }
         binding.recyclerviewSpotlight.layoutManager =
             LinearLayoutManager(applicationContext, RecyclerView.VERTICAL, false)
 

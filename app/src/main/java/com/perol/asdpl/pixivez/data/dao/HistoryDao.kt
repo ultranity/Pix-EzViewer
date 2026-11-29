@@ -33,6 +33,7 @@ import androidx.room.Query
 import androidx.room.Update
 import com.perol.asdpl.pixivez.data.entity.HistoryEntity
 import com.perol.asdpl.pixivez.data.entity.SearchHistoryEntity
+import kotlinx.coroutines.flow.Flow
 
 /*@Dao
 abstract class DownloadHistoryDao {
@@ -77,6 +78,9 @@ interface SearchHistoryDao {
 interface ViewHistoryDao {
     @Query("SELECT * FROM history ORDER BY modifiedAt DESC")
     suspend fun getAll(): List<HistoryEntity>
+
+    @Query("SELECT * FROM history ORDER BY modifiedAt DESC")
+    fun observeAll(): Flow<List<HistoryEntity>>
 
     @Query("SELECT * FROM history where id=(:id) and isUser=(:isUser) LIMIT 1")
     suspend fun getEntity(id: Int, isUser: Boolean = false): HistoryEntity?

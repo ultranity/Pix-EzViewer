@@ -127,7 +127,6 @@ kotlin {
 
 dependencies {
     implementation(project(":ketch"))
-    implementation(project(":BRVAH"))
     implementation(libs.kotlin.stdlib)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.timber)

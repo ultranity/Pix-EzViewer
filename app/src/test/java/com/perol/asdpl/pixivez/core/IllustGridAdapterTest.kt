@@ -6,12 +6,6 @@ import com.perol.asdpl.pixivez.data.model.IllustX
 import com.perol.asdpl.pixivez.data.model.ImageUrlsX
 import com.perol.asdpl.pixivez.data.model.ProfileImageUrls
 import com.perol.asdpl.pixivez.data.model.UserX
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -30,39 +24,46 @@ class IllustGridAdapterTest {
     @Test
     fun identityUsesWorkIdAndReplacementsReachTheHolder() {
         val work = gridTestIllust()
-        val replacement = work.copy()
-        assertTrue(IllustGridDiff.areItemsTheSame(work, replacement))
-        assertFalse(IllustGridDiff.areItemsTheSame(work, work.copy(id = 2)))
-        assertTrue(IllustGridDiff.areContentsTheSame(work, work))
-        assertFalse(IllustGridDiff.areContentsTheSame(work, replacement))
-        assertEquals(GridPayload.WorkReference, IllustGridDiff.getChangePayload(work, replacement))
+        val row = WorkRow(work, WorkVisibility.Normal)
+        val replacement = row.copy(illust = work.copy())
+        assertTrue(IllustGridDiff.areItemsTheSame(row, replacement))
+        assertFalse(IllustGridDiff.areItemsTheSame(row, row.copy(illust = work.copy(id = 2))))
+        assertTrue(IllustGridDiff.areContentsTheSame(row, row))
+        assertFalse(IllustGridDiff.areContentsTheSame(row, replacement))
+        assertEquals(GridPayload.WorkReference, IllustGridDiff.getChangePayload(row, replacement))
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun bookmarkAndFollowChangesOnlyRebindActions() = runTest {
-        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        try {
-            val work = gridTestIllust()
-            val bookmarked = work.copy().apply { is_bookmarked = true }
-            val followed = work.copy(user = work.user.copy().apply { is_followed = true })
+    fun bookmarkAndFollowChangesOnlyRebindActionsForTheSameCachedWork() {
+        val work = gridTestIllust()
+        val before = WorkRow(work, WorkVisibility.Normal)
+        work.is_bookmarked = true
+        val bookmarked = WorkRow(work, WorkVisibility.Normal)
+        work.user.is_followed = true
+        val followed = WorkRow(work, WorkVisibility.Normal)
 
-            assertFalse(IllustGridDiff.areContentsTheSame(work, bookmarked))
-            assertFalse(IllustGridDiff.areContentsTheSame(work, followed))
-            assertEquals(GridPayload.Actions, IllustGridDiff.getChangePayload(work, bookmarked))
-            assertEquals(GridPayload.Actions, IllustGridDiff.getChangePayload(work, followed))
-        } finally {
-            Dispatchers.resetMain()
-        }
+        assertFalse(IllustGridDiff.areContentsTheSame(before, bookmarked))
+        assertFalse(IllustGridDiff.areContentsTheSame(bookmarked, followed))
+        assertEquals(GridPayload.Actions, IllustGridDiff.getChangePayload(before, bookmarked))
+        assertEquals(GridPayload.Actions, IllustGridDiff.getChangePayload(bookmarked, followed))
+    }
+
+    @Test
+    fun visibilityChangeRebindsTheImage() {
+        val row = WorkRow(gridTestIllust(), WorkVisibility.Normal)
+        val blocked = row.copy(visibility = WorkVisibility.Blocked)
+        assertEquals(GridPayload.Visibility, IllustGridDiff.getChangePayload(row, blocked))
+        assertNull(IllustGridDiff.getChangePayload(row, blocked.copy(bookmarked = true)))
     }
 
     @Test
     fun thumbnailTitleAndLayoutChangesRequestAFullBind() {
         val work = gridTestIllust()
-        assertNull(IllustGridDiff.getChangePayload(work, gridTestIllust(thumbnail = "other")))
-        assertNull(IllustGridDiff.getChangePayload(work, work.copy(title = "other title")))
-        assertNull(IllustGridDiff.getChangePayload(work, work.copy(width = 400)))
-        assertNull(IllustGridDiff.getChangePayload(work, work.copy(meta = work.meta + work.meta)))
+        val row = WorkRow(work, WorkVisibility.Normal)
+        assertNull(IllustGridDiff.getChangePayload(row, row.copy(illust = gridTestIllust(thumbnail = "other"))))
+        assertNull(IllustGridDiff.getChangePayload(row, row.copy(illust = work.copy(title = "other title"))))
+        assertNull(IllustGridDiff.getChangePayload(row, row.copy(illust = work.copy(width = 400))))
+        assertNull(IllustGridDiff.getChangePayload(row, row.copy(illust = work.copy(meta = work.meta + work.meta))))
     }
 }
 

@@ -24,23 +24,63 @@
 
 package com.perol.asdpl.pixivez.ui.search
 
-import android.widget.ImageView
+import android.view.LayoutInflater
+import android.view.ViewGroup
 import androidx.core.graphics.drawable.toDrawable
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
-import com.chad.brvah.BaseQuickAdapter
-import com.chad.brvah.viewholder.BaseViewHolder
-import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.model.TrendTagsBean
+import com.perol.asdpl.pixivez.databinding.ViewTrendingtagItemBinding
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 
-class TrendingTagAdapter(data: MutableList<TrendTagsBean>?) :
-    BaseQuickAdapter<TrendTagsBean, BaseViewHolder>(R.layout.view_trendingtag_item, data) {
-    override fun convert(holder: BaseViewHolder, item: TrendTagsBean) {
-        holder.setText(R.id.textview_tag, item.tag)
-        val imageView = holder.itemView.findViewById<ImageView>(R.id.imageview_trendingtag)
-        Glide.with(imageView.context)
-            .load(item.illust.meta[0].square_medium)
-            .placeholder(ThemeUtil.HALF_TRANS.toDrawable())
-            .into(imageView)
+class TrendingTagAdapter(
+    private val onClick: (TrendTagsBean) -> Unit,
+    private val onLongClick: (TrendTagsBean, Int, android.view.View) -> Unit
+) : ListAdapter<TrendTagsBean, TrendingTagAdapter.Holder>(Diff) {
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val binding = ViewTrendingtagItemBinding.inflate(
+            LayoutInflater.from(parent.context),
+            parent,
+            false
+        )
+        return Holder(binding, onClick, onLongClick)
+    }
+
+    override fun onBindViewHolder(holder: Holder, position: Int) = holder.bind(getItem(position))
+
+    class Holder(
+        private val binding: ViewTrendingtagItemBinding,
+        onClick: (TrendTagsBean) -> Unit,
+        onLongClick: (TrendTagsBean, Int, android.view.View) -> Unit
+    ) : RecyclerView.ViewHolder(binding.root) {
+        private var item: TrendTagsBean? = null
+
+        init {
+            binding.root.setOnClickListener { item?.let(onClick) }
+            binding.root.setOnLongClickListener {
+                item?.let { onLongClick(it, bindingAdapterPosition, binding.root) }
+                item != null
+            }
+        }
+
+        fun bind(tag: TrendTagsBean) {
+            item = tag
+            binding.textviewTag.text = tag.tag
+            Glide.with(binding.imageviewTrendingtag)
+                .load(tag.illust.meta[0].square_medium)
+                .placeholder(ThemeUtil.HALF_TRANS.toDrawable())
+                .into(binding.imageviewTrendingtag)
+        }
+    }
+
+    private object Diff : DiffUtil.ItemCallback<TrendTagsBean>() {
+        override fun areItemsTheSame(oldItem: TrendTagsBean, newItem: TrendTagsBean) =
+            oldItem.tag == newItem.tag
+
+        override fun areContentsTheSame(oldItem: TrendTagsBean, newItem: TrendTagsBean) =
+            oldItem == newItem
     }
 }

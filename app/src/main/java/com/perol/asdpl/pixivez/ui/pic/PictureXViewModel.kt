@@ -108,7 +108,7 @@ class PictureXViewModel : BaseViewModel() {
     private fun alreadySaved(target: List<String>): Boolean {
         val saved = Storage.find(target) ?: return false
         ToastQ.post(
-            "${PxEZApp.instance.getString(R.string.alreadysaved)}:${Storage.filePath(saved.uri) ?: saved.name}"
+            "${PxEZApp.instance.getString(R.string.alreadysaved)}:${saved.name}"
         )
         return true
     }

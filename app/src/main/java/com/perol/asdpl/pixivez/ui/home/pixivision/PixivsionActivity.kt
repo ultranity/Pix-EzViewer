@@ -27,6 +27,7 @@ package com.perol.asdpl.pixivez.ui.home.pixivision
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.view.MenuItem
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -46,6 +47,10 @@ class PixivsionActivity : RinkActivity() {
     private lateinit var binding: ActivityPixivisionBinding
     private val viewmodel: PixivisionModel by sharedViewModel("pixivision")
     private lateinit var pixiVisionAdapter: PixiVisionAdapter
+
+    override fun applyContentInsets(content: View) {
+        applySafeContentInsets(content, binding.recyclerviewPixivision)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

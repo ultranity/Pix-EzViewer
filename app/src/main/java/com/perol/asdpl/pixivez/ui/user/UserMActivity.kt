@@ -30,7 +30,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
@@ -38,6 +37,9 @@ import android.view.View
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import com.chrynan.parcelable.core.getParcelableExtra
 import com.chrynan.parcelable.core.putExtra
 import com.google.android.material.appbar.AppBarLayout
@@ -144,12 +146,6 @@ class UserMActivity : RinkActivity() {
     private fun initializeContent(account: UserEntity) {
         binding = ActivityUserMBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        /*window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS)
-        window.decorView.systemUiVisibility =
-            View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)*/
-        window.decorView.fitsSystemWindows = false
-        window.statusBarColor = Color.TRANSPARENT
         setSupportActionBar(binding.toolbar)
         supportActionBar!!.apply {
             setDisplayHomeAsUpEnabled(true)
@@ -278,6 +274,27 @@ class UserMActivity : RinkActivity() {
                     }
                 }
             })
+    }
+
+    override fun applyContentInsets(content: View) {
+        val initialLeft = content.paddingLeft
+        val initialRight = content.paddingRight
+        ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
+            val safe = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.updatePadding(left = initialLeft + safe.left, right = initialRight + safe.right)
+            insets.inset(safe.left, 0, safe.right, 0)
+        }
+        val initialPaddingBottom = binding.viewpager.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(binding.viewpager) { view, insets ->
+            val safeInsets = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.updatePadding(bottom = initialPaddingBottom + safeInsets.bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(content)
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {

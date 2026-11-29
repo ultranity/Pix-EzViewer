@@ -46,7 +46,7 @@ android {
         applicationId = "com.perol.asdpl.play.pixivez"
         minSdk = 21
         //noinspection ExpiredTargetSdkVersion
-        targetSdk = 29
+        targetSdk = 35
         versionCode = 230
         versionName = "2.3.0"
         multiDexEnabled = true

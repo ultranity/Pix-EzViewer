@@ -25,18 +25,23 @@
 
 package com.perol.asdpl.pixivez.base
 
-import android.annotation.SuppressLint
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
-import android.view.WindowManager
+import android.view.ViewGroup
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.WindowCompat
+import androidx.core.content.ContextCompat
+import androidx.core.content.edit
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -58,6 +63,12 @@ import kotlinx.coroutines.withContext
 abstract class RinkActivity : AppCompatActivity() {
     private val downloadRequests: DownloadRootRequests by viewModels()
     private var checkingDownloadRoot: Job? = null
+    private val requestNotificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            downloadRequests.requestingNotifications = false
+            if (downloadRequests.actions.isNotEmpty()) resolveDownloadRoot()
+        }
+
     private val pickDownloadRoot =
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             downloadRequests.picking = false
@@ -66,15 +77,17 @@ abstract class RinkActivity : AppCompatActivity() {
 
     internal fun requestDownloadRoot(action: suspend () -> Unit) {
         downloadRequests.actions.addLast(action)
-        if (!downloadRequests.picking && checkingDownloadRoot?.isActive != true) {
-            resolveDownloadRoot()
-        }
+        checkPendingDownloadRoot()
     }
 
     override fun onStart() {
         super.onStart()
+        checkPendingDownloadRoot()
+    }
+
+    private fun checkPendingDownloadRoot() {
         if (downloadRequests.actions.isNotEmpty() && !downloadRequests.picking &&
-            checkingDownloadRoot?.isActive != true
+            !downloadRequests.requestingNotifications && checkingDownloadRoot?.isActive != true
         ) {
             resolveDownloadRoot()
         }
@@ -97,6 +110,8 @@ abstract class RinkActivity : AppCompatActivity() {
                     pickDownloadRoot.launch(null)
                     return@launch
                 }
+                if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
+                if (downloadRequests.actions.isNotEmpty() && requestDownloadNotifications()) return@launch
                 while (downloadRequests.actions.isNotEmpty()) {
                     val action = downloadRequests.actions.removeFirst()
                     PxEZApp.instance.applicationScope.launch {
@@ -123,18 +138,64 @@ abstract class RinkActivity : AppCompatActivity() {
     protected var className = javaClass.simpleName + " "
     //private val Activity.simpleName get() = javaClass.simpleName
 
-    @SuppressLint("InternalInsetResource")
-    private fun getNavigationBarHeight(): Int {
-//        if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-//            return window.decorView.rootWindowInsets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-//        }
-        val resourceId: Int = this.resources.getIdentifier(
-            "navigation_bar_height",
-            "dimen",
-            "android"
-        )
-        // CrashHandler.instance.d("dbg", "Navi height:$height")
-        return resources.getDimensionPixelSize(resourceId)
+    private fun requestDownloadNotifications(): Boolean {
+        val preferences = PxEZApp.instance.pre
+        val preferenceKey = "download_notification_permission_requested"
+        val permission = Manifest.permission.POST_NOTIFICATIONS
+        val granted = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+        val previouslyRequested = preferences.getBoolean(preferenceKey, false)
+        if (!shouldRequestDownloadNotifications(Build.VERSION.SDK_INT, granted, previouslyRequested)) return false
+
+        requestNotificationPermission.launch(permission)
+        downloadRequests.requestingNotifications = true
+        preferences.edit { putBoolean(preferenceKey, true) }
+        return true
+    }
+
+    override fun setContentView(view: View) {
+        super.setContentView(view)
+        applyContentInsets(view)
+    }
+
+    protected open fun applyContentInsets(content: View) {
+        applySafeContentInsets(content)
+    }
+
+    protected fun applySafeContentInsets(
+        content: View,
+        scrollingContent: ViewGroup? = null,
+        bottomControls: List<View> = emptyList()
+    ) {
+        val left = content.paddingLeft
+        val top = content.paddingTop
+        val right = content.paddingRight
+        val bottom = content.paddingBottom
+        val scrollingBottom = scrollingContent?.paddingBottom ?: 0
+        val controlMargins = bottomControls.associateWith {
+            (it.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
+        }
+        scrollingContent?.clipToPadding = false
+        ViewCompat.setOnApplyWindowInsetsListener(content) { _, insets ->
+            val safe = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            val bottomInset = maxOf(safe.bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom)
+            content.updatePadding(
+                left = left + safe.left,
+                top = top + safe.top,
+                right = right + safe.right,
+                bottom = bottom + if (scrollingContent == null) bottomInset else 0
+            )
+            scrollingContent?.updatePadding(bottom = scrollingBottom + bottomInset)
+            controlMargins.forEach { (control, margin) ->
+                val safeMargin = margin + bottomInset
+                if ((control.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin != safeMargin) {
+                    control.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = safeMargin }
+                }
+            }
+            WindowInsetsCompat.CONSUMED
+        }
+        ViewCompat.requestApplyInsets(content)
     }
 
     protected fun buildContainerTransform(entering: Boolean, contentTarget:Boolean=true, duration: Long=300): MaterialContainerTransform {
@@ -170,29 +231,6 @@ abstract class RinkActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         LanguageUtil.setLocale(this, PxEZApp.locale)
         ThemeUtil.themeInit(this)
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            show(WindowInsetsCompat.Type.statusBars())
-            isAppearanceLightStatusBars = !ThemeUtil.isDarkMode(this@RinkActivity)
-            isAppearanceLightNavigationBars = !ThemeUtil.isDarkMode(this@RinkActivity)
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-
-        }
-        window.statusBarColor = ThemeUtil.getColorPrimary(this)
-        if ((getNavigationBarHeight() < 88) or !PxEZApp.instance.pre.getBoolean(
-                "bottomAppbar",
-                true
-            )
-        ) {
-            window.decorView.systemUiVisibility =
-                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-            // window.decorView.fitsSystemWindows = true
-            window.navigationBarColor = resources.getColor(android.R.color.transparent)
-        } else {
-            window.navigationBarColor = ThemeUtil.getColorPrimary(this)
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            window.attributes.layoutInDisplayCutoutMode =
-                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-        }
+        enableEdgeToEdge()
     }
 }

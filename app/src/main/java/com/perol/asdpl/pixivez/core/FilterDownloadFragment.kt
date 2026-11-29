@@ -2,7 +2,11 @@ package com.perol.asdpl.pixivez.core
 
 import android.os.Bundle
 import android.view.View
-import androidx.activity.addCallback
+import androidx.activity.OnBackPressedCallback
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
 import androidx.recyclerview.widget.SimpleItemAnimator
 import com.afollestad.dragselectrecyclerview.DragSelectReceiver
 import com.afollestad.dragselectrecyclerview.DragSelectTouchListener
@@ -58,6 +62,12 @@ class SelectDownloadFragment : PicListFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         binding.swipeRefreshLayout.isEnabled = false
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, clearSelectionOnBack)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.selectedIds.collect { clearSelectionOnBack.isEnabled = it.isNotEmpty() }
+            }
+        }
 
         val touchListener = DragSelectTouchListener.create(requireContext(), receiver) {
             mode = Mode.RANGE
@@ -152,13 +162,11 @@ class SelectDownloadFragment : PicListFragment() {
                 .show()
         }
 
-        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner) {
-            if (viewModel.selectedIds.value.isEmpty()) {
-                isEnabled = false
-                requireActivity().onBackPressedDispatcher.onBackPressed()
-            } else {
-                viewModel.clearSelection()
-            }
+    }
+
+    private val clearSelectionOnBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            viewModel.clearSelection()
         }
     }
 

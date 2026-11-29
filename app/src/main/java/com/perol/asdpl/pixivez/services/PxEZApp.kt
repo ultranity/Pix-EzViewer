@@ -99,6 +99,7 @@ class PxEZApp : Application() {
         ketch = Ketch.builder().setOkHttpClient(RestClient.downloadHttpClient)
             .enableLogs(BuildConfig.DEBUG)
             .setDownloadConfig(DownloadConfig(renameWhenConflict = false)).build(this)
+        DownloadProgressNotification(this).observe(ketch, applicationScope)
 
         applicationScope.launch {
             try {

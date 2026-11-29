@@ -177,7 +177,7 @@ object Works {
         val requestManager = Glide.with(PxEZApp.instance)
         val request = requestManager.downloadOnly().load(url).submit()
         try {
-            Storage.scan(Storage.copyIn(request.get(), listOf(name)))
+            Storage.copyIn(request.get(), listOf(name))
             ToastQ.post(R.string.saved)
         } finally {
             requestManager.clear(request)
@@ -191,9 +191,7 @@ object Works {
         val restrictedDir = if (restricted && PxEZApp.RestrictFolder) {
             Storage.relPath(PxEZApp.RestrictFolderPath)
         } else null
-        return Storage.copyIn(src, target, pid = pid, restrictedDir = restrictedDir).also {
-            if (!restricted) Storage.scan(it)
-        }
+        return Storage.copyIn(src, target, pid = pid, restrictedDir = restrictedDir)
     }
 
     /** Commits a staged download, which stays available for retry until the save succeeds. */

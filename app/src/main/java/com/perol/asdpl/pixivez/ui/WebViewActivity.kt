@@ -35,6 +35,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.http.SslCertificate
 import android.net.http.SslError
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -45,7 +46,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.activity.addCallback
+import androidx.activity.OnBackPressedCallback
 import androidx.core.net.toUri
 import com.perol.asdpl.pixivez.IntentActivity
 import com.perol.asdpl.pixivez.R
@@ -55,7 +56,6 @@ import com.perol.asdpl.pixivez.databinding.ActivityWebViewBinding
 import com.perol.asdpl.pixivez.networks.RestClient
 import com.perol.asdpl.pixivez.networks.bypass.WebViewBypassInterceptor
 import com.perol.asdpl.pixivez.objects.CrashHandler
-import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.ui.user.UserMActivity
 
@@ -67,10 +67,6 @@ class WebViewActivity : RinkActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityWebViewBinding.inflate(layoutInflater)
-        // 状态栏沉浸 —— 与旧 OKWebViewActivity 保持一致
-        binding.rootContainer.fitsSystemWindows = true
-        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-        if (ThemeUtil.isDarkMode(this)) window.statusBarColor = Color.TRANSPARENT
         setContentView(binding.root)
 
         setupChrome()
@@ -103,8 +99,12 @@ class WebViewActivity : RinkActivity() {
             } else false
         }
         binding.swipe.setOnRefreshListener { binding.webview.reload() }
-        onBackPressedDispatcher.addCallback(this) {
-            if (binding.webview.canGoBack()) binding.webview.goBack() else finish()
+        onBackPressedDispatcher.addCallback(this, webHistoryBack)
+    }
+
+    private val webHistoryBack = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            binding.webview.goBack()
         }
     }
 
@@ -123,12 +123,14 @@ class WebViewActivity : RinkActivity() {
         val isNightMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
             Configuration.UI_MODE_NIGHT_YES
         if (isNightMode) {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                @Suppress("DEPRECATION")
-                settings.forceDark = WebSettings.FORCE_DARK_ON
-            } else {
-                setBackgroundColor(Color.BLACK)
-                // injectCSS 在 onPageFinished 里调用(需 WebView 实例已设好 client)
+            when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
+                    settings.isAlgorithmicDarkeningAllowed = true
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> {
+                    @Suppress("DEPRECATION")
+                    settings.forceDark = WebSettings.FORCE_DARK_ON
+                }
+                else -> setBackgroundColor(Color.BLACK)
             }
         }
 
@@ -154,10 +156,15 @@ class WebViewActivity : RinkActivity() {
                 binding.swipe.isRefreshing = false
             }
 
+            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                webHistoryBack.isEnabled = view.canGoBack()
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
+                webHistoryBack.isEnabled = binding.webview.canGoBack()
                 binding.swipe.isRefreshing = false
                 // 夜间模式 CSS 注入 —— 移植自 OKWebViewActivity
-                if (isNightMode && android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
+                if (isNightMode && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
                     injectCSS(binding.webview)
                 }
             }

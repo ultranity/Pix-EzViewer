@@ -35,8 +35,6 @@ import com.google.android.material.tabs.TabLayoutMediator
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.databinding.ActivitySettingBinding
-import com.perol.asdpl.pixivez.objects.screenWidthDp
-import com.perol.asdpl.pixivez.objects.screenWidthPx
 
 
 class SettingsActivity : RinkActivity() {
@@ -62,11 +60,13 @@ class SettingsActivity : RinkActivity() {
         setSupportActionBar(binding.toolbar)
         supportActionBar!!.setDisplayHomeAsUpEnabled(true)
         binding.viewpager.offscreenPageLimit = 3
-        if (screenWidthDp() > 840) {
+        if (resources.configuration.screenWidthDp > 840) {
             //double pannel from:https://blog.csdn.net/GuoXuan_CHN/article/details/124060216
             val recyclerview = binding.viewpager.getChildAt(0) as RecyclerView
-            val padding: Int = screenWidthPx() / 2
-            recyclerview.setPadding(0, 0, padding, 0)
+            recyclerview.addOnLayoutChangeListener { view, left, _, right, _, _, _, _, _ ->
+                val padding = (right - left) / 2
+                if (view.paddingRight != padding) view.setPadding(0, 0, padding, 0)
+            }
             recyclerview.clipToPadding = false
         }
         binding.help.setOnClickListener {

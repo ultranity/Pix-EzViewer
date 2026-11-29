@@ -24,6 +24,7 @@
 package com.perol.asdpl.pixivez.ui.manager
 
 import android.os.Bundle
+import android.view.View
 import android.view.LayoutInflater
 import android.view.MenuItem
 import android.content.ContentResolver
@@ -80,6 +81,10 @@ class ImgManagerActivity : RinkActivity() {
         }
     private lateinit var binding: ActivityImgManagerBinding
     private lateinit var viewModel: ImgManagerViewModel
+
+    override fun applyContentInsets(content: View) {
+        applySafeContentInsets(content, binding.recyclerviewImgManager, listOf(binding.fabStart, binding.fabSettings, binding.fabFolder))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

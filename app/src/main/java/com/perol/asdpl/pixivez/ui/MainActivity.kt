@@ -36,6 +36,9 @@ import android.view.View
 import android.widget.ImageView
 import androidx.activity.addCallback
 import androidx.appcompat.app.ActionBarDrawerToggle
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.updatePadding
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.view.GravityCompat
@@ -63,7 +66,6 @@ import com.perol.asdpl.pixivez.objects.MEDIUM_SCREEN_WIDTH_SIZE
 import com.perol.asdpl.pixivez.objects.Toasty
 import com.perol.asdpl.pixivez.objects.UpToTopFragment
 import com.perol.asdpl.pixivez.objects.dp
-import com.perol.asdpl.pixivez.objects.screenWidthDp
 import com.perol.asdpl.pixivez.services.AppUpdater
 import com.perol.asdpl.pixivez.services.PxEZApp
 import com.perol.asdpl.pixivez.ui.account.observeAccount
@@ -95,10 +97,9 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
      * drawer with an extended fab.
      */
     private fun updateNavigationViewLayout() {
-        // binding.contentView.fitsSystemWindows = true
         // val fab: FloatingActionButton? = null
         // val navFab: ExtendedFloatingActionButton? = null
-        val screenWidthDp = screenWidthDp()
+        val screenWidthDp = resources.configuration.screenWidthDp
         if (screenWidthDp < MEDIUM_SCREEN_WIDTH_SIZE) {
             // Small screen
             binding.navToolbar.visibility = View.VISIBLE
@@ -110,20 +111,10 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
                 binding.navToolbar.removeAllViews()
                 binding.bottomToolbar.addView(binding.tablayout)
                 binding.bottomToolbar.visibility = View.VISIBLE
-                binding.navContainer.fitsSystemWindows = true
-
-                /* // mannual fitsystemwindows
-                 val decorView = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    window.decorView.rootWindowInsets.systemWindowInsetTop
-                } else { 20.dp }
-                binding.contentView.setPadding(0, 30.dp, 0, 0)*/
-
                 setSupportActionBar(binding.bottomToolbar)
             } else {
                 binding.appBarLayout.visibility = View.VISIBLE
-                binding.appBarLayout.fitsSystemWindows = true
                 setSupportActionBar(binding.navToolbar)
-                //binding.navContainer.fitsSystemWindows = false
             }
             binding.drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_UNLOCKED)
             ActionBarDrawerToggle(
@@ -156,13 +147,7 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
             binding.navRail.headerView!!.findViewById<ImageView>(R.id.nav_button)
                 .setOnClickListener { binding.drawerLayout.openDrawer(binding.navView) }
 
-            binding.navContainer.fitsSystemWindows = true
             val navRailWidth = 64.dp
-            /* //custom padding to navRail when not constrained
-            binding.contentView.layoutParams.width = screenWidthPx() - navRailWidth
-            binding.contentView.setPadding(navRailWidth, 0, 0, 0)
-            binding.contentView.setPadding(0, 28.dp, 0, 0)
-            binding.contentView.translationX = navRailWidth.toFloat()*/
             if (screenWidthDp < LARGE_SCREEN_WIDTH_SIZE) {
                 binding.navRail.layoutParams.width = navRailWidth
             }
@@ -288,22 +273,20 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
 
     private fun initializeContent() {
         if (::binding.isInitialized || isFinishing || isDestroyed) return
-        onBackPressedDispatcher.addCallback {
-            if (binding.drawerLayout.isDrawerOpen(GravityCompat.START)) {
+        binding = AppMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        onBackPressedDispatcher.addCallback(this) {
+            if (binding.drawerLayout.isDrawerVisible(GravityCompat.START)) {
                 binding.drawerLayout.closeDrawer(GravityCompat.START)
-                return@addCallback
-            }
-
-            if ((System.currentTimeMillis() - exitTime) > 2000) {
+            } else if (System.currentTimeMillis() - exitTime > 2000) {
                 Toasty.warning(applicationContext, R.string.again_to_exit)
                 exitTime = System.currentTimeMillis()
             } else {
                 finish()
             }
         }
-        binding = AppMainBinding.inflate(layoutInflater)
-        setContentView(binding.root)
         updateNavigationViewLayout()
+        ViewCompat.requestApplyInsets(binding.drawerLayout)
         supportActionBar?.setDisplayShowTitleEnabled(false)
         binding.navView.setNavigationItemSelectedListener(this)
         //initView()
@@ -358,6 +341,38 @@ class MainActivity : RinkActivity(), NavigationView.OnNavigationItemSelectedList
                 else -> ContextCompat.getDrawable(this, R.drawable.ic_action_user)
             }
         }
+    }
+
+    override fun applyContentInsets(content: View) {
+        if (!::binding.isInitialized) {
+            super.applyContentInsets(content)
+            return
+        }
+        var systemBottom = 0
+        val toolbar = binding.bottomToolbar
+        val updateBottomPadding = {
+            val toolbarHeight = if (toolbar.isVisible && toolbar.behavior.isScrolledUp) toolbar.height else 0
+            binding.contentView.updatePadding(bottom = maxOf(systemBottom, toolbarHeight))
+        }
+        toolbar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateBottomPadding() }
+        toolbar.behavior.addOnScrollStateChangedListener { _, _ -> updateBottomPadding() }
+        binding.contentView.clipToPadding = false
+        ViewCompat.setOnApplyWindowInsetsListener(content) { _, insets ->
+            val safe = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            systemBottom = safe.bottom
+            binding.navContainer.updatePadding(
+                left = safe.left,
+                top = if (binding.navRail.isVisible || binding.bottomToolbar.isVisible) safe.top else 0,
+                right = safe.right
+            )
+            binding.appBarLayout.updatePadding(left = safe.left, right = safe.right)
+            binding.navView.updatePadding(left = safe.left, right = safe.right)
+            updateBottomPadding()
+            insets
+        }
+        ViewCompat.requestApplyInsets(content)
     }
 
     override fun onResume() {

@@ -5,6 +5,16 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+        <package android:name="com.google.android.apps.translate" />
+    </queries>
 
     <application
         android:name=".services.PxEZApp"
@@ -83,7 +93,9 @@
             android:resizeableActivity="true"
             android:theme="@style/AppThemeBase.NoActionBar"
             tools:ignore="UnusedAttribute" />
-        <activity android:name=".ui.account.NewUserActivity" />
+        <activity
+            android:name=".ui.account.NewUserActivity"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".ui.account.LoginActivity"
             android:exported="true" />
@@ -98,7 +110,9 @@
         <activity
             android:name=".ui.manager.ImgManagerActivity"
             android:exported="true" />
-        <activity android:name=".ui.WebViewActivity" />
+        <activity
+            android:name=".ui.WebViewActivity"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".ui.settings.SettingsActivity"
             android:label="@string/title_activity_setting"
@@ -112,7 +126,8 @@
         <activity
             android:name=".ui.search.SearchActivity"
             android:label="@string/title_activity_search_r"
-            android:exported="true" />
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ui.search.SearchResultActivity" />
         <activity
             android:name=".ui.pic.PictureActivity"

@@ -10,8 +10,8 @@
         android:layout_height="match_parent">
 
         <com.google.android.material.appbar.AppBarLayout
-            android:fitsSystemWindows="false"
             android:id="@+id/appBarLayout"
+            android:fitsSystemWindows="true"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             app:elevation="0dp">
@@ -81,7 +81,6 @@
                 android:id="@+id/nav_rail"
                 android:layout_width="wrap_content"
                 android:layout_height="match_parent"
-                android:fitsSystemWindows="false"
                 android:visibility="gone"
                 app:headerLayout="@layout/nav_header_rail"
                 app:labelVisibilityMode="unlabeled"

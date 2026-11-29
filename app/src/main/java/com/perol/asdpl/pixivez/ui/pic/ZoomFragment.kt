@@ -3,7 +3,10 @@ package com.perol.asdpl.pixivez.ui.pic
 import android.content.Context
 import android.os.Bundle
 import android.view.View
+import androidx.core.view.WindowCompat
 import androidx.viewpager.widget.ViewPager
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.chrynan.parcelable.core.getParcelable
 import com.chrynan.parcelable.core.putParcelable
 import com.perol.asdpl.pixivez.R
@@ -23,17 +26,11 @@ class ZoomFragment : BaseVBFragment<FragmentZoomBinding>() {
         super.onViewCreated(view, savedInstanceState)
         (requireActivity() as FragmentActivity).apply {
             hideAppBar()
-            window.decorView.systemUiVisibility = (
-                    View.SYSTEM_UI_FLAG_IMMERSIVE
-                            // Set the content to appear under the system bars so that the
-                            // content doesn't resize when the system bars hide and show.
-                            or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                            or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                            or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                            // Hide the nav bar and status bar
-                            or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                            or View.SYSTEM_UI_FLAG_FULLSCREEN
-                    )
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                systemBarsBehavior =
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            }
         }
         var illust = requireArguments().getParcelable<Illust>("illust")!!
         illust = IllustCacheRepo.update(illust.id, illust)
@@ -59,6 +56,14 @@ class ZoomFragment : BaseVBFragment<FragmentZoomBinding>() {
             }
         })
         binding.viewpageZoom.currentItem = num
+    }
+
+    override fun onDestroyView() {
+        WindowCompat.getInsetsController(
+            requireActivity().window,
+            requireActivity().window.decorView
+        ).show(WindowInsetsCompat.Type.systemBars())
+        super.onDestroyView()
     }
 
     companion object {

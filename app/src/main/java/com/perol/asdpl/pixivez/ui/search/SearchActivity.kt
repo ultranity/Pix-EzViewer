@@ -67,21 +67,17 @@ class SearchActivity : RinkActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             android.R.id.home -> {
-                onBackPressedCallback.handleOnBackPressed()
+                onBackPressedDispatcher.onBackPressed()
                 return true
             }
         }
         return super.onOptionsItemSelected(item)
     }
 
-    private val onBackPressedCallback = object : OnBackPressedCallback(true) {
+    private val onBackPressedCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
-            if (searchSuggestionViewModel.autoCompleteTags.value?.isEmpty() != false) {
-                this@SearchActivity.finish()
-            } else {
-                searchSuggestionViewModel.autoCompleteTags.value = listOf()
-                binding.suggestions.visibility = View.GONE
-            }
+            searchSuggestionViewModel.autoCompleteTags.value = emptyList()
+            binding.suggestions.visibility = View.GONE
         }
     }
 
@@ -99,7 +95,6 @@ class SearchActivity : RinkActivity() {
     private lateinit var binding: ActivitySearchBinding
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        onBackPressedDispatcher.addCallback(onBackPressedCallback)
         binding = ActivitySearchBinding.inflate(layoutInflater)
         setContentView(binding.root)
         setSupportActionBar(binding.toolbar)
@@ -143,6 +138,10 @@ class SearchActivity : RinkActivity() {
             override fun onTabReselected(tab: TabLayout.Tab?) {}
         })
         // binding.searchviewText.onActionViewExpanded()
+        onBackPressedDispatcher.addCallback(this, onBackPressedCallback)
+        searchSuggestionViewModel.autoCompleteTags.observe(this) {
+            onBackPressedCallback.isEnabled = !it.isNullOrEmpty()
+        }
         binding.searchviewText.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String?): Boolean {
                 if (!query.isNullOrBlank()) {

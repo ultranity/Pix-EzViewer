@@ -99,9 +99,9 @@ class NewAppWidget : AppWidgetProvider() {
                     intent.putExtras(bundle)
                     val pendingIntent = PendingIntent.getActivity(
                         context,
-                        0,
+                        appWidgetId,
                         intent,
-                        PendingIntent.FLAG_UPDATE_CURRENT
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                     )
                     views.setOnClickPendingIntent(R.id.widget_image, pendingIntent)
                     Glide.with(context.applicationContext).asBitmap()

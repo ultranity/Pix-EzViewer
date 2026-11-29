@@ -27,18 +27,19 @@ package com.perol.asdpl.pixivez.ui.pic
 
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
 import androidx.viewpager.widget.ViewPager
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import com.chrynan.parcelable.core.getParcelable
 import com.chrynan.parcelable.core.putParcelable
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.ActivityPictureBinding
 import com.perol.asdpl.pixivez.objects.DataHolder
-import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.services.PxEZApp
 
 
@@ -112,19 +113,6 @@ class PictureActivity : RinkActivity() {
         } else {
             binding.toolbar.visibility = View.GONE
         }
-        if (PxEZApp.instance.pre.getBoolean("needstatusbar", false)) {
-            binding.rootContainer.fitsSystemWindows = true
-            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-            if (ThemeUtil.isDarkMode(this)) window.statusBarColor = Color.TRANSPARENT
-        } else {
-            window.decorView.fitsSystemWindows = false
-            //window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS)
-            //window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-            //window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-            window.statusBarColor = Color.TRANSPARENT
-            // window.navigationBarColor = Color.TRANSPARENT
-        }
-
         val bundle = this.intent.extras!!
         illustId = bundle.getInt(ARG_ILLUSTID)
         nowPosition = bundle.getInt(ARG_POSITION, 0)
@@ -174,6 +162,30 @@ class PictureActivity : RinkActivity() {
             }
         })
         supportPostponeEnterTransition()
+    }
+
+    override fun applyContentInsets(content: View) {
+        val needStatusBar = PxEZApp.instance.pre.getBoolean("needstatusbar", false)
+        val rootPaddingLeft = content.paddingLeft
+        val rootPaddingTop = content.paddingTop
+        val rootPaddingRight = content.paddingRight
+        val toolbarPaddingTop = binding.toolbar.paddingTop
+        ViewCompat.setOnApplyWindowInsetsListener(content) { _, insets ->
+            val safeInsets = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            val topInset = if (needStatusBar) safeInsets.top else 0
+            content.updatePadding(
+                left = rootPaddingLeft + safeInsets.left,
+                top = rootPaddingTop + topInset,
+                right = rootPaddingRight + safeInsets.right
+            )
+            binding.toolbar.updatePadding(
+                top = toolbarPaddingTop + if (needStatusBar) 0 else safeInsets.top
+            )
+            insets.inset(safeInsets.left, topInset, safeInsets.right, 0)
+        }
+        ViewCompat.requestApplyInsets(content)
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {

@@ -34,6 +34,10 @@ import android.util.Pair
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
+import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.GridLayoutManager
@@ -53,7 +57,6 @@ import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.FragmentPictureXBinding
 import com.perol.asdpl.pixivez.objects.IllustCacheRepo
 import com.perol.asdpl.pixivez.objects.ThemeUtil
-import com.perol.asdpl.pixivez.objects.screenWidthDp
 import com.perol.asdpl.pixivez.services.Event
 import com.perol.asdpl.pixivez.services.FlowEventBus
 import com.perol.asdpl.pixivez.services.PxEZApp
@@ -264,7 +267,7 @@ class PictureXFragment : BaseFragment() {
         binding.recyclerview.adapter = pictureXAdapter
         binding.recyclerview.edgeEffectFactory = BounceEdgeEffectFactory(0.3F)
         pictureXAdapter!!.setInstance(it)
-        if (screenWidthDp() > 840) { //double pannel in wide screen
+        if (resources.configuration.screenWidthDp > 840) { //double pannel in wide screen
             binding.recyclerview.layoutManager = GridLayoutManager(
                 requireContext(), 2,
                 //RecyclerView.HORIZONTAL, false
@@ -403,6 +406,27 @@ class PictureXFragment : BaseFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        val list = binding.recyclerview
+        val initialTop = list.paddingTop
+        val initialBottom = list.paddingBottom
+        val bottomControls = listOf(binding.fab, binding.constraintLayoutFold).associateWith {
+            (it.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
+        }
+        list.clipToPadding = false
+        ViewCompat.setOnApplyWindowInsetsListener(view) { _, insets ->
+            val safe = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            list.updatePadding(top = initialTop + safe.top, bottom = initialBottom + safe.bottom)
+            bottomControls.forEach { (control, margin) ->
+                val safeMargin = margin + safe.bottom
+                if ((control.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin != safeMargin) {
+                    control.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = safeMargin }
+                }
+            }
+            insets
+        }
+        ViewCompat.requestApplyInsets(view)
         initViewModel()
         initView()
     }

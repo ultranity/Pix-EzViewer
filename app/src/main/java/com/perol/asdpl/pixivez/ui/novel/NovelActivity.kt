@@ -72,6 +72,10 @@ class NovelActivity : RinkActivity() {
         viewModel.load(novelId)
     }
 
+    override fun applyContentInsets(content: View) {
+        applySafeContentInsets(content, binding.novelRecycler)
+    }
+
     // 背景主题:(背景色, 正文色);0=跟随主题走 XML/theme 默认
     private val bgThemes = listOf(
         0 to null,                                // follow(不覆盖)

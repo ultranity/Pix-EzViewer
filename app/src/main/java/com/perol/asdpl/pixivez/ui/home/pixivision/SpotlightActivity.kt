@@ -27,6 +27,7 @@ package com.perol.asdpl.pixivez.ui.home.pixivision
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -55,6 +56,11 @@ class SpotlightActivity : RinkActivity() {
     private var num = 0
 
     private lateinit var binding: ActivitySpotlightBinding
+    override fun applyContentInsets(content: View) {
+        binding.root.clipToPadding = false
+        super.applyContentInsets(content)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivitySpotlightBinding.inflate(layoutInflater)

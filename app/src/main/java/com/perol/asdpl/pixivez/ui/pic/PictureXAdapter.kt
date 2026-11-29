@@ -28,12 +28,10 @@ package com.perol.asdpl.pixivez.ui.pic
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityOptions
-import android.content.ComponentName
 import android.content.Context
 import android.content.res.ColorStateList
 import android.content.DialogInterface.BUTTON_NEUTRAL
 import android.content.Intent
-import android.content.pm.ResolveInfo
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
 import android.graphics.Color
 import android.graphics.drawable.Drawable
@@ -47,6 +45,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
+import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentActivity
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -220,45 +219,19 @@ class PictureXAdapter(
             binding.bookmarkedUserNum.setOnClickListener {
                 binding.textviewBookmarked.callOnClick()
             }
-            // google translate app btn click listener
-            val intent = Intent().setType("text/plain")
-            var componentPackageName = ""
-            var componentName = ""
-            var isGoogleTranslateEnabled = false
-            // check google translate
-            for (resolveInfo: ResolveInfo in
-            mContext.packageManager.queryIntentActivities(intent, 0)) {
-                try {
-                    // emui null point exception
-                    if (resolveInfo.activityInfo.packageName.contains("com.google.android.apps.translate")) {
-                        isGoogleTranslateEnabled = true
-                        componentPackageName = resolveInfo.activityInfo.packageName
-                        componentName = resolveInfo.activityInfo.name
-                    }
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                }
-            }
-            if (!isGoogleTranslateEnabled || illust.caption.isBlank()) {
-                binding.btnTranslate.visibility = View.GONE
+            val translateIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                Intent(Intent.ACTION_PROCESS_TEXT)
+                    .putExtra(Intent.EXTRA_PROCESS_TEXT, binding.textviewCaption.text.toString())
+                    .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
             } else {
-                binding.btnTranslate.setOnClickListener {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        intent.action = Intent.ACTION_PROCESS_TEXT
-                        intent.putExtra(
-                            Intent.EXTRA_PROCESS_TEXT,
-                            binding.textviewCaption.text.toString()
-                        )
-                    } else {
-                        intent.action = Intent.ACTION_SEND
-                        intent.putExtra(Intent.EXTRA_TEXT, binding.textviewCaption.text.toString())
-                    }
-                    intent.component = ComponentName(
-                        componentPackageName,
-                        componentName
-                    )
-                    mContext.startActivity(intent)
-                }
+                Intent(Intent.ACTION_SEND)
+                    .putExtra(Intent.EXTRA_TEXT, binding.textviewCaption.text.toString())
+            }.setType("text/plain").setPackage("com.google.android.apps.translate")
+            val canTranslate = illust.caption.isNotBlank() &&
+                translateIntent.resolveActivity(mContext.packageManager) != null
+            binding.btnTranslate.isVisible = canTranslate
+            binding.btnTranslate.setOnClickListener {
+                mContext.startActivity(translateIntent)
             }
 
             binding.tagGroup.removeAllViews()

@@ -4,9 +4,7 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.database.Cursor
-import android.media.MediaScannerConnection
 import android.net.Uri
-import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.OpenableColumns
@@ -96,7 +94,7 @@ object Storage {
         } else if (refresh || !FileUtil.hasIndexedRoot(entry.uri)) {
             scanRootLocked(entry.uri)
         }
-        cachedDisplayPath = entry?.let { filePath(it.uri) ?: it.name }
+        cachedDisplayPath = entry?.name
         mutableRoot.value = entry?.uri
     }
 
@@ -278,23 +276,6 @@ object Storage {
     private fun delete(uri: Uri): Boolean = DocumentsContract.deleteDocument(resolver, uri)
 
     fun downloadedUri(target: List<String>): Uri? = FileUtil.downloadedUri(target)
-
-    fun filePath(uri: Uri): String? {
-        if (uri.authority != EXTERNAL_STORAGE_AUTHORITY) return null
-        val docId = runCatching { DocumentsContract.getDocumentId(uri) }
-            .getOrElse { DocumentsContract.getTreeDocumentId(uri) }
-        val volume = docId.substringBefore(':')
-        val path = docId.substringAfter(':')
-        val base = if (volume.equals("primary", ignoreCase = true)) {
-            Environment.getExternalStorageDirectory().path
-        } else "/storage/$volume"
-        return if (path.isEmpty()) base else "$base/$path"
-    }
-
-    fun scan(uri: Uri) {
-        val path = filePath(uri) ?: return
-        MediaScannerConnection.scanFile(context, arrayOf(path), arrayOf(mimeOf(path)), null)
-    }
 
     fun mimeOf(name: String): String = MimeTypeMap.getSingleton()
         .getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase()) ?: OCTET_STREAM

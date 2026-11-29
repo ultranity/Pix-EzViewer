@@ -50,6 +50,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import com.bumptech.glide.Glide
+import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.behavior.HideViewOnScrollBehavior
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.motion.MotionUtils
@@ -326,9 +327,23 @@ class MainActivity :
                 listBottomInset.collect(applyBottomInset)
             }
         }
-        if (binding.navRail.isVisible) return
+        val useRail = binding.navRail.isVisible
 
         fun isActiveList() = list.isShown && generateSequence(list.parent) { it.parent }.any { it === activePager() }
+
+        // Scrolling hides the main chrome: the bottom bar on phones, the page's tab header beside the side rail.
+        var headerVisible = true
+
+        fun showChrome(visible: Boolean) {
+            if (!useRail) {
+                if (visible) showBottomNavigation() else bottomBarBehavior.slideOut(binding.mainBottomBar, systemAnimationsEnabled())
+            } else if (visible != headerVisible) {
+                val header = list.pageHeader() ?: return
+                headerVisible = visible
+                header.makeCollapsible()
+                header.setExpanded(visible, systemAnimationsEnabled())
+            }
+        }
 
         val listener =
             object : RecyclerView.OnScrollListener() {
@@ -338,16 +353,12 @@ class MainActivity :
                     dy: Int,
                 ) {
                     if (!isActiveList()) return
-                    when (mainBottomBarVisibility(dy, list.canScrollVertically(-1))) {
-                        true -> showBottomNavigation()
-                        false -> bottomBarBehavior.slideOut(binding.mainBottomBar, systemAnimationsEnabled())
-                        null -> Unit
-                    }
+                    mainChromeVisibility(dy, list.canScrollVertically(-1))?.let(::showChrome)
                 }
             }
         owner.lifecycleScope.launch {
             owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                if (isActiveList()) showBottomNavigation()
+                if (isActiveList()) showChrome(true)
                 list.addOnScrollListener(listener)
                 try {
                     awaitCancellation()
@@ -519,7 +530,19 @@ class MainActivity :
     }
 }
 
-internal fun mainBottomBarVisibility(
+/** The main page's tab header (`page_header`) that contains [this] list, if any. */
+private fun View.pageHeader(): AppBarLayout? =
+    generateSequence(parent) { it.parent }
+        .filterIsInstance<View>()
+        .firstNotNullOfOrNull { it.findViewById<AppBarLayout>(R.id.page_header) }
+
+private fun AppBarLayout.makeCollapsible() {
+    getChildAt(0)?.updateLayoutParams<AppBarLayout.LayoutParams> {
+        scrollFlags = AppBarLayout.LayoutParams.SCROLL_FLAG_SCROLL
+    }
+}
+
+internal fun mainChromeVisibility(
     dy: Int,
     canScrollUp: Boolean,
 ): Boolean? =

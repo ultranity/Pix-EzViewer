@@ -10,6 +10,10 @@
         app:iconTint="?android:colorControlNormal"
         app:showAsAction="ifRoom" />
     <item
+        android:id="@+id/action_novel_comments"
+        android:title="@string/view_comment"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_novel_font_larger"
         android:title="@string/novel_font_larger"
         app:showAsAction="never" />

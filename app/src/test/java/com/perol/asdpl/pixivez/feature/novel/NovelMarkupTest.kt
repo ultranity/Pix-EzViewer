@@ -83,6 +83,52 @@ class NovelMarkupTest {
         assertEquals(listOf(NovelToken.Plain("[chapter:未闭合")), tokenize("[chapter:未闭合"))
     }
 
+    @Test fun artwork_links_support_pixivimage_jumpuri_and_plain_urls() {
+        assertEquals(42, parseArtworkId("https://www.pixiv.net/en/artworks/42"))
+        assertEquals(43, parseArtworkId("https://www.pixiv.net/member_illust.php?mode=medium&illust_id=43"))
+        assertNull(parseArtworkId("https://pixiv.net.example.org/artworks/42"))
+        assertNull(parseArtworkId("https://pixiv.net/artworks/999999999999999999999999"))
+        assertEquals(
+            listOf(NovelToken.ArtworkLink("作品", 44)),
+            tokenize("[[jumpuri:作品>https://www.pixiv.net/artworks/44]]"),
+        )
+        assertEquals(
+            listOf(NovelToken.ArtworkLink("https://www.pixiv.net/artworks/45", 45), NovelToken.Plain("，继续阅读")),
+            tokenize("https://www.pixiv.net/artworks/45，继续阅读"),
+        )
+    }
+
+    @Test fun plain_artwork_url_leaves_punctuation_and_adjacent_prose() {
+        val url = "https://www.pixiv.net/en/artworks/45?ref=novel"
+        assertEquals(
+            listOf(NovelToken.ArtworkLink(url, 45), NovelToken.Plain("続き")),
+            tokenize(url + "続き"),
+        )
+        val legacy = "https://www.pixiv.net/member_illust.php?mode=medium&illust_id=46"
+        assertEquals(
+            listOf(NovelToken.ArtworkLink(legacy, 46), NovelToken.Plain(".")),
+            tokenize("$legacy."),
+        )
+        assertEquals(listOf(NovelChunk.Text(0, "[pixivimage:999999999999]")), chunkNovel("[pixivimage:999999999999]"))
+    }
+
+    @Test fun plain_headings_use_rendered_character_offsets() {
+        val chapters = extractNovelChapters(chunkNovel("[[rb:前文>ぜんぶん]]\r\n  第2话 故事\n内容\nChapter 3 Ending"))
+        assertEquals(listOf("第2话 故事", "Chapter 3 Ending"), chapters.map { it.title })
+        assertEquals("前文(ぜんぶん)\r\n  ".length, chapters.first().textOffset)
+    }
+
+    @Test fun chapter_extraction_keeps_multiple_targets_in_one_chunk() {
+        val chapters = extractNovelChapters(chunkNovel("前文\n[chapter:第一章]\n内容\n[chapter:第二章]\n结束"))
+        assertEquals(listOf("第一章", "第二章"), chapters.map { it.title })
+        assertTrue(chapters[1].textOffset > chapters[0].textOffset)
+        val repeated = extractNovelChapters(chunkNovel("[chapter:同名][chapter:同名]"))
+        assertEquals(2, repeated.size)
+        assertTrue(repeated[1].textOffset > repeated[0].textOffset)
+        assertEquals(emptyList<NovelChapter>(), extractNovelChapters(chunkNovel("正文第2章不是独立标题")))
+        assertEquals(emptyList<NovelChapter>(), extractNovelChapters(chunkNovel("[[rb:注>章]]第2章内联")))
+    }
+
     @Test fun chapter_span_is_aligned_when_heading_follows_text() {
         val before = "前文"
         val append =

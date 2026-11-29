@@ -11,6 +11,10 @@ class NovelMainViewPager(
 ) : FragmentStateAdapter(activity) {
     override fun getItemCount(): Int = 3
 
+    override fun getItemId(position: Int): Long = position.toLong() + 100
+
+    override fun containsItem(itemId: Long): Boolean = itemId in 100L..102L
+
     override fun createFragment(position: Int): Fragment =
         when (position) {
             0 -> NovelListFragment.newInstance(NOVEL_TAG.Recommend)

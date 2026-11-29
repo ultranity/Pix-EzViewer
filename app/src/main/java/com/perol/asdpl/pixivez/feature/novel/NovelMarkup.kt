@@ -1,5 +1,8 @@
 package com.perol.asdpl.pixivez.feature.novel
 
+import java.net.URI
+import java.net.URISyntaxException
+
 // ============================================================
 // 正文标记解析:纯 Kotlin、零 Android 依赖,JVM 单测直跑。
 // 管线:chunkNovel 切块(页界/图片/长页)→ Text 块 bind 时 tokenize
@@ -36,13 +39,19 @@ fun chunkNovel(
     raw.split("[newpage]").forEachIndexed { page, body ->
         var last = 0
         for (m in IMAGE_MARK.findAll(body)) {
+            val pixivId =
+                m.groups[1]
+                    ?.value
+                    ?.toIntOrNull()
+                    ?.takeIf { it > 0 }
+            val uploadedId = m.groups[2]?.value
+            if (pixivId == null && uploadedId == null) continue
             addTextChunks(chunks, page, body.substring(last, m.range.first))
-            val pixivId = m.groups[1]?.value?.toInt()
             chunks +=
                 if (pixivId != null) {
                     NovelChunk.Image(page, resolvePixiv(pixivId), pixivId)
                 } else {
-                    NovelChunk.Image(page, resolveUploaded(m.groups[2]!!.value), null)
+                    NovelChunk.Image(page, resolveUploaded(requireNotNull(uploadedId)), null)
                 }
             last = m.range.last + 1
         }
@@ -97,6 +106,11 @@ sealed class NovelToken {
         val url: String,
     ) : NovelToken()
 
+    data class ArtworkLink(
+        val title: String,
+        val id: Int,
+    ) : NovelToken()
+
     data class JumpPage(
         val page: Int,
     ) : NovelToken()
@@ -125,10 +139,20 @@ fun chapterSpanAppend(
     return NovelChapterSpanAppend(text, start, start + title.length)
 }
 
+private const val URL_QUERY = """[A-Za-z0-9_%~!$&'*+,;=:@/?#.-]*"""
 private val TOKEN_MARK =
     Regex(
-        """\[chapter:(.*?)\]|\[\[rb:(.*?)>(.*?)\]\]|\[\[jumpuri:(.*?)>(.*?)\]\]|\[jump:(\d+)\]""",
-        RegexOption.DOT_MATCHES_ALL,
+        """\[chapter:(.*?)\]|\[\[rb:(.*?)>(.*?)\]\]|\[\[jumpuri:(.*?)>(.*?)\]\]|\[jump:(\d+)\]|""" +
+            """https?://(?:www\.)?pixiv\.net/(?:[a-z]{2}/)?artworks/\d+/?(?![A-Za-z0-9_/-])(?:[?#]$URL_QUERY)?|""" +
+            """https?://(?:www\.)?pixiv\.net/member_illust\.php\?$URL_QUERY""",
+        setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
+    )
+private val ARTWORK_PATH = Regex("""/(?:[a-z]{2}/)?artworks/(\d+)/?""")
+private val ARTWORK_QUERY = Regex("""(?:^|&)illust_id=(\d+)(?:&|$)""")
+private val CHAPTER_HEADING =
+    Regex(
+        """^[ \t\u3000]*((?:第[0-9０-９〇零一二三四五六七八九十百千两兩]+[章節节話话回幕]|Chapter[ \t]+\d+\b)[^\r\n]*)""",
+        setOf(RegexOption.MULTILINE, RegexOption.IGNORE_CASE),
     )
 
 fun tokenize(text: String): List<NovelToken> {
@@ -141,11 +165,80 @@ fun tokenize(text: String): List<NovelToken> {
             when {
                 g[1] != null -> NovelToken.Chapter(g[1]!!.value.trim())
                 g[2] != null -> NovelToken.Ruby(g[2]!!.value, g[3]?.value ?: "")
-                g[4] != null -> NovelToken.JumpUri(g[4]!!.value.trim(), g[5]?.value?.trim() ?: "")
-                else -> NovelToken.JumpPage(g[6]!!.value.toInt())
+                g[4] != null -> {
+                    val url = g[5]?.value?.trim().orEmpty()
+                    parseArtworkId(url)?.let { NovelToken.ArtworkLink(g[4]!!.value.trim().ifBlank { url }, it) }
+                        ?: NovelToken.JumpUri(g[4]!!.value.trim(), url)
+                }
+                g[6] != null -> g[6]!!.value.toIntOrNull()?.let(NovelToken::JumpPage) ?: NovelToken.Plain(m.value)
+                else -> {
+                    val url = m.value.trimEnd('.', ',', ';', '!', '?', ':')
+                    val id = parseArtworkId(url)
+                    if (id != null) {
+                        tokens += NovelToken.ArtworkLink(url, id)
+                        if (url.length < m.value.length) tokens += NovelToken.Plain(m.value.substring(url.length))
+                        last = m.range.last + 1
+                        continue
+                    }
+                    NovelToken.Plain(m.value)
+                }
             }
         last = m.range.last + 1
     }
     if (last < text.length) tokens += NovelToken.Plain(text.substring(last))
     return tokens
 }
+
+fun parseArtworkId(url: String): Int? {
+    val uri =
+        try {
+            URI(url)
+        } catch (_: URISyntaxException) {
+            return null
+        }
+    if (uri.scheme?.lowercase() !in listOf("http", "https")) return null
+    val host = uri.host?.lowercase()
+    if (host != "pixiv.net" && host != "www.pixiv.net") return null
+    val id =
+        if (uri.path == "/member_illust.php") {
+            ARTWORK_QUERY.find(uri.rawQuery.orEmpty())?.groupValues?.get(1)
+        } else {
+            ARTWORK_PATH.matchEntire(uri.path)?.groupValues?.get(1)
+        }
+    return id?.toIntOrNull()?.takeIf { it > 0 }
+}
+
+internal fun NovelToken.visibleText(previous: CharSequence): String =
+    when (this) {
+        is NovelToken.Plain -> text
+        is NovelToken.Chapter -> chapterSpanAppend(previous.length, previous.endsWith('\n'), title).text
+        is NovelToken.Ruby -> "$base($rt)"
+        is NovelToken.JumpUri -> title.ifBlank { url }
+        is NovelToken.ArtworkLink -> title
+        is NovelToken.JumpPage -> "▶ P$page"
+    }
+
+data class NovelChapter(
+    val title: String,
+    val adapterPosition: Int,
+    val textOffset: Int,
+)
+
+fun extractNovelChapters(chunks: List<NovelChunk>): List<NovelChapter> =
+    chunks.flatMapIndexed { index, chunk ->
+        if (chunk !is NovelChunk.Text) return@flatMapIndexed emptyList()
+        val rendered = StringBuilder()
+        val headings = sortedMapOf<Int, String>()
+        for (token in tokenize(chunk.text)) {
+            if (token is NovelToken.Chapter && token.title.isNotBlank()) {
+                val heading = chapterSpanAppend(rendered.length, rendered.endsWith('\n'), token.title)
+                headings[heading.start] = token.title
+            }
+            rendered.append(token.visibleText(rendered))
+        }
+        for (match in CHAPTER_HEADING.findAll(rendered)) {
+            val heading = requireNotNull(match.groups[1])
+            headings.getOrPut(heading.range.first) { heading.value.trimEnd() }
+        }
+        headings.map { (offset, title) -> NovelChapter(title, index + 1, offset) }
+    }

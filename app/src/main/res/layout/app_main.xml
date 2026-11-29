@@ -87,10 +87,21 @@
                 app:menu="@menu/nav_drawer"
                 app:menuGravity="center" />
 
-            <androidx.viewpager2.widget.ViewPager2
-                android:id="@+id/content_view"
+            <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="match_parent" />
+                android:layout_height="match_parent">
+
+                <androidx.viewpager2.widget.ViewPager2
+                    android:id="@+id/content_view"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+
+                <androidx.viewpager2.widget.ViewPager2
+                    android:id="@+id/novel_content_view"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:visibility="gone" />
+            </FrameLayout>
         </LinearLayout>
 
         <com.google.android.material.bottomappbar.BottomAppBar

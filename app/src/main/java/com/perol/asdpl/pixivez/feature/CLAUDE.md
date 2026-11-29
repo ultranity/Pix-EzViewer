@@ -26,5 +26,5 @@
 | `user/` | 用户主页。 |
 | `download/` | 下载管理。 |
 | `settings/` | 设置页(含网络/SNI 配置)。 |
-| `home/MainActivity.kt` | 底部导航宿主。按 `main_mode` pref 装配 `HelloMainViewPager`(插画)或 `NovelMainViewPager`(小说);抽屉项 `nav_novel_mode` 翻转 pref 后 `finish()+startActivity` 全新实例重装(recreate 会按 tag 复用旧模式 fragment,禁用)。 |
+| `home/MainActivity.kt` | 首页导航宿主。插画和小说各有一个 ViewPager2，使用不同的 Fragment ID 范围。抽屉项 `nav_novel_mode` 更新 `main_mode` 并切换可见 pager，当前标签和列表仍由原 pager 持有。 |
 | `../ui/common/FragmentActivity.kt` | 公共 Fragment 宿主。 |

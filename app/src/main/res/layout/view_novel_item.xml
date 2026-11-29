@@ -5,11 +5,14 @@
     android:id="@+id/cardview"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="5dp"
+    android:layout_marginStart="4dp"
+    android:layout_marginEnd="4dp"
+    android:layout_marginTop="2dp"
+    android:layout_marginBottom="2dp"
     android:foreground="?android:attr/selectableItemBackground"
     app:cardCornerRadius="4dp"
-    app:cardElevation="4dp"
-    app:cardUseCompatPadding="true">
+    app:cardElevation="1dp"
+    app:cardUseCompatPadding="false">
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
@@ -18,11 +21,10 @@
 
         <ImageView
             android:id="@+id/novel_cover"
-            android:layout_width="72dp"
-            android:layout_height="96dp"
+            android:layout_width="64dp"
+            android:layout_height="88dp"
             android:scaleType="centerCrop"
             android:contentDescription="@string/novel"
-            app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
@@ -30,7 +32,7 @@
             android:id="@+id/novel_title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
+            android:layout_marginStart="8dp"
             android:ellipsize="end"
             android:maxLines="2"
             android:textColor="?attr/colorPrimary"
@@ -45,8 +47,8 @@
             android:id="@+id/novel_author"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
-            android:layout_marginTop="6dp"
+            android:layout_marginStart="8dp"
+            android:layout_marginTop="4dp"
             android:ellipsize="end"
             android:maxLines="1"
             android:textSize="13sp"
@@ -59,12 +61,13 @@
             android:id="@+id/novel_meta"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
-            android:layout_marginTop="6dp"
+            android:layout_marginStart="8dp"
+            android:layout_marginTop="4dp"
             android:textColor="?attr/colorAccent"
             android:textSize="12sp"
-            app:layout_constraintBottom_toBottomOf="@+id/novel_cover"
+            app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toEndOf="@+id/novel_cover"
+            app:layout_constraintTop_toBottomOf="@+id/novel_author"
             tools:text="1234 · ♥ 56" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>

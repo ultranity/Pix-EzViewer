@@ -3,7 +3,9 @@ package com.perol.asdpl.pixivez.feature.novel
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.text.Layout
 import android.text.SpannableStringBuilder
@@ -18,13 +20,22 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.activity.viewModels
 import androidx.core.text.HtmlCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.doOnNextLayout
+import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewbinding.ViewBinding
 import com.bumptech.glide.Glide
+import com.bumptech.glide.load.DataSource
+import com.bumptech.glide.load.engine.GlideException
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade
+import com.bumptech.glide.request.RequestListener
+import com.bumptech.glide.request.target.Target
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.app.IntentActivity
@@ -37,18 +48,22 @@ import com.perol.asdpl.pixivez.databinding.ViewNovelChunkBinding
 import com.perol.asdpl.pixivez.databinding.ViewNovelHeaderBinding
 import com.perol.asdpl.pixivez.databinding.ViewNovelImageBinding
 import com.perol.asdpl.pixivez.feature.illust.PictureActivity
+import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
 import com.perol.asdpl.pixivez.feature.user.UserMActivity
+import com.perol.asdpl.pixivez.ui.common.dp
 
 // 小说阅读页:头部(标题/作者/标签)+ 图文分块正文(标记渲染见 NovelMarkup),
 // 字号记忆、收藏 toggle、系列上/下一篇
 class NovelActivity : RinkActivity() {
     private lateinit var binding: ActivityNovelBinding
     private val viewModel: NovelViewModel by viewModels()
-    private val adapter = NovelReaderAdapter(onJumpToPage = ::scrollToPage)
+    private val adapter = NovelReaderAdapter(onJumpToPage = ::scrollToPage, onRetryImageMap = { viewModel.loadText(novelId) })
     private var novelId: Int = 0
     private var prev: NovelNaviItem? = null
     private var next: NovelNaviItem? = null
     private var textSize: Float = appSettings.novelTextSize
+    private var chapters: List<NovelChapter> = emptyList()
+    private var chapterPosition = -1
 
     // 进度恢复只在首次数据就绪时执行一次
     private var progressRestored = false
@@ -57,6 +72,8 @@ class NovelActivity : RinkActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityNovelBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        WindowCompat.getInsetsController(window, binding.root).isAppearanceLightStatusBars =
+            MaterialColors.isColorLight(ThemeUtil.getColorPrimary(this))
         setSupportActionBar(binding.toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         supportActionBar?.title = getString(R.string.novel)
@@ -64,6 +81,31 @@ class NovelActivity : RinkActivity() {
         novelId = intent.getIntExtra(EXTRA_NOVEL_ID, 0)
         adapter.textSize = textSize
         binding.novelRecycler.adapter = adapter
+        binding.novelRecycler.addItemDecoration(
+            object : RecyclerView.ItemDecoration() {
+                override fun getItemOffsets(
+                    outRect: Rect,
+                    view: View,
+                    parent: RecyclerView,
+                    state: RecyclerView.State,
+                ) {
+                    val position = parent.getChildAdapterPosition(view)
+                    if (chapters.isNotEmpty() && position != RecyclerView.NO_POSITION && position == state.itemCount - 1) {
+                        outRect.bottom = 72.dp
+                    }
+                }
+            },
+        )
+        binding.chapterFab.setOnClickListener { showChapters() }
+        binding.novelRecycler.addOnScrollListener(
+            object : RecyclerView.OnScrollListener() {
+                override fun onScrolled(
+                    recyclerView: RecyclerView,
+                    dx: Int,
+                    dy: Int,
+                ) = updateChapterProgress()
+            },
+        )
         applyReaderTheme()
 
         initObserver()
@@ -72,7 +114,7 @@ class NovelActivity : RinkActivity() {
     }
 
     override fun applyContentInsets(content: View) {
-        applySafeContentInsets(content, binding.novelRecycler)
+        applySafeContentInsets(content, binding.novelRecycler, listOf(binding.chapterFab))
     }
 
     // 背景主题:(背景色, 正文色);0=跟随主题走 XML/theme 默认
@@ -98,6 +140,7 @@ class NovelActivity : RinkActivity() {
         viewModel.bodyLoading.observe(this) { loading ->
             binding.novelLoading.visibility = if (loading) View.VISIBLE else View.GONE
             binding.novelRetry.isEnabled = !loading
+            adapter.setImageMapLoading(loading)
         }
         viewModel.bodyFailed.observe(this) { failed ->
             binding.novelBodyError.visibility = if (failed) View.VISIBLE else View.GONE
@@ -107,10 +150,13 @@ class NovelActivity : RinkActivity() {
             adapter.notifyItemChanged(0)
         }
         viewModel.bookmarked.observe(this) { invalidateOptionsMenu() }
-        viewModel.chunks.observe(this) {
-            adapter.chunks = it.orEmpty()
+        viewModel.body.observe(this) { body ->
+            adapter.chunks = body.chunks
+            chapters = body.chapters
+            binding.chapterFab.visibility = if (chapters.isEmpty()) View.GONE else View.VISIBLE
             adapter.notifyDataSetChanged()
-            if (!progressRestored && !it.isNullOrEmpty()) {
+            updateChapterProgress()
+            if (!progressRestored && body.chunks.isNotEmpty()) {
                 progressRestored = true
                 NovelProgressStore.load(novelId)?.let { p ->
                     (binding.novelRecycler.layoutManager as LinearLayoutManager)
@@ -152,6 +198,7 @@ class NovelActivity : RinkActivity() {
         when (item.itemId) {
             android.R.id.home -> finish()
             R.id.action_novel_bookmark -> viewModel.toggleBookmark(novelId)
+            R.id.action_novel_comments -> NovelCommentsDialog.newInstance(novelId).show(supportFragmentManager, "novel_comments")
             R.id.action_novel_font_larger -> changeFont(2f)
             R.id.action_novel_font_smaller -> changeFont(-2f)
             R.id.action_novel_prev -> prev?.let(::openNovel)
@@ -211,6 +258,54 @@ class NovelActivity : RinkActivity() {
             .scrollToPositionWithOffset(1 + idx, 0)
     }
 
+    private fun showChapters() {
+        if (chapters.isEmpty()) return
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.novel_chapters)
+            .setSingleChoiceItems(chapters.map { it.title }.toTypedArray(), chapterPosition) { dialog, index ->
+                dialog.dismiss()
+                scrollToChapter(chapters[index])
+            }.show()
+    }
+
+    private fun updateChapterProgress() {
+        if (chapters.isEmpty()) return
+        val recycler = binding.novelRecycler
+        val layoutManager = recycler.layoutManager as LinearLayoutManager
+        val position = layoutManager.findFirstVisibleItemPosition()
+        val textView = layoutManager.findViewByPosition(position) as? TextView
+        val visibleTextOffset =
+            textView?.layout?.let { layout ->
+                val visibleTop = (recycler.paddingTop - textView.top - textView.totalPaddingTop).coerceAtLeast(0)
+                layout.getLineStart(layout.getLineForVertical(visibleTop))
+            } ?: 0
+        chapterPosition =
+            chapters.indexOfLast {
+                it.adapterPosition < position || (it.adapterPosition == position && it.textOffset <= visibleTextOffset)
+            }
+        val progress = getString(R.string.novel_chapter_progress, chapterPosition + 1, chapters.size)
+        binding.chapterFab.text = progress
+        binding.chapterFab.contentDescription =
+            if (chapterPosition < 0) {
+                getString(R.string.novel_chapters) + ", " + progress
+            } else {
+                getString(R.string.novel_chapter_current, chapterPosition + 1, chapters.size, chapters[chapterPosition].title)
+            }
+    }
+
+    private fun scrollToChapter(chapter: NovelChapter) {
+        val recycler = binding.novelRecycler
+        val layoutManager = recycler.layoutManager as LinearLayoutManager
+        recycler.doOnNextLayout {
+            val textView = layoutManager.findViewByPosition(chapter.adapterPosition) as? TextView ?: return@doOnNextLayout
+            val layout = textView.layout ?: return@doOnNextLayout
+            val line = layout.getLineForOffset(chapter.textOffset)
+            recycler.scrollBy(0, textView.top + textView.totalPaddingTop + layout.getLineTop(line) - recycler.paddingTop)
+            updateChapterProgress()
+        }
+        layoutManager.scrollToPositionWithOffset(chapter.adapterPosition, 0)
+    }
+
     private fun openNovel(item: NovelNaviItem) {
         if (!item.viewable) return
         start(this, item.id)
@@ -250,6 +345,7 @@ class NovelActivity : RinkActivity() {
 // Text 块 bind 时 tokenize→Spannable,测量摊到滚动过程,长文不阻塞主线程
 private class NovelReaderAdapter(
     private val onJumpToPage: (Int) -> Unit,
+    private val onRetryImageMap: () -> Unit,
 ) : RecyclerView.Adapter<NovelReaderAdapter.VH>() {
     class VH(
         val binding: ViewBinding,
@@ -262,6 +358,15 @@ private class NovelReaderAdapter(
     // 背景主题联动的正文颜色/行距;null = 跟随 XML 默认
     var chunkTextColor: Int? = null
     var lineSpacing: Float = 1.4f
+    private var imageMapLoading = false
+
+    fun setImageMapLoading(loading: Boolean) {
+        if (imageMapLoading == loading) return
+        imageMapLoading = loading
+        chunks.forEachIndexed { index, chunk ->
+            if (chunk is NovelChunk.Image && chunk.url == null) notifyItemChanged(index + 1)
+        }
+    }
 
     override fun getItemViewType(position: Int) =
         when {
@@ -343,24 +448,66 @@ private class NovelReaderAdapter(
         b: ViewNovelImageBinding,
         chunk: NovelChunk.Image,
     ) {
-        if (chunk.url == null) {
-            // url 未解析:显示原始标记占位,不阻塞正文
-            b.novelImage.visibility = View.GONE
-            b.novelImageFallback.visibility = View.VISIBLE
-            b.novelImageFallback.text =
-                chunk.illustId?.let { "[pixivimage:$it]" } ?: "[uploadedimage]"
+        val image = b.novelImage
+        val requestManager = Glide.with(image)
+        requestManager.clear(image)
+        image.updateLayoutParams<ViewGroup.LayoutParams> {
+            height = (image.resources.displayMetrics.widthPixels * 0.72f).toInt().coerceIn(128.dp, 320.dp)
+        }
+        val artworkId = chunk.illustId
+        image.setOnClickListener(
+            artworkId?.let { id -> View.OnClickListener { PictureActivity.start(image.context, id) } },
+        )
+        image.isClickable = artworkId != null
+        image.isFocusable = artworkId != null
+        val url = chunk.url
+        if (url == null) {
+            b.novelImageLoading.visibility = if (imageMapLoading) View.VISIBLE else View.GONE
+            b.novelImageRetry.visibility = if (imageMapLoading) View.GONE else View.VISIBLE
+            b.novelImageRetry.setOnClickListener { onRetryImageMap() }
         } else {
-            b.novelImage.visibility = View.VISIBLE
-            b.novelImageFallback.visibility = View.GONE
-            Glide
-                .with(b.novelImage)
-                .load(chunk.url)
-                .transition(withCrossFade())
-                .into(b.novelImage)
+            b.novelImageRetry.setOnClickListener { loadImage(b, url) }
+            loadImage(b, url)
         }
-        b.root.setOnClickListener {
-            chunk.illustId?.let { id -> PictureActivity.start(b.root.context, id) }
-        }
+    }
+
+    private fun loadImage(
+        b: ViewNovelImageBinding,
+        url: String,
+    ) {
+        b.novelImageLoading.visibility = View.VISIBLE
+        b.novelImageRetry.visibility = View.GONE
+        Glide
+            .with(b.novelImage)
+            .load(url)
+            .transition(withCrossFade())
+            .listener(
+                object : RequestListener<Drawable> {
+                    override fun onLoadFailed(
+                        e: GlideException?,
+                        model: Any?,
+                        target: Target<Drawable>,
+                        isFirstResource: Boolean,
+                    ): Boolean {
+                        b.novelImageLoading.visibility = View.GONE
+                        b.novelImageRetry.visibility = View.VISIBLE
+                        return false
+                    }
+
+                    override fun onResourceReady(
+                        resource: Drawable,
+                        model: Any,
+                        target: Target<Drawable>,
+                        dataSource: DataSource,
+                        isFirstResource: Boolean,
+                    ): Boolean {
+                        b.novelImageLoading.visibility = View.GONE
+                        b.novelImageRetry.visibility = View.GONE
+                        b.novelImage.updateLayoutParams<ViewGroup.LayoutParams> { height = ViewGroup.LayoutParams.WRAP_CONTENT }
+                        return false
+                    }
+                },
+            ).into(b.novelImage)
     }
 
     // token → Spannable:chapter 加粗放大居中,ruby 括注,jumpuri/jump 可点
@@ -368,8 +515,7 @@ private class NovelReaderAdapter(
         val sb = SpannableStringBuilder()
         for (t in tokenize(text)) {
             when (t) {
-                is NovelToken.Plain -> sb.append(t.text)
-                is NovelToken.Ruby -> sb.append("${t.base}(${t.rt})")
+                is NovelToken.Plain, is NovelToken.Ruby -> sb.append(t.visibleText(sb))
                 is NovelToken.Chapter -> {
                     val append =
                         chapterSpanAppend(
@@ -389,7 +535,7 @@ private class NovelReaderAdapter(
                 }
                 is NovelToken.JumpUri -> {
                     val start = sb.length
-                    sb.append(t.title.ifBlank { t.url })
+                    sb.append(t.visibleText(sb))
                     sb.setSpan(
                         object : ClickableSpan() {
                             override fun onClick(widget: View) = IntentActivity.start(widget.context, t.url)
@@ -399,9 +545,21 @@ private class NovelReaderAdapter(
                         Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
                     )
                 }
+                is NovelToken.ArtworkLink -> {
+                    val start = sb.length
+                    sb.append(t.visibleText(sb))
+                    sb.setSpan(
+                        object : ClickableSpan() {
+                            override fun onClick(widget: View) = PictureActivity.start(widget.context, t.id)
+                        },
+                        start,
+                        sb.length,
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                    )
+                }
                 is NovelToken.JumpPage -> {
                     val start = sb.length
-                    sb.append("▶ P${t.page}")
+                    sb.append(t.visibleText(sb))
                     sb.setSpan(
                         object : ClickableSpan() {
                             override fun onClick(widget: View) = onJumpToPage(t.page)

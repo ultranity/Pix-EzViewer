@@ -15,8 +15,12 @@ class NovelViewModel : BaseViewModel() {
     val novel = MutableLiveData<Novel?>()
     val web = MutableLiveData<NovelWebResponse?>()
 
-    // 正文分块结果(图文混排,见 NovelMarkup.chunkNovel),Default 线程算完再回主线程
-    val chunks = MutableLiveData<List<NovelChunk>>()
+    data class Body(
+        val chunks: List<NovelChunk>,
+        val chapters: List<NovelChapter>,
+    )
+
+    val body = MutableLiveData<Body>()
 
     // is_bookmarked 在 Novel 中不可变,收藏态单独维护以便乐观更新
     val bookmarked = MutableLiveData(false)
@@ -40,8 +44,9 @@ class NovelViewModel : BaseViewModel() {
     }
 
     fun loadText(id: Int) {
+        if (bodyLoading.value == true) return
+        bodyLoading.value = true
         launchUI {
-            bodyLoading.value = true
             bodyFailed.value = false
             try {
                 val html =
@@ -50,35 +55,34 @@ class NovelViewModel : BaseViewModel() {
                     }
                 val result = requireNotNull(parseWebNovel(html)) { "Novel payload missing" }
                 require(result.text.isNotBlank()) { "Novel body is empty" }
-                val parsedChunks =
+                body.value =
                     withContext(Dispatchers.Default) {
-                        chunkNovel(
-                            result.text,
-                            resolvePixiv = { pid ->
-                                result.illusts
-                                    ?.get(pid.toString())
-                                    ?.illust
-                                    ?.images
-                                    ?.let { it.medium ?: it.original }
-                            },
-                            resolveUploaded = { iid ->
-                                result.images
-                                    ?.get(iid)
-                                    ?.urls
-                                    ?.let { it.mw480 ?: it.original }
-                            },
-                        )
+                        val chunks =
+                            chunkNovel(
+                                result.text,
+                                resolvePixiv = { pid ->
+                                    result.illusts
+                                        ?.get(pid.toString())
+                                        ?.illust
+                                        ?.images
+                                        ?.let { it.medium ?: it.original }
+                                },
+                                resolveUploaded = { iid ->
+                                    result.images
+                                        ?.get(iid)
+                                        ?.urls
+                                        ?.let { it.mw480 ?: it.original }
+                                },
+                            )
+                        Body(chunks, extractNovelChapters(chunks))
                     }
                 web.value = result
-                chunks.value = parsedChunks
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 // Do not hide a webview/JSON error behind a second /v1/novel/text
                 // request (which may return 404). Keep the original failure retryable.
                 Timber.tag("novel").e(e, "body $id failed")
-                web.value = null
-                chunks.value = emptyList()
                 bodyFailed.value = true
             } finally {
                 bodyLoading.value = false

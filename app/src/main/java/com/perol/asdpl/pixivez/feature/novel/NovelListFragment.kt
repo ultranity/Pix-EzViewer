@@ -108,7 +108,10 @@ class NovelListFragment : BaseVBFragment<FragmentNovelListBinding>() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.state.collect { state ->
                     binding.swipeRefreshLayout.isRefreshing = state.loadState == LoadState.LoadingFirst
-                    footerAdapter.render(state, hasItems = state.items.isNotEmpty())
+                    footerAdapter.render(
+                        state,
+                        hasItems = state.items.isNotEmpty() || state.loadState is LoadState.Error,
+                    )
                     novelListAdapter.submitList(state.items) { scheduleLoadMore() }
                 }
             }

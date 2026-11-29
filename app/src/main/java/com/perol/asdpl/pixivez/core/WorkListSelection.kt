@@ -10,20 +10,24 @@ import androidx.recyclerview.widget.RecyclerView
 /** Binds RecyclerView's gesture selection to the list's ID-based selection state. */
 internal class WorkListSelection(
     private val recyclerView: RecyclerView,
-    private val adapter: PicListAdapter,
+    private val adapter: IllustGridAdapter,
+    private val headerCount: Int,
     private val onSelectionChanged: (Set<Long>, Int) -> Unit,
 ) {
     private val keyProvider = object : ItemKeyProvider<Long>(SCOPE_MAPPED) {
-        override fun getKey(position: Int): Long? = adapter.selectableWorkIdAt(position)
+        override fun getKey(position: Int): Long? = adapter.selectableWorkIdAt(position - headerCount)
 
-        override fun getPosition(key: Long): Int = adapter.positionOfWorkId(key)
+        override fun getPosition(key: Long): Int {
+            val position = adapter.positionOfWorkId(key)
+            return if (position == RecyclerView.NO_POSITION) position else position + headerCount
+        }
     }
 
     private val detailsLookup = object : ItemDetailsLookup<Long>() {
         override fun getItemDetails(event: MotionEvent): ItemDetails<Long>? {
             val child = recyclerView.findChildViewUnder(event.x, event.y) ?: return null
             val position = recyclerView.getChildAdapterPosition(child)
-            val key = adapter.selectableWorkIdAt(position) ?: return null
+            val key = keyProvider.getKey(position) ?: return null
             return object : ItemDetails<Long>() {
                 override fun getPosition() = position
                 override fun getSelectionKey() = key

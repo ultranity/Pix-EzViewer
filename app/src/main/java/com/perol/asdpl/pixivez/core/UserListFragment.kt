@@ -25,6 +25,7 @@
 
 package com.perol.asdpl.pixivez.core
 
+import android.app.ActivityOptions
 import android.content.Context
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -35,10 +36,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.ConcatAdapter
+import com.perol.asdpl.pixivez.core.paging.PagerFooterAdapter
+import com.perol.asdpl.pixivez.core.paging.SingleViewAdapter
+import com.perol.asdpl.pixivez.core.paging.loadMoreNearEnd
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseVBFragment
 import com.perol.asdpl.pixivez.core.paging.LoadState
-import com.perol.asdpl.pixivez.core.paging.renderPagerFooter
+import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.FragmentListBinding
 import com.perol.asdpl.pixivez.databinding.ViewRestrictButtonBinding
 import com.perol.asdpl.pixivez.objects.InteractionUtil.visRestrictTag
@@ -48,6 +53,8 @@ import com.perol.asdpl.pixivez.objects.getMaxColumn
 import com.perol.asdpl.pixivez.services.Event
 import com.perol.asdpl.pixivez.services.FlowEventBus
 import com.perol.asdpl.pixivez.ui.FragmentActivity
+import com.perol.asdpl.pixivez.ui.pic.PictureActivity
+import com.perol.asdpl.pixivez.ui.user.UserMActivity
 import com.perol.asdpl.pixivez.ui.settings.BlockViewModel
 import com.perol.asdpl.pixivez.view.AverageGridItemDecoration
 import kotlinx.coroutines.flow.combine
@@ -80,7 +87,6 @@ class UserListFragment : BaseVBFragment<FragmentListBinding>() {
     private var _bindingHeader: ViewRestrictButtonBinding? = null
     private val bindingHeader: ViewRestrictButtonBinding
         get() = requireNotNull(_bindingHeader) { "The property of binding has been destroyed." }
-    private lateinit var userListAdapter: UserListAdapter
     private val viewModel: UserListViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -106,10 +112,32 @@ class UserListFragment : BaseVBFragment<FragmentListBinding>() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        userListAdapter = UserListAdapter(R.layout.view_usershow_item)
+        val userListAdapter = UserListAdapter(
+            onOpenUser = { clickedView, user ->
+                val options = if (appSettings.animation) {
+                    ActivityOptions.makeSceneTransitionAnimation(
+                        requireActivity(), clickedView, "shared_element_container",
+                    ).toBundle()
+                } else null
+                UserMActivity.start(requireContext(), user, options)
+            },
+            onOpenIllust = { clickedView, illust, items ->
+                val index = items.indexOfFirst { it.id == illust.id }
+                if (index >= 0) {
+                    val options = if (appSettings.animation) {
+                        ActivityOptions.makeSceneTransitionAnimation(
+                            requireActivity(), clickedView, "mainimage",
+                        ).toBundle()
+                    } else null
+                    PictureActivity.start(
+                        requireContext(), items.map { it.id }.toIntArray(), index,
+                        squareThumbHint = true, options = options,
+                    )
+                }
+            },
+        )
 
         if (viewModel.needHeader) {
-            userListAdapter.addHeaderView(bindingHeader.root)
             bindingHeader.buttonAll.visibility = View.GONE
             bindingHeader.toggleRestrict.check(
                 if (viewModel.restrict.value == "public") R.id.button_public else R.id.button_private
@@ -125,17 +153,37 @@ class UserListFragment : BaseVBFragment<FragmentListBinding>() {
                 }
             }
         }
-        binding.recyclerview.apply {
-            adapter = userListAdapter
-            layoutManager =
-                GridLayoutManager(requireContext(), getMaxColumn(UserListAdapter.ITEM_WIDTH))
+        val footerAdapter = PagerFooterAdapter(viewModel::onLoadMore)
+        val gridLayoutManager = GridLayoutManager(
+            requireContext(), getMaxColumn(UserListAdapter.ITEM_WIDTH),
+        )
+        gridLayoutManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+            override fun getSpanSize(position: Int): Int {
+                val headerCount = if (viewModel.needHeader) 1 else 0
+                val firstFooter = headerCount + userListAdapter.itemCount
+                return if (position < headerCount || position >= firstFooter) gridLayoutManager.spanCount else 1
+            }
+        }
+        val grid = binding.recyclerview
+        grid.apply {
+            adapter = ConcatAdapter(
+                if (viewModel.needHeader) listOf(SingleViewAdapter(bindingHeader.root), userListAdapter, footerAdapter)
+                else listOf(userListAdapter, footerAdapter),
+            )
+            layoutManager = gridLayoutManager
             if (itemDecorationCount == 0) {
                 addItemDecoration(AverageGridItemDecoration(UserListAdapter.itemWidthPx))
             }
         }
-        userListAdapter.setOnLoadMoreListener {
-            viewModel.onLoadMore()
-        }
+        val checkLoadMore = grid.loadMoreNearEnd(
+            preload = 1,
+            canLoad = {
+                viewLifecycleOwnerLiveData.value?.lifecycle?.currentState
+                    ?.isAtLeast(Lifecycle.State.STARTED) == true &&
+                    viewModel.pagerState.value.let { it.loadState == LoadState.Idle && it.nextUrl != null }
+            },
+            loadMore = viewModel::onLoadMore,
+        )
         binding.swipeRefreshLayout.setOnRefreshListener {
             viewModel.onLoadFirst()
         }
@@ -152,21 +200,9 @@ class UserListFragment : BaseVBFragment<FragmentListBinding>() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 combine(viewModel.visibleItems, viewModel.pagerState, ::Pair).collect { (items, state) ->
-                    val adapter = userListAdapter
                     binding.swipeRefreshLayout.isRefreshing = state.loadState == LoadState.LoadingFirst
-                    adapter.isAutoLoadMore = state.loadState == LoadState.Idle
-                    if (adapter.data.isEmpty() && items.isEmpty()) {
-                        adapter.renderPagerFooter(state)
-                    } else {
-                        adapter.setDiffNewData(items.toMutableList()) {
-                            if (viewLifecycleOwnerLiveData.value?.lifecycle?.currentState
-                                    ?.isAtLeast(Lifecycle.State.STARTED) == true &&
-                                userListAdapter === adapter
-                            ) {
-                                adapter.renderPagerFooter(viewModel.pagerState.value)
-                            }
-                        }
-                    }
+                    footerAdapter.render(state)
+                    userListAdapter.submitList(items) { if (grid.adapter != null) checkLoadMore() }
                 }
             }
         }

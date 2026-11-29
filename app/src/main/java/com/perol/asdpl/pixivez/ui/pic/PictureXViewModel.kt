@@ -30,6 +30,9 @@ import androidx.lifecycle.viewModelScope
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseViewModel
 import com.perol.asdpl.pixivez.base.KotlinUtil.launchCatching
+import com.perol.asdpl.pixivez.core.paging.LoadState
+import com.perol.asdpl.pixivez.core.paging.NextUrlPager
+import com.perol.asdpl.pixivez.core.toPage
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.BookmarkDetailBean
 import com.perol.asdpl.pixivez.data.model.Illust
@@ -56,9 +59,11 @@ import java.util.concurrent.atomic.AtomicBoolean
 class PictureXViewModel : BaseViewModel() {
     val illustDetail = MutableLiveData<Illust?>()
     val ugoiraDetail = MutableLiveData<UgoiraMetadataBean>()
-    val related = MutableLiveData<MutableList<Illust>?>()
-    val relatedAdded = MutableLiveData<MutableList<Illust>?>()
-    val nextRelated = MutableLiveData<String?>()
+    private val relatedPager = NextUrlPager(
+        firstPage = { retrofit.api.getIllustRelated(illust.id).toPage() },
+        nextPage = { retrofit.getIllustNext(it).toPage() },
+    )
+    val related = relatedPager.state
     val likeIllust = MutableLiveData<Boolean>()
     val followUser = MutableLiveData<Boolean>()
     var tags = MutableLiveData<BookmarkDetailBean>()
@@ -215,11 +220,10 @@ class PictureXViewModel : BaseViewModel() {
     }
 
     fun getRelated() {
-        subscribeNext(
-            { retrofit.api.getIllustRelated(illust.id) },
-            related,
-            nextRelated
-        )
+        val state = related.value
+        if (state.loadState == LoadState.Idle && state.nextUrl == null) {
+            viewModelScope.launch { relatedPager.refresh() }
+        }
     }
 
     fun fabClick() {
@@ -265,12 +269,9 @@ class PictureXViewModel : BaseViewModel() {
     }
 
     fun onLoadMoreRelated() {
-        if (nextRelated.value != null) {
-            subscribeNext(
-                { retrofit.getIllustNext(nextRelated.value!!) },
-                relatedAdded,
-                nextRelated
-            )
+        viewModelScope.launch {
+            if (related.value.loadState is LoadState.Error) relatedPager.retry()
+            else relatedPager.loadMore()
         }
     }
 }

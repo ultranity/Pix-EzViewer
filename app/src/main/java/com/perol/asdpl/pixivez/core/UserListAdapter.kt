@@ -24,149 +24,127 @@
 
 package com.perol.asdpl.pixivez.core
 
-import android.annotation.SuppressLint
-import android.app.Activity
-import android.app.ActivityOptions
-import android.util.Pair
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
-import android.widget.TextView
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade
-import com.chad.brvah.viewholder.BaseViewHolder
 import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.base.LBaseQuickAdapter
-import com.perol.asdpl.pixivez.data.appSettings
+import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.User
 import com.perol.asdpl.pixivez.data.model.UserPreviewsBean
+import com.perol.asdpl.pixivez.databinding.ViewUsershowItemBinding
 import com.perol.asdpl.pixivez.objects.ThemeUtil
 import com.perol.asdpl.pixivez.objects.dp
-import com.perol.asdpl.pixivez.ui.pic.PictureActivity
 import com.perol.asdpl.pixivez.ui.pic.SquareMediumAdapter
-import com.perol.asdpl.pixivez.ui.user.UserMActivity
-import com.perol.asdpl.pixivez.view.NiceImageView
-import kotlin.properties.Delegates
 
-// TODO: fling optimize
-class UserListAdapter(layoutResId: Int) :
-    LBaseQuickAdapter<UserPreviewsBean, BaseViewHolder>(layoutResId) {
+class UserListAdapter(
+    private val onOpenUser: (View, User) -> Unit,
+    private val onOpenIllust: (View, Illust, List<Illust>) -> Unit,
+) : ListAdapter<UserPreviewsBean, UserListAdapter.Holder>(DIFF) {
     companion object {
         const val ITEM_WIDTH: Int = 400
         val itemWidthPx: Int = 400.dp
+
+        private val DIFF = object : DiffUtil.ItemCallback<UserPreviewsBean>() {
+            override fun areItemsTheSame(oldItem: UserPreviewsBean, newItem: UserPreviewsBean) =
+                oldItem.user.id == newItem.user.id
+
+            override fun areContentsTheSame(oldItem: UserPreviewsBean, newItem: UserPreviewsBean) =
+                oldItem === newItem
+        }
     }
 
-    private var colorPrimary by Delegates.notNull<Int>()
-    private var badgeTextColor by Delegates.notNull<Int>()
-
-    private val followTag = "userPreviewFollow".hashCode()
-    private val userTag = "userPreview".hashCode()
+    private val thumbnailsPool = RecyclerView.RecycledViewPool()
 
     init {
-        setDiffCallback(object : DiffUtil.ItemCallback<UserPreviewsBean>() {
-            override fun areItemsTheSame(
-                oldItem: UserPreviewsBean,
-                newItem: UserPreviewsBean
-            ) = oldItem.user.id == newItem.user.id
-
-            override fun areContentsTheSame(
-                oldItem: UserPreviewsBean,
-                newItem: UserPreviewsBean
-            ) = oldItem === newItem
-        })
-    }
-
-    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
-        super.onAttachedToRecyclerView(recyclerView)
-        colorPrimary = ThemeUtil.getColorPrimary(context)
-        badgeTextColor = ThemeUtil.getColorHighlight(context)
         stateRestorationPolicy = StateRestorationPolicy.PREVENT_WHEN_EMPTY
-        setOnItemClickListener { _, view, position ->
-            val user = this.data[position].user
-            val options = if (appSettings.animation) {
-                ActivityOptions.makeSceneTransitionAnimation(
-                    context as Activity,
-                    Pair(view, "shared_element_container")
-                    //Pair(view.findViewById(R.id.imageview_usershow), "userimage")
-                ).toBundle()
-            } else null
-            UserMActivity.start(context, user, options)
-        }
-    }
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): BaseViewHolder {
-        val holder = super.onCreateViewHolder(parent, viewType)
-        if (viewType != HEADER_VIEW && viewType != LOAD_MORE_VIEW) {
-            val follow = MutableLiveData<Boolean>()
-            val image = holder.getView<NiceImageView>(R.id.imageview_usershow)
-            follow.observe(requireNotNull(parent.findViewTreeLifecycleOwner())) {
-                image.setBorderColor(if (it) badgeTextColor else colorPrimary)
-            }
-            holder.itemView.setTag(followTag, follow)
-        }
-        return holder
     }
 
-    @SuppressLint("SetTextI18n")
-    override fun convert(holder: BaseViewHolder, item: UserPreviewsBean) {
-        val recyclerview = holder.getView<RecyclerView>(R.id.recyclerview_usershow)
-        recyclerview.visibility = if (item.illusts.isEmpty()) View.GONE else View.VISIBLE
-        if (item.illusts.isNotEmpty()) {
-            val userShowIllustAdapter: SquareMediumAdapter
-            if (recyclerview.adapter == null) {
-                userShowIllustAdapter =
-                    SquareMediumAdapter(R.layout.view_user_illust_item, item.illusts)
-                recyclerview.apply {
-                    adapter = userShowIllustAdapter
-                    layoutManager = LinearLayoutManager(
-                        holder.itemView.context,
-                        LinearLayoutManager.HORIZONTAL,
-                        false
-                    )
-                    // No shared RecycledViewPool: BRVAH binds click listeners to the adapter that created the ViewHolder (#132).
-                    setHasFixedSize(true)
-                    isNestedScrollingEnabled = false
+    class Holder(
+        private val binding: ViewUsershowItemBinding,
+        lifecycleOwner: LifecycleOwner,
+        thumbnailsPool: RecyclerView.RecycledViewPool,
+    ) : RecyclerView.ViewHolder(binding.root) {
+        private var preview: UserPreviewsBean? = null
+        private val follow = MutableLiveData<Boolean>()
+        private val thumbnails = SquareMediumAdapter(R.layout.view_user_illust_item) { view, illust, items ->
+            if (bindingAdapterPosition != RecyclerView.NO_POSITION) {
+                (bindingAdapter as UserListAdapter).onOpenIllust(view, illust, items)
+            }
+        }
+
+        init {
+            binding.root.setOnClickListener { view ->
+                if (bindingAdapterPosition != RecyclerView.NO_POSITION) {
+                    preview?.let { (bindingAdapter as UserListAdapter).onOpenUser(view, it.user) }
                 }
-            } else {
-                userShowIllustAdapter = recyclerview.adapter as SquareMediumAdapter
-                userShowIllustAdapter.setNewInstance(item.illusts)
             }
-
-            userShowIllustAdapter.setOnItemClickListener { _, view, position ->
-                val options = if (appSettings.animation) {
-                    val mainimage = view.findViewById<ImageView>(R.id.imageview)
-                    ActivityOptions.makeSceneTransitionAnimation(
-                        context as Activity,
-                        Pair(mainimage, "mainimage"),
-                        //Pair(username, "username"),
-                        //Pair(userImage, "userimage")
-                    ).toBundle()
-                } else null
-                PictureActivity.start(
-                    context,
-                    userShowIllustAdapter.data.map { it.id }.toIntArray(),
-                    position,
-                    squareThumbHint = true,
-                    options = options
+            follow.observe(lifecycleOwner) { followed ->
+                binding.imageviewUsershow.setBorderColor(
+                    if (followed) ThemeUtil.getColorHighlight(binding.root.context)
+                    else ThemeUtil.getColorPrimary(binding.root.context)
                 )
             }
+            binding.recyclerviewUsershow.apply {
+                adapter = thumbnails
+                layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false).apply {
+                    recycleChildrenOnDetach = true
+                }
+                setRecycledViewPool(thumbnailsPool)
+                setHasFixedSize(true)
+                isNestedScrollingEnabled = false
+            }
         }
-        val userImage = holder.getView<NiceImageView>(R.id.imageview_usershow)
-        @Suppress("UNCHECKED_CAST")
-        val follow = holder.itemView.getTag(followTag) as MutableLiveData<Boolean>
-        (holder.itemView.getTag(userTag) as User?)?.removeBinder(follow)
-        follow.value = item.user.is_followed
-        item.user.addBinder(item.user.account, follow)
-        holder.itemView.setTag(userTag, item.user)
-        val username = holder.getView<TextView>(R.id.textview_usershowname)
-        username.text = "${item.user.name} : ${item.user.account}"
-        Glide.with(userImage.context).load(item.user.profile_image_urls.medium)
-            .circleCrop().transition(withCrossFade())
-            .into(userImage)
+
+        fun bind(item: UserPreviewsBean) {
+            val previousUser = preview?.user
+            previousUser?.removeBinder(follow)
+            preview = item
+            follow.value = item.user.is_followed
+            item.user.addBinder(item.user.account, follow)
+
+            val changedUser = previousUser?.id != item.user.id
+            val strip = binding.recyclerviewUsershow
+            strip.visibility = if (item.illusts.isEmpty()) View.GONE else View.VISIBLE
+            if (changedUser) {
+                strip.stopScroll()
+                thumbnails.submitList(null)
+            }
+            thumbnails.submitList(item.illusts.toList())
+            if (changedUser) strip.scrollToPosition(0)
+            binding.textviewUsershowname.text = "${item.user.name} : ${item.user.account}"
+            Glide.with(binding.imageviewUsershow.context).load(item.user.profile_image_urls.medium)
+                .circleCrop().transition(withCrossFade()).into(binding.imageviewUsershow)
+        }
+
+        fun recycle() {
+            preview?.user?.removeBinder(follow)
+            preview = null
+            thumbnails.submitList(null)
+        }
     }
 
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val binding = ViewUsershowItemBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        return Holder(
+            binding,
+            requireNotNull(parent.findViewTreeLifecycleOwner()),
+            thumbnailsPool,
+        )
+    }
+
+    override fun onBindViewHolder(holder: Holder, position: Int) = holder.bind(getItem(position))
+
+    override fun onViewRecycled(holder: Holder) {
+        super.onViewRecycled(holder)
+        holder.recycle()
+    }
 }

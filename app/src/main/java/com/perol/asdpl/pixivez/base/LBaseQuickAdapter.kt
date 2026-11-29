@@ -12,7 +12,6 @@ abstract class LBaseQuickAdapter<T, VH : BaseViewHolder>(
 ) : BaseQuickAdapter<T, VH>(layoutResId, data), LoadMoreModule {
 
     var isAutoLoadMore by loadMoreModule::isAutoLoadMore
-    val isLoading by loadMoreModule::isLoading
     fun loadMoreEnd() {
         this.loadMoreModule.loadMoreEnd()
     }
@@ -23,10 +22,6 @@ abstract class LBaseQuickAdapter<T, VH : BaseViewHolder>(
 
     fun loadMoreFail() {
         this.loadMoreModule.loadMoreFail()
-    }
-
-    fun setOnManualLoadMoreListener(listener: OnLoadMoreListener?) {
-        this.loadMoreModule.setOnManualLoadMoreListener(listener)
     }
 
     fun setOnLoadMoreListener(onLoadMoreListener: OnLoadMoreListener?) {

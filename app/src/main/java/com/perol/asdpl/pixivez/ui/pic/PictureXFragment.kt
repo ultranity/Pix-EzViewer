@@ -39,7 +39,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -165,35 +168,16 @@ class PictureXFragment : BaseFragment() {
             }
         }
 
-        fun blockFilter(xes: MutableList<Illust>): List<Illust> = xes.filterNot { illust ->
-            BlockViewModel.getBlockUIDs().contains(illust.user.id) || run {
-                val blockTags = BlockViewModel.getBlockTagString()
-                firstCommonTags(blockTags, illust.tags) != null
-            }
-        }
-
-        pictureXViewModel.related.observe(viewLifecycleOwner) {
-            if (it != null) {
-                pictureXAdapter!!.relatedPictureAdapter.setNewInstance(blockFilter(it).toMutableList())
-                pictureXAdapter!!.relatedPictureAdapter.setOnLoadMoreListener {
-                    pictureXViewModel.onLoadMoreRelated()
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                pictureXViewModel.related.collect { state ->
+                    val blockedUsers = BlockViewModel.getBlockUIDs()
+                    val blockedTags = BlockViewModel.getBlockTagString()
+                    val items = state.items.filterNot { illust ->
+                        illust.user.id in blockedUsers || firstCommonTags(blockedTags, illust.tags) != null
+                    }.distinctBy { it.id }
+                    pictureXAdapter?.renderRelated(items, state)
                 }
-            } else {
-                pictureXAdapter!!.relatedPictureAdapter.loadMoreFail()
-            }
-        }
-        pictureXViewModel.relatedAdded.observe(viewLifecycleOwner) {
-            if (it != null) {
-                pictureXAdapter!!.relatedPictureAdapter.addData(blockFilter(it))
-            } else {
-                pictureXAdapter!!.relatedPictureAdapter.loadMoreFail()
-            }
-        }
-        pictureXViewModel.nextRelated.observe(viewLifecycleOwner) {
-            if (it != null) {
-                pictureXAdapter!!.relatedPictureAdapter.loadMoreComplete()
-            } else {
-                pictureXAdapter!!.relatedPictureAdapter.loadMoreEnd()
             }
         }
         pictureXViewModel.likeIllust.observe(viewLifecycleOwner) {

@@ -43,7 +43,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
-import com.chad.brvah.BaseQuickAdapter
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.factory.sharedViewModel
 import com.perol.asdpl.pixivez.core.PicListFragment
@@ -65,6 +64,7 @@ import kotlinx.coroutines.launch
 
 class RecomFragment : PicListFragment() {
     override val initialSource = ListSource.Recommend()
+    override val animateGridEntries = true
 
     private fun initViewModel() {
         viewLifecycleOwner.lifecycleScope.launch {
@@ -140,14 +140,7 @@ class RecomFragment : PicListFragment() {
             null
         )
         initViewModel()
-        listAdapter.apply {
-            setItemAnimation(BaseQuickAdapter.AnimationType.SlideInBottom)
-            stateRestorationPolicy = RecyclerView.Adapter.StateRestorationPolicy.PREVENT_WHEN_EMPTY
-            headerWithEmptyEnable = true
-            footerWithEmptyEnable = true
-            addHeaderView(spotlightView, 0)
-            //addHeaderView(headerLogo, 0)
-        }
+        prependWorkHeader(spotlightView)
         pixiVisionAdapter.setHeaderView(headerLogo, orientation = RecyclerView.HORIZONTAL)
         //}
         spotlightView.addItemDecoration(LinearItemDecoration(4.dp))

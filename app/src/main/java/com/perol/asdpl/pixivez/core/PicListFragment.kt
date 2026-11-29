@@ -25,16 +25,17 @@
 package com.perol.asdpl.pixivez.core
 
 import android.annotation.SuppressLint
+import android.app.ActivityOptions
 import android.app.DatePickerDialog
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.addCallback
 import androidx.appcompat.content.res.AppCompatResources
-import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -43,16 +44,20 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.SimpleItemAnimator
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
+import com.bumptech.glide.Glide
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.MaterialDialogs
 import com.perol.asdpl.pixivez.base.withDownloadRoot
 import com.perol.asdpl.pixivez.core.paging.LoadState
 import com.perol.asdpl.pixivez.core.paging.PagerState
-import com.perol.asdpl.pixivez.core.paging.renderPagerFooter
+import com.perol.asdpl.pixivez.core.paging.PagerFooterAdapter
+import com.perol.asdpl.pixivez.core.paging.SingleViewAdapter
+import com.perol.asdpl.pixivez.core.paging.loadMoreNearEnd
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.FragmentListFabBinding
@@ -68,8 +73,8 @@ import com.perol.asdpl.pixivez.ui.home.trend.CalendarViewModel
 import com.perol.asdpl.pixivez.ui.pic.PictureActivity
 import com.perol.asdpl.pixivez.ui.settings.BlockViewModel
 import com.perol.asdpl.pixivez.ui.user.TagsShowDialog
+import com.perol.asdpl.pixivez.ui.user.UserMActivity
 import com.perol.asdpl.pixivez.view.BounceEdgeEffectFactory
-import com.perol.asdpl.pixivez.view.SafeStaggeredGridLayoutManager
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
@@ -98,8 +103,8 @@ open class PicListFragment : Fragment() {
     private var _headerBinding: HeaderFilterBinding? = null
     protected val binding get() = requireNotNull(_binding)
     protected val headerBinding get() = requireNotNull(_headerBinding)
-    private lateinit var picListAdapter: PicListAdapter
-    protected val listAdapter get() = picListAdapter
+    private lateinit var gridAdapter: IllustGridAdapter
+    protected open val animateGridEntries = false
     protected val workGrid: RecyclerView get() = binding.workGridContainer.findViewById(R.id.recyclerview)
     private var selection: WorkListSelection? = null
     private lateinit var selectionBack: OnBackPressedCallback
@@ -117,7 +122,7 @@ open class PicListFragment : Fragment() {
     override fun onDestroyView() {
         selection?.close()
         selection = null
-        picListAdapter.selectionTracker = null
+        gridAdapter.selectionTracker = null
         workGrid.adapter = null
         super.onDestroyView()
         _binding = null
@@ -149,12 +154,52 @@ open class PicListFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         filterModel.spanNum = 2 * resources.configuration.orientation
         filterModel.updateBlocked(BlockViewModel.getBlockTagString(), BlockViewModel.getBlockUIDs())
-        workGrid.layoutManager = SafeStaggeredGridLayoutManager(
-            filterModel.spanNum, StaggeredGridLayoutManager.VERTICAL,
-        )
-        workGrid.edgeEffectFactory = BounceEdgeEffectFactory()
         setupSelectionControls()
-        configAdapter(renew = false)
+        val grid = workGrid
+        val glide = Glide.with(this)
+        grid.apply {
+            layoutManager = StaggeredGridLayoutManager(
+                filterModel.spanNum, StaggeredGridLayoutManager.VERTICAL,
+            ).apply { gapStrategy = StaggeredGridLayoutManager.GAP_HANDLING_NONE }
+            edgeEffectFactory = BounceEdgeEffectFactory()
+            setHasFixedSize(true)
+            setItemViewCacheSize(12)
+            (itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
+            addOnScrollListener(object : RecyclerView.OnScrollListener() {
+                override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                    if (newState == RecyclerView.SCROLL_STATE_IDLE) glide.resumeRequests()
+                    else glide.pauseRequests()
+                }
+            })
+        }
+        gridAdapter = IllustGridAdapter(
+            filterModel.gridConfig,
+            glide,
+            onOpenWork = ::openWork,
+            onOpenAuthor = { authorView, user ->
+                UserMActivity.start(requireContext(), user, transitionOptions(authorView))
+            },
+            slideIn = animateGridEntries,
+        )
+        val header = SingleViewAdapter(LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(headerBinding.root)
+        })
+        val footer = PagerFooterAdapter { viewModel.loadMore(manual = true) }
+        grid.adapter = ConcatAdapter(header, gridAdapter, footer)
+        selection = WorkListSelection(grid, gridAdapter, header.itemCount) { ids, count ->
+            viewModel.replaceSelection(ids)
+            updateSelectionControls(count)
+        }.also { gridAdapter.selectionTracker = it.tracker }
+        val checkMore = grid.loadMoreNearEnd(
+            canLoad = {
+                viewLifecycleOwnerLiveData.value?.lifecycle?.currentState
+                    ?.isAtLeast(Lifecycle.State.STARTED) == true &&
+                    !gridAdapter.hasPendingRows && viewModel.canAutoLoad &&
+                    viewModel.pageState.value.let { it.loadState == LoadState.Idle && it.nextUrl != null }
+            },
+            loadMore = { viewModel.loadMore() },
+        )
 
         FlowEventBus.observe<Event.BlockTagsChanged>(viewLifecycleOwner) {
             filterModel.updateBlockTags(it.blockTags)
@@ -173,7 +218,7 @@ open class PicListFragment : Fragment() {
                 this,
                 filterModel,
                 layoutInflater,
-                workGrid.layoutManager as StaggeredGridLayoutManager,
+                (grid.layoutManager as StaggeredGridLayoutManager).spanCount,
             )
         }
         configSourceControls()
@@ -191,7 +236,22 @@ open class PicListFragment : Fragment() {
                     viewModel.autoLoad,
                 ) { page, rows, _ ->
                     page to rows
-                }.collect { (page, rows) -> render(page, rows) }
+                }.collect { (page, rows) ->
+                    render(page, rows)
+                    footer.render(page, hasItems = rows.isNotEmpty())
+                    gridAdapter.submitRows(rows) {
+                        if (grid.adapter != null) {
+                            val selected = viewModel.selectedIds.value
+                            if (selected.isNotEmpty()) {
+                                val current = rows.mapNotNullTo(HashSet(), WorkRow::selectionId)
+                                viewModel.replaceSelection(selected.intersect(current))
+                            }
+                            restoreSelection()
+                            checkMore()
+                        }
+                    }
+                    checkMore()
+                }
             }
         }
         viewLifecycleOwner.lifecycleScope.launch {
@@ -210,19 +270,6 @@ open class PicListFragment : Fragment() {
     private fun render(page: PagerState<Illust>, rows: List<WorkRow>) {
         binding.swipeRefreshLayout.isRefreshing =
             viewModel.selectedIds.value.isEmpty() && page.loadState == LoadState.LoadingFirst
-        val adapter = picListAdapter
-        adapter.isAutoLoadMore = viewModel.canAutoLoad && page.loadState == LoadState.Idle
-        adapter.submitRows(rows) {
-            if (_binding != null && workGrid.adapter === adapter) {
-                val selected = viewModel.selectedIds.value
-                if (selected.isNotEmpty()) {
-                    val current = rows.mapNotNullTo(HashSet(), WorkRow::selectionId)
-                    viewModel.replaceSelection(selected.intersect(current))
-                }
-                restoreSelection()
-                renderFooter(adapter, viewModel.pageState.value)
-            }
-        }
         val message = if (rows.isNotEmpty()) null else when (page.loadState) {
             LoadState.LoadingFirst -> R.string.loading
             is LoadState.Error -> R.string.list_load_failed
@@ -240,11 +287,6 @@ open class PicListFragment : Fragment() {
                 if (loading) View.GONE else View.VISIBLE
         }
         updateHeader(page, rows)
-    }
-
-    private fun renderFooter(adapter: PicListAdapter, page: PagerState<Illust>) {
-        adapter.isAutoLoadMore = viewModel.canAutoLoad && page.loadState == LoadState.Idle
-        adapter.renderPagerFooter(page)
     }
 
     @SuppressLint("SetTextI18n")
@@ -328,70 +370,32 @@ open class PicListFragment : Fragment() {
 
     internal fun sortBy(sort: LocalSort) = viewModel.sortBy(sort)
 
-    internal fun configAdapter(renew: Boolean = true) {
-        val headers = if (renew) {
-            picListAdapter.headerLayout?.children?.toList().orEmpty().also {
-                picListAdapter.removeAllHeaderView()
-            }
-        } else {
-            listOf(headerBinding.root)
-        }
-        val adapter = filterModel.getAdapter()
-        picListAdapter = adapter
-        headers.forEach { adapter.addHeaderView(it) }
-        adapter.onOpenWork = ::openWork
-        var manualRequest = false
-        adapter.setOnManualLoadMoreListener { manualRequest = true }
-        adapter.setOnLoadMoreListener {
-            val manual = manualRequest
-            manualRequest = false
-            if (adapter === picListAdapter && _binding != null &&
-                viewLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-            ) {
-                if (!viewModel.loadMore(manual)) {
-                    renderFooter(adapter, viewModel.pageState.value)
-                }
-            }
-        }
-        val grid = if (renew) replaceWorkGrid() else workGrid
-        (grid.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
-        grid.adapter = adapter
-        selection = WorkListSelection(grid, adapter) { ids, count ->
-            viewModel.replaceSelection(ids)
-            updateSelectionControls(count)
-        }.also { adapter.selectionTracker = it.tracker }
-        render(viewModel.pageState.value, viewModel.visibleItems.value)
+    internal fun updateGridLayout(spanCount: Int) {
+        val manager = workGrid.layoutManager as StaggeredGridLayoutManager
+        val config = filterModel.gridConfig
+        if (manager.spanCount == spanCount && gridAdapter.config == config) return
+        workGrid.stopScroll()
+        manager.spanCount = spanCount
+        gridAdapter.config = config
     }
 
-    private fun replaceWorkGrid(): RecyclerView {
-        // SelectionTracker binds to one RecyclerView and one adapter for its lifetime.
-        val old = workGrid
-        val parent = binding.workGridContainer
-        val manager = old.layoutManager
-        val position = manager?.onSaveInstanceState()
-        selection?.close()
-        old.adapter = null
-        old.layoutManager = null
-        parent.removeView(old)
-        return RecyclerView(requireContext()).apply {
-            id = R.id.recyclerview
-            background = old.background?.constantState?.newDrawable(resources)
-            layoutManager = manager
-            edgeEffectFactory = BounceEdgeEffectFactory()
-            if (position != null) manager?.onRestoreInstanceState(position)
-            parent.addView(this, old.layoutParams)
-        }
+    protected fun prependWorkHeader(view: View) {
+        (headerBinding.root.parent as LinearLayout).addView(view, 0)
     }
+
+    private fun transitionOptions(view: View?) = if (view != null && appSettings.animation) {
+        ActivityOptions.makeSceneTransitionAnimation(
+            requireActivity(), view, "shared_element_container",
+        ).toBundle()
+    } else null
 
     private fun openWork(view: View?, clicked: Illust) {
-        val ids = viewModel.visibleItems.value.map { it.illust.id }.toIntArray()
+        val ids = gridAdapter.currentList.map { it.id }.toIntArray()
         val index = ids.indexOf(clicked.id)
-        // A row can still be on screen while DiffUtil removes it.
         if (index < 0) return
-        val options = if (view != null && appSettings.animation) {
-            picListAdapter.viewPicsOptions(view, clicked)
-        } else null
-        PictureActivity.start(requireContext(), ids, index, viewModel.detailPagerKey(), options = options)
+        PictureActivity.start(
+            requireContext(), ids, index, viewModel.detailPagerKey(), options = transitionOptions(view),
+        )
     }
 
     private fun setupSelectionControls() {

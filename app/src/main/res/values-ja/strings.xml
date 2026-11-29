@@ -318,6 +318,9 @@
     <string name="refreshDNS">DNSを更新</string>
     <string name="list_load_failed">読み込みに失敗しました。通信を確認して再試行してください。</string>
     <string name="list_empty">表示する内容がありません</string>
+    <string name="list_load_more">タップしてさらに読み込む</string>
+    <string name="list_load_more_failed">読み込みに失敗しました。タップして再試行</string>
+    <string name="list_load_end">すべて表示しました</string>
     <string name="retry">再試行</string>
     <string name="novel">小説</string>
     <string name="novel_font_larger">文字を大きく</string>

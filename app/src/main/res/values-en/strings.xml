@@ -218,6 +218,9 @@
     <string name="loading" tools:ignore="TypographyEllipsis">Loading...</string>
     <string name="list_load_failed">Could not load this list. Check your connection and retry.</string>
     <string name="list_empty">No content</string>
+    <string name="list_load_more">Tap to load more</string>
+    <string name="list_load_more_failed">Load failed. Tap to retry.</string>
+    <string name="list_load_end">No more results</string>
     <string name="retry">Retry</string>
     <string name="needstatusbar_subtext">For notched screens</string>
     <string name="ultranity_subtext">Current maintainer</string>

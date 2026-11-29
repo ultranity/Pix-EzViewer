@@ -35,7 +35,6 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.net.toUri
 import androidx.core.text.parseAsHtml
 import androidx.lifecycle.ViewModel
-import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.KotlinUtil.Int
 import com.perol.asdpl.pixivez.base.MaterialDialogs
@@ -93,12 +92,13 @@ class FilterViewModel : ViewModel() {
         publishFilter()
     }
 
-    fun getAdapter() = when (adapterType) {
-        ADAPTER_TYPE.PIC_BTN -> PicListBtnAdapter()
-        ADAPTER_TYPE.PIC_USER_BTN -> PicListBtnUserAdapter()
-        ADAPTER_TYPE.PIC_LIKE -> PicListXAdapter()
-        ADAPTER_TYPE.PIC_USER_LIKE -> PicListXUserAdapter()
-    }
+    internal val gridConfig: IllustGridConfig
+        get() = when (adapterType) {
+            ADAPTER_TYPE.PIC_LIKE -> IllustGridConfig(showAuthor = false, showButtons = false)
+            ADAPTER_TYPE.PIC_USER_LIKE -> IllustGridConfig(showAuthor = true, showButtons = false)
+            ADAPTER_TYPE.PIC_BTN -> IllustGridConfig(showAuthor = false, showButtons = true)
+            ADAPTER_TYPE.PIC_USER_BTN -> IllustGridConfig(showAuthor = true, showButtons = true)
+        }
 
     private fun ListFilterSettings.toFilterState() = FilterState(
         maxSanity = maxSanity,
@@ -128,7 +128,7 @@ fun showFilterDialog(
     picListFragment: PicListFragment,
     filterModel: FilterViewModel,
     layoutInflater: LayoutInflater,
-    layoutManager: StaggeredGridLayoutManager,
+    currentSpanCount: Int,
 ): AlertDialog {
     val propsMap = hashSetOf<Pair<Checkable, KMutableProperty0<Boolean>>>()
     fun pairBtnFilter(view: Checkable, props: KMutableProperty0<Boolean>) {
@@ -148,7 +148,7 @@ fun showFilterDialog(
         val filter = filterModel.filter
         sliderSanity.valueTo = appSettings.restrictSanity.toFloat()
         sliderSanity.value = filterModel.maxSanity.toFloat()
-        sliderSpan.value = layoutManager.spanCount.toFloat()
+        sliderSpan.value = currentSpanCount.toFloat()
         //filterModel.spanNum.value!!.toFloat()
         pairBtnFilter(showBlocked, filter::showBlocked)
 
@@ -196,12 +196,11 @@ fun showFilterDialog(
             val adapterVersion =
                 ADAPTER_TYPE.entries[dialog.showSaveBtn.isChecked.Int() * 2 + dialog.showUserImg.isChecked.Int()]
             val span = dialog.sliderSpan.value.toInt()
-            layoutManager.spanCount = if (span == 0) filterModel.spanNum else span
             if (filterModel.adapterType != adapterVersion) {
                 filterModel.adapterType = adapterVersion
                 filterModel.filter.adapterType = adapterVersion.ordinal
-                picListFragment.configAdapter()
             }
+            picListFragment.updateGridLayout(if (span == 0) filterModel.spanNum else span)
             if (changed) filterModel.publishFilter()
             filterModel.applyConfig()
         }

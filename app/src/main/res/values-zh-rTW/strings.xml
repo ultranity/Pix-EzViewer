@@ -317,6 +317,9 @@
     <string name="refreshDNS">刷新DNS</string>
     <string name="list_load_failed">載入失敗，請檢查網路後重試</string>
     <string name="list_empty">暫無內容</string>
+    <string name="list_load_more">點擊載入更多</string>
+    <string name="list_load_more_failed">載入失敗，點擊重試</string>
+    <string name="list_load_end">沒有更多內容</string>
     <string name="retry">重試</string>
     <string name="block_user">屏蔽用戶</string>
     <string name="novel">小說</string>

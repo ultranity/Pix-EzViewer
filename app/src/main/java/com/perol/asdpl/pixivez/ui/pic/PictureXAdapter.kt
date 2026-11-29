@@ -49,6 +49,7 @@ import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentActivity
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.recyclerview.widget.ConcatAdapter
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.DataSource
 import com.bumptech.glide.load.engine.GlideException
@@ -64,6 +65,8 @@ import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.entity.BlockTagEntity
 import com.perol.asdpl.pixivez.data.model.AIType
 import com.perol.asdpl.pixivez.data.model.Illust
+import com.perol.asdpl.pixivez.core.paging.PagerFooterAdapter
+import com.perol.asdpl.pixivez.core.paging.PagerState
 import com.perol.asdpl.pixivez.data.model.Tag
 import com.perol.asdpl.pixivez.databinding.ViewPicturexDetailBinding
 import com.perol.asdpl.pixivez.databinding.ViewPicturexSurfaceGifBinding
@@ -310,12 +313,17 @@ class PictureXAdapter(
         }
     }
 
-    class RelatedHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+    private class RelatedHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         val recyclerview = itemView.findViewById<RecyclerView>(R.id.recyclerview_related)!!
-        fun updateWithPage(s: SquareMediumAdapter, mContext: Context) {
-            recyclerview.layoutManager =
-                GridLayoutManager(mContext, 1 + 2 * mContext.resources.configuration.orientation)
-            recyclerview.adapter = s
+        fun updateWithPage(works: SquareMediumAdapter, footer: PagerFooterAdapter, mContext: Context) {
+            if (recyclerview.adapter != null) return
+            val columns = 1 + 2 * mContext.resources.configuration.orientation
+            val layoutManager = GridLayoutManager(mContext, columns)
+            layoutManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                override fun getSpanSize(position: Int) = if (position >= works.itemCount) columns else 1
+            }
+            recyclerview.layoutManager = layoutManager
+            recyclerview.adapter = ConcatAdapter(works, footer)
         }
     }
 
@@ -403,8 +411,7 @@ class PictureXAdapter(
             )
 
             is RelatedHolder -> {
-//            relatedtureAdapter.openLoadAnimation(BaseQuickAdapter.SCALEIN)
-                holder.updateWithPage(relatedPictureAdapter, mContext)
+                holder.updateWithPage(relatedPictureAdapter, relatedFooterAdapter, mContext)
             }
         }
     }
@@ -659,21 +666,25 @@ class PictureXAdapter(
 //        imageViewGif?.startAnimation(result)
     }
 
-    // ---- related ----
-    val relatedPictureAdapter = SquareMediumAdapter(R.layout.view_relatedpic_item).also {
-        it.isAutoLoadMore = false
-        it.setOnItemClickListener { adapter, view, position ->
-            val data = adapter.data as MutableList<Illust>
+    private val relatedFooterAdapter = PagerFooterAdapter(pictureXViewModel::onLoadMoreRelated)
+
+    private val relatedPictureAdapter = SquareMediumAdapter(R.layout.view_relatedpic_item) { view, illust, items ->
+        val position = items.indexOfFirst { it.id == illust.id }
+        if (position >= 0) {
+            val options = if (appSettings.animation) {
+                ActivityOptions.makeSceneTransitionAnimation(
+                    mContext as Activity, Pair(view, "mainimage"),
+                ).toBundle()
+            } else null
             PictureActivity.start(
-                mContext, data.map { it.id }.toIntArray(), position, squareThumbHint = true,
-                options = if (appSettings.animation) {
-                    ActivityOptions.makeSceneTransitionAnimation(
-                        mContext as Activity,
-                        Pair(view, "shared_element_container")
-                        //Pair(mainimage, "mainimage")
-                    ).toBundle()
-                } else null
+                mContext, items.map { it.id }.toIntArray(), position, squareThumbHint = true,
+                options = options,
             )
         }
+    }
+
+    internal fun renderRelated(items: List<Illust>, state: PagerState<Illust>) {
+        relatedPictureAdapter.submitList(items)
+        relatedFooterAdapter.render(state)
     }
 }

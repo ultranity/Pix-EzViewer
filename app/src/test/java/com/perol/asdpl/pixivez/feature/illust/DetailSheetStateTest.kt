@@ -116,6 +116,61 @@ class DetailSheetStateTest {
     private fun newRule() = DetailSheetScrollRule(COLLAPSE_DISTANCE).apply { rearmDistance = REARM_DISTANCE }
 
     @Test
+    fun tapsLongPressesAndHorizontalSwipesAreNotArtworkSwipes() {
+        assertEquals(null, swipe(dx = 2f, dy = 6f))
+        assertEquals(null, swipe(dx = 200f, dy = 60f))
+        // Past the slop but short and slow: not deliberate.
+        assertEquals(null, swipe(dy = -30f, velocityY = -100f))
+    }
+
+    @Test
+    fun longOrFlungVerticalDragsAreArtworkSwipes() {
+        assertEquals(ArtworkSwipe.Up, swipe(dy = -60f))
+        assertEquals(ArtworkSwipe.Down, swipe(dy = 60f))
+        assertEquals(ArtworkSwipe.Up, swipe(dy = -20f, velocityY = -900f))
+        // A fling must go the way the finger went.
+        assertEquals(null, swipe(dy = -20f, velocityY = 900f))
+    }
+
+    @Test
+    fun swipesTheListCouldScrollBelongToTheList() {
+        assertEquals(null, swipe(dy = -60f, couldScrollDown = true))
+        assertEquals(null, swipe(dy = 60f, couldScrollUp = true))
+        assertEquals(ArtworkSwipe.Down, swipe(dy = 60f, couldScrollDown = true))
+    }
+
+    @Test
+    fun anySwipeOnFittingArtworkDismissesAnOpenedSheet() {
+        for (direction in ArtworkSwipe.entries) {
+            for (open in listOf(DetailSheetState.HalfExpanded, DetailSheetState.Expanded)) {
+                assertEquals(DetailSheetState.Collapsed, detailSheetAfterArtworkSwipe(open, imageFirst = false, direction))
+            }
+            assertEquals(
+                DetailSheetState.Collapsed,
+                detailSheetAfterArtworkSwipe(DetailSheetState.Collapsed, imageFirst = false, direction),
+            )
+        }
+    }
+
+    @Test
+    fun imageFirstArtworkOnlyCollapsesOnASwipeDownAtItsStart() {
+        for (state in DetailSheetState.entries) {
+            assertEquals(state, detailSheetAfterArtworkSwipe(state, IMAGE_FIRST, ArtworkSwipe.Up))
+        }
+        for (state in listOf(DetailSheetState.Hidden, DetailSheetState.HalfExpanded, DetailSheetState.Expanded)) {
+            assertEquals(DetailSheetState.Collapsed, detailSheetAfterArtworkSwipe(state, IMAGE_FIRST, ArtworkSwipe.Down))
+        }
+    }
+
+    private fun swipe(
+        dx: Float = 0f,
+        dy: Float,
+        velocityY: Float = 0f,
+        couldScrollUp: Boolean = false,
+        couldScrollDown: Boolean = false,
+    ) = artworkSwipe(dx, dy, velocityY, touchSlop = 8, distance = 48, minimumFlingVelocity = 400, couldScrollUp, couldScrollDown)
+
+    @Test
     fun onlyEnabledDownloadModeUsesDownloadAsThePrimaryAction() {
         for (action in WorkAction.entries) {
             assertEquals(WorkAction.Bookmark, detailFabAction(false, action))

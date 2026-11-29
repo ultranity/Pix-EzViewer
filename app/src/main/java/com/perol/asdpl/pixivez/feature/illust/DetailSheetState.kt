@@ -1,5 +1,8 @@
 package com.perol.asdpl.pixivez.feature.illust
 
+import kotlin.math.abs
+import kotlin.math.sign
+
 internal enum class DetailSheetState { Hidden, Collapsed, HalfExpanded, Expanded }
 
 /**
@@ -69,3 +72,54 @@ internal class DetailSheetScrollRule(
         return DetailSheetState.Collapsed
     }
 }
+
+/** A vertical swipe on the artwork that the artwork list could not scroll. */
+internal enum class ArtworkSwipe {
+    /** The finger moved down, toward the start of the artwork. */
+    Down,
+
+    /** The finger moved up, toward the end of the artwork. */
+    Up,
+}
+
+/**
+ * Classifies a finished touch on the artwork. Only a mostly vertical drag past [touchSlop] that either travelled
+ * [distance] or was released at [minimumFlingVelocity] counts, and only in a direction the list could not scroll when
+ * the touch began. Taps, long presses and horizontal swipes (the pager between works) return `null`.
+ */
+internal fun artworkSwipe(
+    dx: Float,
+    dy: Float,
+    velocityY: Float,
+    touchSlop: Int,
+    distance: Int,
+    minimumFlingVelocity: Int,
+    couldScrollUp: Boolean,
+    couldScrollDown: Boolean,
+): ArtworkSwipe? {
+    if (abs(dy) <= touchSlop || abs(dy) <= abs(dx)) return null
+    val flung = abs(velocityY) >= minimumFlingVelocity && sign(velocityY) == sign(dy)
+    if (abs(dy) < distance && !flung) return null
+    return if (dy > 0) {
+        ArtworkSwipe.Down.takeUnless { couldScrollUp }
+    } else {
+        ArtworkSwipe.Up.takeUnless { couldScrollDown }
+    }
+}
+
+/**
+ * Sheet state after an unscrolled swipe on the artwork. For artwork that fits, any vertical swipe dismisses an opened
+ * sheet back to its resting peek. Image-first artwork only reacts to a downward swipe at its start, the same request as
+ * scrolling back up; an upward swipe at the end leaves the sheet that reaching the end opened.
+ */
+internal fun detailSheetAfterArtworkSwipe(
+    current: DetailSheetState,
+    imageFirst: Boolean,
+    swipe: ArtworkSwipe,
+): DetailSheetState =
+    when {
+        imageFirst && swipe == ArtworkSwipe.Up -> current
+        current == DetailSheetState.HalfExpanded || current == DetailSheetState.Expanded -> DetailSheetState.Collapsed
+        imageFirst && current == DetailSheetState.Hidden -> DetailSheetState.Collapsed
+        else -> current
+    }

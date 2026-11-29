@@ -4,6 +4,8 @@ import android.content.res.ColorStateList
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
@@ -57,7 +59,8 @@ internal class DetailSheetLayout(
     private var geometryApplied = false
     private var measuredWidth = 0
     private var measuredPages = arrayOfNulls<Int>(0)
-    private val scrollRule = DetailSheetScrollRule(ViewConfiguration.get(context).scaledTouchSlop * 6)
+    private val gestures = ViewConfiguration.get(context)
+    private val scrollRule = DetailSheetScrollRule(gestures.scaledTouchSlop * 6)
     private var immersive = false
     private val fade =
         SpringAnimation(binding.topControls, DynamicAnimation.ALPHA).apply {
@@ -154,6 +157,7 @@ internal class DetailSheetLayout(
                 }
             }
         }
+        binding.recyclerview.addOnItemTouchListener(ArtworkSwipeWatcher())
         // Size changes requested inside a layout pass are dropped (the shared-element enter lays the page out at the
         // card's bounds first), so recompute once the pass has finished.
         binding.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> scheduleGeometry() }
@@ -251,6 +255,66 @@ internal class DetailSheetLayout(
         }
         val current = requestedState ?: state
         val next = scrollRule.next(current, imageFirst, dy, atEnd)
+        if (next != current) settle(sheet, next)
+    }
+
+    /** Watches touches on the artwork, without taking them, for vertical swipes the list could not scroll. */
+    private inner class ArtworkSwipeWatcher : RecyclerView.SimpleOnItemTouchListener() {
+        private var downX = 0f
+        private var downY = 0f
+        private var couldScrollUp = false
+        private var couldScrollDown = false
+        private var velocity: VelocityTracker? = null
+
+        override fun onInterceptTouchEvent(
+            rv: RecyclerView,
+            e: MotionEvent,
+        ): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = e.x
+                    downY = e.y
+                    couldScrollUp = rv.canScrollVertically(-1)
+                    couldScrollDown = rv.canScrollVertically(1)
+                    velocity?.recycle()
+                    velocity = VelocityTracker.obtain().apply { addMovement(e) }
+                }
+                MotionEvent.ACTION_MOVE -> velocity?.addMovement(e)
+                MotionEvent.ACTION_UP -> {
+                    val tracker = velocity ?: return false
+                    tracker.addMovement(e)
+                    tracker.computeCurrentVelocity(1000)
+                    val swipe =
+                        artworkSwipe(
+                            dx = e.x - downX,
+                            dy = e.y - downY,
+                            velocityY = tracker.yVelocity,
+                            touchSlop = gestures.scaledTouchSlop,
+                            distance = gestures.scaledTouchSlop * 6,
+                            minimumFlingVelocity = gestures.scaledMinimumFlingVelocity,
+                            couldScrollUp = couldScrollUp,
+                            couldScrollDown = couldScrollDown,
+                        )
+                    release()
+                    if (swipe != null) onArtworkSwipe(swipe)
+                }
+                MotionEvent.ACTION_CANCEL -> release()
+            }
+            return false
+        }
+
+        private fun release() {
+            velocity?.recycle()
+            velocity = null
+        }
+    }
+
+    private fun onArtworkSwipe(swipe: ArtworkSwipe) {
+        val sheet = behavior ?: return
+        if (!available || sheet.state == BottomSheetBehavior.STATE_DRAGGING) return
+        if (sheet.state == BottomSheetBehavior.STATE_SETTLING && requestedState == null) return
+        val current = requestedState ?: state
+        val next = detailSheetAfterArtworkSwipe(current, imageFirst, swipe)
         if (next != current) settle(sheet, next)
     }
 

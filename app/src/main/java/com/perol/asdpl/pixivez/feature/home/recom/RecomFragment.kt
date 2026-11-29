@@ -25,10 +25,8 @@
 package com.perol.asdpl.pixivez.feature.home.recom
 
 import android.app.Activity
-import android.app.ActivityOptions
 import android.content.Intent
 import android.os.Bundle
-import android.util.Pair
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -45,6 +43,7 @@ import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.factory.sharedViewModel
+import com.perol.asdpl.pixivez.base.sharedElementOptions
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.HeaderPixivisionBinding
 import com.perol.asdpl.pixivez.feature.home.pixivision.PixiVisionAdapter
@@ -144,15 +143,7 @@ class RecomFragment : PicListFragment() {
             LayoutInflater.from(requireContext()).inflate(R.layout.header_banner_empty, null)
         headerLogo.setOnClickListener {
             val options =
-                if (appSettings.animation) {
-                    ActivityOptions
-                        .makeSceneTransitionAnimation(
-                            context as Activity,
-                            Pair(headerLogo.findViewById(R.id.header_logo), "pixivision_header"),
-                        ).toBundle()
-                } else {
-                    null
-                }
+                (context as Activity).sharedElementOptions(headerLogo.findViewById(R.id.header_logo), "pixivision_header")
             startActivity(
                 Intent(
                     context,

@@ -129,8 +129,6 @@
     <string name="supporttitle">Support</string>
     <string name="view_report">View report</string>
     <string name="needtorestart">Restart needed to apply!</string>
-    <string name="animation">Animation</string>
-    <string name="animation_summary">Disable to reduce memory usage</string>
     <string name="show_user_img_searchr">Show artist avatar in search results</string>
     <string name="show_user_img_searchr_summary">Large style card, can save some memory on close</string>
     <string name="show_user_img_main">Show artist avatar in home</string>

@@ -128,8 +128,6 @@
     <string name="supporttitle">支援</string>
     <string name="view_report">レポートを閲覧</string>
     <string name="needtorestart">アプリの再起動が必要です</string>
-    <string name="animation">アニメーション</string>
-    <string name="animation_summary">オフにすると、画面遷移アニメーションによるメモリ使用量を節約できます</string>
     <string name="show_user_img_searchr">検索結果にユーザーのアバターを表示</string>
     <string name="show_user_img_searchr_summary">大きなカードスタイルで表示します。オフにすると、メモリ使用量をいくらか節約できます</string>
     <string name="show_user_img_main">ホーム画面にユーザーのアバターを表示</string>

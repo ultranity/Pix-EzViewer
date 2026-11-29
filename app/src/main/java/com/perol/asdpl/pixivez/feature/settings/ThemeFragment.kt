@@ -72,7 +72,6 @@ class ThemeFragment : PreferenceFragmentCompat() {
         }
         switchValue(AppSettings.PICTURE_ACTION_BAR, appSettings.showPictureActionBar)
         switchValue(AppSettings.PICTURE_STATUS_BAR, appSettings.showPictureStatusBar)
-        switchValue(AppSettings.ANIMATION, appSettings.animation)
     }
 
     private fun updateColorControls() {

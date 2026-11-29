@@ -6,13 +6,12 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PathMeasure
-import android.os.Build
 import android.os.SystemClock
-import android.provider.Settings
 import android.util.AttributeSet
 import android.view.View
 import androidx.core.view.isVisible
 import com.google.android.material.motion.MotionUtils
+import com.perol.asdpl.pixivez.base.systemAnimationsEnabled
 import com.perol.asdpl.pixivez.feature.download.WorkDownloadState
 import com.perol.asdpl.pixivez.ui.common.dp
 import com.google.android.material.R as MaterialR
@@ -63,7 +62,7 @@ internal class WorkDownloadRing(
         animator?.cancel()
         animator = null
         isVisible = state != null
-        motionEnabled = state != null && systemAnimationsEnabled()
+        motionEnabled = state != null && context.systemAnimationsEnabled()
         val target =
             when (state) {
                 is WorkDownloadState.Running -> state.progress
@@ -94,7 +93,7 @@ internal class WorkDownloadRing(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        motionEnabled = state != null && systemAnimationsEnabled()
+        motionEnabled = state != null && context.systemAnimationsEnabled()
     }
 
     override fun onDetachedFromWindow() {
@@ -102,13 +101,6 @@ internal class WorkDownloadRing(
         animator = null
         super.onDetachedFromWindow()
     }
-
-    private fun systemAnimationsEnabled(): Boolean =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            ValueAnimator.areAnimatorsEnabled()
-        } else {
-            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
-        }
 
     override fun onSizeChanged(
         w: Int,

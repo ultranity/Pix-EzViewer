@@ -25,10 +25,8 @@
 
 package com.perol.asdpl.pixivez.feature.home
 
-import android.animation.ValueAnimator
 import android.content.ClipboardManager
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.view.MenuItem
@@ -62,6 +60,7 @@ import com.perol.asdpl.pixivez.app.AppUpdater
 import com.perol.asdpl.pixivez.app.CacheCleaner
 import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.base.RinkActivity
+import com.perol.asdpl.pixivez.base.systemAnimationsEnabled
 import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.appSettings
@@ -193,7 +192,7 @@ class MainActivity :
                 type: Int,
             ) = false
 
-            override fun slideIn(child: View) = slideIn(child, animationsEnabled())
+            override fun slideIn(child: View) = slideIn(child, systemAnimationsEnabled())
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -259,7 +258,7 @@ class MainActivity :
         binding.contentView.isVisible = !novelMode
         binding.novelContentView.isVisible = novelMode
         navigation.setOnItemSelectedListener { item ->
-            activePager().setCurrentItem(MainDestination.fromMenuItem(item.itemId).ordinal, animationsEnabled())
+            activePager().setCurrentItem(MainDestination.fromMenuItem(item.itemId).ordinal, systemAnimationsEnabled())
             true
         }
         navigation.setOnItemReselectedListener {
@@ -341,7 +340,7 @@ class MainActivity :
                     if (!isActiveList()) return
                     when (mainBottomBarVisibility(dy, list.canScrollVertically(-1))) {
                         true -> showBottomNavigation()
-                        false -> bottomBarBehavior.slideOut(binding.mainBottomBar, animationsEnabled())
+                        false -> bottomBarBehavior.slideOut(binding.mainBottomBar, systemAnimationsEnabled())
                         null -> Unit
                     }
                 }
@@ -493,7 +492,7 @@ class MainActivity :
         newPager.animate().cancel()
         newPager.isVisible = true
         newPager.bringToFront()
-        if (animationsEnabled()) {
+        if (systemAnimationsEnabled()) {
             val duration = MotionUtils.resolveThemeDuration(this, MaterialR.attr.motionDurationShort4, 200).toLong()
             val easing = MotionUtils.resolveThemeInterpolator(this, MaterialR.attr.motionEasingStandardInterpolator, LinearInterpolator())
             newPager.alpha = 0f
@@ -518,9 +517,6 @@ class MainActivity :
         checkDestination(newPager.currentItem)
         showBottomNavigation()
     }
-
-    private fun animationsEnabled() =
-        appSettings.animation && (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled())
 }
 
 internal fun mainBottomBarVisibility(

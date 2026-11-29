@@ -27,10 +27,8 @@ package com.perol.asdpl.pixivez.feature.illust
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.ActivityOptions
 import android.content.res.ColorStateList
 import android.os.Bundle
-import android.util.Pair
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -53,6 +51,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.base.BaseFragment
+import com.perol.asdpl.pixivez.base.sharedElementOptions
 import com.perol.asdpl.pixivez.data.HistoryDatabase
 import com.perol.asdpl.pixivez.data.WorkAction
 import com.perol.asdpl.pixivez.data.appSettings
@@ -299,15 +298,7 @@ class PictureXFragment : BaseFragment() {
         }
         binding.imageviewUserPicX.setOnClickListener { _ ->
             val options =
-                if (appSettings.animation) {
-                    ActivityOptions
-                        .makeSceneTransitionAnimation(
-                            context as Activity,
-                            Pair(binding.imageviewUserPicX, "shared_element_container"), // "userimage")
-                        ).toBundle()
-                } else {
-                    null
-                }
+                (context as Activity).sharedElementOptions(binding.imageviewUserPicX)
             UserMActivity.start(requireContext(), it.user, options)
         }
 

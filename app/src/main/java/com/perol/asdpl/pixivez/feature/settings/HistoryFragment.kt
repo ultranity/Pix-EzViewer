@@ -1,8 +1,6 @@
 package com.perol.asdpl.pixivez.feature.settings
 
-import android.app.ActivityOptions
 import android.os.Bundle
-import android.util.Pair
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -13,7 +11,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.GridLayoutManager
 import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.data.appSettings
+import com.perol.asdpl.pixivez.base.sharedElementOptions
 import com.perol.asdpl.pixivez.databinding.FragmentHistoryBinding
 import com.perol.asdpl.pixivez.feature.illust.PictureActivity
 import com.perol.asdpl.pixivez.feature.user.UserMActivity
@@ -46,15 +44,7 @@ class HistoryFragment : Fragment() {
             HistoryAdapter(
                 onClick = { item, view ->
                     val options =
-                        if (appSettings.animation) {
-                            ActivityOptions
-                                .makeSceneTransitionAnimation(
-                                    requireActivity(),
-                                    Pair(view, "shared_element_container"),
-                                ).toBundle()
-                        } else {
-                            null
-                        }
+                        requireActivity().sharedElementOptions(view)
                     if (item.isUser) {
                         UserMActivity.start(requireContext(), item.id, options)
                     } else {

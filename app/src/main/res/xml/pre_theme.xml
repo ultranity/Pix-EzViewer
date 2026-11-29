@@ -42,10 +42,6 @@
             app:title="@string/refreshTab"
             app:summary="@string/refreshTab_summary"/>
         <SwitchPreferenceCompat
-            android:summary="@string/animation_summary"
-            app:key="animation"
-            app:title="@string/animation" />
-        <SwitchPreferenceCompat
             android:summary="@string/banner_summary"
             app:key="banner_auto_loop"
             app:title="@string/banner_auto_loop" />

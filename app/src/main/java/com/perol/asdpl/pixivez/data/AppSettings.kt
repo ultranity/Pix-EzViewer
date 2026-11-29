@@ -23,7 +23,6 @@ internal val appSettings: AppSettings get() = PxEZApp.instance.settings
 internal class AppSettings(
     internal val preferences: SharedPreferences,
 ) {
-    var animation by boolean(ANIMATION, false)
     var showDownloadToast by boolean(SHOW_DOWNLOAD_TOAST, true)
     var listTapAction by workAction(LIST_TAP_ACTION, WorkAction.Open)
     var listLongPressAction by workAction(LIST_LONG_PRESS_ACTION, WorkAction.Details)
@@ -367,7 +366,6 @@ internal class AppSettings(
         const val PICTURE_STATUS_BAR = "needstatusbar"
         const val PICTURE_ACTION_BAR = "needactionbar"
         const val REFRESH_TAB = "refreshTab"
-        const val ANIMATION = "animation"
         const val BANNER_AUTO_LOOP = "banner_auto_loop"
         const val WORK_HIGHLIGHT_COLOR = "work_highlight_color"
         const val WORK_BOOKMARK_COLOR = "work_bookmark_color"

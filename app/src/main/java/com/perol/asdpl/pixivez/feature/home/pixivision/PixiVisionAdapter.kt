@@ -41,7 +41,7 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.motion.MotionUtils
-import com.perol.asdpl.pixivez.data.appSettings
+import com.perol.asdpl.pixivez.base.systemAnimationsEnabled
 import com.perol.asdpl.pixivez.data.model.SpotlightArticlesBean
 import com.perol.asdpl.pixivez.databinding.ViewPixivisionItemBinding
 import com.perol.asdpl.pixivez.databinding.ViewPixivisionItemSmallBinding
@@ -76,7 +76,7 @@ class PixiVisionAdapter(
     override fun onViewAttachedToWindow(holder: Holder) {
         super.onViewAttachedToWindow(holder)
         val position = holder.bindingAdapterPosition
-        if (appSettings.animation && position > lastAnimatedPosition) {
+        if (holder.itemView.context.systemAnimationsEnabled() && position > lastAnimatedPosition) {
             lastAnimatedPosition = position
             holder.animateEntry()
         }

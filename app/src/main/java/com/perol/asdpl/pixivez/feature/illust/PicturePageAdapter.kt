@@ -322,7 +322,7 @@ internal class PicturePageAdapter(
         mainImage.setOnClickListener {
             ZoomFragment.start(mContext, position, data)
         }
-        if (position == 0 && appSettings.animation) {
+        if (position == 0) {
             mainImage.transitionName = "mainimage"
         }
         mContext.supportStartPostponedEnterTransition()

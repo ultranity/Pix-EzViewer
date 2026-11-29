@@ -26,10 +26,7 @@
 package com.perol.asdpl.pixivez.feature.search
 
 import android.annotation.SuppressLint
-import android.app.Activity
-import android.app.ActivityOptions
 import android.os.Bundle
-import android.util.Pair
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -43,7 +40,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.google.android.material.chip.Chip
 import com.perol.asdpl.pixivez.R
-import com.perol.asdpl.pixivez.data.appSettings
+import com.perol.asdpl.pixivez.base.sharedElementOptions
 import com.perol.asdpl.pixivez.databinding.FragmentSearchTrendBinding
 import com.perol.asdpl.pixivez.feature.illust.PictureActivity
 import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
@@ -85,16 +82,10 @@ class TrendTagFragment : Fragment() {
                 },
                 onLongClick = { _, position, view ->
                     val options =
-                        if (appSettings.animation) {
-                            val mainimage = view.findViewById<ImageView>(R.id.imageview_trendingtag)
-                            ActivityOptions
-                                .makeSceneTransitionAnimation(
-                                    context as Activity,
-                                    Pair(mainimage, "mainimage"),
-                                ).toBundle()
-                        } else {
-                            null
-                        }
+                        requireActivity().sharedElementOptions(
+                            view.findViewById<ImageView>(R.id.imageview_trendingtag),
+                            "mainimage",
+                        )
                     PictureActivity.start(
                         requireContext(),
                         trendTagAdapter.currentList.map { it.illust.id }.toIntArray(),

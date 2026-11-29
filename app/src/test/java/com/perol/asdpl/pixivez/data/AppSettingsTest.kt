@@ -23,7 +23,6 @@ class AppSettingsTest {
         val preferences = MemoryPreferences()
         val settings = AppSettings(preferences)
 
-        assertFalse(settings.animation)
         assertTrue(settings.showDownloadToast)
         assertEquals(WorkAction.Open, settings.listTapAction)
         assertEquals(WorkAction.Details, settings.listLongPressAction)
@@ -95,7 +94,6 @@ class AppSettingsTest {
         val preferences = MemoryPreferences()
         val settings = AppSettings(preferences)
 
-        settings.animation = true
         settings.restrictSanity = 4
         settings.novelTextSize = 19.5f
         settings.lastUpdateCheck = 123456789L
@@ -112,7 +110,6 @@ class AppSettingsTest {
         settings.replacementSniHost = "  example.org  "
         settings.dohProvider = ""
 
-        assertTrue(preferences.getBoolean("animation", false))
         assertEquals(4, preferences.getInt("restrictSanity", 0))
         assertEquals(19.5f, preferences.getFloat("novel_text_size", 0f))
         assertEquals(123456789L, preferences.getLong("last_check_update", 0))

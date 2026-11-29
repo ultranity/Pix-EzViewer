@@ -25,7 +25,6 @@
 package com.perol.asdpl.pixivez.feature.illust.list
 
 import android.annotation.SuppressLint
-import android.app.ActivityOptions
 import android.app.DatePickerDialog
 import android.graphics.Rect
 import android.os.Bundle
@@ -60,6 +59,8 @@ import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import com.bumptech.glide.Glide
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.perol.asdpl.pixivez.R
+import com.perol.asdpl.pixivez.base.sharedElementOptions
+import com.perol.asdpl.pixivez.base.systemAnimationsEnabled
 import com.perol.asdpl.pixivez.data.WorkAction
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
@@ -75,7 +76,6 @@ import com.perol.asdpl.pixivez.feature.illust.WorkActionFabMenu
 import com.perol.asdpl.pixivez.feature.illust.WorkActions
 import com.perol.asdpl.pixivez.feature.illust.actionLabel
 import com.perol.asdpl.pixivez.feature.illust.springForce
-import com.perol.asdpl.pixivez.feature.illust.workActionAnimationsEnabled
 import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
 import com.perol.asdpl.pixivez.feature.user.TagsShowDialog
 import com.perol.asdpl.pixivez.feature.user.UserMActivity
@@ -470,17 +470,7 @@ open class PicListFragment : Fragment() {
         headerBinding.root.addView(view, 0)
     }
 
-    private fun transitionOptions(view: View?) =
-        if (view != null && view.context.workActionAnimationsEnabled()) {
-            ActivityOptions
-                .makeSceneTransitionAnimation(
-                    requireActivity(),
-                    view,
-                    "shared_element_container",
-                ).toBundle()
-        } else {
-            null
-        }
+    private fun transitionOptions(view: View?) = view?.let { requireActivity().sharedElementOptions(it) }
 
     private fun openWork(
         view: View?,
@@ -499,14 +489,12 @@ open class PicListFragment : Fragment() {
         sourceView: View? = null,
     ) {
         val fab = binding.workActionFab.root
-        val shareFab = sourceView === fab && fab.isShown && fab.context.workActionAnimationsEnabled()
+        val shareFab = sourceView === fab && fab.isShown && fab.context.systemAnimationsEnabled()
         val options =
-            if (shareFab) {
-                ActivityOptions.makeSceneTransitionAnimation(requireActivity(), fab, WORK_ACTION_TRANSITION).toBundle()
-            } else if (sourceView !== fab) {
-                transitionOptions(sourceView)
-            } else {
-                null
+            when {
+                shareFab -> requireActivity().sharedElementOptions(fab, WORK_ACTION_TRANSITION)
+                sourceView !== fab -> transitionOptions(sourceView)
+                else -> null
             }
         val spanCount = (workGrid.layoutManager as StaggeredGridLayoutManager).spanCount
         PictureActivity.start(
@@ -660,7 +648,7 @@ open class PicListFragment : Fragment() {
         selectionToolbarAnimation?.cancel()
         selectionToolbarAnimation = null
 
-        if (!requireContext().workActionAnimationsEnabled()) {
+        if (!requireContext().systemAnimationsEnabled()) {
             toolbar.isVisible = show
             toolbar.alpha = 1f
             if (show) {

@@ -25,7 +25,6 @@
 package com.perol.asdpl.pixivez.feature.user
 
 import android.app.Activity
-import android.app.ActivityOptions
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.DiffUtil
@@ -33,7 +32,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade
-import com.perol.asdpl.pixivez.data.appSettings
+import com.perol.asdpl.pixivez.base.sharedElementOptions
 import com.perol.asdpl.pixivez.data.model.User
 import com.perol.asdpl.pixivez.databinding.ViewUsershowItemBinding
 
@@ -66,16 +65,7 @@ class UsersAdapter : ListAdapter<User, UsersAdapter.Holder>(Diff) {
                 val item = user ?: return@setOnClickListener
                 if (bindingAdapterPosition == RecyclerView.NO_POSITION) return@setOnClickListener
                 val options =
-                    if (appSettings.animation) {
-                        ActivityOptions
-                            .makeSceneTransitionAnimation(
-                                view.context as Activity,
-                                view,
-                                "shared_element_container",
-                            ).toBundle()
-                    } else {
-                        null
-                    }
+                    (view.context as Activity).sharedElementOptions(view)
                 UserMActivity.start(view.context, item, options)
             }
         }

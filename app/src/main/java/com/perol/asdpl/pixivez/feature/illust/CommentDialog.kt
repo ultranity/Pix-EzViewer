@@ -25,8 +25,6 @@
 
 package com.perol.asdpl.pixivez.feature.illust
 
-import android.app.ActivityOptions
-import android.util.Pair
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.Toast
@@ -41,8 +39,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseDialogFragment
+import com.perol.asdpl.pixivez.base.sharedElementOptions
 import com.perol.asdpl.pixivez.data.RetrofitRepository
-import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.CommentsBean
 import com.perol.asdpl.pixivez.databinding.DialogCommentBinding
 import com.perol.asdpl.pixivez.feature.settings.ThemeUtil
@@ -119,15 +117,7 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
                 },
                 onUserClick = { comment, view ->
                     val options =
-                        if (appSettings.animation) {
-                            ActivityOptions
-                                .makeSceneTransitionAnimation(
-                                    requireActivity(),
-                                    Pair(view, "shared_element_container"),
-                                ).toBundle()
-                        } else {
-                            null
-                        }
+                        requireActivity().sharedElementOptions(view)
                     UserMActivity.start(requireContext(), comment.user.id, options)
                 },
                 onReplyClick = { comment ->

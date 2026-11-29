@@ -26,15 +26,14 @@
 package com.perol.asdpl.pixivez.feature.illust
 
 import android.app.Activity
-import android.app.ActivityOptions
 import android.content.Context
-import android.util.Pair
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.perol.asdpl.pixivez.R
+import com.perol.asdpl.pixivez.base.sharedElementOptions
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.ViewPicturexRelatedBinding
 import com.perol.asdpl.pixivez.ui.common.paging.PagerFooterAdapter
@@ -86,15 +85,7 @@ internal class PictureRelatedAdapter(
             val position = items.indexOfFirst { it.id == illust.id }
             if (position >= 0) {
                 val options =
-                    if (mContext.workActionAnimationsEnabled()) {
-                        ActivityOptions
-                            .makeSceneTransitionAnimation(
-                                mContext as Activity,
-                                Pair(view, "shared_element_container"),
-                            ).toBundle()
-                    } else {
-                        null
-                    }
+                    (mContext as Activity).sharedElementOptions(view)
                 PictureActivity.start(
                     mContext,
                     items.map { it.id }.toIntArray(),

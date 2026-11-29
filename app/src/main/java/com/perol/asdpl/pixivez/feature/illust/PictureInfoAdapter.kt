@@ -27,7 +27,6 @@ package com.perol.asdpl.pixivez.feature.illust
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -35,7 +34,6 @@ import android.os.Build
 import android.text.Html
 import android.text.method.LinkMovementMethod
 import android.text.util.Linkify
-import android.util.Pair
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -46,8 +44,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.chip.Chip
 import com.google.android.material.color.MaterialColors
 import com.perol.asdpl.pixivez.R
+import com.perol.asdpl.pixivez.base.sharedElementOptions
 import com.perol.asdpl.pixivez.data.WorkAction
-import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.entity.BlockTagEntity
 import com.perol.asdpl.pixivez.data.model.AIType
 import com.perol.asdpl.pixivez.data.model.Illust
@@ -253,15 +251,7 @@ internal class PictureInfoAdapter(
             }
             binding.imageviewUserPicX.setOnClickListener {
                 val options =
-                    if (appSettings.animation) {
-                        ActivityOptions
-                            .makeSceneTransitionAnimation(
-                                mContext as Activity,
-                                Pair(binding.imageviewUserPicX, "shared_element_container"), // "userimage")
-                            ).toBundle()
-                    } else {
-                        null
-                    }
+                    (mContext as Activity).sharedElementOptions(binding.imageviewUserPicX)
                 UserMActivity.start(mContext, illust.user, options)
             }
             binding.textviewCaption.text = Html.fromHtml(illust.caption.ifBlank { "~" })

@@ -25,10 +25,8 @@
 
 package com.perol.asdpl.pixivez.feature.home.pixivision
 
-import android.app.ActivityOptions
 import android.content.Intent
 import android.os.Bundle
-import android.util.Pair
 import android.view.View
 import androidx.core.net.toUri
 import androidx.core.os.ConfigurationCompat
@@ -36,8 +34,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.perol.asdpl.pixivez.base.RinkActivity
+import com.perol.asdpl.pixivez.base.sharedElementOptions
 import com.perol.asdpl.pixivez.data.RetrofitRepository
-import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.ActivitySpotlightBinding
 import com.perol.asdpl.pixivez.feature.home.pixivision.Spotlight
 import com.perol.asdpl.pixivez.feature.illust.PictureActivity
@@ -140,15 +138,7 @@ class SpotlightActivity : RinkActivity() {
                     onIllustrationClick = { PictureActivity.start(this@SpotlightActivity, it.illust.id) },
                     onUserClick = { spotlight, image ->
                         val options =
-                            if (appSettings.animation) {
-                                ActivityOptions
-                                    .makeSceneTransitionAnimation(
-                                        this@SpotlightActivity,
-                                        Pair(image, "shared_element_container"),
-                                    ).toBundle()
-                            } else {
-                                null
-                            }
+                            this@SpotlightActivity.sharedElementOptions(image)
                         UserMActivity.start(this@SpotlightActivity, spotlight.illust.user, options)
                     },
                 ).also { it.submitList(list.toList()) }

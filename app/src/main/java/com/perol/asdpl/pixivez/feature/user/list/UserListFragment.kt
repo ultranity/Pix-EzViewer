@@ -25,7 +25,6 @@
 
 package com.perol.asdpl.pixivez.feature.user.list
 
-import android.app.ActivityOptions
 import android.content.Context
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -39,8 +38,8 @@ import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.GridLayoutManager
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseVBFragment
+import com.perol.asdpl.pixivez.base.sharedElementOptions
 import com.perol.asdpl.pixivez.data.InteractionUtil.visRestrictTag
-import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.FragmentListBinding
 import com.perol.asdpl.pixivez.databinding.ViewRestrictButtonBinding
 import com.perol.asdpl.pixivez.feature.illust.PictureActivity
@@ -119,32 +118,14 @@ class UserListFragment : BaseVBFragment<FragmentListBinding>() {
             UserListAdapter(
                 onOpenUser = { clickedView, user ->
                     val options =
-                        if (appSettings.animation) {
-                            ActivityOptions
-                                .makeSceneTransitionAnimation(
-                                    requireActivity(),
-                                    clickedView,
-                                    "shared_element_container",
-                                ).toBundle()
-                        } else {
-                            null
-                        }
+                        requireActivity().sharedElementOptions(clickedView)
                     UserMActivity.start(requireContext(), user, options)
                 },
                 onOpenIllust = { clickedView, illust, items ->
                     val index = items.indexOfFirst { it.id == illust.id }
                     if (index >= 0) {
                         val options =
-                            if (appSettings.animation) {
-                                ActivityOptions
-                                    .makeSceneTransitionAnimation(
-                                        requireActivity(),
-                                        clickedView,
-                                        "mainimage",
-                                    ).toBundle()
-                            } else {
-                                null
-                            }
+                            requireActivity().sharedElementOptions(clickedView, "mainimage")
                         PictureActivity.start(
                             requireContext(),
                             items.map { it.id }.toIntArray(),

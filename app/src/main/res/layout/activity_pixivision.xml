@@ -18,6 +18,7 @@
             app:layout_scrollFlags="scroll|exitUntilCollapsed">
 
             <TextView
+                android:transitionName="pixivision_header"
                 android:layout_marginStart="25dp"
                 android:layout_marginTop="18dp"
                 android:layout_marginBottom="18dp"

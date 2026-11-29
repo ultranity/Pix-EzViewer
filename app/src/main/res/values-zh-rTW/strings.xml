@@ -128,8 +128,6 @@
     <string name="supporttitle">支援</string>
     <string name="view_report">查看報告</string>
     <string name="needtorestart">重新啟動程式以生效</string>
-    <string name="animation">動畫</string>
-    <string name="animation_summary">關閉可節省轉場動畫的運存</string>
     <string name="show_user_img_searchr">搜索結果頁面顯示用戶頭像</string>
     <string name="show_user_img_searchr_summary">使用大卡片樣式,關閉可節省部分運存</string>
     <string name="show_user_img_main">首頁顯示用戶頭像</string>

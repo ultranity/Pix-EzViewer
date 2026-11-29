@@ -145,8 +145,6 @@
     <string name="supporttitle">支持</string>
     <string name="view_report">查看报告</string>
     <string name="needtorestart">重启应用生效</string>
-    <string name="animation">更多动画</string>
-    <string name="animation_summary">关闭可节省转场动画的运存</string>
     <string name="show_user_img_searchr">搜索结果页面显示用户头像</string>
     <string name="show_user_img_searchr_summary">使用大卡片样式,关闭可节省部分运存</string>
     <string name="show_user_img_main">首页显示用户头像</string>

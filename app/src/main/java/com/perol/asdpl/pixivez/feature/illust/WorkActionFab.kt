@@ -2,11 +2,8 @@ package com.perol.asdpl.pixivez.feature.illust
 
 import android.animation.ObjectAnimator
 import android.animation.PropertyValuesHolder
-import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
-import android.os.Build
-import android.provider.Settings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -29,8 +26,8 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.motion.MotionUtils
 import com.perol.asdpl.pixivez.R
+import com.perol.asdpl.pixivez.base.systemAnimationsEnabled
 import com.perol.asdpl.pixivez.data.WorkAction
-import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.databinding.ViewWorkActionMenuBinding
 import com.perol.asdpl.pixivez.databinding.ViewWorkActionMenuButtonBinding
 import com.perol.asdpl.pixivez.ui.common.dp
@@ -160,7 +157,7 @@ internal class WorkActionFabMenu(
     fun dismiss() {
         val menuOverlay = overlay ?: return
         if (dismissing) return
-        if (!parent.context.workActionAnimationsEnabled()) {
+        if (!parent.context.systemAnimationsEnabled()) {
             removeOverlay(menuOverlay)
             return
         }
@@ -258,7 +255,7 @@ internal class WorkActionFabMenu(
         backCallback = callback
         backPressedDispatcher.addCallback(lifecycleOwner, callback)
 
-        if (parent.context.workActionAnimationsEnabled()) {
+        if (parent.context.systemAnimationsEnabled()) {
             menuOverlay.scrim.animateSpring(DynamicAnimation.ALPHA, 1f, MaterialR.attr.motionSpringFastEffects).start()
             menuOverlay.actionList.children.forEach { button ->
                 button.alpha = 0f
@@ -302,11 +299,3 @@ internal class WorkActionFabMenu(
 }
 
 internal fun Context.springForce(motionToken: Int): SpringForce = MotionUtils.resolveThemeSpringForce(this, motionToken, 0)
-
-internal fun Context.workActionAnimationsEnabled(): Boolean =
-    appSettings.animation &&
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            ValueAnimator.areAnimatorsEnabled()
-        } else {
-            Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
-        }

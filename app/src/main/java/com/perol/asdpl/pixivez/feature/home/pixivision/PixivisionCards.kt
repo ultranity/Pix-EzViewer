@@ -2,12 +2,15 @@ package com.perol.asdpl.pixivez.feature.home.pixivision
 
 import android.content.Context
 import android.graphics.drawable.Drawable
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.updateLayoutParams
+import androidx.core.widget.TextViewCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.RequestBuilder
 import com.bumptech.glide.RequestManager
@@ -81,9 +84,22 @@ internal class PixivisionLogoAdapter(
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         }
         card.textViewPixivisionTitle.apply {
-            setText(R.string.pixivision_desc)
+            // Two description lines in the height of one article title line, so the logo card stays as
+            // tall as the article cards beside it. Measure the title row before changing it.
+            measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+            updateLayoutParams { height = measuredHeight }
+            setPadding(paddingLeft, 2.dp, paddingRight, 2.dp)
+            maxLines = 2
+            gravity = Gravity.CENTER
+            TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                this,
+                TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 8f, resources.displayMetrics).toInt(),
+                textSize.toInt(),
+                1,
+                TypedValue.COMPLEX_UNIT_PX,
+            )
+            setText(R.string.pixivision_desc2)
             setTextColor(context.getColor(R.color.pixivision_logo_text))
-            textAlignment = View.TEXT_ALIGNMENT_CENTER
         }
         return object : RecyclerView.ViewHolder(card.root) {}
     }

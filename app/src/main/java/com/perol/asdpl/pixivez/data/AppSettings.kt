@@ -34,7 +34,7 @@ internal class AppSettings(
     var listLongPressAction by enumValue(LIST_LONG_PRESS_ACTION, WorkAction.Details)
     var downloadAlsoBookmarks by boolean(DOWNLOAD_ALSO_BOOKMARKS, false)
     var bookmarkAlsoFollows by boolean(BOOKMARK_ALSO_FOLLOWS, false)
-    var detailIgnoresLinkedActions by boolean(DETAIL_IGNORES_LINKED_ACTIONS, false)
+    var detailIgnoresLinkedActions by boolean(DETAIL_IGNORES_LINKED_ACTIONS, true)
     var showQuickAction by boolean(SHOW_QUICK_ACTION, false)
     var showDownloadProgressNotification by boolean(DOWNLOAD_PROGRESS_NOTIFICATION, true)
 
@@ -64,7 +64,7 @@ internal class AppSettings(
     var resumeUnfinishedTask by boolean(RESUME_TASKS, true)
     var simultaneousDownloads by binding(
         // Clamped so an imported value cannot stop every download.
-        read = { preferences.getInt(SIMULTANEOUS_DOWNLOADS, 3).coerceIn(SIMULTANEOUS_DOWNLOADS_RANGE) },
+        read = { preferences.getInt(SIMULTANEOUS_DOWNLOADS, 4).coerceIn(SIMULTANEOUS_DOWNLOADS_RANGE) },
         write = { preferences.edit { putInt(SIMULTANEOUS_DOWNLOADS, it) } },
     )
     var downloadFolderSplit by listInt(DOWNLOAD_FOLDER_SPLIT, DownloadFolderSplit.NONE)

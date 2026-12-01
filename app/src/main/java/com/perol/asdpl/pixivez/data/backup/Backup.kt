@@ -7,6 +7,7 @@ import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.AppDatabase
 import com.perol.asdpl.pixivez.data.AppSettings
 import com.perol.asdpl.pixivez.data.HistoryDatabase
+import com.perol.asdpl.pixivez.data.migrateLegacySettings
 import com.perol.asdpl.pixivez.data.storage.Storage
 import com.perol.asdpl.pixivez.feature.download.DownloadHistory
 import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
@@ -203,6 +204,7 @@ internal object Backup {
             }
         }
         if (!editor.commit()) throw IOException("Could not save restored settings")
+        app.settings.migrateLegacySettings()
     }
 }
 

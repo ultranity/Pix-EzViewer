@@ -34,6 +34,17 @@ class LocalPathsTest {
     }
 
     @Test
+    fun mapsLocalPathsToDocumentIds() {
+        assertEquals("primary:PxEz", localDocumentId(File(shared, "PxEz"), volumes))
+        assertEquals("primary:Documents/PxEz", localDocumentId(File(shared, "Documents/PxEz"), volumes))
+        assertEquals("primary:Pictures/PxEz", localDocumentId(File("/storage/emulated/0/Download/../Pictures/PxEz/"), volumes))
+        assertEquals("primary:", localDocumentId(shared, volumes))
+        assertEquals("1A2B-3C4D:PxEz", localDocumentId(File(card, "PxEz"), volumes))
+        assertNull(localDocumentId(File("/storage/emulated/01/PxEz"), volumes))
+        assertNull(localDocumentId(File("/data/data/app"), volumes))
+    }
+
+    @Test
     fun derivesLocalStorageDocumentIds() {
         assertEquals("primary:a.jpg", childDocumentId("primary:", "a.jpg"))
         assertEquals("primary:PxEz/R-18/a.jpg", childDocumentId("primary:PxEz", "R-18/a.jpg"))

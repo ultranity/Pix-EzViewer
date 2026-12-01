@@ -10,7 +10,7 @@ import java.io.File
 /** Authority of the system's local storage provider, whose document IDs are `<root>:<path>`. */
 internal const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
 
-private const val PRIMARY_ROOT = "primary"
+internal const val PRIMARY_ROOT = "primary"
 private const val HOME_ROOT = "home"
 
 /** What turns a path below the local storage document [document] into the path's document ID. */
@@ -53,6 +53,23 @@ internal fun localFile(
     val path = documentId.substring(colon + 1).split('/').filter { it.isNotEmpty() }
     if (!isSafeStoragePath(path)) return null
     return path.fold(volume, ::File)
+}
+
+/**
+ * Document ID of the local [path] on one of the provider's roots ([localVolumes]), the inverse of [localFile]. Paths in
+ * Documents get a `primary:` ID rather than a `home:` one. Null for paths outside every root and for unsafe paths.
+ */
+internal fun localDocumentId(
+    path: File,
+    volumes: Map<String, File>,
+): String? {
+    val target = path.normalize()
+    for ((root, volume) in volumes) {
+        if (root == HOME_ROOT || !target.startsWith(volume)) continue
+        val rel = target.toRelativeString(volume).split(File.separatorChar).filter { it.isNotEmpty() }
+        return if (isSafeStoragePath(rel)) "$root:" + rel.joinToString("/") else null
+    }
+    return null
 }
 
 /**

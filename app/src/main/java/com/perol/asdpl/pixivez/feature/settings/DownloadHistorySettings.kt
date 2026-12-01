@@ -28,7 +28,7 @@ internal class DownloadHistorySettings(
 
     fun bind() {
         fragment.findPreference<Preference>(IMPORT)!!.setOnPreferenceClickListener {
-            pickFolder.launch(Storage.root.value)
+            pickFolder.launch(Storage.pickerStart())
             true
         }
         fragment.findPreference<Preference>(CLEAR)!!.setOnPreferenceClickListener {

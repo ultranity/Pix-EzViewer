@@ -60,7 +60,7 @@ internal class StorageSettings(
 
     fun bind() {
         fragment.findPreference<Preference>(AppSettings.STORAGE_ROOT)!!.setOnPreferenceClickListener {
-            pickStorageRoot.launch(Storage.root.value)
+            pickStorageRoot.launch(Storage.pickerStart())
             true
         }
         directAccess.isVisible = Storage.directAccessAvailable

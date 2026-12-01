@@ -93,6 +93,69 @@ class AppSettingsTest {
     }
 
     @Test
+    fun legacyOneTapModeBecomesTheListTapAction() {
+        val preferences = MemoryPreferences().apply { edit().putString("CollectMode", "2").apply() }
+        val settings = AppSettings(preferences)
+
+        settings.migrateLegacySettings()
+
+        assertEquals(WorkAction.BookmarkDownloadFollow, settings.listTapAction)
+        assertEquals(WorkAction.Open, settings.listLongPressAction)
+        assertFalse(settings.downloadAlsoBookmarks)
+        assertFalse(preferences.contains("CollectMode"))
+    }
+
+    @Test
+    fun legacySettingsCarryOverUnlessSetSince() {
+        val preferences =
+            MemoryPreferences().apply {
+                edit()
+                    .putString("CollectMode", "1")
+                    .putBoolean("needcreatefold", true)
+                    .putBoolean("AutoLoadRelatedIllust", false)
+                    .putBoolean("ShowDownloadToast", false)
+                    .putString("storepath1", "/storage/emulated/0/Pictures/PxEz")
+                    .putString(AppSettings.RELATED_AUTO_LOAD, RelatedAutoLoad.FirstPage.name)
+                    .apply()
+            }
+        val settings = AppSettings(preferences)
+
+        settings.migrateLegacySettings()
+
+        assertTrue(settings.downloadAlsoBookmarks)
+        assertEquals(WorkAction.Open, settings.listTapAction)
+        assertEquals(DownloadFolderSplit.ARTIST, settings.downloadFolderSplit)
+        assertEquals(RelatedAutoLoad.FirstPage, settings.relatedAutoLoad)
+        assertFalse(settings.remindDownloadQueued)
+        assertFalse(settings.remindDownloadSaved)
+        for (key in listOf("CollectMode", "needcreatefold", "AutoLoadRelatedIllust", "ShowDownloadToast")) {
+            assertFalse(key, preferences.contains(key))
+        }
+        // The old path stays for the folder picker until a download folder is picked.
+        assertEquals("/storage/emulated/0/Pictures/PxEz", settings.legacyDownloadPath)
+        settings.forgetLegacyDownloadPath()
+        assertNull(settings.legacyDownloadPath)
+    }
+
+    @Test
+    fun legacyDefaultsChangeNothing() {
+        val preferences =
+            MemoryPreferences().apply {
+                edit()
+                    .putString("CollectMode", "0")
+                    .putBoolean("needcreatefold", false)
+                    .putBoolean("AutoLoadRelatedIllust", true)
+                    .putBoolean("ShowDownloadToast", true)
+                    .apply()
+            }
+        val settings = AppSettings(preferences)
+
+        settings.migrateLegacySettings()
+
+        assertTrue(preferences.all.isEmpty())
+    }
+
+    @Test
     fun allRemindersAreEnabledByDefault() {
         val settings = AppSettings(MemoryPreferences())
         assertTrue(settings.remindDownloadQueued)

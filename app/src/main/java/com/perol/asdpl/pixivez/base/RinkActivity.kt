@@ -117,9 +117,10 @@ abstract class RinkActivity : AppCompatActivity() {
                             }
                         }
                     if (root == null) {
+                        val start = withContext(Dispatchers.IO) { Storage.pickerStart() }
                         if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
                         downloadRequests.picking = true
-                        pickDownloadRoot.launch(null)
+                        pickDownloadRoot.launch(start)
                         return@launch
                     }
                     if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch

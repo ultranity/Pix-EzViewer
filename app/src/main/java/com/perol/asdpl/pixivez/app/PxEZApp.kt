@@ -43,6 +43,7 @@ import com.perol.asdpl.pixivez.app.CrashHandler
 import com.perol.asdpl.pixivez.data.AccountState
 import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.data.AppSettings
+import com.perol.asdpl.pixivez.data.migrateLegacySettings
 import com.perol.asdpl.pixivez.data.storage.Storage
 import com.perol.asdpl.pixivez.feature.account.LoginActivity
 import com.perol.asdpl.pixivez.feature.account.NewUserActivity
@@ -108,6 +109,7 @@ class PxEZApp :
         super.onCreate()
         instance = this
         settings = AppSettings(PreferenceManager.getDefaultSharedPreferences(this))
+        settings.migrateLegacySettings()
         AppLogs.plant(filesDir)
         if (settings.crashReport) CrashHandler.install(filesDir)
         NetworkRecovery.register(this, applicationScope)

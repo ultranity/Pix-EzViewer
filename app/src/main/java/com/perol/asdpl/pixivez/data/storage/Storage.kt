@@ -12,6 +12,8 @@ import android.provider.OpenableColumns
 import androidx.annotation.RequiresApi
 import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.data.appSettings
+import com.perol.asdpl.pixivez.data.forgetLegacyDownloadPath
+import com.perol.asdpl.pixivez.data.legacyDownloadPath
 import com.perol.asdpl.pixivez.feature.download.FileUtil
 import com.perol.asdpl.pixivez.feature.download.LEGACY_DOWNLOAD_LOG
 import com.perol.asdpl.pixivez.feature.download.PictureName
@@ -100,6 +102,9 @@ object Storage {
                 }, "download-scan")
             }.asCoroutineDispatcher()
     private const val QUIET_MILLIS = 1500L
+
+    /** The download folder of 2.3.0 and earlier when the user kept the default, on shared storage. */
+    private const val LEGACY_DEFAULT_FOLDER = "PxEz"
 
     @PublishedApi internal val foregroundOperations = AtomicInteger()
 
@@ -251,9 +256,25 @@ object Storage {
                 SafBackend.stat(treeRoot(treeUri))?.takeIf { it.isDirectory }
                     ?: throw IOException("Selected storage folder is unavailable")
             grantLocked(treeUri, downloadRoot = true)
+            appSettings.forgetLegacyDownloadPath()
             Timber.tag("Storage").i("download folder set: %s", entry.uri)
             publishRoot(entry, refresh = mutableRoot.value != entry.uri)
         }
+
+    /** Where the download folder picker opens: the current folder, else the folder 2.3.0 and earlier saved into. */
+    fun pickerStart(): Uri? = mutableRoot.value ?: legacyFolder()
+
+    private fun legacyFolder(): Uri? {
+        val volumes = localVolumes(context)
+        val folder =
+            appSettings.legacyDownloadPath?.let { path ->
+                // Resolves links such as /sdcard to the volume path.
+                File(path).let { runCatching { it.canonicalFile }.getOrDefault(it) }
+            } ?: volumes[PRIMARY_ROOT]?.let { File(it, LEGACY_DEFAULT_FOLDER) }?.takeIf { it.isDirectory }
+        return folder
+            ?.let { localDocumentId(it, volumes) }
+            ?.let { DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_AUTHORITY, it) }
+    }
 
     suspend fun setImageManagerDirectory(treeUri: Uri) =
         ioMutex.withLock {

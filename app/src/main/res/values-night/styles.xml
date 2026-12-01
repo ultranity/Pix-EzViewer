@@ -13,7 +13,7 @@
         <item name="materialThemeOverlay">@style/ThemeOverlay.PixEz.Snackbar.Button</item>
     </style>
 
-    <style name="ThemeOverlay.PixEz.Snackbar.Button" parent="">
+    <style name="ThemeOverlay.PixEz.Snackbar.Button" parent="ThemeOverlay.Material3.Button.TextButton.Snackbar">
         <item name="colorOnContainer">?attr/colorPrimary</item>
     </style>
 </resources>

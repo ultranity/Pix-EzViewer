@@ -21,4 +21,12 @@ class ColumnItemWidthTest {
     fun zeroColumnsCountAsOne() {
         assertEquals(1062, columnItemWidth(space = 1080, columns = 0, margins = 18))
     }
+
+    @Test
+    fun loneItemIsCentered() {
+        // One 540 px column card in a 1080 px list leaves 270 px on each side.
+        assertEquals(270, centeredItemStart(space = 1080, itemWidth = 540))
+        assertEquals(0, centeredItemStart(space = 1080, itemWidth = 1080))
+        assertEquals(0, centeredItemStart(space = 0, itemWidth = 540))
+    }
 }

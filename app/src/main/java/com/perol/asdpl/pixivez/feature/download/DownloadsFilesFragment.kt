@@ -317,7 +317,11 @@ class DownloadsFilesFragment : androidx.fragment.app.Fragment() {
         }
         val pid = row.pid
         if (pid == null) {
-            startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(row.uri, "image/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            startActivity(
+                Intent(
+                    Intent.ACTION_VIEW,
+                ).setDataAndType(Storage.shareableUri(row.uri), "image/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+            )
             return
         }
         val items = filesAdapter.currentList

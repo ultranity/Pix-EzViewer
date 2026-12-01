@@ -25,19 +25,31 @@ import com.perol.asdpl.pixivez.ui.common.dialog.setInput
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.io.File
 import java.io.IOException
 
 internal class StorageSettings(
     private val fragment: PreferenceFragmentCompat,
 ) {
+    /** Set while the system picker grants a folder chosen in the app, so that direct file access can be turned off. */
+    private var turningOffDirectAccess = false
+
     private val pickStorageRoot =
         fragment.registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             Timber.tag("Storage").i("download folder picked: %s", uri)
+            val turnOff = turningOffDirectAccess
+            turningOffDirectAccess = false
             uri ?: return@registerForActivityResult
             fragment.lifecycleScope.launch(Dispatchers.IO) {
                 try {
                     Storage.setRoot(uri)
+                    if (turnOff) {
+                        appSettings.directFileAccess = false
+                        Storage.revalidate()
+                        withContext(Dispatchers.Main) { directAccess.isChecked = false }
+                    }
                 } catch (e: SecurityException) {
                     val message = "storage root rejected"
                     Timber.tag("Settings").e(e, message)
@@ -60,7 +72,8 @@ internal class StorageSettings(
 
     fun bind() {
         fragment.findPreference<Preference>(AppSettings.STORAGE_ROOT)!!.setOnPreferenceClickListener {
-            pickStorageRoot.launch(Storage.pickerStart())
+            val localStart = if (Storage.canChooseLocally()) Storage.localPickerStart() else null
+            if (localStart != null) chooseLocalRoot(localStart) else pickStorageRoot.launch(Storage.pickerStart())
             true
         }
         directAccess.isVisible = Storage.directAccessAvailable
@@ -68,6 +81,11 @@ internal class StorageSettings(
         directAccess.setOnPreferenceChangeListener { _, checked ->
             if (checked == true && !AllFilesAccess.isGranted(fragment.requireContext())) {
                 requestAllFilesAccess()
+                false
+            } else if (checked == false && Storage.root.value != null && !Storage.rootIsGranted()) {
+                // A folder chosen in the app has no grant: the system picker grants it before SAF takes over.
+                turningOffDirectAccess = true
+                pickStorageRoot.launch(Storage.pickerStart())
                 false
             } else {
                 appSettings.directFileAccess = checked == true
@@ -123,6 +141,20 @@ internal class StorageSettings(
                 }
             }
         }
+    }
+
+    private fun chooseLocalRoot(start: File) {
+        LocalFolderChooser(fragment.requireContext(), fragment.viewLifecycleOwner) { folder ->
+            fragment.lifecycleScope.launch(Dispatchers.IO) {
+                try {
+                    Storage.setLocalRoot(folder)
+                } catch (e: IOException) {
+                    val message = "storage root unavailable"
+                    Timber.tag("Settings").e(e, message)
+                    Toasty.show(message + (e.message?.let { ": $it" } ?: ""), Toast.LENGTH_LONG)
+                }
+            }
+        }.show(start)
     }
 
     private fun requestAllFilesAccess() {

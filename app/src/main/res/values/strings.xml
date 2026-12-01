@@ -72,6 +72,12 @@
     <string name="direct_file_access">直接访问文件</string>
     <string name="direct_file_access_no_permission">未生效：没有所有文件访问权限</string>
     <string name="direct_file_access_unsupported_folder">未生效：此文件夹不在本机存储上</string>
+    <string name="folder_chooser_use">使用此文件夹</string>
+    <string name="folder_chooser_new">新建文件夹</string>
+    <string name="folder_chooser_up">上一级</string>
+    <string name="folder_chooser_volumes">存储设备</string>
+    <string name="folder_chooser_name">文件夹名称</string>
+    <string name="folder_chooser_create_failed">无法创建文件夹</string>
     <string name="startpage">初始页面</string>
     <string name="try_to_login">尝试登录中</string>
     <string name="pixel">分辨率</string>

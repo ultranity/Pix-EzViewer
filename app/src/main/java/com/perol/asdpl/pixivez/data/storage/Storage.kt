@@ -10,6 +10,7 @@ import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.annotation.RequiresApi
+import androidx.core.content.FileProvider
 import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.forgetLegacyDownloadPath
@@ -62,9 +63,11 @@ private val savedPictureExtensions = setOf("jpg", "jpeg", "png", "gif", "zip")
 internal fun isSavedPicture(name: String) = name.substringAfterLast('.', "").lowercase() in savedPictureExtensions
 
 /**
- * The download folder and everything saved into it. The folder is always a tree picked with `OpenDocumentTree` and
- * documents are named by SAF URIs; with direct file access in effect ([directAccess]), local storage documents are
- * served by [FileBackend] instead of [SafBackend].
+ * The download folder and everything saved into it. Documents are named by SAF URIs of a folder tree. The folder is
+ * either picked with `OpenDocumentTree`, which grants it, or chosen in the app while direct file access is in effect
+ * ([setLocalRoot]); such a local folder has no grant and stays valid only as long as direct file access does. With
+ * direct file access in effect ([directAccess]), local storage documents are served by [FileBackend] instead of
+ * [SafBackend].
  */
 object Storage {
     private val PERMISSION_FLAGS =
@@ -158,10 +161,11 @@ object Storage {
         ioMutex.withLock {
             // Left by versions that kept the file index on disk.
             File(context.noBackupFilesDir, "download-index.bin").delete()
+            adoptLegacyFolderLocked()
             publishRoot(validatedRoot())
         }
 
-    /** A missing grant or unavailable document is treated as an unset download folder. */
+    /** A missing grant (or, for a local folder, no direct file access) or unavailable document is an unset download folder. */
     suspend fun revalidate(): Uri? =
         ioMutex.withLock {
             val entry = validatedRoot()
@@ -170,9 +174,10 @@ object Storage {
         }
 
     private fun validatedRoot(): Entry? {
-        val entry = grantedEntry(appSettings.storageRoot)
-        if (entry == null && appSettings.storageRoot != null) {
-            Timber.tag("Storage").w("download folder dropped, grant or document missing: %s", appSettings.storageRoot)
+        val folder = appSettings.storageRoot
+        val entry = grantedEntry(folder) ?: folder?.let { localEntry(Uri.parse(it)) }
+        if (entry == null && folder != null) {
+            Timber.tag("Storage").w("download folder dropped, access or document missing: %s", folder)
             appSettings.saveStorageFolder(downloadRoot = true, uri = null)
         }
         return entry
@@ -262,19 +267,86 @@ object Storage {
         }
 
     /** Where the download folder picker opens: the current folder, else the folder 2.3.0 and earlier saved into. */
-    fun pickerStart(): Uri? = mutableRoot.value ?: legacyFolder()
+    fun pickerStart(): Uri? =
+        mutableRoot.value
+            ?: legacyFolder()
+                ?.let { localDocumentId(it, localVolumes(context)) }
+                ?.let { DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_AUTHORITY, it) }
 
-    private fun legacyFolder(): Uri? {
-        val volumes = localVolumes(context)
-        val folder =
-            appSettings.legacyDownloadPath?.let { path ->
-                // Resolves links such as /sdcard to the volume path.
-                File(path).let { runCatching { it.canonicalFile }.getOrDefault(it) }
-            } ?: volumes[PRIMARY_ROOT]?.let { File(it, LEGACY_DEFAULT_FOLDER) }?.takeIf { it.isDirectory }
-        return folder
-            ?.let { localDocumentId(it, volumes) }
-            ?.let { DocumentsContract.buildDocumentUri(EXTERNAL_STORAGE_AUTHORITY, it) }
+    /** Whether the download folder is chosen in the app instead of the system picker: direct file access is chosen and permitted. */
+    fun canChooseLocally(): Boolean = appSettings.directFileAccess && localAccessPermitted()
+
+    /** Where the in-app folder chooser opens: the current folder, the folder 2.3.0 and earlier saved into, else shared storage. */
+    fun localPickerStart(): File? =
+        mutableRoot.value?.let { files?.file(it) }
+            ?: legacyFolder()?.takeIf { it.isDirectory }
+            ?: localVolumes(context)[PRIMARY_ROOT]
+
+    /** Sets the download folder to the local [folder] chosen in the app; it stays valid while direct file access does. */
+    suspend fun setLocalRoot(folder: File) =
+        ioMutex.withLock {
+            val treeUri = localTreeUri(folder) ?: throw IOException("Not on local storage: $folder")
+            val entry = localEntry(treeUri) ?: throw IOException("Selected storage folder is unavailable")
+            saveFolderLocked(treeUri, downloadRoot = true)
+            appSettings.forgetLegacyDownloadPath()
+            Timber.tag("Storage").i("local download folder set: %s", folder)
+            publishRoot(entry, refresh = mutableRoot.value != entry.uri)
+        }
+
+    /** Whether the download folder was granted through the system picker, so it stays valid without direct file access. */
+    fun rootIsGranted(): Boolean {
+        val folder = appSettings.storageRoot ?: return false
+        return resolver.persistedUriPermissions.any { it.uri.toString() == folder && it.isReadPermission && it.isWritePermission }
     }
+
+    private fun localAccessPermitted() = directAccessAvailable && AllFilesAccess.isGranted(context)
+
+    private fun localTreeUri(folder: File): Uri? =
+        localDocumentId(folder, localVolumes(context))?.let { DocumentsContract.buildTreeDocumentUri(EXTERNAL_STORAGE_AUTHORITY, it) }
+
+    /** The root entry of the local folder [treeUri], while direct file access is chosen and permitted. */
+    private fun localEntry(treeUri: Uri): Entry? {
+        if (!canChooseLocally() || treeUri.authority != EXTERNAL_STORAGE_AUTHORITY) return null
+        return try {
+            FileBackend(localVolumes(context)).stat(treeRoot(treeUri))?.takeIf { it.isDirectory }
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+
+    /** The folder 2.3.0 and earlier saved into: the path the user set there, else the default when it exists. */
+    private fun legacyFolder(): File? =
+        appSettings.legacyDownloadPath?.let { path ->
+            // Resolves links such as /sdcard to the volume path.
+            File(path).let { runCatching { it.canonicalFile }.getOrDefault(it) }
+        } ?: localVolumes(context)[PRIMARY_ROOT]?.let { File(it, LEGACY_DEFAULT_FOLDER) }?.takeIf { it.isDirectory }
+
+    /**
+     * 2.3.0 and earlier saved into a file path with all-files access. While that access is still granted and no folder
+     * has been chosen since, the old folder stays the download folder, with direct file access.
+     */
+    private fun adoptLegacyFolderLocked() {
+        if (appSettings.storageRoot != null || !localAccessPermitted()) return
+        val folder = legacyFolder()?.takeIf { it.isDirectory } ?: return
+        val treeUri = localTreeUri(folder) ?: return
+        appSettings.directFileAccess = true
+        appSettings.saveStorageFolder(downloadRoot = true, uri = treeUri.toString())
+        appSettings.forgetLegacyDownloadPath()
+        Timber.tag("Storage").i("download folder of 2.3.0 kept with direct file access: %s", folder)
+    }
+
+    /** The local file of [uri] while direct file access serves it, for loading and sharing it as a file. */
+    fun localFile(uri: Uri): File? = files?.file(uri)
+
+    /** A URI other apps can open [uri] with: a file served by direct file access may have no SAF grant to pass on. */
+    fun shareableUri(uri: Uri): Uri =
+        localFile(uri)?.let { file ->
+            try {
+                FileProvider.getUriForFile(context, "${context.packageName}.files", file)
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+        } ?: uri
 
     suspend fun setImageManagerDirectory(treeUri: Uri) =
         ioMutex.withLock {
@@ -286,6 +358,14 @@ object Storage {
         downloadRoot: Boolean,
     ) {
         resolver.takePersistableUriPermission(treeUri, PERMISSION_FLAGS)
+        saveFolderLocked(treeUri, downloadRoot)
+    }
+
+    /** Saves the folder setting and releases the grant of the folder it replaces, unless still in use. */
+    private fun saveFolderLocked(
+        treeUri: Uri,
+        downloadRoot: Boolean,
+    ) {
         val oldUri = if (downloadRoot) appSettings.storageRoot else appSettings.imageManagerDirectory
         appSettings.saveStorageFolder(downloadRoot, treeUri.toString())
         val kept = listOf(appSettings.storageRoot, appSettings.imageManagerDirectory)
@@ -430,7 +510,7 @@ object Storage {
     fun openInput(uri: Uri): InputStream = foreground { backend(uri).openInput(uri) }
 
     fun displayName(uri: Uri): String =
-        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+        localFile(uri)?.name ?: resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
             if (it.moveToFirst()) it.getString(0) else null
         } ?: uri.lastPathSegment ?: "file"
 

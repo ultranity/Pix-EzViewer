@@ -64,6 +64,12 @@
     <string name="direct_file_access">ファイルに直接アクセス</string>
     <string name="direct_file_access_no_permission">無効：すべてのファイルへのアクセスが許可されていません</string>
     <string name="direct_file_access_unsupported_folder">無効：このフォルダは端末のストレージにありません</string>
+    <string name="folder_chooser_use">このフォルダを使用</string>
+    <string name="folder_chooser_new">新しいフォルダ</string>
+    <string name="folder_chooser_up">上へ</string>
+    <string name="folder_chooser_volumes">ストレージ</string>
+    <string name="folder_chooser_name">フォルダ名</string>
+    <string name="folder_chooser_create_failed">フォルダを作成できません</string>
     <string name="startpage">最初に開くページ</string>
     <string name="try_to_login">ログイン試行中…</string>
     <string name="pixel">解像度</string>

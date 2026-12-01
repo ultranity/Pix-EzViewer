@@ -65,6 +65,12 @@
     <string name="direct_file_access">Direct file access</string>
     <string name="direct_file_access_no_permission">Inactive: all files access not granted</string>
     <string name="direct_file_access_unsupported_folder">Inactive: folder is not on device storage</string>
+    <string name="folder_chooser_use">Use this folder</string>
+    <string name="folder_chooser_new">New folder</string>
+    <string name="folder_chooser_up">Up</string>
+    <string name="folder_chooser_volumes">Storage</string>
+    <string name="folder_chooser_name">Folder name</string>
+    <string name="folder_chooser_create_failed">Couldn\'t create the folder</string>
     <string name="startpage">Initial page</string>
     <string name="try_to_login">trying</string>
     <string name="pixel">pixel</string>

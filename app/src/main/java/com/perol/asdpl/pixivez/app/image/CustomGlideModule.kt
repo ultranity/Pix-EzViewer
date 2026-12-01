@@ -25,6 +25,7 @@
 package com.perol.asdpl.pixivez.app.image
 
 import android.content.Context
+import android.net.Uri
 import com.bumptech.glide.Glide
 import com.bumptech.glide.GlideBuilder
 import com.bumptech.glide.Registry
@@ -62,6 +63,7 @@ class CustomGlideModule : AppGlideModule() {
         registry: Registry,
     ) {
         registry.replace(String::class.java, InputStream::class.java, HeaderLoaderFactory())
+        registry.prepend(Uri::class.java, InputStream::class.java, LocalDocumentLoader.Factory())
     }
 
     // Disable manifest parsing to avoid adding similar modules twice.

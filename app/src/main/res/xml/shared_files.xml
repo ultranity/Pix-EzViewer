@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Saved files that direct file access serves without a SAF grant, opened in other apps through FileProvider. -->
+<paths>
+    <external-path name="shared" path="." />
+    <!-- Removable volumes, mounted at /storage/<UUID>. -->
+    <root-path name="volumes" path="storage" />
+</paths>

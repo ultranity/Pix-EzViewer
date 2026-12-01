@@ -92,3 +92,9 @@ internal fun localVolumes(context: Context): Map<String, File> {
     volumes[PRIMARY_ROOT]?.let { volumes[HOME_ROOT] = File(it, Environment.DIRECTORY_DOCUMENTS) }
     return volumes
 }
+
+/** The volumes of [localVolumes] themselves, without `home` (a folder on shared storage), shared storage first. */
+internal fun localVolumeDirectories(context: Context): List<File> {
+    val volumes = localVolumes(context)
+    return listOfNotNull(volumes[PRIMARY_ROOT]) + volumes.filterKeys { it != PRIMARY_ROOT && it != HOME_ROOT }.values
+}

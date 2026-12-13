@@ -12,40 +12,70 @@ import kotlinx.coroutines.withContext
 
 object BlockViewModel {
     private val appDatabase = AppDatabase.getInstance(PxEZApp.instance)
-    private var allTags: MutableList<BlockTagEntity>? = null
-    private var allTagString: MutableSet<String>? = null
-    private var allUIDs: MutableSet<Int>? = null
+    private val writeLock = Any()
+
+    @Volatile
+    private var allTags: List<BlockTagEntity>? = null
+
+    @Volatile
+    private var allTagString: Set<String>? = null
+
+    @Volatile
+    private var allUIDs: Set<Int>? = null
 
     fun getBlockTagString(): Set<String> = allTagString ?: runBlocking(Dispatchers.IO) { loadBlockTags() }
 
     suspend fun loadBlockTags(): Set<String> =
         allTagString ?: run {
             fetchAllTags()
-            allTagString!!
+            allTagString.orEmpty()
         }
 
-    suspend fun fetchAllTags() =
+    suspend fun fetchAllTags(): MutableList<BlockTagEntity> =
         withContext(Dispatchers.IO) {
-            allTags = appDatabase.blockTagDao().getAll()
-            allTagString = HashSet(allTags!!.map { it.name })
-            allTags!!
+            val loaded = appDatabase.blockTagDao().getAll()
+            synchronized(writeLock) {
+                allTags = loaded.toList()
+                allTagString = loaded.mapTo(HashSet(loaded.size)) { it.name }
+            }
+            loaded
         }
 
     suspend fun deleteBlockTag(blockTagEntity: BlockTagEntity) =
         withContext(Dispatchers.IO) {
             appDatabase.blockTagDao().delete(blockTagEntity)
-            allTags?.remove(blockTagEntity)
-            allTagString?.remove(blockTagEntity.name)?.apply {
-                FlowEventBus.post(Event.BlockTagsChanged(allTagString!!, blockTagEntity.name, false))
+            val updated =
+                synchronized(writeLock) {
+                    allTags = allTags?.filterNot { it == blockTagEntity }
+                    allTagString?.let { current ->
+                        if (blockTagEntity.name in current) {
+                            (current - blockTagEntity.name).also { allTagString = it }
+                        } else {
+                            null
+                        }
+                    }
+                }
+            if (updated != null) {
+                FlowEventBus.post(Event.BlockTagsChanged(updated, blockTagEntity.name, false))
             }
         }
 
     suspend fun insertBlockTag(blockTagEntity: BlockTagEntity) =
         withContext(Dispatchers.IO) {
             appDatabase.blockTagDao().insert(blockTagEntity)
-            allTags?.add(blockTagEntity) // .name)
-            allTagString?.add(blockTagEntity.name)?.apply {
-                FlowEventBus.post(Event.BlockTagsChanged(allTagString!!, blockTagEntity.name, true))
+            val updated =
+                synchronized(writeLock) {
+                    allTags = allTags?.let { it + blockTagEntity }
+                    allTagString?.let { current ->
+                        if (blockTagEntity.name !in current) {
+                            (current + blockTagEntity.name).also { allTagString = it }
+                        } else {
+                            null
+                        }
+                    }
+                }
+            if (updated != null) {
+                FlowEventBus.post(Event.BlockTagsChanged(updated, blockTagEntity.name, true))
             }
         }
 
@@ -55,25 +85,34 @@ object BlockViewModel {
 
     suspend fun fetchAllUIDs(): Set<Int> =
         withContext(Dispatchers.IO) {
-            allUIDs = HashSet(appDatabase.blockUserDao().getAll().map { it.uid })
-            allUIDs!!
+            val loaded = appDatabase.blockUserDao().getAll().mapTo(HashSet()) { it.uid }
+            synchronized(writeLock) {
+                allUIDs = loaded
+            }
+            loaded
         }
 
     suspend fun deleteBlockUser(uid: Int) =
         withContext(Dispatchers.IO) {
             appDatabase.blockUserDao().delete(BlockUserEntity(uid))
-            allUIDs?.apply {
-                remove(uid)
-                FlowEventBus.post(Event.BlockUsersChanged(allUIDs!!, uid, false))
+            val updated =
+                synchronized(writeLock) {
+                    allUIDs?.let { current -> (current - uid).also { allUIDs = it } }
+                }
+            if (updated != null) {
+                FlowEventBus.post(Event.BlockUsersChanged(updated, uid, false))
             }
         }
 
     suspend fun insertBlockUser(uid: Int) =
         withContext(Dispatchers.IO) {
             appDatabase.blockUserDao().insert(BlockUserEntity(uid))
-            allUIDs?.apply {
-                add(uid)
-                FlowEventBus.post(Event.BlockUsersChanged(allUIDs!!, uid, true))
+            val updated =
+                synchronized(writeLock) {
+                    allUIDs?.let { current -> (current + uid).also { allUIDs = it } }
+                }
+            if (updated != null) {
+                FlowEventBus.post(Event.BlockUsersChanged(updated, uid, true))
             }
         }
 

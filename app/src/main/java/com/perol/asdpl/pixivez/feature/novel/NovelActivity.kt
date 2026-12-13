@@ -15,6 +15,7 @@ import android.text.style.AlignmentSpan
 import android.text.style.ClickableSpan
 import android.text.style.RelativeSizeSpan
 import android.text.style.StyleSpan
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
@@ -153,11 +154,12 @@ class NovelActivity : RinkActivity() {
         }
         viewModel.bookmarked.observe(this) { invalidateOptionsMenu() }
         viewModel.body.observe(this) { body ->
-            adapter.chunks = body.chunks
+            adapter.submitChunks(body.chunks)
             chapters = body.chapters
+            chapterPosition = -1
             binding.chapterFab.visibility = if (chapters.isEmpty()) View.GONE else View.VISIBLE
             adapter.notifyDataSetChanged()
-            updateChapterProgress()
+            updateChapterProgress(force = true)
             if (!progressRestored && body.chunks.isNotEmpty()) {
                 progressRestored = true
                 NovelProgressStore.load(novelId)?.let { p ->
@@ -199,7 +201,10 @@ class NovelActivity : RinkActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             android.R.id.home -> finish()
-            R.id.action_novel_bookmark -> viewModel.toggleBookmark(novelId)
+            R.id.action_novel_bookmark -> {
+                binding.toolbar.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                viewModel.toggleBookmark(novelId)
+            }
             R.id.action_novel_comments -> NovelCommentsDialog.newInstance(novelId).show(supportFragmentManager, "novel_comments")
             R.id.action_novel_font_larger -> changeFont(2f)
             R.id.action_novel_font_smaller -> changeFont(-2f)
@@ -246,7 +251,10 @@ class NovelActivity : RinkActivity() {
     }
 
     private fun changeFont(delta: Float) {
-        textSize = (textSize + delta).coerceIn(MIN_TEXT_SIZE, MAX_TEXT_SIZE)
+        val updated = (textSize + delta).coerceIn(MIN_TEXT_SIZE, MAX_TEXT_SIZE)
+        if (updated == textSize) return
+        textSize = updated
+        binding.toolbar.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         adapter.textSize = textSize
         adapter.notifyItemRangeChanged(1, adapter.chunks.size)
         appSettings.novelTextSize = textSize
@@ -270,7 +278,7 @@ class NovelActivity : RinkActivity() {
             }.show()
     }
 
-    private fun updateChapterProgress() {
+    private fun updateChapterProgress(force: Boolean = false) {
         if (chapters.isEmpty()) return
         val recycler = binding.novelRecycler
         val layoutManager = recycler.layoutManager as LinearLayoutManager
@@ -281,10 +289,12 @@ class NovelActivity : RinkActivity() {
                 val visibleTop = (recycler.paddingTop - textView.top - textView.totalPaddingTop).coerceAtLeast(0)
                 layout.getLineStart(layout.getLineForVertical(visibleTop))
             } ?: 0
-        chapterPosition =
+        val nextPosition =
             chapters.indexOfLast {
                 it.adapterPosition < position || (it.adapterPosition == position && it.textOffset <= visibleTextOffset)
             }
+        if (!force && nextPosition == chapterPosition && binding.chapterFab.text.isNotEmpty()) return
+        chapterPosition = nextPosition
         val progress = getString(R.string.novel_chapter_progress, chapterPosition + 1, chapters.size)
         binding.chapterFab.text = progress
         binding.chapterFab.contentDescription =
@@ -296,6 +306,7 @@ class NovelActivity : RinkActivity() {
     }
 
     private fun scrollToChapter(chapter: NovelChapter) {
+        binding.chapterFab.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         val recycler = binding.novelRecycler
         val layoutManager = recycler.layoutManager as LinearLayoutManager
         recycler.doOnNextLayout {
@@ -303,7 +314,7 @@ class NovelActivity : RinkActivity() {
             val layout = textView.layout ?: return@doOnNextLayout
             val line = layout.getLineForOffset(chapter.textOffset)
             recycler.scrollBy(0, textView.top + textView.totalPaddingTop + layout.getLineTop(line) - recycler.paddingTop)
-            updateChapterProgress()
+            updateChapterProgress(force = true)
         }
         layoutManager.scrollToPositionWithOffset(chapter.adapterPosition, 0)
     }
@@ -356,12 +367,19 @@ private class NovelReaderAdapter(
 
     var novel: Novel? = null
     var chunks: List<NovelChunk> = emptyList()
+        private set
+    private val renderedSpans = HashMap<Int, CharSequence>()
     var textSize: Float = 16f
 
     // 背景主题联动的正文颜色/行距;null = 跟随 XML 默认
     var chunkTextColor: Int? = null
     var lineSpacing: Float = 1.4f
     private var imageMapLoading = false
+
+    fun submitChunks(newChunks: List<NovelChunk>) {
+        chunks = newChunks
+        renderedSpans.clear()
+    }
 
     fun setImageMapLoading(loading: Boolean) {
         if (imageMapLoading == loading) return
@@ -405,9 +423,14 @@ private class NovelReaderAdapter(
                 b.novelChunk.textSize = textSize
                 b.novelChunk.setLineSpacing(0f, lineSpacing)
                 chunkTextColor?.let { b.novelChunk.setTextColor(it) }
+                val chunkIndex = position - 1
+                val spanned =
+                    renderedSpans.getOrPut(chunkIndex) {
+                        renderSpans((chunks[chunkIndex] as NovelChunk.Text).text)
+                    }
                 // 复用后的可选中 TextView 长按会失灵,重置一次可选中态恢复
                 b.novelChunk.setTextIsSelectable(false)
-                b.novelChunk.text = renderSpans((chunks[position - 1] as NovelChunk.Text).text)
+                b.novelChunk.text = spanned
                 b.novelChunk.setTextIsSelectable(true)
                 // 选中态之后设 movementMethod,链接与长按选择并存
                 b.novelChunk.movementMethod = LinkMovementMethod.getInstance()

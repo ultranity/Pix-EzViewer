@@ -8,6 +8,7 @@ import android.text.SpannableString
 import android.text.Spanned
 import android.text.format.DateUtils
 import android.text.style.ForegroundColorSpan
+import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -37,8 +38,10 @@ import com.perol.asdpl.pixivez.feature.illust.PictureActivity
 import com.perol.asdpl.pixivez.feature.settings.SettingsActivity
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
+import com.perol.asdpl.pixivez.ui.common.smartScrollToTop
 import com.perol.asdpl.pixivez.util.ClipBoardUtil
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
@@ -55,9 +58,19 @@ class DownloadManagerActivity : RinkActivity() {
     private lateinit var filesTab: TabLayout.Tab
     private val removals: DownloadRemovals by viewModels()
     private val app get() = PxEZApp.instance
+    private data class QueueSnapshot(
+        val downloads: List<DownloadModel>,
+        val filter: DownloadQueueFilter,
+        val counts: Map<DownloadQueueFilter, Int>,
+        val visible: List<DownloadModel>,
+        val unfinished: Int,
+    )
+
     private var tab = Tab.QUEUE
     private var filter = DownloadQueueFilter.ALL
+    private val selectedFilter = MutableStateFlow(DownloadQueueFilter.ALL)
     private var downloads: List<DownloadModel> = emptyList()
+    private var lastUnfinishedCount = -1
     private var undoSnackbar: Snackbar? = null
     private var exportFormat = DownloadLogFormat.URL
 
@@ -77,6 +90,7 @@ class DownloadManagerActivity : RinkActivity() {
         setContentView(binding.root)
 
         filter = savedInstanceState?.getString(STATE_FILTER)?.let(DownloadQueueFilter::valueOf) ?: DownloadQueueFilter.ALL
+        selectedFilter.value = filter
         exportFormat = savedInstanceState?.getString(STATE_LOG_FORMAT)?.let(DownloadLogFormat::valueOf) ?: DownloadLogFormat.URL
         taskAdapter = DownloadTaskAdapter(::openWork, ::showTaskSheet, ::toggleTask)
         binding.progressList.apply {
@@ -102,7 +116,11 @@ class DownloadManagerActivity : RinkActivity() {
 
                 override fun onTabUnselected(unselected: TabLayout.Tab) = Unit
 
-                override fun onTabReselected(reselected: TabLayout.Tab) = Unit
+                override fun onTabReselected(reselected: TabLayout.Tab) {
+                    if (Tab.entries[reselected.position] == Tab.QUEUE) {
+                        binding.progressList.smartScrollToTop()
+                    }
+                }
             },
         )
         val initialTab = Tab.entries[(savedInstanceState ?: intent.extras)?.getInt(STATE_TAB) ?: Tab.QUEUE.ordinal]
@@ -111,11 +129,18 @@ class DownloadManagerActivity : RinkActivity() {
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(DownloadQueues.tasks.flowOn(Dispatchers.IO), removals.hiddenIds) { records, hidden ->
-                    records.asReversed().filterNot { it.id in hidden }
-                }.collect {
-                    downloads = it
-                    renderQueue()
+                combine(DownloadQueues.tasks, removals.hiddenIds, selectedFilter) { records, hidden, activeFilter ->
+                    val visibleAll = records.asReversed().filterNot { it.id in hidden }
+                    QueueSnapshot(
+                        downloads = visibleAll,
+                        filter = activeFilter,
+                        counts = queueCounts(visibleAll),
+                        visible = visibleAll.filter(activeFilter::matches),
+                        unfinished = visibleAll.count { it.status != Status.SUCCESS },
+                    )
+                }.flowOn(Dispatchers.Default).collect { snapshot ->
+                    downloads = snapshot.downloads
+                    renderQueue(snapshot)
                 }
             }
         }
@@ -165,10 +190,11 @@ class DownloadManagerActivity : RinkActivity() {
                 }
             }
         binding.downloadFilters.check(chips.getValue(filter).id)
-        binding.downloadFilters.setOnCheckedStateChangeListener { _, checkedIds ->
+        binding.downloadFilters.setOnCheckedStateChangeListener { group, checkedIds ->
+            group.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             filter = chips.entries.single { it.value.id == checkedIds.single() }.key
-            renderQueue()
-            binding.progressList.scrollToPosition(0)
+            selectedFilter.value = filter
+            binding.progressList.smartScrollToTop()
         }
     }
 
@@ -238,32 +264,40 @@ class DownloadManagerActivity : RinkActivity() {
         menu.findItem(R.id.download_clear_queue).isVisible = isQueue
     }
 
-    private fun renderQueue() {
-        val counts = queueCounts(downloads)
-        for ((filter, chip) in chips) {
-            val label = getString(R.string.download_with_count, getString(filterLabels.getValue(filter)), counts.getValue(filter))
+    private fun renderQueue(snapshot: QueueSnapshot) {
+        val activeFilter = snapshot.filter
+        for ((chipFilter, chip) in chips) {
+            val label =
+                getString(
+                    R.string.download_with_count,
+                    getString(filterLabels.getValue(chipFilter)),
+                    snapshot.counts.getValue(chipFilter),
+                )
             if (chip.text != label) chip.text = label
         }
-        val visible = downloads.filter(filter::matches)
+        val visible = snapshot.visible
         taskAdapter.submitList(visible)
         binding.queueEmpty.isVisible = visible.isEmpty()
         binding.queueEmptyMessage.setText(
-            if (filter == DownloadQueueFilter.ALL) R.string.download_empty_queue else R.string.download_empty_filter,
+            if (activeFilter == DownloadQueueFilter.ALL) R.string.download_empty_queue else R.string.download_empty_filter,
         )
         val bulkAction = binding.downloadBulkAction
-        bulkAction.isVisible = visible.isNotEmpty() && filter in setOf(DownloadQueueFilter.FAILED, DownloadQueueFilter.COMPLETED)
+        bulkAction.isVisible = visible.isNotEmpty() && activeFilter in setOf(DownloadQueueFilter.FAILED, DownloadQueueFilter.COMPLETED)
         if (bulkAction.isVisible) {
-            val failed = filter == DownloadQueueFilter.FAILED
+            val failed = activeFilter == DownloadQueueFilter.FAILED
             bulkAction.setText(if (failed) R.string.download_retry_all else R.string.download_remove_finished)
             bulkAction.setIconResource(if (failed) R.drawable.ic_download_retry else R.drawable.ic_action_del)
             bulkAction.setOnClickListener { if (failed) retryFailed() else removeFinished() }
         }
-        val unfinished = downloads.count { it.status != Status.SUCCESS }
-        queueTab.orCreateBadge.apply {
-            isVisible = unfinished > 0
-            backgroundColor = MaterialColors.getColor(binding.downloadTabs, androidx.appcompat.R.attr.colorPrimary)
-            badgeTextColor = MaterialColors.getColor(binding.downloadTabs, MaterialR.attr.colorOnPrimary)
-            number = unfinished
+        val unfinished = snapshot.unfinished
+        if (unfinished != lastUnfinishedCount) {
+            lastUnfinishedCount = unfinished
+            queueTab.orCreateBadge.apply {
+                isVisible = unfinished > 0
+                backgroundColor = MaterialColors.getColor(binding.downloadTabs, androidx.appcompat.R.attr.colorPrimary)
+                badgeTextColor = MaterialColors.getColor(binding.downloadTabs, MaterialR.attr.colorOnPrimary)
+                number = unfinished
+            }
         }
         updateToolbar()
     }
@@ -272,11 +306,13 @@ class DownloadManagerActivity : RinkActivity() {
         val failed = downloads.filter { it.status == Status.FAILED }
         if (pullToRefresh) binding.downloadRefresh.isRefreshing = false
         if (failed.isNotEmpty()) {
+            binding.progressList.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             withDownloadRoot { failed.forEach { DownloadQueues.retry(it) } }
         }
     }
 
     private fun toggleAll() {
+        binding.toolbar.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         val running = downloads.filter { it.status.isActive }
         if (running.isNotEmpty()) {
             app.applicationScope.launch { running.forEach { DownloadQueues.pause(it) } }
@@ -288,6 +324,7 @@ class DownloadManagerActivity : RinkActivity() {
 
     private fun toggleTask(task: DownloadModel) {
         val latest = downloads.firstOrNull { it.id == task.id } ?: return
+        binding.progressList.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         when (latest.status) {
             Status.QUEUED, Status.STARTED, Status.PROGRESS -> app.applicationScope.launch { DownloadQueues.pause(latest) }
             Status.PAUSED -> withDownloadRoot { DownloadQueues.resume(latest) }

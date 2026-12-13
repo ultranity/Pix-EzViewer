@@ -28,6 +28,7 @@ package com.perol.asdpl.pixivez.feature.search
 import android.content.Intent
 import android.os.Bundle
 import android.text.format.DateUtils
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
@@ -59,6 +60,7 @@ import com.perol.asdpl.pixivez.data.AppDataRepo
 import com.perol.asdpl.pixivez.databinding.ActivitySearchResultBinding
 import com.perol.asdpl.pixivez.feature.home.mainChromeVisibility
 import com.perol.asdpl.pixivez.feature.illust.springForce
+import com.perol.asdpl.pixivez.ui.common.smartScrollToTop
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.util.Formatter
@@ -135,7 +137,7 @@ class SearchResultActivity : RinkActivity() {
                 override fun onTabUnselected(tab: TabLayout.Tab) = Unit
 
                 override fun onTabReselected(tab: TabLayout.Tab) {
-                    activeLists[tab.position]?.scrollToPosition(0)
+                    activeLists[tab.position]?.smartScrollToTop()
                     showChrome(true)
                 }
             },
@@ -256,7 +258,8 @@ class SearchResultActivity : RinkActivity() {
                 applyFilters(filters.copy(bookmarkCount = BOOKMARK_COUNTS.getOrNull(it - 1)))
             }
         }
-        binding.resetFilters.setOnClickListener {
+        binding.resetFilters.setOnClickListener { view ->
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             applyFilters(SearchFilters())
             binding.filterRow.scrollTo(0, 0)
         }
@@ -308,6 +311,7 @@ class SearchResultActivity : RinkActivity() {
             menu.setGroupCheckable(0, true, true)
             menu[checked].isChecked = true
             setOnMenuItemClickListener {
+                anchor.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 select(it.itemId)
                 true
             }

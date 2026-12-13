@@ -58,6 +58,7 @@ import com.perol.asdpl.pixivez.feature.download.UgoiraDownloads
 import com.perol.asdpl.pixivez.feature.download.WorkDownloadStates
 import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.feature.download.isStaged
+import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
 import com.perol.asdpl.pixivez.networks.NetworkRecovery
 import com.perol.asdpl.pixivez.networks.RefreshToken
 import com.perol.asdpl.pixivez.networks.RestClient
@@ -115,6 +116,10 @@ class PxEZApp :
         NetworkRecovery.register(this, applicationScope)
         AppCompatDelegate.setDefaultNightMode(settings.nightMode)
         loadLocalUser()
+        applicationScope.launch {
+            BlockViewModel.loadBlockTags()
+            BlockViewModel.loadBlockUsers()
+        }
 
         downloadSlots = DownloadSlots(settings.simultaneousDownloads)
         applicationScope.launch { settings.simultaneousDownloadsChanges.collect(downloadSlots::setLimit) }

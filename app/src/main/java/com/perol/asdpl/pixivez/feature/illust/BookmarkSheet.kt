@@ -1,6 +1,7 @@
 package com.perol.asdpl.pixivez.feature.illust
 
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -79,7 +80,8 @@ class BookmarkSheet : BottomSheetDialogFragment() {
                 false
             }
         }
-        binding.selectAll.setOnClickListener {
+        binding.selectAll.setOnClickListener { view ->
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             tags = tags.toggleAll()
             renderTags()
         }
@@ -91,13 +93,20 @@ class BookmarkSheet : BottomSheetDialogFragment() {
             }
         }
         listOf(binding.publicFilled, binding.publicTonal).forEach { button ->
-            button.setOnClickListener { saveBookmark(private = false) }
+            button.setOnClickListener { view ->
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                saveBookmark(private = false)
+            }
         }
         listOf(binding.privateFilled, binding.privateTonal).forEach { button ->
-            button.setOnClickListener { saveBookmark(private = true) }
+            button.setOnClickListener { view ->
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                saveBookmark(private = true)
+            }
         }
         binding.remove.isVisible = work.is_bookmarked
-        binding.remove.setOnClickListener {
+        binding.remove.setOnClickListener { view ->
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             WorkActions.bookmark(work, ActionSource.Detail, target = false)
             dismiss()
         }
@@ -145,6 +154,7 @@ class BookmarkSheet : BottomSheetDialogFragment() {
                 ?.trim()
                 .orEmpty()
         if (name.isEmpty()) return
+        binding.tagInput.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         tags = tags.add(name)
         binding.tagInput.text?.clear()
         renderTags()

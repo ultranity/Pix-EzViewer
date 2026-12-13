@@ -89,6 +89,7 @@ import com.perol.asdpl.pixivez.ui.common.SnackbarAnchor
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.UpToTopFragment
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
+import com.perol.asdpl.pixivez.ui.common.smartScrollToTop
 import com.perol.asdpl.pixivez.ui.common.dialog.getInputField
 import com.perol.asdpl.pixivez.ui.common.dialog.setInput
 import kotlinx.coroutines.Dispatchers
@@ -191,6 +192,7 @@ class MainActivity :
     private var displayedUser: UserEntity? = null
     private lateinit var navigation: NavigationBarView
     private val listBottomInset = MutableStateFlow(0)
+    private var bottomBarVisible = true
     private val bottomBarBehavior =
         object : HideViewOnScrollBehavior<View>(HideViewOnScrollBehavior.EDGE_BOTTOM) {
             // Observe the active list directly, including flings and scroll-to-top without a gesture.
@@ -258,14 +260,7 @@ class MainActivity :
         binding.navView.menu.findItem(R.id.nav_novel_mode)?.setTitle(
             if (novelMode) R.string.switch_to_illust else R.string.switch_to_novel,
         )
-        binding.contentView.adapter = HelloMainViewPager(this)
-        binding.novelContentView.adapter = NovelMainViewPager(this)
-        val offscreenPageLimit =
-            if (appSettings.refreshTab) ViewPager2.OFFSCREEN_PAGE_LIMIT_DEFAULT else 3
-        binding.contentView.offscreenPageLimit = offscreenPageLimit
-        binding.novelContentView.offscreenPageLimit = offscreenPageLimit
-        binding.contentView.setCurrentItem(appSettings.firstPage, false)
-        binding.novelContentView.setCurrentItem(appSettings.firstPage, false)
+        ensurePagerInitialized(activePager(), novel = novelMode)
         binding.contentView.isVisible = !novelMode
         binding.novelContentView.isVisible = novelMode
         navigation.setOnItemSelectedListener { item ->
@@ -301,6 +296,17 @@ class MainActivity :
         navigation.menu.findItem(MainDestination.entries[position].menuId).isChecked = true
     }
 
+    private fun ensurePagerInitialized(
+        pager: ViewPager2,
+        novel: Boolean,
+    ) {
+        if (pager.adapter != null) return
+        pager.adapter = if (novel) NovelMainViewPager(this) else HelloMainViewPager(this)
+        pager.offscreenPageLimit =
+            if (appSettings.refreshTab) ViewPager2.OFFSCREEN_PAGE_LIMIT_DEFAULT else 3
+        pager.setCurrentItem(appSettings.firstPage, false)
+    }
+
     private fun scrollActivePageToTop() {
         val pager = activePager()
         val itemId = requireNotNull(pager.adapter).getItemId(pager.currentItem)
@@ -308,7 +314,7 @@ class MainActivity :
         when (val page = supportFragmentManager.findFragmentByTag("f$itemId")) {
             is UpToTopFragment -> page.upToTop()
             is NovelRankFragment -> page.scrollToTop()
-            else -> page?.view?.findViewById<RecyclerView>(R.id.recyclerview)?.scrollToPosition(0)
+            else -> page?.view?.findViewById<RecyclerView>(R.id.recyclerview)?.smartScrollToTop()
         }
     }
 
@@ -323,6 +329,7 @@ class MainActivity :
     }
 
     private fun showBottomNavigation() {
+        bottomBarVisible = true
         bottomBarBehavior.slideIn(binding.mainBottomBar)
     }
 
@@ -338,15 +345,30 @@ class MainActivity :
             }
         }
         val useRail = binding.navRail.isVisible
+        var owningPager: ViewPager2? = null
 
-        fun isActiveList() = list.isShown && generateSequence(list.parent) { it.parent }.any { it === activePager() }
+        fun isActiveList(): Boolean {
+            if (!list.isShown) return false
+            val pager =
+                owningPager ?: generateSequence(list.parent) { it.parent }
+                    .firstOrNull { it === binding.contentView || it === binding.novelContentView }
+                    ?.let { it as ViewPager2 }
+                    ?.also { owningPager = it }
+            return pager === activePager()
+        }
 
         // Scrolling hides the main chrome: the bottom bar on phones, the page's tab header beside the side rail.
         var headerVisible = true
 
         fun showChrome(visible: Boolean) {
             if (!useRail) {
-                if (visible) showBottomNavigation() else bottomBarBehavior.slideOut(binding.mainBottomBar, systemAnimationsEnabled())
+                if (visible == bottomBarVisible) return
+                bottomBarVisible = visible
+                if (visible) {
+                    bottomBarBehavior.slideIn(binding.mainBottomBar)
+                } else {
+                    bottomBarBehavior.slideOut(binding.mainBottomBar, systemAnimationsEnabled())
+                }
             } else if (visible != headerVisible) {
                 val header = list.pageHeader() ?: return
                 headerVisible = visible
@@ -480,6 +502,7 @@ class MainActivity :
         val targetIsNovel = appSettings.novelMode
         val oldPager = if (targetIsNovel) binding.contentView else binding.novelContentView
         val newPager = if (targetIsNovel) binding.novelContentView else binding.contentView
+        ensurePagerInitialized(newPager, novel = targetIsNovel)
         oldPager.animate().cancel()
         newPager.animate().cancel()
         newPager.isVisible = true

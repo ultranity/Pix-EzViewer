@@ -355,7 +355,11 @@ class SearchActivity : RinkActivity() {
                         viewModel.autocomplete(lastSearchWord(text))
                     }
                 }
-                tags?.getOrNull().orEmpty().asReversed().forEach { tag ->
+                tags
+                    ?.getOrNull()
+                    .orEmpty()
+                    .asReversed()
+                    .forEach { tag ->
                     val word = replaceLastSearchWord(text, tag.name)
                     addSuggestion(R.drawable.ic_action_tag, tag.name, tag.translated_name, fill = {
                         setInputText("$word ")

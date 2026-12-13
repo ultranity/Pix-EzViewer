@@ -454,6 +454,41 @@ object Storage {
         picture: PictureName? = null,
         restrictedDir: List<String>? = null,
     ): Uri =
+        requireNotNull(
+            copyInLocked(
+                src = src,
+                rel = rel,
+                picture = picture,
+                restrictedDir = restrictedDir,
+                replaceExisting = true,
+            ),
+        )
+
+    /**
+     * Copies [src] into [rel] only when no file already exists at [rel]. Checked while holding [ioMutex] so an
+     * externally created file cannot be silently overwritten; returns null when the target already exists.
+     */
+    internal suspend fun copyInIfAbsent(
+        src: File,
+        rel: List<String>,
+        picture: PictureName? = null,
+        restrictedDir: List<String>? = null,
+    ): Uri? =
+        copyInLocked(
+            src = src,
+            rel = rel,
+            picture = picture,
+            restrictedDir = restrictedDir,
+            replaceExisting = false,
+        )
+
+    private suspend fun copyInLocked(
+        src: File,
+        rel: List<String>,
+        picture: PictureName?,
+        restrictedDir: List<String>?,
+        replaceExisting: Boolean,
+    ): Uri? =
         // Opened before waiting for the lock: the source stays readable even when its file is removed meanwhile.
         src.inputStream().use { input ->
             foreground {
@@ -466,7 +501,10 @@ object Storage {
                         val restricted = backend.mkdirsLocked(restrictedDir, root)
                         if (backend.child(restricted, ".nomedia") == null) backend.writeLocked(listOf(".nomedia"), restricted) {}
                     }
-                    val uri = backend.writeLocked(rel, root) { out -> input.copyTo(out) }
+                    val uri =
+                        backend.writeLocked(rel, root, replaceExisting = replaceExisting) { out ->
+                            input.copyTo(out)
+                        } ?: return@withLock null
                     backend.mediaChanged(uri)
                     if (picture != null) FileUtil.recordSavedFile(relativePath(uri, root) ?: rel, uri, picture)
                     uri
@@ -475,20 +513,23 @@ object Storage {
         }
 
     /**
-     * Writes a file at [rel] below [from]. Over an existing file it is written under a temporary hidden name first and
-     * replaces the file only once complete ([StorageBackend.replace]), so a failed write leaves the existing file as it
-     * was.
+     * Writes a file at [rel] below [from]. Over an existing file, when [replaceExisting] is true it is written under a
+     * temporary hidden name first and replaces the file only once complete ([StorageBackend.replace]), so a failed
+     * write leaves the existing file as it was. When [replaceExisting] is false and a file already exists at [rel],
+     * returns null without modifying it.
      */
-    private fun StorageBackend.writeLocked(
+    internal fun StorageBackend.writeLocked(
         rel: List<String>,
         from: Uri,
+        replaceExisting: Boolean = true,
         writer: (OutputStream) -> Unit,
-    ): Uri {
+    ): Uri? {
         require(rel.isNotEmpty())
         val dir = mkdirsLocked(rel.dropLast(1), from)
         val name = rel.last()
         val existing = child(dir, name)
         if (existing?.isDirectory == true) throw IOException("cannot replace a directory: ${existing.uri}")
+        if (existing != null && !replaceExisting) return null
         // Same extension as the final name, so providers do not append one for the MIME type.
         val pending = if (existing == null) name else ".pending-$name"
         // Left by a write the process did not live to finish.

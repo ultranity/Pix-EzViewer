@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
 import android.view.View
+import android.view.ViewGroup
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -36,6 +37,9 @@ import kotlinx.serialization.encodeToString
 class ZoomFragment : BaseVBFragment<FragmentZoomBinding>() {
     private var zoomPagerAdapter: ZoomPagerAdapter? = null
     private var hudVisible = true
+    private var hudVisibleBeforeDrag: Boolean? = null
+    private var safeBottomInset = 0
+    private var safeRightInset = 0
     private lateinit var illust: Illust
 
     override fun loadData() = Unit
@@ -70,6 +74,7 @@ class ZoomFragment : BaseVBFragment<FragmentZoomBinding>() {
                 onDismiss = { activity?.finish() },
             )
         zoomPagerAdapter = adapter
+        syncBottomOverlayInset()
 
         binding.zoomTitle.text = illust.title
         binding.textviewZoom.isVisible = size > 1
@@ -94,14 +99,21 @@ class ZoomFragment : BaseVBFragment<FragmentZoomBinding>() {
             adapter.resetZoom(binding.viewpageZoom.currentItem)
         }
 
+        binding.zoomBottomBar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            syncBottomOverlayInset()
+        }
+
         ViewCompat.setOnApplyWindowInsetsListener(binding.zoomRoot) { _, insets ->
             val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            safeBottomInset = safe.bottom
+            safeRightInset = safe.right
             binding.zoomTopBar.updatePadding(
                 left = 8.dp + safe.left,
                 top = 8.dp + safe.top,
                 right = 8.dp + safe.right,
             )
             binding.zoomBottomBar.translationY = -safe.bottom.toFloat()
+            syncBottomOverlayInset()
             insets
         }
         ViewCompat.requestApplyInsets(binding.zoomRoot)
@@ -137,19 +149,48 @@ class ZoomFragment : BaseVBFragment<FragmentZoomBinding>() {
         binding.zoomBookmark.iconTint = ColorStateList.valueOf(tint)
     }
 
+    private fun syncBottomOverlayInset() {
+        val bar = binding.zoomBottomBar
+        val barBottomMargin = (bar.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 16.dp
+        val barHeight = if (bar.height > 0) bar.height else bar.measuredHeight.takeIf { it > 0 } ?: 56.dp
+        val bottomClearance =
+            if (hudVisible) {
+                safeBottomInset + barBottomMargin + barHeight
+            } else {
+                safeBottomInset
+            }
+        zoomPagerAdapter?.updateOverlayInsets(bottomClearance, safeRightInset)
+    }
+
     private fun updateBackdropAlpha(dismissProgress: Float) {
-        val alpha = ((1f - dismissProgress.coerceIn(0f, 1f)) * 255f).toInt().coerceIn(0, 255)
+        val clamped = dismissProgress.coerceIn(0f, 1f)
+        val alpha = ((1f - clamped) * 255f).toInt().coerceIn(0, 255)
         binding.zoomRoot.setBackgroundColor(ColorUtils.setAlphaComponent(Color.BLACK, alpha))
-        if (dismissProgress > 0.05f && hudVisible) {
-            setHudVisible(false)
+        if (clamped > 0.05f) {
+            if (hudVisibleBeforeDrag == null) {
+                hudVisibleBeforeDrag = hudVisible
+            }
+            if (hudVisible) {
+                setHudVisible(false)
+            }
+        } else if (clamped == 0f) {
+            val restore = hudVisibleBeforeDrag
+            hudVisibleBeforeDrag = null
+            if (restore == true && !hudVisible) {
+                setHudVisible(true)
+            }
         }
     }
 
-    private fun toggleHud() = setHudVisible(!hudVisible)
+    private fun toggleHud() {
+        hudVisibleBeforeDrag = null
+        setHudVisible(!hudVisible)
+    }
 
     private fun setHudVisible(visible: Boolean) {
         if (hudVisible == visible) return
         hudVisible = visible
+        syncBottomOverlayInset()
         val targets = listOf(binding.zoomTopBar, binding.zoomBottomBar)
         val animate = requireContext().systemAnimationsEnabled()
         for (bar in targets) {
@@ -157,7 +198,11 @@ class ZoomFragment : BaseVBFragment<FragmentZoomBinding>() {
             if (visible) {
                 bar.isVisible = true
                 if (animate) {
-                    bar.animate().alpha(1f).setDuration(180L).start()
+                    bar
+                        .animate()
+                        .alpha(1f)
+                        .setDuration(180L)
+                        .start()
                 } else {
                     bar.alpha = 1f
                 }

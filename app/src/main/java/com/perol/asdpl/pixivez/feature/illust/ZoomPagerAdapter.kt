@@ -39,6 +39,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
 import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
 import androidx.viewpager.widget.PagerAdapter
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.RequestOptions
@@ -73,6 +74,8 @@ class ZoomPagerAdapter(
         }
     private val activePages = SparseArray<PageSession>()
     private val preloadedPositions = HashSet<Int>()
+    private var bottomOverlayInsetPx: Int = 84.dp
+    private var endOverlayInsetPx: Int = 16.dp
 
     private class PageSession(
         val binding: ViewPagerZoomBinding,
@@ -109,10 +112,35 @@ class ZoomPagerAdapter(
         activePages[position]?.binding?.photoviewZoom?.resetScaleAndCenter()
     }
 
+    fun updateOverlayInsets(
+        bottomClearancePx: Int,
+        endInsetPx: Int = 0,
+    ) {
+        val targetBottom = bottomClearancePx + 12.dp
+        val targetEnd = 16.dp + endInsetPx
+        if (bottomOverlayInsetPx == targetBottom && endOverlayInsetPx == targetEnd) return
+        bottomOverlayInsetPx = targetBottom
+        endOverlayInsetPx = targetEnd
+        for (i in 0 until activePages.size()) {
+            applyButtonOriginMargins(activePages.valueAt(i).binding)
+        }
+    }
+
+    private fun applyButtonOriginMargins(binding: ViewPagerZoomBinding) {
+        binding.buttonOrigin.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            bottomMargin = bottomOverlayInsetPx
+            marginEnd = endOverlayInsetPx
+        }
+    }
+
     fun preloadPage(position: Int) {
         if (position !in originUrls.indices || !preloadedPositions.add(position)) return
         if (Works.downloadedUri(illust, position) != null) return
-        Glide.with(context).asFile().load(originUrls[position]).preload()
+        Glide
+            .with(context)
+            .asFile()
+            .load(originUrls[position])
+            .preload()
     }
 
     fun releaseAll() {
@@ -129,6 +157,7 @@ class ZoomPagerAdapter(
     ): Any {
         val layoutInflater = LayoutInflater.from(context)
         val binding = ViewPagerZoomBinding.inflate(layoutInflater, container, false)
+        applyButtonOriginMargins(binding)
         val originUrl = originUrls[position]
         val session = PageSession(binding, originUrl)
         activePages.put(position, session)
@@ -425,4 +454,6 @@ internal fun shouldDismissOnDrag(
     velocityYPxPerSec: Float,
     thresholdPx: Float,
     velocityThresholdPxPerSec: Float = 1000f,
-): Boolean = dragDistancePx >= thresholdPx || (dragDistancePx > thresholdPx * 0.35f && velocityYPxPerSec >= velocityThresholdPxPerSec)
+): Boolean =
+    dragDistancePx >= thresholdPx ||
+        (dragDistancePx > thresholdPx * 0.35f && velocityYPxPerSec >= velocityThresholdPxPerSec)

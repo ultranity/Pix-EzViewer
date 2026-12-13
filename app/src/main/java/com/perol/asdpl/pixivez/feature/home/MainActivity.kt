@@ -195,7 +195,8 @@ class MainActivity :
     private var bottomBarVisible = true
     private var savedIllustPage: Int? = null
     private var savedNovelPage: Int? = null
-    private var restoringViewState = false
+    private var hasExplicitPagerState = false
+    private var restoringLegacyViewState = false
     private val bottomBarBehavior =
         object : HideViewOnScrollBehavior<View>(HideViewOnScrollBehavior.EDGE_BOTTOM) {
             // Observe the active list directly, including flings and scroll-to-top without a gesture.
@@ -217,7 +218,8 @@ class MainActivity :
         val state = if (ready != null) savedInstanceState else null
         savedIllustPage = state?.getInt(STATE_ILLUST_PAGE, -1)?.takeIf { it >= 0 }
         savedNovelPage = state?.getInt(STATE_NOVEL_PAGE, -1)?.takeIf { it >= 0 }
-        restoringViewState = state != null
+        hasExplicitPagerState = state?.getBoolean(STATE_HAS_PAGER_STATE, false) == true
+        restoringLegacyViewState = state != null && !hasExplicitPagerState
         super.onCreate(state)
         if (ready != null) renderAccount(ready.user) else showAccountLoading()
         observeAccount(::renderAccount)
@@ -225,6 +227,7 @@ class MainActivity :
 
     override fun onSaveInstanceState(outState: Bundle) {
         if (::binding.isInitialized) {
+            outState.putBoolean(STATE_HAS_PAGER_STATE, true)
             val illustPage =
                 if (binding.contentView.adapter != null) binding.contentView.currentItem else savedIllustPage
             val novelPage =
@@ -330,7 +333,8 @@ class MainActivity :
             if (appSettings.refreshTab) ViewPager2.OFFSCREEN_PAGE_LIMIT_DEFAULT else 3
         resolveInitialPagerPage(
             restoredPage = if (novel) savedNovelPage else savedIllustPage,
-            restoringViewState = restoringViewState,
+            hasExplicitPagerState = hasExplicitPagerState,
+            restoringLegacyViewState = restoringLegacyViewState,
             firstPage = appSettings.firstPage,
         )?.let { pager.setCurrentItem(it, false) }
     }
@@ -542,10 +546,15 @@ class MainActivity :
             val duration = MotionUtils.resolveThemeDuration(this, MaterialR.attr.motionDurationShort4, 200).toLong()
             val easing = MotionUtils.resolveThemeInterpolator(this, MaterialR.attr.motionEasingStandardInterpolator, LinearInterpolator())
             newPager.alpha = 0f
-            oldPager.animate().alpha(0f).setDuration(duration).setInterpolator(easing).withEndAction {
-                oldPager.isVisible = false
-                oldPager.alpha = 1f
-            }
+            oldPager
+                .animate()
+                .alpha(0f)
+                .setDuration(duration)
+                .setInterpolator(easing)
+                .withEndAction {
+                    oldPager.isVisible = false
+                    oldPager.alpha = 1f
+                }
             newPager
                 .animate()
                 .alpha(1f)
@@ -565,6 +574,7 @@ class MainActivity :
     }
 
     companion object {
+        private const val STATE_HAS_PAGER_STATE = "main_has_pager_state"
         private const val STATE_ILLUST_PAGE = "main_illust_page"
         private const val STATE_NOVEL_PAGE = "main_novel_page"
     }
@@ -584,12 +594,14 @@ private fun AppBarLayout.makeCollapsible() {
 
 internal fun resolveInitialPagerPage(
     restoredPage: Int?,
-    restoringViewState: Boolean,
+    hasExplicitPagerState: Boolean,
+    restoringLegacyViewState: Boolean,
     firstPage: Int,
 ): Int? =
     when {
         restoredPage != null -> restoredPage
-        !restoringViewState -> firstPage
+        hasExplicitPagerState -> firstPage
+        !restoringLegacyViewState -> firstPage
         else -> null
     }
 

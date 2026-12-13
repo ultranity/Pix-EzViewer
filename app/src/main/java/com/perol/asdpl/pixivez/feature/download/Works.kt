@@ -46,6 +46,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import java.io.File
 import java.io.IOException
+import java.io.RandomAccessFile
 
 /** Values of the "split download folder" setting; stored as the ListPreference entry value. */
 object DownloadFolderSplit {
@@ -265,28 +266,57 @@ object Works {
         return saved
     }
 
+    /** Saves a picture of [illust] only if [target] does not already exist; returns null without overwriting. */
+    private suspend fun saveIfAbsent(
+        illust: Illust,
+        target: List<String>,
+        src: File,
+        part: Int? = null,
+    ): Uri? {
+        val page = part?.takeIf { illust.meta.size > 1 }
+        val saved = saveIfAbsent(target, src, illust.restricted || illust.isR18, PictureName(illust.id, page)) ?: return null
+        DownloadHistory.record(illust.id, page ?: 0, if (page == null) 1 else illust.meta.size)
+        return saved
+    }
+
     private suspend fun save(
         target: List<String>,
         src: File,
         restricted: Boolean,
         picture: PictureName?,
     ): Uri {
-        val restrictedDir =
-            if (restricted && appSettings.restrictFolder) {
-                Storage.relPath(appSettings.restrictFolderPath)
-            } else {
-                null
-            }
+        val restrictedDir = restrictedDir(restricted)
         return withContext(Dispatchers.IO) { Storage.copyIn(src, target, picture = picture, restrictedDir = restrictedDir) }
     }
 
-    /** Commits a staged download, which stays available for retry until the save succeeds. */
+    private suspend fun saveIfAbsent(
+        target: List<String>,
+        src: File,
+        restricted: Boolean,
+        picture: PictureName?,
+    ): Uri? {
+        val restrictedDir = restrictedDir(restricted)
+        return withContext(Dispatchers.IO) { Storage.copyInIfAbsent(src, target, picture = picture, restrictedDir = restrictedDir) }
+    }
+
+    private fun restrictedDir(restricted: Boolean): List<String>? =
+        if (restricted && appSettings.restrictFolder) {
+            Storage.relPath(appSettings.restrictFolderPath)
+        } else {
+            null
+        }
+
+    /** Commits a staged download, refusing to silently overwrite an existing file at the target path. */
     suspend fun commitDownload(model: DownloadModel): Uri? {
         val staged = File(model.path, model.fileName).canonicalFile
         val relative = staged.relativeTo(Storage.stagingRoot.canonicalFile)
         if (relative.path == ".." || relative.path.startsWith("../") || !staged.isFile) return null
         val illust = gson.decodeFromString<IllustD>(model.metaData)
-        val saved = save(Storage.relPath(relative.invariantSeparatorsPath), staged, illust.restricted, illust.picture)
+        val saved = saveIfAbsent(Storage.relPath(relative.invariantSeparatorsPath), staged, illust.restricted, illust.picture)
+        if (saved == null) {
+            if (!staged.delete()) throw IOException("Cannot remove staged download: ${staged.name}")
+            return null
+        }
         // The staged file is the only copy that survives a crash until the page is in the database.
         DownloadHistory.recordAndFlush(illust.id, illust.historyPart, illust.pages)
         if (!staged.delete()) throw IOException("Cannot remove staged download: ${staged.name}")
@@ -305,53 +335,143 @@ object Works {
         }
 
     /**
-     * Checks whether [file]'s magic bytes match the expected image format of [expectedFilename], preventing a
-     * JPEG preview or mismatched cache entry from being copied under a different extension (such as `.png`).
+     * Checks whether [file] is a structurally complete image matching the expected format of [expectedFilename],
+     * preventing a JPEG preview, mismatched cache entry, or truncated header from being copied as a saved original.
      */
     internal fun isCompatibleImageFile(
         file: File,
         expectedFilename: String,
     ): Boolean {
-        if (!file.isFile || file.length() < 4L) return false
-        val header = ByteArray(12)
-        val read =
+        if (!file.isFile) return false
+        val length = file.length()
+        val expected = expectedFilename.substringAfterLast('.', "").lowercase()
+        if (expected !in setOf("png", "jpg", "jpeg", "gif", "webp")) return false
+        val header = ByteArray(16)
+        val tailSize = minOf(length, 64L).toInt()
+        if (tailSize < 14) return false
+        val tail = ByteArray(tailSize)
+        val headerRead =
             try {
-                file.inputStream().use { it.read(header) }
+                RandomAccessFile(file, "r").use { raf ->
+                    val read = raf.read(header)
+                    raf.seek(length - tailSize)
+                    raf.readFully(tail)
+                    read
+                }
             } catch (_: IOException) {
                 return false
             }
-        if (read < 4) return false
-        val actual =
-            when {
-                header[0] == 0x89.toByte() &&
-                    header[1] == 0x50.toByte() &&
-                    header[2] == 0x4E.toByte() &&
-                    header[3] == 0x47.toByte() -> "png"
-                header[0] == 0xFF.toByte() &&
-                    header[1] == 0xD8.toByte() &&
-                    header[2] == 0xFF.toByte() -> "jpeg"
-                header[0] == 0x47.toByte() &&
-                    header[1] == 0x49.toByte() &&
-                    header[2] == 0x46.toByte() &&
-                    header[3] == 0x38.toByte() -> "gif"
-                read >= 12 &&
-                    header[0] == 0x52.toByte() &&
-                    header[1] == 0x49.toByte() &&
-                    header[2] == 0x46.toByte() &&
-                    header[3] == 0x46.toByte() &&
-                    header[8] == 0x57.toByte() &&
-                    header[9] == 0x45.toByte() &&
-                    header[10] == 0x42.toByte() &&
-                    header[11] == 0x50.toByte() -> "webp"
-                else -> return false
-            }
-        return when (expectedFilename.substringAfterLast('.', "").lowercase()) {
-            "png" -> actual == "png"
-            "jpg", "jpeg" -> actual == "jpeg"
-            "gif" -> actual == "gif"
-            "webp" -> actual == "webp"
+        if (headerRead < 12) return false
+        return when (expected) {
+            "png" -> isCompletePng(header, headerRead, tail, length)
+            "jpg", "jpeg" -> isCompleteJpeg(header, tail, length)
+            "gif" -> isCompleteGif(header, tail, length)
+            "webp" -> isCompleteWebp(header, length)
             else -> false
         }
+    }
+
+    private fun isCompletePng(
+        header: ByteArray,
+        headerRead: Int,
+        tail: ByteArray,
+        length: Long,
+    ): Boolean {
+        if (length < 45L || headerRead < 16) return false
+        val hasSignature =
+            header[0] == 0x89.toByte() &&
+                header[1] == 0x50.toByte() &&
+                header[2] == 0x4E.toByte() &&
+                header[3] == 0x47.toByte() &&
+                header[4] == 0x0D.toByte() &&
+                header[5] == 0x0A.toByte() &&
+                header[6] == 0x1A.toByte() &&
+                header[7] == 0x0A.toByte()
+        val hasIhdr =
+            header[12] == 0x49.toByte() &&
+                header[13] == 0x48.toByte() &&
+                header[14] == 0x44.toByte() &&
+                header[15] == 0x52.toByte()
+        if (!hasSignature || !hasIhdr) return false
+        return containsBytes(
+            tail,
+            byteArrayOf(
+                0x49.toByte(),
+                0x45.toByte(),
+                0x4E.toByte(),
+                0x44.toByte(),
+                0xAE.toByte(),
+                0x42.toByte(),
+                0x60.toByte(),
+                0x82.toByte(),
+            ),
+        )
+    }
+
+    private fun isCompleteJpeg(
+        header: ByteArray,
+        tail: ByteArray,
+        length: Long,
+    ): Boolean {
+        if (length < 16L) return false
+        if (header[0] != 0xFF.toByte() || header[1] != 0xD8.toByte() || header[2] != 0xFF.toByte()) return false
+        return containsBytes(tail, byteArrayOf(0xFF.toByte(), 0xD9.toByte()))
+    }
+
+    private fun isCompleteGif(
+        header: ByteArray,
+        tail: ByteArray,
+        length: Long,
+    ): Boolean {
+        if (length < 14L) return false
+        val validHeader =
+            header[0] == 0x47.toByte() &&
+                header[1] == 0x49.toByte() &&
+                header[2] == 0x46.toByte() &&
+                header[3] == 0x38.toByte() &&
+                (header[4] == 0x37.toByte() || header[4] == 0x39.toByte()) &&
+                header[5] == 0x61.toByte()
+        if (!validHeader) return false
+        var lastNonZero = tail.lastIndex
+        while (lastNonZero >= 0 && tail[lastNonZero] == 0.toByte()) lastNonZero--
+        return lastNonZero >= 0 && tail[lastNonZero] == 0x3B.toByte()
+    }
+
+    private fun isCompleteWebp(
+        header: ByteArray,
+        length: Long,
+    ): Boolean {
+        if (length < 20L) return false
+        val validHeader =
+            header[0] == 0x52.toByte() &&
+                header[1] == 0x49.toByte() &&
+                header[2] == 0x46.toByte() &&
+                header[3] == 0x46.toByte() &&
+                header[8] == 0x57.toByte() &&
+                header[9] == 0x45.toByte() &&
+                header[10] == 0x42.toByte() &&
+                header[11] == 0x50.toByte()
+        if (!validHeader) return false
+        val chunkSize =
+            (header[4].toLong() and 0xFFL) or
+                ((header[5].toLong() and 0xFFL) shl 8) or
+                ((header[6].toLong() and 0xFFL) shl 16) or
+                ((header[7].toLong() and 0xFFL) shl 24)
+        return chunkSize >= 12L && chunkSize + 8L <= length
+    }
+
+    private fun containsBytes(
+        haystack: ByteArray,
+        needle: ByteArray,
+    ): Boolean {
+        if (needle.size > haystack.size) return false
+        outer@ for (i in 0..(haystack.size - needle.size)) {
+            for (j in needle.indices) {
+                if (haystack[i + j] != needle[j]) continue@outer
+            }
+            return true
+        }
+        return false
     }
 
     /**
@@ -388,7 +508,11 @@ object Works {
                     imageDownloadPart(illust, part, cachedOriginal, showQueueReminder = reminder, checkHistory = false)
                 }
             }
-            save(illust, target, cachedOriginal, page)
+            val saved = saveIfAbsent(illust, target, cachedOriginal, page)
+            if (saved == null) {
+                FeedbackKind.DownloadSaved.toast(R.string.alreadysaved)
+                return@withContext null
+            }
             FeedbackKind.DownloadSaved.toast(R.string.savesuccess)
             null
         }
@@ -630,8 +754,8 @@ object Works {
         }
 
     /**
-     * Whether the download folder has [part]: an indexed file that still exists, or, until the folder scan finishes, a
-     * file at the exact [target].
+     * Whether the download folder has [part]: an indexed file that still exists, or a file currently present at the
+     * exact [target] (catching files added externally after the folder scan completed).
      */
     private fun isSaved(
         illust: Illust,
@@ -639,8 +763,9 @@ object Works {
         target: List<String>,
     ): Boolean {
         if (!FileUtil.isIndexReady) return Storage.find(target) != null
-        val indexed = downloadedUri(illust, part) ?: return false
-        return Storage.stat(indexed) != null
+        val indexed = downloadedUri(illust, part)
+        if (indexed != null && Storage.stat(indexed) != null) return true
+        return Storage.find(target) != null
     }
 
     private fun getQualityUrl(

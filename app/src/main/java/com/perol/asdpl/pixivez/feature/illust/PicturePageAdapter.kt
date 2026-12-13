@@ -29,6 +29,7 @@ import android.annotation.SuppressLint
 import android.content.DialogInterface.BUTTON_NEUTRAL
 import android.content.res.ColorStateList
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
+import android.os.SystemClock
 import android.view.GestureDetector
 import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
@@ -84,7 +85,21 @@ internal class PicturePageAdapter(
             val binding: ViewPicturexItemBinding,
         ) : Holder(binding.root) {
             var boundPageIndex: Int = RecyclerView.NO_POSITION
+            var bindGeneration: Int = 0
             var gesturesInstalled: Boolean = false
+            var gestureDetector: GestureDetector? = null
+
+            fun invalidatePendingGestures() {
+                bindGeneration++
+                val detector = gestureDetector ?: return
+                val now = SystemClock.uptimeMillis()
+                val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+                try {
+                    detector.onTouchEvent(cancel)
+                } finally {
+                    cancel.recycle()
+                }
+            }
         }
 
         class Animation(
@@ -183,6 +198,7 @@ internal class PicturePageAdapter(
     override fun onViewRecycled(holder: Holder) {
         if (holder is Holder.Picture) {
             holder.boundPageIndex = RecyclerView.NO_POSITION
+            holder.invalidatePendingGestures()
         }
         val image =
             when (holder) {
@@ -374,6 +390,7 @@ internal class PicturePageAdapter(
     ) {
         val mainImage = holder.binding.imageviewPic
         val position = page.index
+        holder.invalidatePendingGestures()
         holder.boundPageIndex = position
         sizePicture(mainImage, firstPage = position == 0)
         val saved = Works.downloadedUri(data, position)
@@ -409,16 +426,31 @@ internal class PicturePageAdapter(
                 showSaveDialog(index)
                 true
             }
+            var downGeneration = -1
+            var downPageIndex = RecyclerView.NO_POSITION
+
+            fun isCurrentGestureValid(): Boolean =
+                downGeneration == holder.bindGeneration &&
+                    downPageIndex != RecyclerView.NO_POSITION &&
+                    downPageIndex == holder.boundPageIndex
+
             val gestureDetector =
                 GestureDetector(
                     mContext,
                     object : GestureDetector.SimpleOnGestureListener() {
-                        override fun onDown(e: MotionEvent): Boolean = true
+                        override fun onDown(e: MotionEvent): Boolean {
+                            downGeneration = holder.bindGeneration
+                            downPageIndex = holder.boundPageIndex
+                            return downPageIndex != RecyclerView.NO_POSITION
+                        }
 
-                        override fun onSingleTapConfirmed(e: MotionEvent): Boolean = mainImage.performClick()
+                        override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                            if (!isCurrentGestureValid()) return false
+                            return mainImage.performClick()
+                        }
 
                         override fun onDoubleTap(e: MotionEvent): Boolean {
-                            if (holder.boundPageIndex == RecyclerView.NO_POSITION) return false
+                            if (!isCurrentGestureValid()) return false
                             mainImage.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
                             WorkActions.bookmark(data, ActionSource.Detail, target = true)
                             playHeartBurst(mainImage, e.x, e.y)
@@ -426,10 +458,12 @@ internal class PicturePageAdapter(
                         }
 
                         override fun onLongPress(e: MotionEvent) {
+                            if (!isCurrentGestureValid()) return
                             mainImage.performLongClick()
                         }
                     },
                 )
+            holder.gestureDetector = gestureDetector
             mainImage.setOnTouchListener { _, event ->
                 gestureDetector.onTouchEvent(event)
                 true

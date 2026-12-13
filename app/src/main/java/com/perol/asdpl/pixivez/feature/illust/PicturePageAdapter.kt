@@ -29,6 +29,7 @@ import android.annotation.SuppressLint
 import android.content.DialogInterface.BUTTON_NEUTRAL
 import android.content.res.ColorStateList
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
+import android.graphics.drawable.Drawable
 import android.os.SystemClock
 import android.view.GestureDetector
 import android.view.HapticFeedbackConstants
@@ -44,40 +45,37 @@ import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.FragmentActivity
-import androidx.recyclerview.widget.DiffUtil
-import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
+import com.bumptech.glide.RequestManager
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade
+import com.bumptech.glide.request.target.DrawableImageViewTarget
 import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.systemAnimationsEnabled
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.workBookmarkColor
+import com.perol.asdpl.pixivez.databinding.FragmentPictureXBinding
 import com.perol.asdpl.pixivez.databinding.ViewPicturexItemBinding
 import com.perol.asdpl.pixivez.databinding.ViewPicturexSurfaceGifBinding
 import com.perol.asdpl.pixivez.feature.download.UgoiraFetch
 import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.feature.download.ugoiraDownloadResolution
 import com.perol.asdpl.pixivez.feature.download.ugoiraPlaybackResolution
+import com.perol.asdpl.pixivez.feature.illust.list.squareThumbnail
 import com.perol.asdpl.pixivez.feature.illust.list.workThumbnail
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
 import com.perol.asdpl.pixivez.ui.common.dp
 import com.perol.asdpl.pixivez.ui.common.screenHeightPx
 
 internal class PicturePageAdapter(
-    private val data: Illust,
+    val data: Illust,
     private val pictureXViewModel: PictureXViewModel,
     private val mContext: FragmentActivity,
-    /** Where the "downloaded before" Snackbar appears above, the detail action button. */
-    private val downloadAnchor: View,
-) : ListAdapter<PicturePageAdapter.Page, PicturePageAdapter.Holder>(Diff) {
-    data class Page(
-        val index: Int,
-        val url: String,
-    )
-
+    private val host: FragmentPictureXBinding,
+    private var previewOnly: Boolean,
+) : RecyclerView.Adapter<PicturePageAdapter.Holder>() {
     sealed class Holder(
         view: View,
     ) : RecyclerView.ViewHolder(view) {
@@ -110,30 +108,10 @@ internal class PicturePageAdapter(
         }
     }
 
-    private object Diff : DiffUtil.ItemCallback<Page>() {
-        override fun areItemsTheSame(
-            oldItem: Page,
-            newItem: Page,
-        ) = oldItem.index == newItem.index
-
-        override fun areContentsTheSame(
-            oldItem: Page,
-            newItem: Page,
-        ) = oldItem == newItem
-    }
-
     private val quality = appSettings.imageQuality
+    private val downloadAnchor get() = host.detailFabContainer
     private val isAnimation = data.isUgoira
-    private val imageThumbnail =
-        data.meta.first().let {
-            if (mContext.intent.getBooleanExtra(PictureActivity.ARG_THUMB_HINT, false) ||
-                Works.needSmall(data, quality)
-            ) {
-                it.square_medium
-            } else {
-                it.medium
-            }
-        }
+    private val fromSquareGrid = mContext.intent.getBooleanExtra(PictureActivity.ARG_THUMB_HINT, false)
     private val thumbWidth = mContext.intent.getIntExtra(PictureActivity.ARG_THUMB_WIDTH, 0)
     private var animationHolder: Holder.Animation? = null
     private var animationState: UgoiraView = UgoiraView.Idle
@@ -152,8 +130,14 @@ internal class PicturePageAdapter(
         }
     }
 
-    init {
-        submitList(data.meta.mapIndexed { index, urls -> Page(index, Works.qualityUrl(urls, quality)) })
+    override fun getItemCount() = if (previewOnly) 1 else data.meta.size
+
+    /** Keep the same first image and upgrade its request when the swipe commits. */
+    fun showPages() {
+        if (!previewOnly) return
+        previewOnly = false
+        notifyItemChanged(0, Unit)
+        if (itemCount > 1) notifyItemRangeInserted(1, itemCount - 1)
     }
 
     override fun getItemViewType(position: Int) = if (isAnimation) 1 else 0
@@ -170,14 +154,54 @@ internal class PicturePageAdapter(
         }
     }
 
+    private fun RequestManager.listPreview() =
+        data.meta.first().let { urls ->
+            if (fromSquareGrid) {
+                squareThumbnail(urls.square_medium)
+            } else {
+                workThumbnail(if (Works.needSmall(data, quality)) urls.square_medium else urls.medium, thumbWidth)
+            }
+        }
+
+    private fun previewTarget(image: ImageView) =
+        object : DrawableImageViewTarget(image) {
+            override fun onLoadFailed(errorDrawable: Drawable?) {
+                super.onLoadFailed(errorDrawable)
+                // A work can be in the list without its cell ever having been on screen.
+                if (previewOnly) host.progressView.isVisible = true
+            }
+        }
+
     override fun onBindViewHolder(
         holder: Holder,
         position: Int,
     ) {
-        when (holder) {
-            is Holder.Picture -> setPicViewHolder(holder, getItem(position))
-            is Holder.Animation -> setGifViewHolder(holder.binding, getItem(position))
+        val firstPage = position == 0
+        val image =
+            when (holder) {
+                is Holder.Picture -> holder.binding.imageviewPic.also { sizePicture(it, firstPage) }
+                is Holder.Animation -> {
+                    sizeAnimation(holder.binding)
+                    holder.binding.preview
+                }
+            }
+        val glide = Glide.with(mContext)
+        if (previewOnly) {
+            glide.listPreview().onlyRetrieveFromCache(true).into(previewTarget(image))
+            return
         }
+        val saved = if (isAnimation) null else Works.downloadedUri(data, position)
+        glide
+            .load(saved ?: Works.qualityUrl(data.meta[position], quality))
+            .placeholder(if (position % 2 == 1) R.color.transparent else R.color.halftrans)
+            .thumbnail(if (firstPage) glide.listPreview() else null)
+            .transition(withCrossFade())
+            .into(image)
+        when (holder) {
+            is Holder.Picture -> setPicViewHolder(holder, position)
+            is Holder.Animation -> setGifViewHolder(holder.binding)
+        }
+        mContext.supportStartPostponedEnterTransition()
     }
 
     override fun onViewAttachedToWindow(holder: Holder) {
@@ -225,6 +249,10 @@ internal class PicturePageAdapter(
         animationState = state
         val holder = animationHolder ?: return
         with(holder.binding) {
+            if (previewOnly) {
+                imageviewPlay.isVisible = false
+                return
+            }
             val loading = (state as? UgoiraView.Loading)?.progress
             progressbarGif.render(loading, visible = state is UgoiraView.Loading)
             progressPercent.showPercent(loading)
@@ -287,7 +315,7 @@ internal class PicturePageAdapter(
             if (next >= total || !preloadedPages.add(next)) continue
             // Cache the encoded file. An unconstrained drawable preload decodes an entire original bitmap.
             if (Works.downloadedUri(data, next) == null) {
-                glide.downloadOnly().load(getItem(next).url).preload()
+                glide.downloadOnly().load(Works.qualityUrl(data.meta[next], quality)).preload()
             }
         }
     }
@@ -392,31 +420,12 @@ internal class PicturePageAdapter(
     @SuppressLint("ClickableViewAccessibility")
     private fun setPicViewHolder(
         holder: Holder.Picture,
-        page: Page,
+        position: Int,
     ) {
         val mainImage = holder.binding.imageviewPic
-        val position = page.index
         holder.invalidatePendingGestures()
         holder.boundPageIndex = position
         mainImage.contentDescription = mContext.getString(R.string.detail_image_page, data.title, position + 1, itemCount)
-        sizePicture(mainImage, firstPage = position == 0)
-        val saved = Works.downloadedUri(data, position)
-        Glide
-            .with(mContext)
-            .load(saved ?: page.url)
-            .placeholder(if (position % 2 == 1) R.color.transparent else R.color.halftrans)
-            .run {
-                if (position == 0) {
-                    thumbnail(
-                        Glide
-                            .with(mContext)
-                            .workThumbnail(imageThumbnail, thumbWidth),
-                    )
-                } else {
-                    this
-                }
-            }.transition(withCrossFade())
-            .into(mainImage)
         preloadUpcomingPages(position)
         if (!holder.gesturesInstalled) {
             holder.gesturesInstalled = true
@@ -477,7 +486,6 @@ internal class PicturePageAdapter(
             }
         }
         mainImage.transitionName = if (position == 0) "mainimage" else null
-        mContext.supportStartPostponedEnterTransition()
     }
 
     private fun sizePicture(
@@ -506,18 +514,7 @@ internal class PicturePageAdapter(
         binding.imageviewGif.updateLayoutParams<FrameLayout.LayoutParams> { width = size.imageWidth }
     }
 
-    private fun setGifViewHolder(
-        binding: ViewPicturexSurfaceGifBinding,
-        page: Page,
-    ) {
-        val position = page.index
-        sizeAnimation(binding)
-        Glide
-            .with(mContext)
-            .load(page.url)
-            .placeholder(if (position % 2 == 1) R.color.transparent else R.color.halftrans)
-            .transition(withCrossFade())
-            .into(binding.preview)
+    private fun setGifViewHolder(binding: ViewPicturexSurfaceGifBinding) {
         binding.imageviewGif.setOnClickListener { view ->
             if (animationState is UgoiraView.Playing) {
                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -532,6 +529,5 @@ internal class PicturePageAdapter(
         binding.imageviewGif.onFailure = {
             (animationState as? UgoiraView.Playing)?.ready?.let(pictureXViewModel::onUgoiraUnreadable)
         }
-        mContext.supportStartPostponedEnterTransition()
     }
 }

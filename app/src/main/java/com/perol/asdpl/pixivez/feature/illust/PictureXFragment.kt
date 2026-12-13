@@ -95,13 +95,41 @@ class PictureXFragment : BaseFragment() {
     internal fun snackbarAnchor() = sheetLayout?.snackbarAnchor()
 
     private var infoSheet: PictureInfoSheet? = null
-    private var pageAdapter: PicturePageAdapter? = null
+    private val pageAdapter get() = binding.recyclerview.adapter as? PicturePageAdapter
     private var savedSheetState = DetailSheetState.Collapsed
     private var showedWork = false
     private var ugoiraView: UgoiraView = UgoiraView.Idle
 
     override fun loadData() {
         model.firstGet(illustId)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (infoSheet == null && !model.detailFailed.value) showCachedPreview()
+    }
+
+    // Neighbors are STARTED while the finger is moving. Only the selected work reaches
+    // onResume, which loads the detail, records history and starts the info sheet.
+    private fun showCachedPreview() {
+        val work = pictureActivity.previewWork(illustId)
+        binding.recyclerview.isVisible = work != null
+        if (work == null) {
+            binding.progressView.isVisible = true
+            binding.recyclerview.adapter = null
+        } else if (pageAdapter == null) {
+            binding.progressView.isVisible = false
+            bindPages(work, previewOnly = true)
+        }
+    }
+
+    private fun bindPages(
+        work: Illust,
+        previewOnly: Boolean,
+    ): PicturePageAdapter {
+        val pages = PicturePageAdapter(work, model, pictureActivity, binding, previewOnly)
+        binding.recyclerview.adapter = pages
+        return pages
     }
 
     override fun onResume() {
@@ -228,13 +256,15 @@ class PictureXFragment : BaseFragment() {
     }
 
     private fun observeWork() {
+        // A detached pager fragment keeps its model. Recreating a neighbor's view must not
+        // record another visit or start its detail requests until it is selected again.
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                model.illustDetail.filterNotNull().collect(::checkBlockThenShow)
+            }
+        }
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    model.illustDetail.filterNotNull().collect {
-                        checkBlockThenShow(it)
-                    }
-                }
                 launch {
                     model.detailFailed.collect { failed ->
                         if (failed) {
@@ -259,7 +289,12 @@ class PictureXFragment : BaseFragment() {
         }
 
         fun refreshBlocks() {
-            model.illustDetail.value?.let(::checkBlockThenShow)
+            val work = model.illustDetail.value
+            if (work != null && (isResumed || infoSheet != null)) {
+                checkBlockThenShow(work)
+            } else if (!model.detailFailed.value) {
+                showCachedPreview()
+            }
             infoSheet?.renderRelated(model.related.value)
         }
         FlowEventBus.observe<Event.BlockTagsChanged>(viewLifecycleOwner) { refreshBlocks() }
@@ -301,11 +336,10 @@ class PictureXFragment : BaseFragment() {
     private fun showWork(work: Illust) {
         binding.blockView.isVisible = false
         binding.recyclerview.isVisible = true
-        if (pageAdapter == null) {
-            val list = binding.recyclerview
-            val pages = PicturePageAdapter(work, model, pictureActivity, binding.detailFabContainer)
+        if (infoSheet == null) {
+            val pages = pageAdapter ?: bindPages(work, previewOnly = false)
+            pages.showPages()
             pages.renderAnimationState(ugoiraView)
-            pageAdapter = pages
             infoSheet =
                 PictureInfoSheet(
                     binding.infoSheet,
@@ -319,8 +353,6 @@ class PictureXFragment : BaseFragment() {
                     renderFollow(model.followUser.value, model.privateFollow.value)
                     renderRelated(model.related.value)
                 }
-            sheetLayout?.setArtwork(work, pages)
-            list.adapter = pages
         }
         sheetLayout?.setAvailable(true)
         binding.detailFabContainer.isVisible = true
@@ -456,7 +488,6 @@ class PictureXFragment : BaseFragment() {
         pageAdapter?.pauseAnimation()
         binding.recyclerview.adapter = null
         binding.infoSheet.infoList.adapter = null
-        pageAdapter = null
         infoSheet = null
         sheetLayout = null
         showedWork = false

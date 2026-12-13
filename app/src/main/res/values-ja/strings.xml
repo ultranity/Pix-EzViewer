@@ -164,7 +164,8 @@
     <string name="refresh_token_fail">トークンの更新エラーが発生しました</string>
     <string name="translate">翻訳</string>
     <string name="back_to_the_top">ダブルタップしてホームに戻る</string>
-    <string name="add_to_block_tag_list">タグをブロックリストに追加</string>
+    <string name="detail_tag_info">タグの詳細</string>
+    <string name="add_to_block_tag_list">タグをブロック</string>
     <string name="block_tag">タグをブロック</string>
     <string name="block_user">ユーザーをブロック</string>
     <string name="title_activity_manager_settings">設定</string>
@@ -401,6 +402,8 @@
     <string name="copy_link">リンクをコピー</string>
     <string name="detail_jump_page">ページへ移動</string>
     <string name="zoom_reset_fit">ズームをリセット</string>
+    <string name="zoom_to_landscape">横向きに切り替え</string>
+    <string name="zoom_to_portrait">縦向きに切り替え</string>
     <string name="zoom_load_failed">オリジナル画像の読み込みに失敗しました</string>
     <string name="detail_load_failed">作品の読み込みに失敗しました</string>
     <string name="detail_image_page">%1$s、全%3$d枚中%2$d枚目</string>

@@ -5,6 +5,7 @@ import com.bumptech.glide.RequestBuilder
 import com.bumptech.glide.RequestManager
 import com.bumptech.glide.load.DecodeFormat
 import com.bumptech.glide.load.engine.DiskCacheStrategy
+import com.bumptech.glide.request.target.Target
 
 /**
  * The list cell's thumbnail request. The detail page builds its preview with the same call, so the
@@ -20,4 +21,8 @@ internal fun RequestManager.workThumbnail(
         .diskCacheStrategy(DiskCacheStrategy.RESOURCE)
         .format(DecodeFormat.PREFER_RGB_565)
         .fitCenter()
-        .apply { if (cellWidth > 0) override(cellWidth) }
+        .dontAnimate()
+        .let { if (cellWidth > 0) it.override(cellWidth) else it }
+
+/** Pixiv already supplies small square crops. Keep one cache key across rows, grids and detail. */
+internal fun RequestManager.squareThumbnail(url: String): RequestBuilder<Drawable> = load(url).override(Target.SIZE_ORIGINAL).centerInside()

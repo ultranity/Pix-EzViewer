@@ -27,7 +27,6 @@ import com.google.android.material.color.MaterialColors
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.systemAnimationsEnabled
 import com.perol.asdpl.pixivez.data.appSettings
-import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.FragmentPictureXBinding
 import com.perol.asdpl.pixivez.ui.common.dp
 import kotlin.math.roundToInt
@@ -53,8 +52,7 @@ internal class DetailSheetLayout(
     private var available = false
     private var state = if (wide) DetailSheetState.Expanded else initialState
     private var requestedState: DetailSheetState? = null
-    private var work: Illust? = null
-    private var pages: PicturePageAdapter? = null
+    private val pages get() = binding.recyclerview.adapter as? PicturePageAdapter
     private var imageFirst = true
     private var geometryApplied = false
     private var measuredWidth = 0
@@ -189,14 +187,6 @@ internal class DetailSheetLayout(
             insets
         }
         ViewCompat.requestApplyInsets(binding.root)
-    }
-
-    fun setArtwork(
-        work: Illust,
-        pages: PicturePageAdapter,
-    ) {
-        this.work = work
-        this.pages = pages
     }
 
     fun expand() {
@@ -338,7 +328,8 @@ internal class DetailSheetLayout(
     private fun measurePages(): Boolean {
         val list = binding.recyclerview
         val layout = list.layoutManager ?: return false
-        val count = pages?.itemCount ?: return false
+        // A neighboring work has only its cached first page bound. Reserve the other pages too.
+        val count = pages?.data?.meta?.size ?: return false
         if (measuredPages.size != count || measuredWidth != list.width) {
             measuredPages = arrayOfNulls(count)
             measuredWidth = list.width
@@ -365,11 +356,12 @@ internal class DetailSheetLayout(
     }
 
     private fun updateGeometry() {
-        val work = work ?: return
+        val pages = pages ?: return
+        val work = pages.data
         val artwork = binding.recyclerview
         val windowHeight = binding.root.height
         val artworkWidth = binding.artwork.width
-        if (!available || windowHeight == 0 || artworkWidth == 0 || info.sheetHeader.height == 0) return
+        if (!artwork.isVisible || windowHeight == 0 || artworkWidth == 0 || info.sheetHeader.height == 0) return
         val artworkTop = if (statusInsetForArtwork) topInset else 0
         val minimumPeek = info.sheetHeader.height + bottomInset
         val dimensionsKnown = work.width > 0 && work.height > 0
@@ -400,7 +392,7 @@ internal class DetailSheetLayout(
             }
         val wasImageFirst = imageFirst
         imageFirst = firstScreen?.imageFirst ?: true
-        if (firstScreen != null) pages?.sizeFirstPage(firstScreen, artwork.findViewHolderForAdapterPosition(0))
+        if (firstScreen != null) pages.sizeFirstPage(firstScreen, artwork.findViewHolderForAdapterPosition(0))
         val peek = firstScreen?.peek ?: minimumPeek
         var shownHeight = peek
         behavior?.let { sheet ->

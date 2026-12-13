@@ -180,7 +180,8 @@
     <string name="refresh_token_fail">刷新身份信息失败</string>
     <string name="translate">翻译</string>
     <string name="back_to_the_top">双击回顶</string>
-    <string name="add_to_block_tag_list">添加到屏蔽标签列表</string>
+    <string name="detail_tag_info">标签详情</string>
+    <string name="add_to_block_tag_list">屏蔽此标签</string>
     <string name="block_tag">屏蔽标签</string>
     <string name="block_user">屏蔽用户</string>
     <string name="block_face" translatable="false"><![CDATA[>_<]]></string>
@@ -440,6 +441,8 @@
     <string name="search_clipboard_novel">小说 #%1$d</string>
     <string name="detail_jump_page">跳转页码</string>
     <string name="zoom_reset_fit">重置缩放</string>
+    <string name="zoom_to_landscape">切换到横屏</string>
+    <string name="zoom_to_portrait">切换到竖屏</string>
     <string name="zoom_load_failed">原图加载失败</string>
     <string name="detail_load_failed">作品加载失败</string>
     <string name="detail_image_page">%1$s，第 %2$d 张，共 %3$d 张</string>

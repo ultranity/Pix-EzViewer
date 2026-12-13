@@ -95,12 +95,21 @@
             app:iconTint="@color/white" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/zoom_rotate"
+            style="@style/Widget.Material3Expressive.Button.IconButton.Standard"
+            android:layout_width="?attr/minTouchTargetSize"
+            android:layout_height="?attr/minTouchTargetSize"
+            android:contentDescription="@string/zoom_to_landscape"
+            app:icon="@drawable/ic_zoom_rotate"
+            app:iconTint="@color/white" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/zoom_reset"
             style="@style/Widget.Material3Expressive.Button.IconButton.Standard"
             android:layout_width="?attr/minTouchTargetSize"
             android:layout_height="?attr/minTouchTargetSize"
             android:contentDescription="@string/zoom_reset_fit"
-            app:icon="@drawable/ic_sync"
+            app:icon="@drawable/ic_zoom_fit"
             app:iconTint="@color/white" />
     </LinearLayout>
 </FrameLayout>

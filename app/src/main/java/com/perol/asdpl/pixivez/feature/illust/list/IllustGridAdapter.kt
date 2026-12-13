@@ -456,15 +456,15 @@ internal class IllustGridAdapter(
             }
 
             val urls = item.meta.first()
-            val request = glide.workThumbnail(if (needSmall) urls.square_medium else urls.medium, cellWidth).dontAnimate()
+            val request = glide.workThumbnail(if (needSmall) urls.square_medium else urls.medium, cellWidth)
             if (visibility == WorkVisibility.Blurred) {
                 request
                     .placeholder(R.drawable.h)
                     .transform(ResizeTransformation(8), PixelationTransformation())
+                    .into(image)
             } else {
-                request.placeholder(ThemeUtil.HALF_TRANS.toDrawable()).error(R.drawable.ai)
+                request.placeholder(ThemeUtil.HALF_TRANS.toDrawable()).error(R.drawable.ai).into(image)
             }
-            request.into(image)
         }
     }
 }

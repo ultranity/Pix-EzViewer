@@ -45,6 +45,7 @@ import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.data.WorkAction
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.cache.IllustCacheRepo
+import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.databinding.ActivityPictureBinding
 import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
@@ -68,6 +69,7 @@ class PictureActivity :
         private const val ARG_POSITION = "position"
         private const val ARG_PAGER_KEY = "pagerKey"
         private const val ARG_DOWNLOAD_PRIMARY = "downloadPrimary"
+        private const val ARG_MAX_SANITY = "maxSanity"
         internal const val ARG_SHARE_WORK_ACTION = "shareWorkAction"
         const val ARG_THUMB_HINT = "SquareThumbHint"
 
@@ -83,10 +85,12 @@ class PictureActivity :
             options: Bundle? = null,
             shareWorkAction: Boolean = false,
             thumbWidth: Int = 0,
+            maxSanity: Int = Int.MAX_VALUE,
         ) {
             val intent = intentFor(context, ids, position, pagerKey, squareThumbHint)
             if (shareWorkAction) intent.putExtra(ARG_SHARE_WORK_ACTION, true)
             if (thumbWidth > 0) intent.putExtra(ARG_THUMB_WIDTH, thumbWidth)
+            if (maxSanity != Int.MAX_VALUE) intent.putExtra(ARG_MAX_SANITY, maxSanity)
             context.startActivity(intent, options)
         }
 
@@ -178,17 +182,20 @@ class PictureActivity :
         preloadAdjacentWorks(initialPosition)
     }
 
+    internal fun previewWork(id: Int): Illust? =
+        IllustCacheRepo.get(id)?.takeIf {
+            it.meta.isNotEmpty() && it.sanity <= intent.getIntExtra(ARG_MAX_SANITY, Int.MAX_VALUE) && BlockViewModel.canPreload(it)
+        }
+
     private fun preloadAdjacentWorks(position: Int) {
         if (isFinishing || isDestroyed) return
         val quality = appSettings.imageQuality
         val glide = Glide.with(this)
         for (offset in intArrayOf(1, -1)) {
             val targetId = ids.getOrNull(position + offset) ?: continue
-            val work = IllustCacheRepo.get(targetId) ?: continue
-            if (work.isUgoira || !BlockViewModel.canPreload(work)) continue
-            val firstMeta = work.meta.firstOrNull() ?: continue
-            if (Works.downloadedUri(work, 0) == null) {
-                glide.downloadOnly().load(Works.qualityUrl(firstMeta, quality)).preload()
+            val work = previewWork(targetId) ?: continue
+            if (!work.isUgoira && Works.downloadedUri(work, 0) == null) {
+                glide.downloadOnly().load(Works.qualityUrl(work.meta.first(), quality)).preload()
             }
         }
     }

@@ -2,12 +2,15 @@ package com.perol.asdpl.pixivez.feature.illust
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
+import androidx.appcompat.widget.TooltipCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -98,6 +101,18 @@ class ZoomFragment : BaseVBFragment<FragmentZoomBinding>() {
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, illust.detailLink)
             startActivity(Intent.createChooser(send, getString(R.string.share)))
         }
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        binding.zoomRotate.apply {
+            contentDescription = getString(if (landscape) R.string.zoom_to_portrait else R.string.zoom_to_landscape)
+            TooltipCompat.setTooltipText(this, contentDescription)
+            setOnClickListener {
+                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                // Only this viewer activity changes orientation. Either landscape edge can face up.
+                requireActivity().requestedOrientation =
+                    if (landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            }
+        }
+        TooltipCompat.setTooltipText(binding.zoomReset, binding.zoomReset.contentDescription)
         binding.zoomReset.setOnClickListener { btn ->
             btn.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             adapter.resetZoom(binding.viewpageZoom.currentItem)
@@ -248,6 +263,7 @@ class ZoomFragment : BaseVBFragment<FragmentZoomBinding>() {
     }
 
     companion object {
+        internal const val TARGET = "Zoom"
         private const val ARG_ILLUST = "illust"
         private const val PAGE = "num"
         private const val HUD_VISIBLE = "hud_visible"
@@ -259,7 +275,7 @@ class ZoomFragment : BaseVBFragment<FragmentZoomBinding>() {
         ) {
             FragmentActivity.start(
                 mContext,
-                "Zoom",
+                TARGET,
                 "",
                 Bundle().apply {
                     putInt(PAGE, position)

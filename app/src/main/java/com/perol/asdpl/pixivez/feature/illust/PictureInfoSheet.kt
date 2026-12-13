@@ -17,7 +17,6 @@ import androidx.core.widget.TextViewCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.GridLayoutManager
-import com.google.android.material.chip.Chip
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.snackbar.Snackbar
 import com.perol.asdpl.pixivez.R
@@ -28,6 +27,7 @@ import com.perol.asdpl.pixivez.data.entity.BlockTagEntity
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.model.Tag
 import com.perol.asdpl.pixivez.data.workHighlightColor
+import com.perol.asdpl.pixivez.databinding.ViewDetailTagBinding
 import com.perol.asdpl.pixivez.databinding.ViewPicturexDetailBinding
 import com.perol.asdpl.pixivez.databinding.ViewPicturexSheetBinding
 import com.perol.asdpl.pixivez.feature.search.SearchRouter
@@ -271,28 +271,38 @@ internal class PictureInfoSheet(
             caption.translate.isVisible = true
             caption.translate.setOnClickListener { context.startActivity(translateIntent) }
         }
+        caption.tagGroup.isVisible = work.tags.isNotEmpty()
         for (tag in work.tags) {
             val chip =
-                Chip(context).apply {
+                ViewDetailTagBinding.inflate(inflater, caption.tagGroup, false).root.apply {
                     text = tag.vis()
                     if (tag.name == "R-18" || tag.name == "R-18G") {
                         setTextColor(MaterialColors.getColor(this, androidx.appcompat.R.attr.colorError))
                     }
-                    setEnsureMinTouchTargetSize(false)
                     setOnClickListener { SearchRouter.startWordSearch(activity, tag.name) }
                     setOnLongClickListener {
-                        confirmBlockTag(tag)
+                        showTagInfo(tag)
                         true
                     }
+                    ViewCompat.replaceAccessibilityAction(
+                        this,
+                        AccessibilityActionCompat.ACTION_LONG_CLICK,
+                        context.getString(R.string.detail_tag_info),
+                    ) { _, _ -> performLongClick() }
                 }
             caption.tagGroup.addView(chip)
         }
+        caption.tagGroup.packTags()
     }
 
-    private fun confirmBlockTag(tag: Tag) {
+    private fun showTagInfo(tag: Tag) {
         MaterialDialogs(context).show {
-            setTitle(R.string.add_to_block_tag_list)
-            confirmButton { _, _ -> blockTag(BlockTagEntity(name = tag.name, translateName = tag.translated_name.orEmpty())) }
+            setTitle(R.string.detail_tag_info)
+            setMessage(tag.vis("\n"))
+            setNeutralButton(android.R.string.copy) { _, _ -> ClipBoardUtil.putTextIntoClipboard(context, tag.name) }
+            confirmButton(R.string.add_to_block_tag_list) { _, _ ->
+                blockTag(BlockTagEntity(name = tag.name, translateName = tag.translated_name.orEmpty()))
+            }
             cancelButton()
         }
     }

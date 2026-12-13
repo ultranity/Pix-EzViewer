@@ -2,6 +2,7 @@ package com.perol.asdpl.pixivez.ui.common
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
@@ -38,7 +39,7 @@ class FragmentActivity : RinkActivity() {
                 "Users" to FragmentItem(::UsersFragment, null),
                 "UserList" to FragmentItem(::UserListFragment, null),
                 "History" to FragmentItem(::HistoryFragment, R.string.view_history),
-                "Zoom" to FragmentItem(::ZoomFragment, null),
+                ZoomFragment.TARGET to FragmentItem(::ZoomFragment, null),
                 ListSource.WalkThrough.tag to FragmentItem({ PicListFragment.newInstance(ListSource.WalkThrough) }, R.string.walk_through),
                 ListSource.Cache.tag to FragmentItem({ PicListFragment.newInstance(ListSource.Cache) }, R.string.view_cache_repo),
             )
@@ -70,6 +71,20 @@ class FragmentActivity : RinkActivity() {
     // private val target: FragmentItem by argument()
 
     private lateinit var binding: ActivityFragmentHostBinding
+    private val isZoomViewer get() = intent.getStringExtra("target") == ZoomFragment.TARGET
+
+    override fun applyContentInsets(content: View) {
+        // The fullscreen viewer insets its controls, leaving the backdrop and image edge to edge.
+        if (!isZoomViewer) super.applyContentInsets(content)
+    }
+
+    override fun finish() {
+        // Release rotation before Android resumes the detail window in the viewer's orientation.
+        if (isZoomViewer && requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+        super.finish()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

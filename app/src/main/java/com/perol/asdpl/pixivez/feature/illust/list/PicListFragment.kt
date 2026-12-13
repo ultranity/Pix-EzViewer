@@ -530,6 +530,7 @@ open class PicListFragment : Fragment() {
             options = options,
             shareWorkAction = shareFab,
             thumbWidth = workGrid.width / spanCount,
+            maxSanity = filterModel.maxSanity,
         )
     }
 

@@ -36,6 +36,7 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions.withCrossFade
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.model.Illust
+import com.perol.asdpl.pixivez.feature.illust.list.squareThumbnail
 
 class SquareMediumAdapter(
     private val layoutResId: Int,
@@ -62,10 +63,9 @@ class SquareMediumAdapter(
             illust = item
             Glide
                 .with(image.context)
-                .load(item.meta[0].square_medium)
+                .squareThumbnail(item.meta[0].square_medium)
                 .placeholder(if (position % 2 != 0) R.color.transparent else R.color.gray)
                 .transition(withCrossFade())
-                .centerInside()
                 .into(image)
         }
 

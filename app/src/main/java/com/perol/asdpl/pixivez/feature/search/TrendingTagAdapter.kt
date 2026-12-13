@@ -37,6 +37,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.Glide
 import com.google.android.material.color.MaterialColors
 import com.perol.asdpl.pixivez.databinding.ViewTrendingtagItemBinding
+import com.perol.asdpl.pixivez.feature.illust.list.squareThumbnail
 import com.google.android.material.R as MaterialR
 
 internal class TrendingTagAdapter(
@@ -102,7 +103,7 @@ internal class TrendingTagAdapter(
             val placeholder = MaterialColors.getColor(binding.root, MaterialR.attr.colorSurfaceContainerHigh).toDrawable()
             Glide
                 .with(binding.imageviewTrendingtag)
-                .load(tag.imageUrl)
+                .squareThumbnail(tag.imageUrl)
                 .placeholder(placeholder)
                 .into(binding.imageviewTrendingtag)
         }

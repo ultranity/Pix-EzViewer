@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.chip.Chip xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/Widget.Material3.Chip.Assist"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:ellipsize="end"
+    android:textAppearance="?attr/textAppearanceLabelMedium"
+    app:chipMinHeight="26dp"
+    app:chipMinTouchTargetSize="32dp"
+    app:ensureMinTouchTargetSize="true"
+    app:chipStartPadding="8dp"
+    app:chipEndPadding="8dp"
+    app:textStartPadding="0dp"
+    app:textEndPadding="0dp" />

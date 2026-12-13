@@ -41,5 +41,6 @@ class Tag(
 ) {
     override fun toString(): String = if (translated_name.isNullOrBlank()) name else "$name($translated_name)"
 
-    fun vis(): String = if (translated_name.isNullOrBlank()) name else "$name|$translated_name"
+    fun vis(separator: String = "|"): String =
+        if (translated_name.isNullOrBlank() || translated_name == name) name else "$name$separator$translated_name"
 }

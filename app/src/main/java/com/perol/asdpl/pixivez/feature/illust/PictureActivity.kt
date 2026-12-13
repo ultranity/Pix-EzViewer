@@ -36,6 +36,7 @@ import androidx.core.view.doOnPreDraw
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import androidx.viewpager.widget.ViewPager
+import com.bumptech.glide.Glide
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.transition.platform.MaterialArcMotion
 import com.google.android.material.transition.platform.MaterialContainerTransform
@@ -43,7 +44,9 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.RinkActivity
 import com.perol.asdpl.pixivez.data.WorkAction
 import com.perol.asdpl.pixivez.data.appSettings
+import com.perol.asdpl.pixivez.data.cache.IllustCacheRepo
 import com.perol.asdpl.pixivez.databinding.ActivityPictureBinding
+import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.ui.common.SnackbarAnchor
 import com.perol.asdpl.pixivez.ui.common.paging.PagerSessionRegistry
 import kotlinx.coroutines.Job
@@ -149,11 +152,13 @@ class PictureActivity :
         val position = savedInstanceState?.getInt(ARG_POSITION) ?: intent.getIntExtra(ARG_POSITION, 0)
         picturePagerAdapter = PicturePagerAdapter(supportFragmentManager, ids)
         binding.viewpagePicture.adapter = picturePagerAdapter
-        binding.viewpagePicture.currentItem = position.coerceIn(ids.indices)
+        val initialPosition = position.coerceIn(ids.indices)
+        binding.viewpagePicture.currentItem = initialPosition
         binding.viewpagePicture.addOnPageChangeListener(
             object : ViewPager.SimpleOnPageChangeListener() {
                 override fun onPageSelected(position: Int) {
                     loadMoreAtEnd()
+                    preloadAdjacentWorks(position)
                 }
             },
         )
@@ -169,10 +174,24 @@ class PictureActivity :
             supportPostponeEnterTransition()
         }
         loadMoreAtEnd()
+        preloadAdjacentWorks(initialPosition)
+    }
+
+    private fun preloadAdjacentWorks(position: Int) {
+        if (isFinishing || isDestroyed) return
+        val quality = appSettings.imageQuality
+        val glide = Glide.with(this)
+        for (offset in intArrayOf(1, -1)) {
+            val targetId = ids.getOrNull(position + offset) ?: continue
+            val work = IllustCacheRepo.get(targetId) ?: continue
+            if (work.isUgoira) continue
+            val firstMeta = work.meta.firstOrNull() ?: continue
+            glide.load(Works.qualityUrl(firstMeta, quality)).preload()
+        }
     }
 
     private fun loadMoreAtEnd() {
-        if (loadMoreJob?.isActive == true || binding.viewpagePicture.currentItem != ids.lastIndex) return
+        if (loadMoreJob?.isActive == true || !shouldPrefetchMore(binding.viewpagePicture.currentItem, ids.size)) return
         val key = intent.getStringExtra(ARG_PAGER_KEY) ?: return
         val loadMore = PagerSessionRegistry.loadMore(key) ?: return
         loadMoreJob =
@@ -181,6 +200,7 @@ class PictureActivity :
                 if (updated.size != ids.size) {
                     ids = updated
                     picturePagerAdapter.submitIds(updated)
+                    preloadAdjacentWorks(binding.viewpagePicture.currentItem)
                 }
             }
     }
@@ -203,6 +223,14 @@ class PictureActivity :
         ViewCompat.requestApplyInsets(content)
     }
 }
+
+internal const val DETAIL_PAGER_PREFETCH_MARGIN = 5
+
+internal fun shouldPrefetchMore(
+    currentItem: Int,
+    totalCount: Int,
+    prefetchMargin: Int = DETAIL_PAGER_PREFETCH_MARGIN,
+): Boolean = totalCount > 0 && currentItem >= (totalCount - 1 - prefetchMargin).coerceAtLeast(0)
 
 internal fun appendNewIds(
     current: IntArray,

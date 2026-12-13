@@ -438,4 +438,8 @@
     <string name="search_clipboard_work">作品 #%1$d</string>
     <string name="search_clipboard_artist">画师 #%1$d</string>
     <string name="search_clipboard_novel">小说 #%1$d</string>
+    <string name="detail_jump_page">跳转页码</string>
+    <string name="zoom_reset_fit">重置缩放</string>
+    <string name="zoom_load_failed">原图加载失败</string>
+    <string name="detail_load_failed">作品加载失败</string>
 </resources>

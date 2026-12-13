@@ -399,4 +399,8 @@
     <string name="search_clipboard_artist">作者 #%1$d</string>
     <string name="search_clipboard_novel">小説 #%1$d</string>
     <string name="copy_link">リンクをコピー</string>
+    <string name="detail_jump_page">ページへ移動</string>
+    <string name="zoom_reset_fit">ズームをリセット</string>
+    <string name="zoom_load_failed">オリジナル画像の読み込みに失敗しました</string>
+    <string name="detail_load_failed">作品の読み込みに失敗しました</string>
 </resources>

@@ -25,11 +25,17 @@
 
 package com.perol.asdpl.pixivez.feature.illust
 
+import android.annotation.SuppressLint
 import android.content.DialogInterface.BUTTON_NEUTRAL
+import android.content.res.ColorStateList
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
+import android.view.GestureDetector
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
@@ -47,6 +53,8 @@ import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.systemAnimationsEnabled
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
+import com.perol.asdpl.pixivez.data.workBookmarkColor
+import com.perol.asdpl.pixivez.ui.common.dp
 import com.perol.asdpl.pixivez.databinding.ViewPicturexItemBinding
 import com.perol.asdpl.pixivez.databinding.ViewPicturexSurfaceGifBinding
 import com.perol.asdpl.pixivez.feature.download.UgoiraFetch
@@ -112,6 +120,7 @@ internal class PicturePageAdapter(
     private var animationHolder: Holder.Animation? = null
     private var animationState: UgoiraView = UgoiraView.Idle
     private var firstPageSize: DetailFirstScreen? = null
+    private val preloadedPages = HashSet<Int>()
 
     fun sizeFirstPage(
         size: DetailFirstScreen,
@@ -246,6 +255,113 @@ internal class PicturePageAdapter(
         UgoiraSheet.show(mContext, data, pictureXViewModel, downloadAnchor, selected)
     }
 
+    private fun preloadUpcomingPages(position: Int) {
+        val total = itemCount
+        if (total <= 1 || mContext.isFinishing || mContext.isDestroyed) return
+        val glide = Glide.with(mContext)
+        for (offset in 1..2) {
+            val next = position + offset
+            if (next >= total || !preloadedPages.add(next)) continue
+            val nextUrl = getItem(next).url
+            glide.load(Works.downloadedUri(data, next) ?: nextUrl).preload()
+        }
+    }
+
+    private fun showSaveDialog(position: Int) {
+        MaterialDialogs(mContext).show {
+            setTitle(R.string.saveselectpic1)
+            setMessage(data.toDetailString())
+            confirmButton { _, _ ->
+                val illust = data
+                WorkActions.download(
+                    downloadAnchor,
+                    illust,
+                    ActionSource.Detail,
+                    downloadAnchor,
+                ) { Works.imageDownloadParts(illust, listOf(position)) }
+            }
+            cancelButton()
+            if (data.meta.size > 1) {
+                setNeutralButton(R.string.multichoicesave) { _, _ ->
+                    val mSelectedItems = ArrayList<Int>()
+                    val showList = data.meta.indices.map { it.toString() }.toTypedArray()
+                    val boolList = BooleanArray(showList.size)
+                    MaterialDialogs(mContext)
+                        .show {
+                            setTitle(R.string.choice)
+                            setMultiChoiceItems(showList, boolList) { _, which, isChecked ->
+                                if (isChecked) {
+                                    mSelectedItems.add(which)
+                                } else if (mSelectedItems.contains(which)) {
+                                    mSelectedItems.remove(Integer.valueOf(which))
+                                }
+                            }
+                            confirmButton { _, _ ->
+                                val illust = data
+                                if (mSelectedItems.isNotEmpty()) {
+                                    WorkActions.download(downloadAnchor, illust, ActionSource.Detail, downloadAnchor) {
+                                        Works.imageDownloadParts(illust, mSelectedItems)
+                                    }
+                                }
+                            }
+                            cancelButton()
+                            setNeutralButton(R.string.all) { _, _ -> }
+                        }.apply {
+                            getButton(BUTTON_NEUTRAL).setOnClickListener {
+                                mSelectedItems.clear()
+                                for (i in boolList.indices) {
+                                    boolList[i] = true
+                                    listView.setItemChecked(i, true)
+                                    mSelectedItems.add(i)
+                                }
+                            }
+                        }
+                }
+            }
+        }
+    }
+
+    private fun playHeartBurst(
+        anchor: ImageView,
+        tapX: Float,
+        tapY: Float,
+    ) {
+        val parent = anchor.parent as? ViewGroup ?: return
+        if (!mContext.systemAnimationsEnabled()) return
+        val size = 84.dp
+        val heart =
+            ImageView(mContext).apply {
+                setImageResource(R.drawable.ic_love)
+                imageTintList = ColorStateList.valueOf(mContext.workBookmarkColor())
+                elevation = 8.dp.toFloat()
+                layoutParams = ViewGroup.LayoutParams(size, size)
+                x = (anchor.x + tapX - size / 2f).coerceIn(0f, (parent.width - size).coerceAtLeast(0).toFloat())
+                y = (anchor.y + tapY - size / 2f).coerceIn(0f, (parent.height - size).coerceAtLeast(0).toFloat())
+                scaleX = 0.25f
+                scaleY = 0.25f
+                alpha = 0.95f
+            }
+        parent.addView(heart)
+        heart
+            .animate()
+            .scaleX(1.2f)
+            .scaleY(1.2f)
+            .setDuration(220L)
+            .setInterpolator(OvershootInterpolator(2.2f))
+            .withEndAction {
+                heart
+                    .animate()
+                    .translationYBy(-28.dp.toFloat())
+                    .scaleX(0.95f)
+                    .scaleY(0.95f)
+                    .alpha(0f)
+                    .setDuration(280L)
+                    .withEndAction { parent.removeView(heart) }
+                    .start()
+            }.start()
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
     private fun setPicViewHolder(
         mainImage: ImageView,
         page: Page,
@@ -269,70 +385,33 @@ internal class PicturePageAdapter(
                 }
             }.transition(withCrossFade())
             .into(mainImage)
-        // show detail of illust
-        mainImage.setOnLongClickListener {
-            MaterialDialogs(mContext).show {
-                setTitle(R.string.saveselectpic1)
-                setMessage(data.toDetailString())
-                confirmButton { _, _ ->
-                    val illust = data
-                    WorkActions.download(
-                        downloadAnchor,
-                        illust,
-                        ActionSource.Detail,
-                        downloadAnchor,
-                    ) { Works.imageDownloadParts(illust, listOf(position)) }
-                }
-                cancelButton()
-                if (data.meta.size > 1) {
-                    setNeutralButton(R.string.multichoicesave) { _, _ ->
-                        val mSelectedItems = ArrayList<Int>() // Where we track the selected items
-                        val showList =
-                            data.meta.indices
-                                .map { it.toString() }
-                                .toTypedArray()
-                        // all elements initialized to false
-                        val boolList = BooleanArray(showList.size)
-                        MaterialDialogs(mContext)
-                            .show {
-                                setTitle(R.string.choice)
-                                setMultiChoiceItems(showList, boolList) { _, which, isChecked ->
-                                    if (isChecked) {
-                                        // If the user checked the item, add it to the selected items
-                                        mSelectedItems.add(which)
-                                    } else if (mSelectedItems.contains(which)) {
-                                        // Else, if the item is already in the array, remove it
-                                        mSelectedItems.remove(Integer.valueOf(which))
-                                    }
-                                }
-                                confirmButton { _, _ ->
-                                    val illust = data
-                                    if (mSelectedItems.isNotEmpty()) {
-                                        WorkActions.download(downloadAnchor, illust, ActionSource.Detail, downloadAnchor) {
-                                            Works.imageDownloadParts(illust, mSelectedItems)
-                                        }
-                                    }
-                                }
-                                cancelButton()
-                                setNeutralButton(R.string.all) { dialog, _ -> } // see below
-                            }.apply {
-                                getButton(BUTTON_NEUTRAL).setOnClickListener {
-                                    mSelectedItems.clear()
-                                    for (i in boolList.indices) {
-                                        boolList[i] = true
-                                        listView.setItemChecked(i, true)
-                                        mSelectedItems.add(i)
-                                    }
-                                }
-                            }
+        preloadUpcomingPages(position)
+        val gestureDetector =
+            GestureDetector(
+                mContext,
+                object : GestureDetector.SimpleOnGestureListener() {
+                    override fun onDown(e: MotionEvent): Boolean = true
+
+                    override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                        ZoomFragment.start(mContext, position, data)
+                        return true
                     }
-                }
-            }
-            true
-        }
-        mainImage.setOnClickListener {
-            ZoomFragment.start(mContext, position, data)
-        }
+
+                    override fun onDoubleTap(e: MotionEvent): Boolean {
+                        mainImage.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                        WorkActions.bookmark(data, ActionSource.Detail, target = true)
+                        playHeartBurst(mainImage, e.x, e.y)
+                        return true
+                    }
+
+                    override fun onLongPress(e: MotionEvent) {
+                        mainImage.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                        showSaveDialog(position)
+                    }
+                },
+            )
+        mainImage.isClickable = true
+        mainImage.setOnTouchListener { _, event -> gestureDetector.onTouchEvent(event) }
         if (position == 0) {
             mainImage.transitionName = "mainimage"
         }

@@ -30,6 +30,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -227,22 +228,8 @@ open class PicListFragment : Fragment() {
                 ).apply { gapStrategy = StaggeredGridLayoutManager.GAP_HANDLING_NONE }
             edgeEffectFactory = BounceEdgeEffectFactory()
             setHasFixedSize(true)
-            setItemViewCacheSize(12)
+            setItemViewCacheSize(20)
             (itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
-            addOnScrollListener(
-                object : RecyclerView.OnScrollListener() {
-                    override fun onScrollStateChanged(
-                        recyclerView: RecyclerView,
-                        newState: Int,
-                    ) {
-                        if (newState == RecyclerView.SCROLL_STATE_IDLE) {
-                            glide.resumeRequests()
-                        } else {
-                            glide.pauseRequests()
-                        }
-                    }
-                },
-            )
         }
         gridAdapter =
             IllustGridAdapter(
@@ -253,6 +240,7 @@ open class PicListFragment : Fragment() {
                 },
                 isSelecting = { viewModel.selecting.value },
                 onSelectWork = { work ->
+                    workGrid.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                     startSelection()
                     selection?.tracker?.select(work.id.toLong())
                 },
@@ -265,6 +253,15 @@ open class PicListFragment : Fragment() {
         val header = if (showListHeader) SingleViewAdapter(headerBinding.root) else null
         val footer = PagerFooterAdapter { viewModel.loadMore(manual = true) }
         grid.adapter = ConcatAdapter(listOfNotNull(header, gridAdapter, footer))
+        val fastFlingThresholdPx = (resources.displayMetrics.density * 48f).toInt().coerceAtLeast(96)
+        val scrollOptimizer =
+            WorkListScrollOptimizer(
+                glide = glide,
+                adapter = gridAdapter,
+                headerCount = header?.itemCount ?: 0,
+                fastFlingThresholdPx = fastFlingThresholdPx,
+            )
+        grid.addOnScrollListener(scrollOptimizer)
         selection =
             WorkListSelection(grid, gridAdapter, header?.itemCount ?: 0, { viewModel.selecting.value }) { ids, count ->
                 viewModel.replaceSelection(ids)
@@ -322,6 +319,7 @@ open class PicListFragment : Fragment() {
                             }
                             restoreSelection()
                             checkMore()
+                            scrollOptimizer.preloadAhead(grid)
                         }
                     }
                     checkMore()
@@ -572,6 +570,10 @@ open class PicListFragment : Fragment() {
         val bottomBar = searchHost?.searchBar ?: requireActivity().findViewById<View>(R.id.main_bottom_bar)
         val visible = Rect()
         val location = IntArray(2)
+        var lastButtonsTranslation = Float.NaN
+        var lastButtonsVisibility = -1
+        var lastToolbarTranslation = Float.NaN
+        var lastSnackbarBottom = Int.MIN_VALUE
         // Use the visible viewport, including when a collapsing header clips the pager.
         val listener =
             ViewTreeObserver.OnPreDrawListener {
@@ -591,15 +593,29 @@ open class PicListFragment : Fragment() {
                     val bottom = minOf(visible.bottom, safeBottom - viewportTop)
                     val translation = (bottom - viewport.height).coerceAtMost(0).toFloat()
                     if (searchHost == null) {
-                        buttons.translationY = translation
+                        if (lastButtonsTranslation != translation) {
+                            lastButtonsTranslation = translation
+                            buttons.translationY = translation
+                        }
                     } else {
                         val progress = searchHost.chromeProgress
                         val shownOffset =
                             requireNotNull(bottomBar).height + (bottomBar.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
-                        buttons.translationY = -shownOffset * (1f - progress) + buttons.height * progress
-                        buttons.visibility = if (progress == 1f) View.INVISIBLE else View.VISIBLE
+                        val targetTranslation = -shownOffset * (1f - progress) + buttons.height * progress
+                        if (lastButtonsTranslation != targetTranslation) {
+                            lastButtonsTranslation = targetTranslation
+                            buttons.translationY = targetTranslation
+                        }
+                        val targetVisibility = if (progress == 1f) View.INVISIBLE else View.VISIBLE
+                        if (lastButtonsVisibility != targetVisibility) {
+                            lastButtonsVisibility = targetVisibility
+                            buttons.visibility = targetVisibility
+                        }
                     }
-                    toolbar.translationY = translation
+                    if (lastToolbarTranslation != translation) {
+                        lastToolbarTranslation = translation
+                        toolbar.translationY = translation
+                    }
                     var snackbarBottom = bottom
                     if (buttons.isShown && buttons.height > 0) {
                         snackbarBottom = minOf(snackbarBottom, buttons.y.toInt())
@@ -607,7 +623,11 @@ open class PicListFragment : Fragment() {
                     if (toolbar.isShown && toolbar.height > 0) {
                         snackbarBottom = minOf(snackbarBottom, toolbar.y.toInt())
                     }
-                    workActionUndo.positionAbove(snackbarBottom.coerceAtLeast(0))
+                    val clampedSnackbarBottom = snackbarBottom.coerceAtLeast(0)
+                    if (lastSnackbarBottom != clampedSnackbarBottom) {
+                        lastSnackbarBottom = clampedSnackbarBottom
+                        workActionUndo.positionAbove(clampedSnackbarBottom)
+                    }
                 }
                 true
             }

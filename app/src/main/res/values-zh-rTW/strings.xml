@@ -399,4 +399,8 @@
     <string name="search_clipboard_artist">繪師 #%1$d</string>
     <string name="search_clipboard_novel">小說 #%1$d</string>
     <string name="copy_link">複製連結</string>
+    <string name="detail_jump_page">跳轉頁碼</string>
+    <string name="zoom_reset_fit">重設縮放</string>
+    <string name="zoom_load_failed">原圖載入失敗</string>
+    <string name="detail_load_failed">作品載入失敗</string>
 </resources>

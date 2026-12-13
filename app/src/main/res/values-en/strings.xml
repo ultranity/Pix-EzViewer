@@ -401,4 +401,8 @@
     <string name="search_clipboard_artist">Artist #%1$d</string>
     <string name="search_clipboard_novel">Novel #%1$d</string>
     <string name="copy_link">Copy link</string>
+    <string name="detail_jump_page">Jump to page</string>
+    <string name="zoom_reset_fit">Reset zoom</string>
+    <string name="zoom_load_failed">Failed to load original image</string>
+    <string name="detail_load_failed">Failed to load work</string>
 </resources>

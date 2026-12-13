@@ -28,6 +28,7 @@ package com.perol.asdpl.pixivez.feature.illust.list
 import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
 import android.content.res.Configuration
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -295,17 +296,24 @@ internal class IllustGridAdapter(
                         withWork { adapter.performAction(view, it, appSettings.listLongPressAction) }
                 }
             }
-            views.bookmark.setOnClickListener {
-                withWork { WorkActions.toggleBookmark(it, ActionSource.List) }
+            views.bookmark.setOnClickListener { view ->
+                withWork {
+                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    WorkActions.toggleBookmark(it, ActionSource.List)
+                }
             }
-            views.bookmark.setOnLongClickListener {
-                withWork { (bindingAdapter as IllustGridAdapter).onDownloadTap(it) }
+            views.bookmark.setOnLongClickListener { view ->
+                withWork {
+                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                    (bindingAdapter as IllustGridAdapter).onDownloadTap(it)
+                }
             }
             views.avatar.setOnClickListener { view ->
                 withWork { (bindingAdapter as IllustGridAdapter).onOpenAuthor(view, it.user) }
             }
-            views.avatar.setOnLongClickListener {
+            views.avatar.setOnLongClickListener { view ->
                 withWork {
+                    view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                     if (it.user.is_followed) {
                         InteractionUtil.unfollow(it.user)
                     } else {

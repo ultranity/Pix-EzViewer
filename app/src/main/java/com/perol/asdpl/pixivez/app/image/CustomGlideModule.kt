@@ -31,6 +31,8 @@ import com.bumptech.glide.GlideBuilder
 import com.bumptech.glide.Registry
 import com.bumptech.glide.annotation.GlideModule
 import com.bumptech.glide.load.DecodeFormat
+import com.bumptech.glide.load.engine.bitmap_recycle.LruBitmapPool
+import com.bumptech.glide.load.engine.cache.InternalCacheDiskCacheFactory
 import com.bumptech.glide.load.engine.cache.LruResourceCache
 import com.bumptech.glide.load.engine.cache.MemorySizeCalculator
 import com.bumptech.glide.module.AppGlideModule
@@ -40,8 +42,6 @@ import java.io.InputStream
 
 @GlideModule
 class CustomGlideModule : AppGlideModule() {
-    // #3: 内存缓存扩到 ~3 屏(默认约 2 屏)+ 默认解码 RGB_565,配合列表降采样,
-    // 减少滑动期的解码/缓存淘汰抖动。
     override fun applyOptions(
         context: Context,
         builder: GlideBuilder,
@@ -50,8 +50,11 @@ class CustomGlideModule : AppGlideModule() {
             MemorySizeCalculator
                 .Builder(context)
                 .setMemoryCacheScreens(3f)
+                .setBitmapPoolScreens(3f)
                 .build()
         builder.setMemoryCache(LruResourceCache(calc.memoryCacheSize.toLong()))
+        builder.setBitmapPool(LruBitmapPool(calc.bitmapPoolSize.toLong()))
+        builder.setDiskCache(InternalCacheDiskCacheFactory(context, DISK_CACHE_BYTES))
         builder.setDefaultRequestOptions(
             RequestOptions().format(DecodeFormat.PREFER_RGB_565),
         )
@@ -68,4 +71,8 @@ class CustomGlideModule : AppGlideModule() {
 
     // Disable manifest parsing to avoid adding similar modules twice.
     override fun isManifestParsingEnabled(): Boolean = false
+
+    companion object {
+        private const val DISK_CACHE_BYTES = 512L * 1024L * 1024L
+    }
 }

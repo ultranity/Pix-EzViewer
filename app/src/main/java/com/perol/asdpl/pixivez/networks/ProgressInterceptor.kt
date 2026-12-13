@@ -1,6 +1,5 @@
 package com.perol.asdpl.pixivez.networks
 
-import android.util.Log
 import okhttp3.Interceptor
 import okhttp3.MediaType
 import okhttp3.Response
@@ -11,7 +10,7 @@ import okio.ForwardingSource
 import okio.Source
 import okio.buffer
 import java.io.IOException
-import java.util.WeakHashMap
+import java.util.concurrent.ConcurrentHashMap
 
 fun interface ProgressListener {
     fun onProgress(progress: Int)
@@ -23,18 +22,14 @@ class ProgressInterceptor : Interceptor {
         val request = chain.request()
         val response = chain.proceed(request)
         val url = request.url.toString()
-        val body = response.body!!
-        if (LISTENER_MAP.isNotEmpty()) {
-            return response.newBuilder().body(ProgressResponseBody(url, body)).build()
-        }
-        return response
+        val listener = LISTENER_MAP[url] ?: return response
+        val body = response.body ?: return response
+        return response.newBuilder().body(ProgressResponseBody(listener, body)).build()
     }
 
     companion object {
-        val LISTENER_MAP: MutableMap<String, ProgressListener> =
-            WeakHashMap()
+        val LISTENER_MAP: MutableMap<String, ProgressListener> = ConcurrentHashMap()
 
-        // 入注册下载监听
         fun addListener(
             url: String,
             listener: ProgressListener,
@@ -42,19 +37,25 @@ class ProgressInterceptor : Interceptor {
             LISTENER_MAP[url] = listener
         }
 
-        // 取消注册下载监听
         fun removeListener(url: String?) {
-            LISTENER_MAP.remove(url)
+            if (url != null) LISTENER_MAP.remove(url)
+        }
+
+        internal fun computeProgress(
+            totalBytesRead: Long,
+            fullLength: Long,
+        ): Int? {
+            if (fullLength <= 0L) return null
+            return ((totalBytesRead * 100L) / fullLength).toInt().coerceIn(0, 100)
         }
     }
 }
 
 class ProgressResponseBody(
-    url: String?,
+    private var listener: ProgressListener?,
     private val responseBody: ResponseBody,
 ) : ResponseBody() {
     private var bufferedSource: BufferedSource? = null
-    private var listener: ProgressListener?
 
     override fun contentType(): MediaType? = responseBody.contentType()
 
@@ -70,8 +71,8 @@ class ProgressResponseBody(
     private inner class ProgressSource(
         source: Source,
     ) : ForwardingSource(source) {
-        var totalBytesRead: Long = 0
-        var currentProgress = 0
+        private var totalBytesRead: Long = 0L
+        private var currentProgress: Int = -1
 
         override fun read(
             sink: Buffer,
@@ -80,26 +81,20 @@ class ProgressResponseBody(
             val bytesRead = super.read(sink, byteCount)
             val fullLength = responseBody.contentLength()
             if (bytesRead == -1L) {
-                totalBytesRead = fullLength
+                if (fullLength > 0L) totalBytesRead = fullLength
             } else {
                 totalBytesRead += bytesRead
             }
-            if (listener != null) {
-                val progress = (100f * totalBytesRead / fullLength).toInt()
-                Log.d("GlideProgress", "download progress is $progress")
-                if (progress != currentProgress) {
-                    listener!!.onProgress(progress)
-                }
-                if (listener != null && totalBytesRead == fullLength) {
-                    listener = null
-                }
+            val activeListener = listener ?: return bytesRead
+            val progress = ProgressInterceptor.computeProgress(totalBytesRead, fullLength) ?: return bytesRead
+            if (progress != currentProgress) {
                 currentProgress = progress
+                activeListener.onProgress(progress)
+            }
+            if (bytesRead == -1L || totalBytesRead >= fullLength) {
+                listener = null
             }
             return bytesRead
         }
-    }
-
-    init {
-        listener = ProgressInterceptor.LISTENER_MAP[url]
     }
 }

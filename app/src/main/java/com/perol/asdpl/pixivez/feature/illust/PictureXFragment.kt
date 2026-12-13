@@ -27,9 +27,14 @@ package com.perol.asdpl.pixivez.feature.illust
 
 import android.content.res.ColorStateList
 import android.os.Bundle
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.widget.TooltipCompat
 import androidx.core.os.BundleCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
@@ -45,6 +50,8 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.progressindicator.CircularProgressIndicator
+import com.google.android.material.slider.Slider
+import com.perol.asdpl.pixivez.ui.common.dp
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.base.BaseFragment
@@ -153,6 +160,13 @@ class PictureXFragment : BaseFragment() {
         )
 
         binding.detailBack.setOnClickListener { pictureActivity.finishAfterTransition() }
+        TooltipCompat.setTooltipText(binding.pageCounter, getString(R.string.detail_jump_page))
+        binding.pageCounter.setOnClickListener { showPageJumpDialog(layoutManager) }
+        binding.detailRetryButton.setOnClickListener {
+            binding.detailErrorView.isVisible = false
+            binding.progressView.isVisible = true
+            model.firstGet(illustId)
+        }
         binding.jumpButton.setOnClickListener { FragmentActivity.start(requireContext(), "Block") }
         binding.jumpButton.setOnLongClickListener {
             val work = model.illustDetail.value ?: return@setOnLongClickListener false
@@ -169,6 +183,51 @@ class PictureXFragment : BaseFragment() {
         observeWork()
     }
 
+    private fun showPageJumpDialog(layoutManager: LinearLayoutManager) {
+        val total = pageAdapter?.itemCount ?: return
+        if (total <= 1) return
+        val current = (layoutManager.findFirstVisibleItemPosition().coerceAtLeast(0) + 1).coerceIn(1, total)
+        val ctx = requireContext()
+        val label =
+            TextView(ctx).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                text = getString(R.string.detail_page_counter, current, total)
+                textSize = 18f
+            }
+        var chosen = current
+        val slider =
+            Slider(ctx).apply {
+                valueFrom = 1f
+                valueTo = total.toFloat()
+                stepSize = 1f
+                value = current.toFloat()
+                addOnChangeListener { _, value, fromUser ->
+                    val page = value.toInt().coerceIn(1, total)
+                    if (page != chosen) {
+                        chosen = page
+                        label.text = getString(R.string.detail_page_counter, page, total)
+                        if (fromUser) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    }
+                }
+            }
+        val content =
+            LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(24.dp, 16.dp, 24.dp, 8.dp)
+                addView(label)
+                addView(slider)
+            }
+        MaterialDialogs(ctx).show {
+            setTitle(R.string.detail_jump_page)
+            setView(content)
+            confirmButton { _, _ ->
+                binding.recyclerview.scrollToPosition((chosen - 1).coerceIn(0, total - 1))
+                updateCounter(layoutManager)
+            }
+            cancelButton()
+        }
+    }
+
     private fun observeWork() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -181,7 +240,8 @@ class PictureXFragment : BaseFragment() {
                     model.detailFailed.collect { failed ->
                         if (failed) {
                             binding.progressView.isVisible = false
-                            pictureActivity.finish()
+                            binding.detailErrorView.isVisible = true
+                            pictureActivity.supportStartPostponedEnterTransition()
                         }
                     }
                 }
@@ -206,6 +266,7 @@ class PictureXFragment : BaseFragment() {
 
     private fun checkBlockThenShow(work: Illust) {
         binding.progressView.isVisible = false
+        binding.detailErrorView.isVisible = false
         val blockedUser = work.user.id in BlockViewModel.getBlockUIDs()
         val blockedTag = firstCommonTags(BlockViewModel.getBlockTagString(), work.tags)
         if (!blockedUser && blockedTag == null) {
@@ -317,6 +378,7 @@ class PictureXFragment : BaseFragment() {
     ) {
         button.setOnClickListener {
             val work = model.illustDetail.value ?: return@setOnClickListener
+            button.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             if (action == WorkAction.Bookmark) {
                 WorkActions.toggleBookmark(work, ActionSource.Detail)
             } else if (work.isUgoira) {

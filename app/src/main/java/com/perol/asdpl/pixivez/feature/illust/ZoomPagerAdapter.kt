@@ -29,17 +29,23 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.util.SparseArray
 import android.view.GestureDetector
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
+import androidx.core.view.isVisible
 import androidx.viewpager.widget.PagerAdapter
 import com.bumptech.glide.Glide
 import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.transition.Transition
 import com.davemorrissey.labs.subscaleview.ImageSource
+import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
@@ -47,14 +53,36 @@ import com.perol.asdpl.pixivez.databinding.ViewPagerZoomBinding
 import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.networks.ProgressInterceptor
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
+import com.perol.asdpl.pixivez.ui.common.dp
 import java.io.File
+import kotlin.math.abs
 
 class ZoomPagerAdapter(
     val context: Context,
     val illust: Illust,
+    private val onToggleHud: () -> Unit = {},
+    private val onDismissProgress: (Float) -> Unit = {},
+    private val onDismiss: () -> Unit = {},
 ) : PagerAdapter() {
-    private var origin: List<String>? = null
-    private var preview: List<String>? = null
+    private val originUrls: List<String> = illust.meta.map { it.original }
+    private val previewUrls: List<String> =
+        if (appSettings.imageQuality == 0) {
+            illust.meta.map { it.medium }
+        } else {
+            illust.meta.map { it.large }
+        }
+    private val activePages = SparseArray<PageSession>()
+    private val preloadedPositions = HashSet<Int>()
+
+    private class PageSession(
+        val binding: ViewPagerZoomBinding,
+        val originUrl: String,
+    ) {
+        var resourceFile: File? = null
+        var hasDisplayedImage: Boolean = false
+        var originLoaded: Boolean = false
+        val targets = mutableListOf<CustomTarget<File>>()
+    }
 
     override fun getCount(): Int = illust.meta.size
 
@@ -63,158 +91,304 @@ class ZoomPagerAdapter(
         `object`: Any,
     ): Boolean = view === `object`
 
+    fun currentFile(position: Int): File? = activePages[position]?.resourceFile
+
+    fun resetZoom(position: Int) {
+        activePages[position]?.binding?.photoviewZoom?.resetScaleAndCenter()
+    }
+
+    fun preloadPage(position: Int) {
+        if (position !in originUrls.indices || !preloadedPositions.add(position)) return
+        if (Works.downloadedUri(illust, position) != null) return
+        Glide.with(context).asFile().load(originUrls[position]).preload()
+    }
+
+    fun releaseAll() {
+        for (i in 0 until activePages.size()) {
+            cleanupSession(activePages.valueAt(i))
+        }
+        activePages.clear()
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     override fun instantiateItem(
         container: ViewGroup,
         position: Int,
     ): Any {
-        origin = illust.meta.map { it.original }
-        preview =
-            if (appSettings.imageQuality == 0) {
-                illust.meta.map { it.medium }
-            } else {
-                illust.meta.map { it.large }
-            }
         val layoutInflater = LayoutInflater.from(context)
         val binding = ViewPagerZoomBinding.inflate(layoutInflater, container, false)
-        binding.photoviewZoom.isEnabled = true
-        binding.photoviewZoom.setMinimumDpi(10)
-        // val buttonOrigin = binding.MaterialButton.button
-        // val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        // val dm = DisplayMetrics()
-        // wm.defaultDisplay.getMetrics(dm)
-        var resourceFile: File? = null
+        val originUrl = originUrls[position]
+        val session = PageSession(binding, originUrl)
+        activePages.put(position, session)
+
+        binding.photoviewZoom.apply {
+            isEnabled = true
+            setMinimumDpi(10)
+            maxScale = 12f
+            setDoubleTapZoomDuration(220)
+            setDoubleTapZoomScale(2.5f)
+            orientation = SubsamplingScaleImageView.ORIENTATION_USE_EXIF
+        }
+
+        val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+        val dismissDistancePx = 140.dp.toFloat()
+        var downX = 0f
+        var downY = 0f
+        var draggingDismiss = false
+        var velocityTracker: VelocityTracker? = null
+
         val gestureDetector =
             GestureDetector(
                 context,
                 object : GestureDetector.SimpleOnGestureListener() {
-                    override fun onFling(
-                        e1: MotionEvent?,
-                        e2: MotionEvent,
-                        velocityX: Float,
-                        velocityY: Float,
-                    ): Boolean {
-                        /*                    if ((e2.rawY - e1.rawY) > dm.heightPixels / 3) {
-                                                (context as Activity).finish()
-                                            }*/
-                        return false
+                    override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                        onToggleHud()
+                        return true
                     }
 
                     override fun onLongPress(e: MotionEvent) {
                         super.onLongPress(e)
-                        val file = resourceFile ?: return
-                        MaterialDialogs(context).show {
-                            setTitle(R.string.saveselectpic1)
-                            confirmButton { _, _ ->
-                                WorkActions.download(binding.root, illust, ActionSource.Detail) {
-                                    Works.imageDownloadWithFile(illust, file, position)
-                                    null
-                                }
-                            }
-                            cancelButton()
-                        }
+                        binding.photoviewZoom.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                        saveCurrentPage(binding.root, position, session.resourceFile)
                     }
                 },
             )
-        binding.photoviewZoom.setOnTouchListener { v, event ->
-            return@setOnTouchListener gestureDetector.onTouchEvent(event)
-        }
 
-        fun loadFromResource(
-            resource: File,
-            origin: Boolean = false,
-        ) {
-            // buttonOrigin.visibility =View.GONE
-            binding.photoviewZoom.setImage(ImageSource.uri(Uri.fromFile(resource)))
-            resourceFile = resource
-            if (origin) {
-                binding.progressbarOrigin.visibility = View.GONE
-            }
-        }
+        binding.photoviewZoom.setOnTouchListener { view, event ->
+            gestureDetector.onTouchEvent(event)
+            val photoView = binding.photoviewZoom
+            val atMinScale = !photoView.isReady || photoView.scale <= photoView.minScale * 1.05f
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX
+                    downY = event.rawY
+                    draggingDismiss = false
+                    velocityTracker?.recycle()
+                    velocityTracker = VelocityTracker.obtain().apply { addMovement(event) }
+                }
 
-        fun tryLoadCache() {
-            Glide
-                .with(context)
-                .asFile()
-                .load(origin!![position])
-                .apply(RequestOptions().onlyRetrieveFromCache(true))
-                .into(
-                    object : CustomTarget<File>() {
-                        override fun onLoadFailed(errorDrawable: Drawable?) {
-                            Glide
-                                .with(context)
-                                .asFile()
-                                .load(preview!![position])
-                                .apply(RequestOptions().onlyRetrieveFromCache(true))
-                                .into(
-                                    object : CustomTarget<File>() {
-                                        override fun onLoadCleared(placeholder: Drawable?) {
-                                        }
-
-                                        override fun onResourceReady(
-                                            resource: File,
-                                            transition: Transition<in File>?,
-                                        ) {
-                                            loadFromResource(resource, false)
-                                        }
-                                    },
-                                )
+                MotionEvent.ACTION_MOVE -> {
+                    if (event.pointerCount > 1) {
+                        if (draggingDismiss) {
+                            draggingDismiss = false
+                            resetDismissDrag(photoView)
                         }
+                        return@setOnTouchListener false
+                    }
+                    velocityTracker?.addMovement(event)
+                    val dx = event.rawX - downX
+                    val dy = event.rawY - downY
+                    if (!draggingDismiss && atMinScale && dy > touchSlop && dy > abs(dx) * 1.25f) {
+                        draggingDismiss = true
+                        view.parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+                    if (draggingDismiss) {
+                        val dragY = dy.coerceAtLeast(0f)
+                        val progress = (dragY / (dismissDistancePx * 2.2f)).coerceIn(0f, 1f)
+                        photoView.translationY = dragY
+                        val scale = 1f - progress * 0.16f
+                        photoView.scaleX = scale
+                        photoView.scaleY = scale
+                        onDismissProgress(progress)
+                        return@setOnTouchListener true
+                    }
+                }
 
-                        override fun onLoadCleared(placeholder: Drawable?) {
-                        }
-
-                        override fun onResourceReady(
-                            resource: File,
-                            transition: Transition<in File>?,
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    val tracker = velocityTracker
+                    velocityTracker = null
+                    if (draggingDismiss) {
+                        draggingDismiss = false
+                        view.parent?.requestDisallowInterceptTouchEvent(false)
+                        tracker?.addMovement(event)
+                        tracker?.computeCurrentVelocity(1000)
+                        val velocityY = tracker?.yVelocity ?: 0f
+                        tracker?.recycle()
+                        val dy = (event.rawY - downY).coerceAtLeast(0f)
+                        if (event.actionMasked == MotionEvent.ACTION_UP &&
+                            shouldDismissOnDrag(dy, velocityY, dismissDistancePx)
                         ) {
-                            loadFromResource(resource, true)
+                            photoView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            onDismiss()
+                        } else {
+                            resetDismissDrag(photoView)
                         }
-                    },
-                )
+                        return@setOnTouchListener true
+                    }
+                    tracker?.recycle()
+                }
+            }
+            false
+        }
+
+        binding.zoomRetryButton.setOnClickListener {
+            binding.zoomErrorView.isVisible = false
+            fetchOriginal(session)
         }
 
         val saved = Works.downloadedUri(illust, position)
-        if (saved == null) {
-            tryLoadCache()
-        } else {
+        if (saved != null) {
             binding.photoviewZoom.setImage(ImageSource.uri(saved))
-            // saved originals need no network fetch (and no long-press save)
+            session.hasDisplayedImage = true
             if (appSettings.downloadQuality == 2) {
-                binding.progressbarOrigin.visibility = View.GONE
+                session.originLoaded = true
+                binding.progressbarOrigin.isVisible = false
                 container.addView(binding.root)
                 return binding.root
             }
+            fetchOriginal(session)
+        } else {
+            tryLoadCacheThenOriginal(session, previewUrls[position])
         }
-        // buttonOrigin.setOnClickListener {
-        //    buttonOrigin.visibility =View.GONE
-        binding.progressbarOrigin.visibility = View.VISIBLE
-        ProgressInterceptor.addListener(
-            origin!![position],
-        ) { progress -> binding.progressbarOrigin.setProgressCompat(progress, true) }
+
+        container.addView(binding.root)
+        return binding.root
+    }
+
+    private fun resetDismissDrag(photoView: SubsamplingScaleImageView) {
+        photoView
+            .animate()
+            .translationY(0f)
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(180L)
+            .start()
+        onDismissProgress(0f)
+    }
+
+    private fun saveCurrentPage(
+        host: View,
+        position: Int,
+        file: File?,
+    ) {
+        MaterialDialogs(context).show {
+            setTitle(R.string.saveselectpic1)
+            confirmButton { _, _ ->
+                if (file != null) {
+                    WorkActions.download(host, illust, ActionSource.Detail) {
+                        Works.imageDownloadWithFile(illust, file, position)
+                        null
+                    }
+                } else {
+                    WorkActions.download(host, illust, ActionSource.Detail) {
+                        Works.imageDownloadParts(illust, listOf(position))
+                    }
+                }
+            }
+            cancelButton()
+        }
+    }
+
+    private fun applyFile(
+        session: PageSession,
+        resource: File,
+        isOrigin: Boolean,
+    ) {
+        session.binding.photoviewZoom.setImage(ImageSource.uri(Uri.fromFile(resource)))
+        session.resourceFile = resource
+        session.hasDisplayedImage = true
+        session.binding.zoomErrorView.isVisible = false
+        if (isOrigin) {
+            session.originLoaded = true
+            session.binding.progressbarOrigin.isVisible = false
+            ProgressInterceptor.removeListener(session.originUrl)
+        }
+    }
+
+    private fun tryLoadCacheThenOriginal(
+        session: PageSession,
+        previewUrl: String,
+    ) {
+        val originCacheTarget =
+            object : CustomTarget<File>() {
+                override fun onLoadCleared(placeholder: Drawable?) = Unit
+
+                override fun onResourceReady(
+                    resource: File,
+                    transition: Transition<in File>?,
+                ) {
+                    applyFile(session, resource, isOrigin = true)
+                }
+
+                override fun onLoadFailed(errorDrawable: Drawable?) {
+                    val previewTarget =
+                        object : CustomTarget<File>() {
+                            override fun onLoadCleared(placeholder: Drawable?) = Unit
+
+                            override fun onResourceReady(
+                                resource: File,
+                                transition: Transition<in File>?,
+                            ) {
+                                if (!session.originLoaded) {
+                                    applyFile(session, resource, isOrigin = false)
+                                }
+                            }
+                        }
+                    session.targets += previewTarget
+                    Glide
+                        .with(context)
+                        .asFile()
+                        .load(previewUrl)
+                        .apply(RequestOptions().onlyRetrieveFromCache(true))
+                        .into(previewTarget)
+                    fetchOriginal(session)
+                }
+            }
+        session.targets += originCacheTarget
         Glide
             .with(context)
             .asFile()
-            .load(origin!![position])
-            .into(
-                object : CustomTarget<File>() {
-                    override fun onLoadCleared(placeholder: Drawable?) {
-                    }
+            .load(session.originUrl)
+            .apply(RequestOptions().onlyRetrieveFromCache(true))
+            .into(originCacheTarget)
+    }
 
-                    override fun onResourceReady(
-                        resource: File,
-                        transition: Transition<in File>?,
-                    ) {
-                        binding.photoviewZoom.setImage(ImageSource.uri(Uri.fromFile(resource)))
-                        resourceFile = resource
-                        binding.progressbarOrigin.visibility = View.GONE
-                        ProgressInterceptor.removeListener(origin!![position])
+    private fun fetchOriginal(session: PageSession) {
+        val progressBar = session.binding.progressbarOrigin
+        progressBar.isVisible = true
+        progressBar.setProgressCompat(0, false)
+        ProgressInterceptor.addListener(session.originUrl) { progress ->
+            progressBar.post {
+                if (progressBar.isAttachedToWindow && !session.originLoaded) {
+                    progressBar.setProgressCompat(progress, true)
+                }
+            }
+        }
+        val originTarget =
+            object : CustomTarget<File>() {
+                override fun onLoadCleared(placeholder: Drawable?) = Unit
+
+                override fun onResourceReady(
+                    resource: File,
+                    transition: Transition<in File>?,
+                ) {
+                    applyFile(session, resource, isOrigin = true)
+                }
+
+                override fun onLoadFailed(errorDrawable: Drawable?) {
+                    progressBar.isVisible = false
+                    ProgressInterceptor.removeListener(session.originUrl)
+                    if (!session.hasDisplayedImage) {
+                        session.binding.zoomErrorView.isVisible = true
                     }
-                },
-            )
-        // }
-        container.addView(binding.root)
-        return binding.root
+                }
+            }
+        session.targets += originTarget
+        Glide
+            .with(context)
+            .asFile()
+            .load(session.originUrl)
+            .into(originTarget)
+    }
+
+    private fun cleanupSession(session: PageSession) {
+        ProgressInterceptor.removeListener(session.originUrl)
+        val glide = Glide.with(context.applicationContext)
+        for (target in session.targets) {
+            glide.clear(target)
+        }
+        session.targets.clear()
+        session.binding.photoviewZoom.recycle()
     }
 
     override fun destroyItem(
@@ -222,6 +396,17 @@ class ZoomPagerAdapter(
         position: Int,
         `object`: Any,
     ) {
+        activePages[position]?.let { session ->
+            cleanupSession(session)
+            activePages.remove(position)
+        }
         container.removeView(`object` as View)
     }
 }
+
+internal fun shouldDismissOnDrag(
+    dragDistancePx: Float,
+    velocityYPxPerSec: Float,
+    thresholdPx: Float,
+    velocityThresholdPxPerSec: Float = 1000f,
+): Boolean = dragDistancePx >= thresholdPx || (dragDistancePx > thresholdPx * 0.35f && velocityYPxPerSec >= velocityThresholdPxPerSec)

@@ -89,9 +89,9 @@ import com.perol.asdpl.pixivez.ui.common.SnackbarAnchor
 import com.perol.asdpl.pixivez.ui.common.Toasty
 import com.perol.asdpl.pixivez.ui.common.UpToTopFragment
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
-import com.perol.asdpl.pixivez.ui.common.smartScrollToTop
 import com.perol.asdpl.pixivez.ui.common.dialog.getInputField
 import com.perol.asdpl.pixivez.ui.common.dialog.setInput
+import com.perol.asdpl.pixivez.ui.common.smartScrollToTop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -193,6 +193,9 @@ class MainActivity :
     private lateinit var navigation: NavigationBarView
     private val listBottomInset = MutableStateFlow(0)
     private var bottomBarVisible = true
+    private var savedIllustPage: Int? = null
+    private var savedNovelPage: Int? = null
+    private var restoringViewState = false
     private val bottomBarBehavior =
         object : HideViewOnScrollBehavior<View>(HideViewOnScrollBehavior.EDGE_BOTTOM) {
             // Observe the active list directly, including flings and scroll-to-top without a gesture.
@@ -211,9 +214,25 @@ class MainActivity :
     override fun onCreate(savedInstanceState: Bundle?) {
         // Restore the home fragments only after the account is available.
         val ready = AppDataRepo.accountState.value as? AccountState.Ready
-        super.onCreate(if (ready != null) savedInstanceState else null)
+        val state = if (ready != null) savedInstanceState else null
+        savedIllustPage = state?.getInt(STATE_ILLUST_PAGE, -1)?.takeIf { it >= 0 }
+        savedNovelPage = state?.getInt(STATE_NOVEL_PAGE, -1)?.takeIf { it >= 0 }
+        restoringViewState = state != null
+        super.onCreate(state)
         if (ready != null) renderAccount(ready.user) else showAccountLoading()
         observeAccount(::renderAccount)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        if (::binding.isInitialized) {
+            val illustPage =
+                if (binding.contentView.adapter != null) binding.contentView.currentItem else savedIllustPage
+            val novelPage =
+                if (binding.novelContentView.adapter != null) binding.novelContentView.currentItem else savedNovelPage
+            illustPage?.let { outState.putInt(STATE_ILLUST_PAGE, it) }
+            novelPage?.let { outState.putInt(STATE_NOVEL_PAGE, it) }
+        }
+        super.onSaveInstanceState(outState)
     }
 
     private fun renderAccount(user: UserEntity) {
@@ -275,6 +294,11 @@ class MainActivity :
             pager.registerOnPageChangeCallback(
                 object : ViewPager2.OnPageChangeCallback() {
                     override fun onPageSelected(position: Int) {
+                        if (pager === binding.novelContentView) {
+                            savedNovelPage = position
+                        } else {
+                            savedIllustPage = position
+                        }
                         if (pager === activePager()) {
                             checkDestination(position)
                             showBottomNavigation()
@@ -304,7 +328,11 @@ class MainActivity :
         pager.adapter = if (novel) NovelMainViewPager(this) else HelloMainViewPager(this)
         pager.offscreenPageLimit =
             if (appSettings.refreshTab) ViewPager2.OFFSCREEN_PAGE_LIMIT_DEFAULT else 3
-        pager.setCurrentItem(appSettings.firstPage, false)
+        resolveInitialPagerPage(
+            restoredPage = if (novel) savedNovelPage else savedIllustPage,
+            restoringViewState = restoringViewState,
+            firstPage = appSettings.firstPage,
+        )?.let { pager.setCurrentItem(it, false) }
     }
 
     private fun scrollActivePageToTop() {
@@ -502,6 +530,9 @@ class MainActivity :
         val targetIsNovel = appSettings.novelMode
         val oldPager = if (targetIsNovel) binding.contentView else binding.novelContentView
         val newPager = if (targetIsNovel) binding.novelContentView else binding.contentView
+        if (oldPager.adapter != null) {
+            if (targetIsNovel) savedIllustPage = oldPager.currentItem else savedNovelPage = oldPager.currentItem
+        }
         ensurePagerInitialized(newPager, novel = targetIsNovel)
         oldPager.animate().cancel()
         newPager.animate().cancel()
@@ -532,6 +563,11 @@ class MainActivity :
         checkDestination(newPager.currentItem)
         showBottomNavigation()
     }
+
+    companion object {
+        private const val STATE_ILLUST_PAGE = "main_illust_page"
+        private const val STATE_NOVEL_PAGE = "main_novel_page"
+    }
 }
 
 /** The main page's tab header (`page_header`) that contains [this] list, if any. */
@@ -545,6 +581,17 @@ private fun AppBarLayout.makeCollapsible() {
         scrollFlags = AppBarLayout.LayoutParams.SCROLL_FLAG_SCROLL
     }
 }
+
+internal fun resolveInitialPagerPage(
+    restoredPage: Int?,
+    restoringViewState: Boolean,
+    firstPage: Int,
+): Int? =
+    when {
+        restoredPage != null -> restoredPage
+        !restoringViewState -> firstPage
+        else -> null
+    }
 
 internal fun mainChromeVisibility(
     dy: Int,

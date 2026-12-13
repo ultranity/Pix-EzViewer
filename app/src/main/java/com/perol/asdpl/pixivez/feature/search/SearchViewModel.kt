@@ -7,6 +7,7 @@ import com.perol.asdpl.pixivez.data.HistoryDatabase
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Tag
 import com.perol.asdpl.pixivez.util.KotlinUtil.runSuspendCatching
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,6 +58,48 @@ internal class AutocompleteCache(
     private fun normalize(word: String) = word.trim().lowercase()
 }
 
+/**
+ * Coordinates debounced tag autocomplete with caching, immediate clearing on cache miss,
+ * and monotonic request guards so late responses never overwrite a newer query.
+ */
+internal class AutocompleteController(
+    private val scope: CoroutineScope,
+    private val fetch: suspend (String) -> List<Tag>,
+    private val cache: AutocompleteCache = AutocompleteCache(),
+    private val debounceMs: Long = DEFAULT_DEBOUNCE_MS,
+) {
+    private val _suggestions = MutableStateFlow<Result<List<Tag>>?>(null)
+    val suggestions: StateFlow<Result<List<Tag>>?> = _suggestions.asStateFlow()
+    private var activeJob: Job? = null
+    private var requestId = 0L
+
+    fun submit(word: String) {
+        activeJob?.cancel()
+        val currentId = ++requestId
+        if (word.isBlank()) {
+            _suggestions.value = null
+            return
+        }
+        cache.get(word)?.let { cached ->
+            _suggestions.value = Result.success(cached)
+            return
+        }
+        _suggestions.value = null
+        activeJob =
+            scope.launch {
+                delay(debounceMs)
+                val result = runSuspendCatching { fetch(word) }
+                if (currentId != requestId) return@launch
+                result.onSuccess { cache.put(word, it) }
+                _suggestions.value = result
+            }
+    }
+
+    companion object {
+        const val DEFAULT_DEBOUNCE_MS = 160L
+    }
+}
+
 internal class SearchViewModel : BaseViewModel() {
     val historyDao = HistoryDatabase.getInstance(PxEZApp.instance).searchHistoryDao()
     val history = historyDao.observeWords().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -64,10 +107,12 @@ internal class SearchViewModel : BaseViewModel() {
     private val _trends = MutableStateFlow<Result<List<TrendingTag>>?>(null)
     val trends = _trends.asStateFlow()
 
-    private val _suggestions = MutableStateFlow<Result<List<Tag>>?>(null)
-    val suggestions: StateFlow<Result<List<Tag>>?> = _suggestions.asStateFlow()
-    private var autocompleteJob: Job? = null
-    private val autocompleteCache = AutocompleteCache()
+    private val autocompleteController =
+        AutocompleteController(
+            scope = viewModelScope,
+            fetch = { word -> retrofit.api.getSearchAutoCompleteKeywords(word).tags },
+        )
+    val suggestions: StateFlow<Result<List<Tag>>?> = autocompleteController.suggestions
 
     init {
         loadTrends()
@@ -98,26 +143,5 @@ internal class SearchViewModel : BaseViewModel() {
         }
     }
 
-    fun autocomplete(word: String) {
-        autocompleteJob?.cancel()
-        if (word.isBlank()) {
-            _suggestions.value = null
-            return
-        }
-        autocompleteCache.get(word)?.let { cached ->
-            _suggestions.value = Result.success(cached)
-            return
-        }
-        autocompleteJob =
-            viewModelScope.launch {
-                delay(AUTOCOMPLETE_DEBOUNCE_MS)
-                val result = runSuspendCatching { retrofit.api.getSearchAutoCompleteKeywords(word).tags }
-                result.onSuccess { autocompleteCache.put(word, it) }
-                _suggestions.value = result
-            }
-    }
-
-    companion object {
-        private const val AUTOCOMPLETE_DEBOUNCE_MS = 160L
-    }
+    fun autocomplete(word: String) = autocompleteController.submit(word)
 }

@@ -51,7 +51,6 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.google.android.material.slider.Slider
-import com.perol.asdpl.pixivez.ui.common.dp
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.base.BaseFragment
@@ -69,6 +68,7 @@ import com.perol.asdpl.pixivez.feature.download.WorkDownloads
 import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
 import com.perol.asdpl.pixivez.ui.common.FragmentActivity
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
+import com.perol.asdpl.pixivez.ui.common.dp
 import com.perol.asdpl.pixivez.ui.common.view.BounceEdgeEffectFactory
 import com.perol.asdpl.pixivez.util.Event
 import com.perol.asdpl.pixivez.util.FlowEventBus

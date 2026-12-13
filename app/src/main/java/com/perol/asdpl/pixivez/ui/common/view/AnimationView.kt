@@ -196,12 +196,16 @@ class AnimationView
         private var loop: Loop? = null
         private var position = 0
         private var playing = false
+        private var userPaused = false
 
         @Volatile
         private var surfaceReady = false
 
-        /** Whether playback is currently active. */
-        val isPlaying: Boolean get() = playing
+        /** Whether playback is currently active (not paused by the user or lifecycle). */
+        val isPlaying: Boolean get() = playing && !userPaused
+
+        /** Whether the user explicitly paused playback via [togglePlay]. */
+        val isUserPaused: Boolean get() = userPaused
 
         /** Called on the main thread when the ZIP cannot be read, such as after the cache was cleared. */
         var onFailure: (() -> Unit)? = null
@@ -218,14 +222,17 @@ class AnimationView
             continueFrame: Boolean = false,
         ) {
             stopLoop()
-            if (!continueFrame) position = 0
+            if (!continueFrame) {
+                position = 0
+                userPaused = false
+            }
             source = Source(zip, frames)
-            playing = true
+            playing = !userPaused
             startLoop()
         }
 
         fun startPlay() {
-            if (source == null) return
+            if (source == null || userPaused) return
             playing = true
             if (loop == null) startLoop()
         }
@@ -235,16 +242,24 @@ class AnimationView
             stopLoop()
         }
 
-        /** Toggles between playing and paused; returns the new playing state. */
+        /** Toggles user-initiated pause/resume; returns the new [isPlaying] state. */
         fun togglePlay(): Boolean {
             if (source == null) return false
-            if (playing) pausePlay() else startPlay()
-            return playing
+            if (isPlaying) {
+                userPaused = true
+                playing = false
+                stopLoop()
+            } else {
+                userPaused = false
+                playing = true
+                if (loop == null) startLoop()
+            }
+            return isPlaying
         }
 
         private fun startLoop() {
             val current = source ?: return
-            if (!playing || !surfaceReady || current.frames.isEmpty()) return
+            if (!playing || userPaused || !surfaceReady || current.frames.isEmpty()) return
             loop = Loop(current, position).also { it.start() }
         }
 

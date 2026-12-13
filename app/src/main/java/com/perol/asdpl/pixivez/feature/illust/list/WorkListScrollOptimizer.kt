@@ -151,7 +151,7 @@ internal class WorkListScrollOptimizer(
         val quality = appSettings.imageQuality
         for (index in range) {
             val row = rows.getOrNull(index) ?: continue
-            if (row.visibility != WorkVisibility.Visible) continue
+            if (!row.visibility.isPreloadEligible()) continue
             val urls = row.illust.meta.firstOrNull() ?: continue
             val url = if (Works.needSmall(row.illust, quality)) urls.square_medium else urls.medium
             val cacheKey = "$url@$cellWidth"
@@ -177,3 +177,5 @@ internal class WorkListScrollOptimizer(
         private const val MAX_TRACKED_KEYS = 240
     }
 }
+
+internal fun WorkVisibility.isPreloadEligible(): Boolean = this == WorkVisibility.Normal

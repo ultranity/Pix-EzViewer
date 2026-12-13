@@ -25,7 +25,6 @@ import com.perol.asdpl.pixivez.data.cache.IllustCacheRepo
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.workBookmarkColor
 import com.perol.asdpl.pixivez.databinding.FragmentZoomBinding
-import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.networks.ServiceFactory
 import com.perol.asdpl.pixivez.ui.common.FragmentActivity
 import com.perol.asdpl.pixivez.ui.common.dp
@@ -84,18 +83,7 @@ class ZoomFragment : BaseVBFragment<FragmentZoomBinding>() {
         }
         binding.zoomDownload.setOnClickListener { btn ->
             btn.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-            val page = binding.viewpageZoom.currentItem
-            val file = adapter.currentFile(page)
-            if (file != null) {
-                WorkActions.download(binding.root, illust, ActionSource.Detail) {
-                    Works.imageDownloadWithFile(illust, file, page)
-                    null
-                }
-            } else {
-                WorkActions.download(binding.root, illust, ActionSource.Detail) {
-                    Works.imageDownloadParts(illust, listOf(page))
-                }
-            }
+            adapter.downloadPage(binding.root, binding.viewpageZoom.currentItem)
         }
         binding.zoomShare.setOnClickListener {
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, illust.detailLink)

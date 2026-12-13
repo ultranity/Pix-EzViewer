@@ -71,4 +71,11 @@ class WorkListScrollOptimizerTest {
             computePreloadIndices(firstVisible = 0, lastVisible = 5, itemCount = 50, scrollingDown = false, lookahead = 10).isEmpty(),
         )
     }
+
+    @Test
+    fun preloadEligibilityOnlyAllowsNormalVisibility() {
+        assertTrue(WorkVisibility.Normal.isPreloadEligible())
+        assertFalse(WorkVisibility.Blocked.isPreloadEligible())
+        assertFalse(WorkVisibility.Blurred.isPreloadEligible())
+    }
 }

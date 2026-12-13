@@ -39,6 +39,7 @@ import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputLayout
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.base.BaseDialogFragment
 import com.perol.asdpl.pixivez.base.sharedElementOptions
@@ -82,8 +83,7 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
         }, {
             FeedbackKind.Comment.toast(R.string.comment_successful, context = requireContext())
             binding.edittextComment.setText("")
-            replyToCommentId = null
-            binding.edittextComment.hint = ""
+            clearReplyTarget()
             pager.refresh()
             submitting.value = false
         }, { error ->
@@ -131,11 +131,18 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
                 onReplyClick = { comment ->
                     binding.edittextComment.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     if (replyToCommentId == comment.id) {
-                        replyToCommentId = null
-                        binding.edittextComment.hint = ""
+                        clearReplyTarget()
                     } else {
                         replyToCommentId = comment.id
-                        binding.edittextComment.hint = getString(R.string.reply_to) + ":" + comment.user.name
+                        val replyLabel = getString(R.string.reply_to) + ":" + comment.user.name
+                        binding.commentInputLayout.hint = replyLabel
+                        binding.commentInputLayout.endIconMode = TextInputLayout.END_ICON_CUSTOM
+                        binding.commentInputLayout.setEndIconDrawable(R.drawable.ic_close_black_24dp)
+                        binding.commentInputLayout.setEndIconContentDescription(android.R.string.cancel)
+                        binding.commentInputLayout.setEndIconOnClickListener {
+                            it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            clearReplyTarget()
+                        }
                         binding.edittextComment.requestFocus()
                     }
                 },
@@ -161,16 +168,6 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
         val hasDraftText = MutableStateFlow(false)
         binding.edittextComment.doAfterTextChanged { text ->
             hasDraftText.value = !text.isNullOrBlank()
-        }
-        binding.edittextComment.setOnLongClickListener {
-            if (replyToCommentId != null) {
-                replyToCommentId = null
-                binding.edittextComment.hint = ""
-                it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                true
-            } else {
-                false
-            }
         }
         binding.recyclerviewComments.apply {
             adapter = ConcatAdapter(commentAdapter, footerAdapter)
@@ -215,6 +212,13 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
         }
         binding.button.isEnabled = false
         lifecycleScope.launch { pager.refresh() }
+    }
+
+    private fun clearReplyTarget() {
+        replyToCommentId = null
+        binding.commentInputLayout.hint = null
+        binding.commentInputLayout.endIconMode = TextInputLayout.END_ICON_NONE
+        binding.commentInputLayout.setEndIconOnClickListener(null)
     }
 
     companion object {

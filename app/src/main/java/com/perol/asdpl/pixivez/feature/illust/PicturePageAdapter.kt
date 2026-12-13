@@ -54,7 +54,6 @@ import com.perol.asdpl.pixivez.base.systemAnimationsEnabled
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
 import com.perol.asdpl.pixivez.data.workBookmarkColor
-import com.perol.asdpl.pixivez.ui.common.dp
 import com.perol.asdpl.pixivez.databinding.ViewPicturexItemBinding
 import com.perol.asdpl.pixivez.databinding.ViewPicturexSurfaceGifBinding
 import com.perol.asdpl.pixivez.feature.download.UgoiraFetch
@@ -63,6 +62,7 @@ import com.perol.asdpl.pixivez.feature.download.ugoiraDownloadResolution
 import com.perol.asdpl.pixivez.feature.download.ugoiraPlaybackResolution
 import com.perol.asdpl.pixivez.feature.illust.list.workThumbnail
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
+import com.perol.asdpl.pixivez.ui.common.dp
 import com.perol.asdpl.pixivez.ui.common.screenHeightPx
 
 internal class PicturePageAdapter(
@@ -82,7 +82,10 @@ internal class PicturePageAdapter(
     ) : RecyclerView.ViewHolder(view) {
         class Picture(
             val binding: ViewPicturexItemBinding,
-        ) : Holder(binding.root)
+        ) : Holder(binding.root) {
+            var boundPageIndex: Int = RecyclerView.NO_POSITION
+            var gesturesInstalled: Boolean = false
+        }
 
         class Animation(
             val binding: ViewPicturexSurfaceGifBinding,
@@ -157,7 +160,7 @@ internal class PicturePageAdapter(
         position: Int,
     ) {
         when (holder) {
-            is Holder.Picture -> setPicViewHolder(holder.binding.imageviewPic, getItem(position))
+            is Holder.Picture -> setPicViewHolder(holder, getItem(position))
             is Holder.Animation -> setGifViewHolder(holder.binding, getItem(position))
         }
     }
@@ -178,6 +181,9 @@ internal class PicturePageAdapter(
     }
 
     override fun onViewRecycled(holder: Holder) {
+        if (holder is Holder.Picture) {
+            holder.boundPageIndex = RecyclerView.NO_POSITION
+        }
         val image =
             when (holder) {
                 is Holder.Picture -> holder.binding.imageviewPic
@@ -363,10 +369,12 @@ internal class PicturePageAdapter(
 
     @SuppressLint("ClickableViewAccessibility")
     private fun setPicViewHolder(
-        mainImage: ImageView,
+        holder: Holder.Picture,
         page: Page,
     ) {
+        val mainImage = holder.binding.imageviewPic
         val position = page.index
+        holder.boundPageIndex = position
         sizePicture(mainImage, firstPage = position == 0)
         val saved = Works.downloadedUri(data, position)
         Glide
@@ -386,35 +394,48 @@ internal class PicturePageAdapter(
             }.transition(withCrossFade())
             .into(mainImage)
         preloadUpcomingPages(position)
-        val gestureDetector =
-            GestureDetector(
-                mContext,
-                object : GestureDetector.SimpleOnGestureListener() {
-                    override fun onDown(e: MotionEvent): Boolean = true
+        if (!holder.gesturesInstalled) {
+            holder.gesturesInstalled = true
+            mainImage.setOnClickListener {
+                val index = holder.boundPageIndex
+                if (index != RecyclerView.NO_POSITION) {
+                    ZoomFragment.start(mContext, index, data)
+                }
+            }
+            mainImage.setOnLongClickListener { view ->
+                val index = holder.boundPageIndex
+                if (index == RecyclerView.NO_POSITION) return@setOnLongClickListener false
+                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                showSaveDialog(index)
+                true
+            }
+            val gestureDetector =
+                GestureDetector(
+                    mContext,
+                    object : GestureDetector.SimpleOnGestureListener() {
+                        override fun onDown(e: MotionEvent): Boolean = true
 
-                    override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                        ZoomFragment.start(mContext, position, data)
-                        return true
-                    }
+                        override fun onSingleTapConfirmed(e: MotionEvent): Boolean = mainImage.performClick()
 
-                    override fun onDoubleTap(e: MotionEvent): Boolean {
-                        mainImage.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
-                        WorkActions.bookmark(data, ActionSource.Detail, target = true)
-                        playHeartBurst(mainImage, e.x, e.y)
-                        return true
-                    }
+                        override fun onDoubleTap(e: MotionEvent): Boolean {
+                            if (holder.boundPageIndex == RecyclerView.NO_POSITION) return false
+                            mainImage.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+                            WorkActions.bookmark(data, ActionSource.Detail, target = true)
+                            playHeartBurst(mainImage, e.x, e.y)
+                            return true
+                        }
 
-                    override fun onLongPress(e: MotionEvent) {
-                        mainImage.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                        showSaveDialog(position)
-                    }
-                },
-            )
-        mainImage.isClickable = true
-        mainImage.setOnTouchListener { _, event -> gestureDetector.onTouchEvent(event) }
-        if (position == 0) {
-            mainImage.transitionName = "mainimage"
+                        override fun onLongPress(e: MotionEvent) {
+                            mainImage.performLongClick()
+                        }
+                    },
+                )
+            mainImage.setOnTouchListener { _, event ->
+                gestureDetector.onTouchEvent(event)
+                true
+            }
         }
+        mainImage.transitionName = if (position == 0) "mainimage" else null
         mContext.supportStartPostponedEnterTransition()
     }
 

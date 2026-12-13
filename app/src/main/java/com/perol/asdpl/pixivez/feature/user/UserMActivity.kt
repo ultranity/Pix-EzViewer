@@ -282,23 +282,27 @@ class UserMActivity :
 
         val shareLink = "https://www.pixiv.net/member.php?id=$id"
         binding.imageviewUserimage.setOnClickListener {
-            var array = resources.getStringArray(R.array.user_profile)
-            if (!AppDataRepo.isSelfPage(id)) {
-                array = array.sliceArray(0..1)
-            }
+            val allOptions = resources.getStringArray(R.array.user_profile)
+            val author = resolvedAuthor()
+            val actions =
+                buildList {
+                    add(0 to allOptions[0])
+                    if (author != null) add(1 to allOptions[1])
+                    if (AppDataRepo.isSelfPage(id) && allOptions.size > 2) add(2 to allOptions[2])
+                }
             MaterialAlertDialogBuilder(this)
-                .setItems(array) { _, which ->
-                    when (which) {
+                .setItems(actions.map { it.second }.toTypedArray()) { _, which ->
+                    when (actions[which].first) {
                         0 -> {
                             ClipBoardUtil.putTextIntoClipboard(this, shareLink, label = "share Link")
                         }
 
                         1 -> {
-                            val author = viewModel.userDetail.value?.user ?: user.takeIf { ::user.isInitialized } ?: return@setItems
+                            val current = resolvedAuthor() ?: return@setItems
                             withDownloadRoot {
                                 Works.saveProfileImage(
-                                    author.profile_image_urls.medium,
-                                    "user_${author.id}.png",
+                                    current.profile_image_urls.medium,
+                                    "user_${current.id}.png",
                                 )
                             }
                         }
@@ -312,6 +316,8 @@ class UserMActivity :
                 }.show()
         }
     }
+
+    internal fun resolvedAuthor(): User? = viewModel.userDetail.value?.user ?: if (::user.isInitialized) user else null
 
     override fun applyContentInsets(content: View) {
         applySafeContentInsets(content, content.findViewById<ViewGroup>(R.id.viewpager))

@@ -78,9 +78,10 @@ class ZoomPagerAdapter(
         val binding: ViewPagerZoomBinding,
         val originUrl: String,
     ) {
-        var resourceFile: File? = null
+        var originFile: File? = null
         var hasDisplayedImage: Boolean = false
         var originLoaded: Boolean = false
+        var originFailed: Boolean = false
         val targets = mutableListOf<CustomTarget<File>>()
     }
 
@@ -91,7 +92,18 @@ class ZoomPagerAdapter(
         `object`: Any,
     ): Boolean = view === `object`
 
-    fun currentFile(position: Int): File? = activePages[position]?.resourceFile
+    fun currentFile(position: Int): File? =
+        activePages[position]?.takeIf { it.originLoaded }?.originFile?.takeIf { it.isFile }
+
+    fun downloadPage(
+        host: View,
+        position: Int,
+    ) {
+        val cachedOriginal = currentFile(position)
+        WorkActions.download(host, illust, ActionSource.Detail) {
+            Works.imageDownloadPart(illust, position, cachedOriginal)
+        }
+    }
 
     fun resetZoom(position: Int) {
         activePages[position]?.binding?.photoviewZoom?.resetScaleAndCenter()
@@ -149,7 +161,7 @@ class ZoomPagerAdapter(
                     override fun onLongPress(e: MotionEvent) {
                         super.onLongPress(e)
                         binding.photoviewZoom.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                        saveCurrentPage(binding.root, position, session.resourceFile)
+                        saveCurrentPage(binding.root, position)
                     }
                 },
             )
@@ -221,10 +233,14 @@ class ZoomPagerAdapter(
             false
         }
 
-        binding.zoomRetryButton.setOnClickListener {
-            binding.zoomErrorView.isVisible = false
-            fetchOriginal(session)
-        }
+        val retryOriginal =
+            View.OnClickListener {
+                binding.zoomErrorView.isVisible = false
+                binding.buttonOrigin.isVisible = false
+                fetchOriginal(session)
+            }
+        binding.zoomRetryButton.setOnClickListener(retryOriginal)
+        binding.buttonOrigin.setOnClickListener(retryOriginal)
 
         val saved = Works.downloadedUri(illust, position)
         if (saved != null) {
@@ -259,22 +275,10 @@ class ZoomPagerAdapter(
     private fun saveCurrentPage(
         host: View,
         position: Int,
-        file: File?,
     ) {
         MaterialDialogs(context).show {
             setTitle(R.string.saveselectpic1)
-            confirmButton { _, _ ->
-                if (file != null) {
-                    WorkActions.download(host, illust, ActionSource.Detail) {
-                        Works.imageDownloadWithFile(illust, file, position)
-                        null
-                    }
-                } else {
-                    WorkActions.download(host, illust, ActionSource.Detail) {
-                        Works.imageDownloadParts(illust, listOf(position))
-                    }
-                }
-            }
+            confirmButton { _, _ -> downloadPage(host, position) }
             cancelButton()
         }
     }
@@ -285,13 +289,18 @@ class ZoomPagerAdapter(
         isOrigin: Boolean,
     ) {
         session.binding.photoviewZoom.setImage(ImageSource.uri(Uri.fromFile(resource)))
-        session.resourceFile = resource
         session.hasDisplayedImage = true
         session.binding.zoomErrorView.isVisible = false
         if (isOrigin) {
+            session.originFile = resource
             session.originLoaded = true
+            session.originFailed = false
             session.binding.progressbarOrigin.isVisible = false
+            session.binding.buttonOrigin.isVisible = false
             ProgressInterceptor.removeListener(session.originUrl)
+        } else if (session.originFailed) {
+            session.binding.buttonOrigin.setText(R.string.retry)
+            session.binding.buttonOrigin.isVisible = true
         }
     }
 
@@ -344,6 +353,9 @@ class ZoomPagerAdapter(
     }
 
     private fun fetchOriginal(session: PageSession) {
+        session.originFailed = false
+        session.binding.zoomErrorView.isVisible = false
+        session.binding.buttonOrigin.isVisible = false
         val progressBar = session.binding.progressbarOrigin
         progressBar.isVisible = true
         progressBar.setProgressCompat(0, false)
@@ -366,10 +378,14 @@ class ZoomPagerAdapter(
                 }
 
                 override fun onLoadFailed(errorDrawable: Drawable?) {
+                    session.originFailed = true
                     progressBar.isVisible = false
                     ProgressInterceptor.removeListener(session.originUrl)
                     if (!session.hasDisplayedImage) {
                         session.binding.zoomErrorView.isVisible = true
+                    } else {
+                        session.binding.buttonOrigin.setText(R.string.retry)
+                        session.binding.buttonOrigin.isVisible = true
                     }
                 }
             }

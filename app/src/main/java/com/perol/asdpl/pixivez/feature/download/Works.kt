@@ -305,6 +305,96 @@ object Works {
         }
 
     /**
+     * Checks whether [file]'s magic bytes match the expected image format of [expectedFilename], preventing a
+     * JPEG preview or mismatched cache entry from being copied under a different extension (such as `.png`).
+     */
+    internal fun isCompatibleImageFile(
+        file: File,
+        expectedFilename: String,
+    ): Boolean {
+        if (!file.isFile || file.length() < 4L) return false
+        val header = ByteArray(12)
+        val read =
+            try {
+                file.inputStream().use { it.read(header) }
+            } catch (_: IOException) {
+                return false
+            }
+        if (read < 4) return false
+        val actual =
+            when {
+                header[0] == 0x89.toByte() &&
+                    header[1] == 0x50.toByte() &&
+                    header[2] == 0x4E.toByte() &&
+                    header[3] == 0x47.toByte() -> "png"
+                header[0] == 0xFF.toByte() &&
+                    header[1] == 0xD8.toByte() &&
+                    header[2] == 0xFF.toByte() -> "jpeg"
+                header[0] == 0x47.toByte() &&
+                    header[1] == 0x49.toByte() &&
+                    header[2] == 0x46.toByte() &&
+                    header[3] == 0x38.toByte() -> "gif"
+                read >= 12 &&
+                    header[0] == 0x52.toByte() &&
+                    header[1] == 0x49.toByte() &&
+                    header[2] == 0x46.toByte() &&
+                    header[3] == 0x46.toByte() &&
+                    header[8] == 0x57.toByte() &&
+                    header[9] == 0x45.toByte() &&
+                    header[10] == 0x42.toByte() &&
+                    header[11] == 0x50.toByte() -> "webp"
+                else -> return false
+            }
+        return when (expectedFilename.substringAfterLast('.', "").lowercase()) {
+            "png" -> actual == "png"
+            "jpg", "jpeg" -> actual == "jpeg"
+            "gif" -> actual == "gif"
+            "webp" -> actual == "webp"
+            else -> false
+        }
+    }
+
+    /**
+     * Saves one page of [illust], reusing [cachedOriginal] only when the user selected original download quality
+     * (`downloadQuality == 2`) and the file's actual image bytes match the target format, while applying the same
+     * saved-file and download-history checks as [imageDownloadParts]. Otherwise delegates to [imageDownloadParts].
+     */
+    internal suspend fun imageDownloadPart(
+        illust: Illust,
+        part: Int,
+        cachedOriginal: File? = null,
+        showQueueReminder: Boolean = true,
+        checkHistory: Boolean = true,
+    ): SkippedDownload? {
+        val page = if (illust.meta.size == 1) null else part
+        val pageIndex = page ?: 0
+        val filename = parseSaveFormat(illust, page)
+        val canReuse =
+            appSettings.downloadQuality == 2 &&
+                cachedOriginal != null &&
+                isCompatibleImageFile(cachedOriginal, filename)
+        if (!canReuse) {
+            return imageDownloadParts(illust, listOf(part), showQueueReminder, checkHistory)
+        }
+        if (checkHistory) DownloadHistory.awaitLoaded()
+        return withContext(Dispatchers.IO) {
+            val target = downloadTarget(illust, filename)
+            if (isSaved(illust, pageIndex, target)) {
+                FeedbackKind.DownloadSaved.toast(R.string.alreadysaved)
+                return@withContext null
+            }
+            if (checkHistory && DownloadHistory.has(illust.id, pageIndex)) {
+                return@withContext SkippedDownload(illust) { reminder ->
+                    imageDownloadPart(illust, part, cachedOriginal, showQueueReminder = reminder, checkHistory = false)
+                }
+            }
+            save(illust, target, cachedOriginal, page)
+            FeedbackKind.DownloadSaved.toast(R.string.savesuccess)
+            null
+        }
+    }
+
+    /**
      * Queues pages that are neither saved under the download folder nor, with [checkHistory], in download history.
      * Returns the pages left out because of history, for the user to download anyway.
      */

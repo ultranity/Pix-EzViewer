@@ -29,6 +29,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -71,7 +72,7 @@ import com.perol.asdpl.pixivez.util.ClipBoardUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlin.math.abs
@@ -148,7 +149,9 @@ class UserMActivity :
     private val viewModel: UserMViewModel by viewModels()
     private lateinit var binding: ActivityUserMBinding
     private lateinit var user: User
-    private var headerCollapseFraction = 0f
+    private var headerCollapseFraction = -1f
+    private var expandedToolbarColor = 0
+    private var collapsedToolbarColor = 0
 
     private fun setUser(usr: User) {
         user = usr
@@ -211,15 +214,19 @@ class UserMActivity :
         val inactiveTabColor = MaterialColors.getColor(binding.tablayout, MaterialR.attr.colorOnSurfaceVariant)
         val expandedSelectedTabColor = ThemeUtil.getColorPrimary(this)
         val collapsedSelectedTabColor = MaterialColors.getColor(binding.tablayout, MaterialR.attr.colorOnSurface)
+        expandedToolbarColor = MaterialColors.getColor(binding.toolbar, MaterialR.attr.colorOnPrimary)
+        collapsedToolbarColor = MaterialColors.getColor(binding.toolbar, MaterialR.attr.colorOnSurface)
+        val maxTabShiftPx = 8f * resources.displayMetrics.density
         binding.appBarLayout.addOnOffsetChangedListener { appBar, verticalOffset ->
             val collapseFraction = userHeaderCollapseFraction(verticalOffset, appBar.totalScrollRange)
+            if (collapseFraction == headerCollapseFraction) return@addOnOffsetChangedListener
             headerCollapseFraction = collapseFraction
             binding.tablayout.setTabTextColors(
                 inactiveTabColor,
                 ColorUtils.blendARGB(expandedSelectedTabColor, collapsedSelectedTabColor, collapseFraction),
             )
             val direction = if (binding.tablayout.layoutDirection == View.LAYOUT_DIRECTION_RTL) 1 else -1
-            binding.tablayout.translationX = direction * 8 * resources.displayMetrics.density * collapseFraction
+            binding.tablayout.translationX = direction * maxTabShiftPx * collapseFraction
             updateToolbarIconColors(collapseFraction)
         }
         viewModel.currentTab.value?.let { binding.viewpager.setCurrentItem(it, false) }
@@ -263,10 +270,12 @@ class UserMActivity :
             }
         }
 
-        binding.fab.setOnClickListener {
+        binding.fab.setOnClickListener { view ->
+            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             viewModel.onFabClick()
         }
-        binding.fab.setOnLongClickListener {
+        binding.fab.setOnLongClickListener { view ->
+            view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             viewModel.onFabLongClick()
             true
         }
@@ -278,14 +287,14 @@ class UserMActivity :
                 array = array.sliceArray(0..1)
             }
             MaterialAlertDialogBuilder(this)
-                .setItems(array) { i, which ->
+                .setItems(array) { _, which ->
                     when (which) {
                         0 -> {
                             ClipBoardUtil.putTextIntoClipboard(this, shareLink, label = "share Link")
                         }
 
                         1 -> {
-                            val author = viewModel.userDetail.value!!.user
+                            val author = viewModel.userDetail.value?.user ?: user.takeIf { ::user.isInitialized } ?: return@setItems
                             withDownloadRoot {
                                 Works.saveProfileImage(
                                     author.profile_image_urls.medium,
@@ -319,9 +328,8 @@ class UserMActivity :
     }
 
     private fun updateToolbarIconColors(collapseFraction: Float) {
-        val expandedColor = MaterialColors.getColor(binding.toolbar, MaterialR.attr.colorOnPrimary)
-        val collapsedColor = MaterialColors.getColor(binding.toolbar, MaterialR.attr.colorOnSurface)
-        val color = ColorUtils.blendARGB(expandedColor, collapsedColor, collapseFraction)
+        val fraction = collapseFraction.coerceIn(0f, 1f)
+        val color = ColorUtils.blendARGB(expandedToolbarColor, collapsedToolbarColor, fraction)
         binding.toolbar.setNavigationIconTint(color)
         binding.toolbar.overflowIcon
             ?.mutate()
@@ -340,15 +348,14 @@ class UserMActivity :
     private fun block() {
         MaterialDialogs(this).show {
             setTitle(R.string.block_user)
-            confirmButton { dialog, _ ->
-                // stop current fragment first to prevent recycler view crash
+            confirmButton { _, _ ->
                 binding.viewpager.adapter = null
-                supportFragmentManager.fragments.forEach { it.onStop() }
-                supportFragmentManager.fragments.clear()
-                runBlocking(Dispatchers.IO) {
-                    BlockViewModel.insertBlockUser(id)
+                lifecycleScope.launch {
+                    withContext(Dispatchers.IO) {
+                        BlockViewModel.insertBlockUser(id)
+                    }
+                    if (!isFinishing && !isDestroyed) finishAfterTransition()
                 }
-                finishAfterTransition()
             }
             cancelButton()
         }

@@ -456,6 +456,12 @@ internal class PicturePageAdapter(
             .placeholder(if (position % 2 == 1) R.color.transparent else R.color.halftrans)
             .transition(withCrossFade())
             .into(binding.preview)
+        binding.imageviewGif.setOnClickListener { view ->
+            if (animationState is UgoiraView.Playing) {
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                binding.imageviewGif.togglePlay()
+            }
+        }
         binding.imageviewGif.setOnLongClickListener {
             showAnimationSheet(download = false)
             true

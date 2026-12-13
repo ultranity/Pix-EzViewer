@@ -26,9 +26,11 @@
 package com.perol.asdpl.pixivez.feature.illust
 
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.core.graphics.drawable.toDrawable
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -54,6 +56,7 @@ import com.perol.asdpl.pixivez.ui.common.paging.NextUrlPager
 import com.perol.asdpl.pixivez.ui.common.paging.Page
 import com.perol.asdpl.pixivez.ui.common.paging.PagerFooterAdapter
 import com.perol.asdpl.pixivez.ui.common.paging.loadMoreNearEnd
+import com.perol.asdpl.pixivez.util.ClipBoardUtil
 import com.perol.asdpl.pixivez.util.KotlinUtil.launchCatching
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -61,9 +64,6 @@ import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import timber.log.Timber
 
-// TODO: Refactor as Bottom Sheet
-// TODO: comment select emoji
-// TODO: panel helper
 class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
     private var pid: Int by argument()
     private var replyToCommentId: Int? = null
@@ -73,7 +73,8 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
         pager: NextUrlPager<CommentsBean>,
         submitting: MutableStateFlow<Boolean>,
     ) {
-        val text = binding.edittextComment.text.toString()
+        val text = binding.edittextComment.text.toString().trim()
+        if (text.isEmpty()) return
         val replyTo = replyToCommentId
         submitting.value = true
         lifecycleScope.launchCatching({
@@ -103,7 +104,6 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
         val params = window!!.attributes
         params.gravity = Gravity.BOTTOM
         params.width = WindowManager.LayoutParams.MATCH_PARENT
-        // params.height = screenHeightPx()/2
         window.attributes = params
         window.setBackgroundDrawable(
             ThemeUtil.getAttrColor(requireContext(), android.R.attr.colorBackground).toDrawable(),
@@ -115,17 +115,29 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
             CommentAdapter(
                 onCommentClick = { comment ->
                     if (comment.comment.isNotBlank()) {
-                        MaterialDialogs(requireContext()).show { setMessage(comment.comment) }
+                        MaterialDialogs(requireContext()).show {
+                            setMessage(comment.comment)
+                            setNeutralButton(android.R.string.copy) { _, _ ->
+                                ClipBoardUtil.putTextIntoClipboard(requireContext(), comment.comment)
+                            }
+                            confirmButton()
+                        }
                     }
                 },
                 onUserClick = { comment, view ->
-                    val options =
-                        requireActivity().sharedElementOptions(view)
+                    val options = requireActivity().sharedElementOptions(view)
                     UserMActivity.start(requireContext(), comment.user.id, options)
                 },
                 onReplyClick = { comment ->
-                    replyToCommentId = comment.id
-                    binding.edittextComment.hint = getString(R.string.reply_to) + ":" + comment.user.name
+                    binding.edittextComment.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    if (replyToCommentId == comment.id) {
+                        replyToCommentId = null
+                        binding.edittextComment.hint = ""
+                    } else {
+                        replyToCommentId = comment.id
+                        binding.edittextComment.hint = getString(R.string.reply_to) + ":" + comment.user.name
+                        binding.edittextComment.requestFocus()
+                    }
                 },
             )
         val pager =
@@ -146,6 +158,20 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
         }
         val footerAdapter = PagerFooterAdapter(loadMore)
         val submitting = MutableStateFlow(false)
+        val hasDraftText = MutableStateFlow(false)
+        binding.edittextComment.doAfterTextChanged { text ->
+            hasDraftText.value = !text.isNullOrBlank()
+        }
+        binding.edittextComment.setOnLongClickListener {
+            if (replyToCommentId != null) {
+                replyToCommentId = null
+                binding.edittextComment.hint = ""
+                it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                true
+            } else {
+                false
+            }
+        }
         binding.recyclerviewComments.apply {
             adapter = ConcatAdapter(commentAdapter, footerAdapter)
             isNestedScrollingEnabled = false
@@ -161,8 +187,7 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
                             override fun getSpanSize(position: Int) = if (position >= commentAdapter.itemCount) spanCount else 1
                         }
                 }
-            addItemDecoration(DividerItemDecoration(context, DividerItemDecoration.HORIZONTAL))
-            // layoutParams.height = screenHeightPx()/2 - 50
+            addItemDecoration(DividerItemDecoration(context, DividerItemDecoration.VERTICAL))
         }
         val scheduleLoad =
             binding.recyclerviewComments.loadMoreNearEnd(
@@ -171,17 +196,20 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
             )
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                combine(pager.state, submitting) { state, posting -> state to posting }.collect { (state, isSubmitting) ->
+                combine(pager.state, submitting, hasDraftText) { state, posting, hasText ->
+                    Triple(state, posting, hasText)
+                }.collect { (state, isSubmitting, hasText) ->
                     commentAdapter.submitList(state.items) {
                         footerAdapter.render(state, hasItems = state.items.isNotEmpty() || state.loadState is LoadState.Error)
                         scheduleLoad()
                     }
-                    binding.button.isEnabled = !isSubmitting && state.loadState != LoadState.LoadingFirst
+                    binding.button.isEnabled = hasText && !isSubmitting && state.loadState != LoadState.LoadingFirst
                 }
             }
         }
-        binding.button.setOnClickListener {
+        binding.button.setOnClickListener { view ->
             if (!submitting.value && !binding.edittextComment.text.isNullOrBlank()) {
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 submitComment(pager, submitting)
             }
         }

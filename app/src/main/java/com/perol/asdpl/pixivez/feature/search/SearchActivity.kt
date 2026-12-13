@@ -96,6 +96,7 @@ class SearchActivity : RinkActivity() {
     private var showKeyboardOnFocus = false
     private var alignContentToBottom = true
     private var swipeStart: Float? = null
+    private val scrollBounds = Rect()
     private val touchSlop by lazy { ViewConfiguration.get(this).scaledTouchSlop }
     private var input: SearchInput = SearchInput.Empty
     private var openedClipboard: String? = null
@@ -175,9 +176,8 @@ class SearchActivity : RinkActivity() {
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                val bounds = Rect()
-                binding.searchScroll.getGlobalVisibleRect(bounds)
-                swipeStart = event.rawY.takeIf { bounds.contains(event.rawX.toInt(), it.toInt()) }
+                binding.searchScroll.getGlobalVisibleRect(scrollBounds)
+                swipeStart = event.rawY.takeIf { scrollBounds.contains(event.rawX.toInt(), it.toInt()) }
             }
 
             MotionEvent.ACTION_MOVE -> {

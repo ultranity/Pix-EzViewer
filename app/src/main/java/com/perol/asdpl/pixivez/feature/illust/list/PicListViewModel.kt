@@ -13,6 +13,7 @@ import com.perol.asdpl.pixivez.ui.common.paging.NextUrlPager
 import com.perol.asdpl.pixivez.ui.common.paging.Page
 import com.perol.asdpl.pixivez.ui.common.paging.PagerSessionRegistry
 import com.perol.asdpl.pixivez.ui.common.paging.PagerState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -97,7 +99,7 @@ open class PicListViewModel(
     private val loadedRows =
         combine(loadedItems, filters.filterState, sortState, filterRefresh, historyForFilter) { items, filter, sort, _, _ ->
             items to visibleRows(items, filter, sort)
-        }
+        }.flowOn(Dispatchers.Default)
 
     /** The current page and the rows shown for its items. */
     val listState =

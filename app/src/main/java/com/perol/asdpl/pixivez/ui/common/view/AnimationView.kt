@@ -30,6 +30,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.PorterDuff
 import android.graphics.RectF
@@ -72,9 +73,18 @@ class AnimationView
         ) : Runnable {
             private val thread = HandlerThread("UgoiraView").apply { start() }
             private val handler = Handler(thread.looper)
+            private val decodeOptions = BitmapFactory.Options().apply { inMutable = true }
+            private val fitMatrix = Matrix()
+            private val srcRect = RectF()
+            private val dstRect = RectF()
+            private val drawPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
             private var archive: ZipFile? = null
             private var bitmap: Bitmap? = null
             private var sampleSize = 0
+            private var lastSrcW = 0
+            private var lastSrcH = 0
+            private var lastDstW = 0
+            private var lastDstH = 0
 
             @Volatile
             private var running = true
@@ -95,6 +105,8 @@ class AnimationView
                 handler.post {
                     archive?.close()
                     archive = null
+                    bitmap?.recycle()
+                    bitmap = null
                 }
                 thread.quitSafely()
             }
@@ -136,31 +148,34 @@ class AnimationView
                 if (!surfaceReady) return
                 val entry = zip.getEntry(frame.file) ?: throw IOException("Missing ugoira frame ${frame.file}")
                 if (sampleSize == 0) sampleSize = zip.getInputStream(entry).use(::sampleSize)
-                val options =
-                    BitmapFactory.Options().apply {
-                        inMutable = true
-                        inSampleSize = sampleSize
-                        inBitmap = bitmap
-                    }
+                decodeOptions.inSampleSize = sampleSize
+                decodeOptions.inBitmap = bitmap
                 val decoded =
                     try {
-                        zip.getInputStream(entry).use { BitmapFactory.decodeStream(it, null, options) }
+                        zip.getInputStream(entry).use { BitmapFactory.decodeStream(it, null, decodeOptions) }
                     } catch (_: IllegalArgumentException) {
                         // The previous bitmap cannot hold this frame.
-                        options.inBitmap = null
-                        zip.getInputStream(entry).use { BitmapFactory.decodeStream(it, null, options) }
+                        decodeOptions.inBitmap = null
+                        zip.getInputStream(entry).use { BitmapFactory.decodeStream(it, null, decodeOptions) }
                     } ?: return
                 bitmap = decoded
                 val canvas = holder.lockCanvas() ?: return
                 try {
                     canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-                    val fit = Matrix()
-                    fit.setRectToRect(
-                        RectF(0f, 0f, decoded.width.toFloat(), decoded.height.toFloat()),
-                        RectF(0f, 0f, canvas.width.toFloat(), canvas.height.toFloat()),
-                        Matrix.ScaleToFit.CENTER,
-                    )
-                    canvas.drawBitmap(decoded, fit, null)
+                    if (decoded.width != lastSrcW ||
+                        decoded.height != lastSrcH ||
+                        canvas.width != lastDstW ||
+                        canvas.height != lastDstH
+                    ) {
+                        lastSrcW = decoded.width
+                        lastSrcH = decoded.height
+                        lastDstW = canvas.width
+                        lastDstH = canvas.height
+                        srcRect.set(0f, 0f, decoded.width.toFloat(), decoded.height.toFloat())
+                        dstRect.set(0f, 0f, canvas.width.toFloat(), canvas.height.toFloat())
+                        fitMatrix.setRectToRect(srcRect, dstRect, Matrix.ScaleToFit.CENTER)
+                    }
+                    canvas.drawBitmap(decoded, fitMatrix, drawPaint)
                 } finally {
                     holder.unlockCanvasAndPost(canvas)
                 }
@@ -184,6 +199,9 @@ class AnimationView
 
         @Volatile
         private var surfaceReady = false
+
+        /** Whether playback is currently active. */
+        val isPlaying: Boolean get() = playing
 
         /** Called on the main thread when the ZIP cannot be read, such as after the cache was cleared. */
         var onFailure: (() -> Unit)? = null
@@ -215,6 +233,13 @@ class AnimationView
         fun pausePlay() {
             playing = false
             stopLoop()
+        }
+
+        /** Toggles between playing and paused; returns the new playing state. */
+        fun togglePlay(): Boolean {
+            if (source == null) return false
+            if (playing) pausePlay() else startPlay()
+            return playing
         }
 
         private fun startLoop() {

@@ -58,6 +58,7 @@ class DownloadManagerActivity : RinkActivity() {
     private lateinit var filesTab: TabLayout.Tab
     private val removals: DownloadRemovals by viewModels()
     private val app get() = PxEZApp.instance
+
     private data class QueueSnapshot(
         val downloads: List<DownloadModel>,
         val filter: DownloadQueueFilter,

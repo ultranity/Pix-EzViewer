@@ -403,4 +403,6 @@
     <string name="zoom_reset_fit">ズームをリセット</string>
     <string name="zoom_load_failed">オリジナル画像の読み込みに失敗しました</string>
     <string name="detail_load_failed">作品の読み込みに失敗しました</string>
+    <string name="detail_image_page">%1$s、全%3$d枚中%2$d枚目</string>
+    <string name="download_destination_exists">同名のファイルを保持しました。ファイルを移動するか保存先を変更してから、もう一度お試しください。</string>
 </resources>

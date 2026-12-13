@@ -7,6 +7,20 @@ import org.junit.Test
 
 class WaitingDownloadsTest {
     @Test
+    fun aConflictingSaveShowsAsFailedWithoutLosingTheFinishedTransfer() {
+        val finished = model(1, Status.SUCCESS)
+        val active = model(2, Status.PROGRESS)
+        val conflicts = setOf(1, 2)
+        val shown = finished.withSaveConflict(conflicts, "move the existing file")
+
+        assertEquals(Status.FAILED, shown.status)
+        assertEquals("move the existing file", shown.failureReason)
+        assertEquals(active, active.withSaveConflict(conflicts, "conflict"))
+        assertEquals(Status.SUCCESS, finished.status)
+        assertEquals(finished, finished.withSaveConflict(emptySet(), "conflict"))
+    }
+
+    @Test
     fun downloadIdMatchesKetchs() {
         val fileUtil = Class.forName("com.ketch.internal.utils.FileUtil")
         val instance = fileUtil.getField("INSTANCE").get(null)

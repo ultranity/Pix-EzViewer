@@ -403,4 +403,6 @@
     <string name="zoom_reset_fit">重設縮放</string>
     <string name="zoom_load_failed">原圖載入失敗</string>
     <string name="detail_load_failed">作品載入失敗</string>
+    <string name="detail_image_page">%1$s，第 %2$d 張，共 %3$d 張</string>
+    <string name="download_destination_exists">已保留同名檔案。請移走該檔案或更換下載資料夾後重試。</string>
 </resources>

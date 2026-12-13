@@ -47,6 +47,7 @@ import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.cache.IllustCacheRepo
 import com.perol.asdpl.pixivez.databinding.ActivityPictureBinding
 import com.perol.asdpl.pixivez.feature.download.Works
+import com.perol.asdpl.pixivez.feature.settings.BlockViewModel
 import com.perol.asdpl.pixivez.ui.common.SnackbarAnchor
 import com.perol.asdpl.pixivez.ui.common.paging.PagerSessionRegistry
 import kotlinx.coroutines.Job
@@ -184,9 +185,11 @@ class PictureActivity :
         for (offset in intArrayOf(1, -1)) {
             val targetId = ids.getOrNull(position + offset) ?: continue
             val work = IllustCacheRepo.get(targetId) ?: continue
-            if (work.isUgoira) continue
+            if (work.isUgoira || !BlockViewModel.canPreload(work)) continue
             val firstMeta = work.meta.firstOrNull() ?: continue
-            glide.load(Works.qualityUrl(firstMeta, quality)).preload()
+            if (Works.downloadedUri(work, 0) == null) {
+                glide.downloadOnly().load(Works.qualityUrl(firstMeta, quality)).preload()
+            }
         }
     }
 

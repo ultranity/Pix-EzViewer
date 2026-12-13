@@ -189,6 +189,7 @@ internal class PicturePageAdapter(
     }
 
     override fun onViewDetachedFromWindow(holder: Holder) {
+        if (holder is Holder.Picture) holder.invalidatePendingGestures()
         if (holder is Holder.Animation) {
             holder.binding.imageviewGif.pausePlay()
             if (animationHolder === holder) animationHolder = null
@@ -284,8 +285,10 @@ internal class PicturePageAdapter(
         for (offset in 1..2) {
             val next = position + offset
             if (next >= total || !preloadedPages.add(next)) continue
-            val nextUrl = getItem(next).url
-            glide.load(Works.downloadedUri(data, next) ?: nextUrl).preload()
+            // Cache the encoded file. An unconstrained drawable preload decodes an entire original bitmap.
+            if (Works.downloadedUri(data, next) == null) {
+                glide.downloadOnly().load(getItem(next).url).preload()
+            }
         }
     }
 
@@ -306,7 +309,10 @@ internal class PicturePageAdapter(
             if (data.meta.size > 1) {
                 setNeutralButton(R.string.multichoicesave) { _, _ ->
                     val mSelectedItems = ArrayList<Int>()
-                    val showList = data.meta.indices.map { it.toString() }.toTypedArray()
+                    val showList =
+                        data.meta.indices
+                            .map { it.toString() }
+                            .toTypedArray()
                     val boolList = BooleanArray(showList.size)
                     MaterialDialogs(mContext)
                         .show {
@@ -392,6 +398,7 @@ internal class PicturePageAdapter(
         val position = page.index
         holder.invalidatePendingGestures()
         holder.boundPageIndex = position
+        mainImage.contentDescription = mContext.getString(R.string.detail_image_page, data.title, position + 1, itemCount)
         sizePicture(mainImage, firstPage = position == 0)
         val saved = Works.downloadedUri(data, position)
         Glide

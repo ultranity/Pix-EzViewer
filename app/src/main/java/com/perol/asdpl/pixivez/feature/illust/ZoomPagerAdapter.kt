@@ -38,6 +38,7 @@ import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
+import androidx.core.util.forEach
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.viewpager.widget.PagerAdapter
@@ -45,16 +46,19 @@ import com.bumptech.glide.Glide
 import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.transition.Transition
+import com.bumptech.glide.signature.ObjectKey
 import com.davemorrissey.labs.subscaleview.ImageSource
 import com.davemorrissey.labs.subscaleview.SubsamplingScaleImageView
 import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.data.appSettings
 import com.perol.asdpl.pixivez.data.model.Illust
+import com.perol.asdpl.pixivez.data.storage.Storage
 import com.perol.asdpl.pixivez.databinding.ViewPagerZoomBinding
 import com.perol.asdpl.pixivez.feature.download.Works
 import com.perol.asdpl.pixivez.networks.ProgressInterceptor
 import com.perol.asdpl.pixivez.ui.common.dialog.MaterialDialogs
 import com.perol.asdpl.pixivez.ui.common.dp
+import java.io.Closeable
 import java.io.File
 import kotlin.math.abs
 
@@ -85,6 +89,10 @@ class ZoomPagerAdapter(
         var hasDisplayedImage: Boolean = false
         var originLoaded: Boolean = false
         var originFailed: Boolean = false
+        var decodeFailed = false
+        var progress: Closeable? = null
+        var velocityTracker: VelocityTracker? = null
+        var released = false
         val targets = mutableListOf<CustomTarget<File>>()
     }
 
@@ -95,8 +103,7 @@ class ZoomPagerAdapter(
         `object`: Any,
     ): Boolean = view === `object`
 
-    fun currentFile(position: Int): File? =
-        activePages[position]?.takeIf { it.originLoaded }?.originFile?.takeIf { it.isFile }
+    fun currentFile(position: Int): File? = activePages[position]?.takeIf { it.originLoaded }?.originFile?.takeIf { it.isFile }
 
     fun downloadPage(
         host: View,
@@ -121,9 +128,7 @@ class ZoomPagerAdapter(
         if (bottomOverlayInsetPx == targetBottom && endOverlayInsetPx == targetEnd) return
         bottomOverlayInsetPx = targetBottom
         endOverlayInsetPx = targetEnd
-        for (i in 0 until activePages.size()) {
-            applyButtonOriginMargins(activePages.valueAt(i).binding)
-        }
+        activePages.forEach { _, session -> applyButtonOriginMargins(session.binding) }
     }
 
     private fun applyButtonOriginMargins(binding: ViewPagerZoomBinding) {
@@ -144,9 +149,7 @@ class ZoomPagerAdapter(
     }
 
     fun releaseAll() {
-        for (i in 0 until activePages.size()) {
-            cleanupSession(activePages.valueAt(i))
-        }
+        activePages.forEach { _, session -> cleanupSession(session) }
         activePages.clear()
     }
 
@@ -164,6 +167,10 @@ class ZoomPagerAdapter(
 
         binding.photoviewZoom.apply {
             isEnabled = true
+            isFocusable = true
+            contentDescription = context.getString(R.string.detail_image_page, illust.title, position + 1, count)
+            // SSIV confirms single taps with performClick, also used by keyboard and TalkBack.
+            setOnClickListener { if (!session.released) onToggleHud() }
             setMinimumDpi(10)
             maxScale = 12f
             setDoubleTapZoomDuration(220)
@@ -171,24 +178,45 @@ class ZoomPagerAdapter(
             orientation = SubsamplingScaleImageView.ORIENTATION_USE_EXIF
         }
 
+        binding.photoviewZoom.setOnImageEventListener(
+            object : SubsamplingScaleImageView.DefaultOnImageEventListener() {
+                override fun onImageLoadError(e: Exception) {
+                    if (session.released || binding.photoviewZoom.isReady) return
+                    session.hasDisplayedImage = false
+                    // A stale thumbnail must not stop an original that is still loading.
+                    if (session.originLoaded || session.originFailed) {
+                        session.decodeFailed = session.originFile != null
+                        showLoadFailure(session)
+                    }
+                }
+
+                override fun onTileLoadError(e: Exception) {
+                    if (session.released || !session.originLoaded) return
+                    session.hasDisplayedImage = binding.photoviewZoom.isReady
+                    session.decodeFailed = session.originFile != null
+                    showLoadFailure(session)
+                }
+            },
+        )
         val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
         val dismissDistancePx = 140.dp.toFloat()
         var downX = 0f
         var downY = 0f
         var draggingDismiss = false
-        var velocityTracker: VelocityTracker? = null
+        var allowDismiss = false
 
         val gestureDetector =
             GestureDetector(
                 context,
                 object : GestureDetector.SimpleOnGestureListener() {
-                    override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                        onToggleHud()
-                        return true
+                    override fun onDoubleTap(e: MotionEvent): Boolean {
+                        allowDismiss = false
+                        return false
                     }
 
                     override fun onLongPress(e: MotionEvent) {
-                        super.onLongPress(e)
+                        if (session.released) return
+                        allowDismiss = false
                         binding.photoviewZoom.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                         saveCurrentPage(binding.root, position)
                     }
@@ -196,30 +224,41 @@ class ZoomPagerAdapter(
             )
 
         binding.photoviewZoom.setOnTouchListener { view, event ->
-            gestureDetector.onTouchEvent(event)
             val photoView = binding.photoviewZoom
-            val atMinScale = !photoView.isReady || photoView.scale <= photoView.minScale * 1.05f
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                allowDismiss = !photoView.isReady || photoView.scale <= photoView.minScale * 1.05f
+            }
+            gestureDetector.onTouchEvent(event)
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = event.rawX
                     downY = event.rawY
                     draggingDismiss = false
-                    velocityTracker?.recycle()
-                    velocityTracker = VelocityTracker.obtain().apply { addMovement(event) }
+                    session.velocityTracker?.recycle()
+                    session.velocityTracker = VelocityTracker.obtain().apply { addRawMovement(event) }
+                }
+
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    // A pinch belongs to the image until all fingers lift, even after it returns to fit.
+                    allowDismiss = false
+                    if (draggingDismiss) {
+                        draggingDismiss = false
+                        resetDismissDrag(photoView)
+                    }
                 }
 
                 MotionEvent.ACTION_MOVE -> {
-                    if (event.pointerCount > 1) {
-                        if (draggingDismiss) {
-                            draggingDismiss = false
-                            resetDismissDrag(photoView)
-                        }
-                        return@setOnTouchListener false
-                    }
-                    velocityTracker?.addMovement(event)
+                    if (!allowDismiss || event.pointerCount > 1) return@setOnTouchListener false
+                    session.velocityTracker?.addRawMovement(event)
                     val dx = event.rawX - downX
                     val dy = event.rawY - downY
-                    if (!draggingDismiss && atMinScale && dy > touchSlop && dy > abs(dx) * 1.25f) {
+                    if (!draggingDismiss && dy > touchSlop && dy > abs(dx) * 1.25f) {
+                        // The viewer owns the rest of this drag. Cancel SSIV's pending tap and pan.
+                        val cancel = MotionEvent.obtain(event)
+                        cancel.action = MotionEvent.ACTION_CANCEL
+                        photoView.onTouchEvent(cancel)
+                        cancel.recycle()
+                        photoView.animate().cancel()
                         draggingDismiss = true
                         view.parent?.requestDisallowInterceptTouchEvent(true)
                     }
@@ -236,12 +275,12 @@ class ZoomPagerAdapter(
                 }
 
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    val tracker = velocityTracker
-                    velocityTracker = null
+                    val tracker = session.velocityTracker
+                    session.velocityTracker = null
                     if (draggingDismiss) {
                         draggingDismiss = false
                         view.parent?.requestDisallowInterceptTouchEvent(false)
-                        tracker?.addMovement(event)
+                        tracker?.addRawMovement(event)
                         tracker?.computeCurrentVelocity(1000)
                         val velocityY = tracker?.yVelocity ?: 0f
                         tracker?.recycle()
@@ -264,8 +303,9 @@ class ZoomPagerAdapter(
 
         val retryOriginal =
             View.OnClickListener {
-                binding.zoomErrorView.isVisible = false
-                binding.buttonOrigin.isVisible = false
+                if (session.released || !session.originFailed) return@OnClickListener
+                // Do not let Glide restart a superseded request on a later network reconnect.
+                session.targets.lastOrNull()?.let { Glide.with(context).clear(it) }
                 fetchOriginal(session)
             }
         binding.zoomRetryButton.setOnClickListener(retryOriginal)
@@ -273,7 +313,9 @@ class ZoomPagerAdapter(
 
         val saved = Works.downloadedUri(illust, position)
         if (saved != null) {
-            binding.photoviewZoom.setImage(ImageSource.uri(saved))
+            // An in-app folder may have direct file access without an SAF grant. SSIV bypasses Glide's loader.
+            val readable = Storage.localFile(saved)?.let(Uri::fromFile) ?: saved
+            binding.photoviewZoom.setImage(ImageSource.uri(readable))
             session.hasDisplayedImage = true
             if (appSettings.downloadQuality == 2) {
                 session.originLoaded = true
@@ -288,6 +330,14 @@ class ZoomPagerAdapter(
 
         container.addView(binding.root)
         return binding.root
+    }
+
+    // The image follows the finger, so its local Y coordinate barely moves while dragging.
+    private fun VelocityTracker.addRawMovement(event: MotionEvent) {
+        val raw = MotionEvent.obtain(event)
+        raw.setLocation(event.rawX, event.rawY)
+        addMovement(raw)
+        raw.recycle()
     }
 
     private fun resetDismissDrag(photoView: SubsamplingScaleImageView) {
@@ -317,6 +367,7 @@ class ZoomPagerAdapter(
         resource: File,
         isOrigin: Boolean,
     ) {
+        if (session.released) return
         session.binding.photoviewZoom.setImage(ImageSource.uri(Uri.fromFile(resource)))
         session.hasDisplayedImage = true
         session.binding.zoomErrorView.isVisible = false
@@ -326,7 +377,8 @@ class ZoomPagerAdapter(
             session.originFailed = false
             session.binding.progressbarOrigin.isVisible = false
             session.binding.buttonOrigin.isVisible = false
-            ProgressInterceptor.removeListener(session.originUrl)
+            session.progress?.close()
+            session.progress = null
         } else if (session.originFailed) {
             session.binding.buttonOrigin.setText(R.string.retry)
             session.binding.buttonOrigin.isVisible = true
@@ -345,10 +397,11 @@ class ZoomPagerAdapter(
                     resource: File,
                     transition: Transition<in File>?,
                 ) {
-                    applyFile(session, resource, isOrigin = true)
+                    if (session.targets.lastOrNull() === this) applyFile(session, resource, isOrigin = true)
                 }
 
                 override fun onLoadFailed(errorDrawable: Drawable?) {
+                    if (session.targets.lastOrNull() !== this || session.originLoaded) return
                     val previewTarget =
                         object : CustomTarget<File>() {
                             override fun onLoadCleared(placeholder: Drawable?) = Unit
@@ -381,20 +434,37 @@ class ZoomPagerAdapter(
             .into(originCacheTarget)
     }
 
+    private fun showLoadFailure(session: PageSession) {
+        if (session.released) return
+        session.progress?.close()
+        session.progress = null
+        session.originFailed = true
+        session.originLoaded = false
+        session.originFile = null
+        with(session.binding) {
+            progressbarOrigin.isVisible = false
+            zoomErrorView.isVisible = !session.hasDisplayedImage
+            buttonOrigin.setText(R.string.retry)
+            buttonOrigin.isVisible = session.hasDisplayedImage
+        }
+    }
+
     private fun fetchOriginal(session: PageSession) {
+        if (session.released || session.progress != null) return
         session.originFailed = false
         session.binding.zoomErrorView.isVisible = false
         session.binding.buttonOrigin.isVisible = false
         val progressBar = session.binding.progressbarOrigin
         progressBar.isVisible = true
         progressBar.setProgressCompat(0, false)
-        ProgressInterceptor.addListener(session.originUrl) { progress ->
-            progressBar.post {
-                if (progressBar.isAttachedToWindow && !session.originLoaded) {
-                    progressBar.setProgressCompat(progress, true)
+        session.progress =
+            ProgressInterceptor.addListener(session.originUrl) { progress ->
+                progressBar.post {
+                    if (progressBar.isAttachedToWindow && session.progress != null) {
+                        progressBar.setProgressCompat(progress, true)
+                    }
                 }
             }
-        }
         val originTarget =
             object : CustomTarget<File>() {
                 override fun onLoadCleared(placeholder: Drawable?) = Unit
@@ -403,37 +473,38 @@ class ZoomPagerAdapter(
                     resource: File,
                     transition: Transition<in File>?,
                 ) {
-                    applyFile(session, resource, isOrigin = true)
+                    if (session.targets.lastOrNull() === this) applyFile(session, resource, isOrigin = true)
                 }
 
                 override fun onLoadFailed(errorDrawable: Drawable?) {
-                    session.originFailed = true
-                    progressBar.isVisible = false
-                    ProgressInterceptor.removeListener(session.originUrl)
-                    if (!session.hasDisplayedImage) {
-                        session.binding.zoomErrorView.isVisible = true
-                    } else {
-                        session.binding.buttonOrigin.setText(R.string.retry)
-                        session.binding.buttonOrigin.isVisible = true
-                    }
+                    if (session.targets.lastOrNull() === this) showLoadFailure(session)
                 }
             }
         session.targets += originTarget
-        Glide
-            .with(context)
-            .asFile()
-            .load(session.originUrl)
-            .into(originTarget)
+        var request = Glide.with(context).asFile().load(session.originUrl)
+        if (session.decodeFailed) {
+            // Glide can serve a cached file even when its bytes cannot be decoded. Retry with a fresh disk key.
+            request = request.signature(ObjectKey(System.nanoTime()))
+        }
+        request.into(originTarget)
     }
 
     private fun cleanupSession(session: PageSession) {
-        ProgressInterceptor.removeListener(session.originUrl)
+        session.released = true
+        session.progress?.close()
+        session.progress = null
+        session.velocityTracker?.recycle()
+        session.velocityTracker = null
         val glide = Glide.with(context.applicationContext)
-        for (target in session.targets) {
-            glide.clear(target)
-        }
+        for (target in session.targets) glide.clear(target)
         session.targets.clear()
-        session.binding.photoviewZoom.recycle()
+        session.binding.photoviewZoom.apply {
+            setOnImageEventListener(null)
+            setOnClickListener(null)
+            setOnTouchListener(null)
+            animate().cancel()
+            recycle()
+        }
     }
 
     override fun destroyItem(

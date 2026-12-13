@@ -50,9 +50,9 @@
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
             android:singleLine="true"
-            android:text="1/1"
             android:textAppearance="?attr/textAppearanceLabelLarge"
-            android:textColor="@color/white" />
+            android:textColor="@color/white"
+            tools:text="1/1" />
     </LinearLayout>
 
     <LinearLayout

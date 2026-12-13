@@ -12,8 +12,7 @@ import com.perol.asdpl.pixivez.base.LazyFragment
 private const val SMOOTH_SCROLL_SNAP_THRESHOLD = 24
 private const val SMOOTH_SCROLL_SNAP_POSITION = 12
 
-internal fun FragmentManager.findPagerFragment(position: Int): Fragment? =
-    findFragmentByTag("f$position") ?: fragments.getOrNull(position)
+internal fun FragmentManager.findPagerFragment(position: Int): Fragment? = findFragmentByTag("f$position") ?: fragments.getOrNull(position)
 
 /**
  * Smoothly scrolls [this] list to top when close, or snaps nearby first when deep in the feed so

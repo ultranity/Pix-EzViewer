@@ -2,6 +2,7 @@ package com.perol.asdpl.pixivez.data.storage
 
 import android.net.Uri
 import android.provider.DocumentsContract
+import com.perol.asdpl.pixivez.data.storage.Storage.ExistingFile
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -29,10 +30,10 @@ class StorageCopyInIfAbsentTest {
     private val shared get() = temp.root
     private val fileBackend by lazy { FileBackend(mapOf("primary" to shared)) }
     private val tree by lazy { DocumentsContract.buildTreeDocumentUri(EXTERNAL_STORAGE_AUTHORITY, "primary:PxEz") }
-    private val root by lazy { DocumentsContract.buildDocumentUriUsingTree(tree, "primary:PxEz") }
+    private val folderUri by lazy { DocumentsContract.buildDocumentUriUsingTree(tree, "primary:PxEz") }
 
     @Test
-    fun localFileBackendRefusesSilentOverwriteWhenReplaceExistingIsFalse() {
+    fun localFileBackendKeepsExistingPictures() {
         val folder = File(shared, "PxEz").apply { mkdirs() }
         val existingBytes = byteArrayOf(1, 2, 3, 4, 5)
         val newBytes = byteArrayOf(9, 8, 7)
@@ -40,9 +41,7 @@ class StorageCopyInIfAbsentTest {
 
         val skipped =
             Storage.run {
-                fileBackend.writeLocked(listOf("1.png"), root, replaceExisting = false) { out ->
-                    out.write(newBytes)
-                }
+                fileBackend.writeLocked(listOf("1.png"), folderUri, ExistingFile.Skip, newBytes.inputStream())
             }
 
         assertNull(skipped)
@@ -51,9 +50,7 @@ class StorageCopyInIfAbsentTest {
 
         val created =
             Storage.run {
-                fileBackend.writeLocked(listOf("2.png"), root, replaceExisting = false) { out ->
-                    out.write(newBytes)
-                }
+                fileBackend.writeLocked(listOf("2.png"), folderUri, ExistingFile.Skip, newBytes.inputStream())
             }
 
         assertNotNull(created)
@@ -61,16 +58,14 @@ class StorageCopyInIfAbsentTest {
     }
 
     @Test
-    fun localFileBackendAllowsAuthorizedReplacementWhenReplaceExistingIsTrue() {
+    fun localFileBackendAllowsExplicitReplacement() {
         val folder = File(shared, "PxEz").apply { mkdirs() }
         val targetFile = File(folder, "1.zip").apply { writeBytes("small-zip".toByteArray()) }
         val upgraded = "large-zip-payload".toByteArray()
 
         val replaced =
             Storage.run {
-                fileBackend.writeLocked(listOf("1.zip"), root, replaceExisting = true) { out ->
-                    out.write(upgraded)
-                }
+                fileBackend.writeLocked(listOf("1.zip"), folderUri, ExistingFile.Replace, upgraded.inputStream())
             }
 
         assertNotNull(replaced)
@@ -88,9 +83,7 @@ class StorageCopyInIfAbsentTest {
 
         val skipped =
             Storage.run {
-                fakeSaf.writeLocked(listOf("1_p1.png"), safRoot, replaceExisting = false) { out ->
-                    out.write(newBytes)
-                }
+                fakeSaf.writeLocked(listOf("1_p1.png"), safRoot, ExistingFile.Skip, newBytes.inputStream())
             }
 
         assertNull(skipped)
@@ -100,14 +93,31 @@ class StorageCopyInIfAbsentTest {
 
         val replaced =
             Storage.run {
-                fakeSaf.writeLocked(listOf("1_p1.png"), safRoot, replaceExisting = true) { out ->
-                    out.write(newBytes)
-                }
+                fakeSaf.writeLocked(listOf("1_p1.png"), safRoot, ExistingFile.Replace, newBytes.inputStream())
             }
 
         assertNotNull(replaced)
         assertArrayEquals(newBytes, fakeSaf.readFile("1_p1.png"))
         assertEquals(1, fakeSaf.replaceCalls)
+    }
+
+    @Test
+    fun interruptedCommitOnlyReusesAnExactCopyWithoutWriting() {
+        val backend = FakeSafBackend()
+        val original = ByteArray(DEFAULT_BUFFER_SIZE + 1) { it.toByte() }
+        backend.seedFile("1.png", original)
+
+        fun recover(source: ByteArray) =
+            Storage.run {
+                backend.writeLocked(listOf("1.png"), backend.rootUri, ExistingFile.Verify, source.inputStream())
+            }
+
+        assertNotNull(recover(original))
+        assertNull(recover(original.copyOf(original.size - 1)))
+        assertNull(recover(original + 42.toByte()))
+        assertNull(recover(original.copyOf().apply { this[lastIndex] = 42 }))
+        assertEquals(0, backend.createFileCalls)
+        assertArrayEquals(original, backend.readFile("1.png"))
     }
 
     private class FakeSafBackend : StorageBackend {

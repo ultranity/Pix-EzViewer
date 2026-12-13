@@ -32,10 +32,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
+import java.io.DataInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import java.io.OutputStream
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -448,46 +448,31 @@ object Storage {
             }
         }
 
+    /** Avatars and upgraded ugoira archives explicitly replace their previous versions. */
     internal suspend fun copyIn(
         src: File,
         rel: List<String>,
         picture: PictureName? = null,
         restrictedDir: List<String>? = null,
-    ): Uri =
-        requireNotNull(
-            copyInLocked(
-                src = src,
-                rel = rel,
-                picture = picture,
-                restrictedDir = restrictedDir,
-                replaceExisting = true,
-            ),
-        )
+    ): Uri = requireNotNull(copyInLocked(src, rel, picture, restrictedDir, ExistingFile.Replace))
 
-    /**
-     * Copies [src] into [rel] only when no file already exists at [rel]. Checked while holding [ioMutex] so an
-     * externally created file cannot be silently overwritten; returns null when the target already exists.
-     */
+    /** A staged transfer may have been copied just before process death, before history was flushed. */
     internal suspend fun copyInIfAbsent(
         src: File,
         rel: List<String>,
-        picture: PictureName? = null,
-        restrictedDir: List<String>? = null,
-    ): Uri? =
-        copyInLocked(
-            src = src,
-            rel = rel,
-            picture = picture,
-            restrictedDir = restrictedDir,
-            replaceExisting = false,
-        )
+        picture: PictureName?,
+        restrictedDir: List<String>?,
+        staged: Boolean = false,
+    ): Uri? = copyInLocked(src, rel, picture, restrictedDir, if (staged) ExistingFile.Verify else ExistingFile.Skip)
+
+    internal enum class ExistingFile { Replace, Skip, Verify }
 
     private suspend fun copyInLocked(
         src: File,
         rel: List<String>,
         picture: PictureName?,
         restrictedDir: List<String>?,
-        replaceExisting: Boolean,
+        existingFile: ExistingFile,
     ): Uri? =
         // Opened before waiting for the lock: the source stays readable even when its file is removed meanwhile.
         src.inputStream().use { input ->
@@ -499,12 +484,9 @@ object Storage {
                     if (restrictedDir != null) {
                         validatePath(restrictedDir)
                         val restricted = backend.mkdirsLocked(restrictedDir, root)
-                        if (backend.child(restricted, ".nomedia") == null) backend.writeLocked(listOf(".nomedia"), restricted) {}
+                        backend.writeLocked(listOf(".nomedia"), restricted, ExistingFile.Skip, ByteArray(0).inputStream())
                     }
-                    val uri =
-                        backend.writeLocked(rel, root, replaceExisting = replaceExisting) { out ->
-                            input.copyTo(out)
-                        } ?: return@withLock null
+                    val uri = backend.writeLocked(rel, root, existingFile, input) ?: return@withLock null
                     backend.mediaChanged(uri)
                     if (picture != null) FileUtil.recordSavedFile(relativePath(uri, root) ?: rel, uri, picture)
                     uri
@@ -512,31 +494,35 @@ object Storage {
             }
         }
 
-    /**
-     * Writes a file at [rel] below [from]. Over an existing file, when [replaceExisting] is true it is written under a
-     * temporary hidden name first and replaces the file only once complete ([StorageBackend.replace]), so a failed
-     * write leaves the existing file as it was. When [replaceExisting] is false and a file already exists at [rel],
-     * returns null without modifying it.
-     */
+    /** Only replace an existing file once the temporary copy has been written successfully. */
     internal fun StorageBackend.writeLocked(
         rel: List<String>,
         from: Uri,
-        replaceExisting: Boolean = true,
-        writer: (OutputStream) -> Unit,
+        existingFile: ExistingFile,
+        source: InputStream,
     ): Uri? {
         require(rel.isNotEmpty())
         val dir = mkdirsLocked(rel.dropLast(1), from)
         val name = rel.last()
         val existing = child(dir, name)
         if (existing?.isDirectory == true) throw IOException("cannot replace a directory: ${existing.uri}")
-        if (existing != null && !replaceExisting) return null
+        if (existing != null) {
+            when (existingFile) {
+                ExistingFile.Skip -> return null
+                ExistingFile.Verify -> {
+                    val matches = openInput(existing.uri).use { sameBytes(source, it) }
+                    return existing.uri.takeIf { matches }
+                }
+                ExistingFile.Replace -> Unit
+            }
+        }
         // Same extension as the final name, so providers do not append one for the MIME type.
         val pending = if (existing == null) name else ".pending-$name"
         // Left by a write the process did not live to finish.
         if (existing != null) child(dir, pending)?.let { delete(it.uri) }
         val written = createFile(dir, pending)
         try {
-            openOutput(written).use(writer)
+            openOutput(written).use { source.copyTo(it) }
         } catch (e: Exception) {
             try {
                 delete(written)
@@ -546,6 +532,25 @@ object Storage {
             throw e
         }
         return if (existing == null) written else replace(written, existing.uri, name)
+    }
+
+    private fun sameBytes(
+        source: InputStream,
+        existing: InputStream,
+    ): Boolean {
+        val other = DataInputStream(existing)
+        val a = ByteArray(DEFAULT_BUFFER_SIZE)
+        val b = ByteArray(a.size)
+        while (true) {
+            val count = source.read(a)
+            if (count < 0) return other.read() == -1
+            try {
+                other.readFully(b, 0, count)
+            } catch (_: java.io.EOFException) {
+                return false
+            }
+            if (!a.contentEquals(b)) return false
+        }
     }
 
     fun openInput(uri: Uri): InputStream = foreground { backend(uri).openInput(uri) }

@@ -405,4 +405,6 @@
     <string name="zoom_reset_fit">Reset zoom</string>
     <string name="zoom_load_failed">Failed to load original image</string>
     <string name="detail_load_failed">Failed to load work</string>
+    <string name="detail_image_page">%1$s, image %2$d of %3$d</string>
+    <string name="download_destination_exists">The existing file was kept. Move it or choose another download folder, then retry.</string>
 </resources>

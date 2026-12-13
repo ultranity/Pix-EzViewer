@@ -186,7 +186,7 @@ class PictureXFragment : BaseFragment() {
     private fun showPageJumpDialog(layoutManager: LinearLayoutManager) {
         val total = pageAdapter?.itemCount ?: return
         if (total <= 1) return
-        val current = (layoutManager.findFirstVisibleItemPosition().coerceAtLeast(0) + 1).coerceIn(1, total)
+        val current = currentPage(layoutManager, total)
         val ctx = requireContext()
         val label =
             TextView(ctx).apply {
@@ -221,8 +221,7 @@ class PictureXFragment : BaseFragment() {
             setTitle(R.string.detail_jump_page)
             setView(content)
             confirmButton { _, _ ->
-                binding.recyclerview.scrollToPosition((chosen - 1).coerceIn(0, total - 1))
-                updateCounter(layoutManager)
+                layoutManager.scrollToPositionWithOffset(chosen - 1, 0)
             }
             cancelButton()
         }
@@ -258,10 +257,13 @@ class PictureXFragment : BaseFragment() {
                 }
             }
         }
-        FlowEventBus.observe<Event.BlockTagsChanged>(viewLifecycleOwner) {
+
+        fun refreshBlocks() {
             model.illustDetail.value?.let(::checkBlockThenShow)
             infoSheet?.renderRelated(model.related.value)
         }
+        FlowEventBus.observe<Event.BlockTagsChanged>(viewLifecycleOwner) { refreshBlocks() }
+        FlowEventBus.observe<Event.BlockUsersChanged>(viewLifecycleOwner) { refreshBlocks() }
     }
 
     private fun checkBlockThenShow(work: Illust) {
@@ -326,17 +328,20 @@ class PictureXFragment : BaseFragment() {
         updateCounter(binding.recyclerview.layoutManager as LinearLayoutManager)
     }
 
+    private fun currentPage(
+        layout: LinearLayoutManager,
+        total: Int,
+    ): Int {
+        val list = binding.recyclerview
+        if (!list.canScrollVertically(1) && list.canScrollVertically(-1)) return total
+        return (layout.findFirstVisibleItemPosition() + 1).coerceIn(1, total)
+    }
+
     private fun updateCounter(layout: LinearLayoutManager) {
         val total = pageAdapter?.itemCount ?: return
         binding.pageCounter.isVisible = total > 1 && binding.recyclerview.isVisible
         if (total > 1) {
-            val list = binding.recyclerview
-            val page =
-                if (!list.canScrollVertically(1) && list.canScrollVertically(-1)) {
-                    total
-                } else {
-                    layout.findFirstVisibleItemPosition().coerceAtLeast(0) + 1
-                }
+            val page = currentPage(layout, total)
             val counter = getString(R.string.detail_page_counter, page, total)
             if (binding.pageCounter.text != counter) binding.pageCounter.text = counter
         }

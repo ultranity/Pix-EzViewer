@@ -9,6 +9,7 @@ import okio.BufferedSource
 import okio.ForwardingSource
 import okio.Source
 import okio.buffer
+import java.io.Closeable
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
@@ -22,23 +23,31 @@ class ProgressInterceptor : Interceptor {
         val request = chain.request()
         val response = chain.proceed(request)
         val url = request.url.toString()
-        val listener = LISTENER_MAP[url] ?: return response
+        if (!listeners.containsKey(url)) return response
         val body = response.body ?: return response
-        return response.newBuilder().body(ProgressResponseBody(listener, body)).build()
+        // Resolve subscribers on each update. A response must not keep a destroyed viewer alive.
+        val progress = ProgressListener { percent -> listeners[url]?.forEach { it.onProgress(percent) } }
+        return response.newBuilder().body(ProgressResponseBody(progress, body)).build()
     }
 
     companion object {
-        val LISTENER_MAP: MutableMap<String, ProgressListener> = ConcurrentHashMap()
+        private val listeners = ConcurrentHashMap<String, Set<ProgressListener>>()
 
         fun addListener(
             url: String,
             listener: ProgressListener,
-        ) {
-            LISTENER_MAP[url] = listener
-        }
-
-        fun removeListener(url: String?) {
-            if (url != null) LISTENER_MAP.remove(url)
+        ): Closeable {
+            // Different bound references can compare equal. Each registration owns a separate subscription.
+            val subscription = ProgressListener { listener.onProgress(it) }
+            synchronized(listeners) {
+                listeners[url] = listeners[url].orEmpty() + subscription
+            }
+            return Closeable {
+                synchronized(listeners) {
+                    val remaining = listeners[url].orEmpty() - subscription
+                    if (remaining.isEmpty()) listeners.remove(url) else listeners[url] = remaining
+                }
+            }
         }
 
         internal fun computeProgress(
@@ -46,7 +55,7 @@ class ProgressInterceptor : Interceptor {
             fullLength: Long,
         ): Int? {
             if (fullLength <= 0L) return null
-            return ((totalBytesRead * 100L) / fullLength).toInt().coerceIn(0, 100)
+            return (100.0 * totalBytesRead / fullLength).toInt().coerceIn(0, 100)
         }
     }
 }

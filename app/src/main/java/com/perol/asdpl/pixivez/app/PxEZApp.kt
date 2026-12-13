@@ -78,6 +78,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
+import java.io.File
 
 class PxEZApp :
     Application(),
@@ -230,12 +231,21 @@ class PxEZApp :
         UgoiraDownloads.restore(resumePaused)
     }
 
-    internal suspend fun commitFinishedDownloads(clearCommittedRecords: Boolean = false) {
+    internal suspend fun commitFinishedDownloads(
+        clearCommittedRecords: Boolean = false,
+        onlyId: Int? = null,
+    ) {
         var rootNeedsValidation = false
         var lastFailure: Exception? = null
         successMutex.withLock {
             if (Storage.root.value == null) return
-            for (download in ketch.getDownloadModelByStatus(Status.SUCCESS).filter { it.isStaged() }) {
+            val rows =
+                if (onlyId == null) {
+                    ketch.getDownloadModelByStatus(Status.SUCCESS)
+                } else {
+                    listOfNotNull(ketch.getDownloadModelById(onlyId)?.takeIf { it.status == Status.SUCCESS })
+                }
+            for (download in rows.filter { it.isStaged() }) {
                 try {
                     val committed = Works.commitDownload(download)
                     if (committed != null) {
@@ -246,8 +256,10 @@ class PxEZApp :
                             Toasty.show("${illust.title} ${illust.pString()}$saved")
                         }
                     }
-                    // A finished task queued to download again keeps its row; clearing it would cancel the new download.
-                    if (clearCommittedRecords && !KetchQueue.handles(download.id)) ketch.clearDbX(download.id, false)
+                    // A blocked save still owns its staged file. A queued re-download also needs its row.
+                    if (clearCommittedRecords && !KetchQueue.handles(download.id) && !File(download.path, download.fileName).isFile) {
+                        ketch.clearDbX(download.id, false)
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

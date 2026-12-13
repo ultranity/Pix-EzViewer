@@ -25,6 +25,7 @@
 
 package com.perol.asdpl.pixivez.feature.illust
 
+import android.os.Bundle
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.WindowManager
@@ -68,13 +69,31 @@ import timber.log.Timber
 class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
     private var pid: Int by argument()
     private var replyToCommentId: Int? = null
+    private var replyToName: String? = null
     private val retrofit = RetrofitRepository.getInstance()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (savedInstanceState?.containsKey(REPLY_ID) == true) {
+            replyToCommentId = savedInstanceState.getInt(REPLY_ID)
+            replyToName = savedInstanceState.getString(REPLY_NAME)
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        replyToCommentId?.let {
+            outState.putInt(REPLY_ID, it)
+            outState.putString(REPLY_NAME, replyToName)
+        }
+    }
 
     private fun submitComment(
         pager: NextUrlPager<CommentsBean>,
         submitting: MutableStateFlow<Boolean>,
     ) {
-        val text = binding.edittextComment.text.toString().trim()
+        val draft = binding.edittextComment.text.toString()
+        val text = draft.trim()
         if (text.isEmpty()) return
         val replyTo = replyToCommentId
         submitting.value = true
@@ -82,8 +101,11 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
             retrofit.api.postIllustComment(pid, text, replyTo)
         }, {
             FeedbackKind.Comment.toast(R.string.comment_successful, context = requireContext())
-            binding.edittextComment.setText("")
-            clearReplyTarget()
+            // A new draft may have been started while the previous request was in flight.
+            if (replyTo == replyToCommentId && binding.edittextComment.text.toString() == draft) {
+                binding.edittextComment.setText("")
+                clearReplyTarget()
+            }
             pager.refresh()
             submitting.value = false
         }, { error ->
@@ -111,6 +133,7 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
     }
 
     override fun onCreateDialogBinding(builder: MaterialAlertDialogBuilder) {
+        replyToName?.let(::showReplyTarget)
         val commentAdapter =
             CommentAdapter(
                 onCommentClick = { comment ->
@@ -134,15 +157,7 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
                         clearReplyTarget()
                     } else {
                         replyToCommentId = comment.id
-                        val replyLabel = getString(R.string.reply_to) + ":" + comment.user.name
-                        binding.commentInputLayout.hint = replyLabel
-                        binding.commentInputLayout.endIconMode = TextInputLayout.END_ICON_CUSTOM
-                        binding.commentInputLayout.setEndIconDrawable(R.drawable.ic_close_black_24dp)
-                        binding.commentInputLayout.setEndIconContentDescription(android.R.string.cancel)
-                        binding.commentInputLayout.setEndIconOnClickListener {
-                            it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                            clearReplyTarget()
-                        }
+                        showReplyTarget(comment.user.name ?: comment.user.id.toString())
                         binding.edittextComment.requestFocus()
                     }
                 },
@@ -214,14 +229,32 @@ class CommentDialog : BaseDialogFragment<DialogCommentBinding>() {
         lifecycleScope.launch { pager.refresh() }
     }
 
+    private fun showReplyTarget(name: String) {
+        replyToName = name
+        binding.commentInputLayout.apply {
+            hint = getString(R.string.reply_to) + ": " + name
+            endIconMode = TextInputLayout.END_ICON_CUSTOM
+            setEndIconDrawable(R.drawable.ic_close_black_24dp)
+            setEndIconContentDescription(android.R.string.cancel)
+            setEndIconOnClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                clearReplyTarget()
+            }
+        }
+    }
+
     private fun clearReplyTarget() {
         replyToCommentId = null
+        replyToName = null
         binding.commentInputLayout.hint = null
         binding.commentInputLayout.endIconMode = TextInputLayout.END_ICON_NONE
         binding.commentInputLayout.setEndIconOnClickListener(null)
     }
 
     companion object {
+        private const val REPLY_ID = "reply_id"
+        private const val REPLY_NAME = "reply_name"
+
         fun newInstance(pid: Int): CommentDialog = CommentDialog().apply { this.pid = pid }
     }
 }

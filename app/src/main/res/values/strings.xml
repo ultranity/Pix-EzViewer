@@ -442,4 +442,6 @@
     <string name="zoom_reset_fit">重置缩放</string>
     <string name="zoom_load_failed">原图加载失败</string>
     <string name="detail_load_failed">作品加载失败</string>
+    <string name="detail_image_page">%1$s，第 %2$d 张，共 %3$d 张</string>
+    <string name="download_destination_exists">已保留同名文件。请移走该文件或更换下载目录后重试。</string>
 </resources>

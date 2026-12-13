@@ -360,13 +360,13 @@ class SearchActivity : RinkActivity() {
                     .orEmpty()
                     .asReversed()
                     .forEach { tag ->
-                    val word = replaceLastSearchWord(text, tag.name)
-                    addSuggestion(R.drawable.ic_action_tag, tag.name, tag.translated_name, fill = {
-                        setInputText("$word ")
-                        binding.searchInput.requestFocus()
-                        keyboard.show(WindowInsetsCompat.Type.ime())
-                    }) { search(word) }
-                }
+                        val word = replaceLastSearchWord(text, tag.name)
+                        addSuggestion(R.drawable.ic_action_tag, tag.name, tag.translated_name, fill = {
+                            setInputText("$word ")
+                            binding.searchInput.requestFocus()
+                            keyboard.show(WindowInsetsCompat.Type.ime())
+                        }) { search(word) }
+                    }
                 viewModel.history.value
                     .asSequence()
                     .filter { it.contains(current.text, ignoreCase = true) }

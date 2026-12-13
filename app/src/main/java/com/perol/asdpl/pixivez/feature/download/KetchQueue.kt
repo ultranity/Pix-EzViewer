@@ -4,6 +4,7 @@ import androidx.concurrent.futures.await
 import androidx.work.WorkManager
 import com.ketch.DownloadModel
 import com.ketch.Status
+import com.perol.asdpl.pixivez.R
 import com.perol.asdpl.pixivez.app.PxEZApp
 import com.perol.asdpl.pixivez.data.storage.Storage
 import com.perol.asdpl.pixivez.networks.ServiceFactory.gson
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -27,6 +29,11 @@ import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 
 internal fun DownloadModel.isStaged(): Boolean = isInDownloadStaging(Storage.stagingRoot, path, fileName)
+
+internal fun DownloadModel.withSaveConflict(
+    conflicts: Set<Int>,
+    reason: String,
+): DownloadModel = if (status == Status.SUCCESS && id in conflicts) copy(status = Status.FAILED, failureReason = reason) else this
 
 /**
  * Ketch's tasks, staged under [Storage.stagingRoot] and committed by [PxEZApp]. A download reaches Ketch only when it
@@ -61,10 +68,31 @@ internal object KetchQueue : DownloadQueue {
     /** Downloads paused while Ketch's worker transferred them, until that worker has stopped. */
     private val stopping = Collections.newSetFromMap(ConcurrentHashMap<Int, Boolean>())
 
-    override val tasks: Flow<List<DownloadModel>>
-        get() = combine(app.ketch.observeDownloads(), waiting, queueTimes, ::withWaiting)
+    // A transfer may have finished without being saved. Keep Ketch's SUCCESS row and retry its local commit.
+    private val conflicts = MutableStateFlow<Set<Int>>(emptySet())
 
-    override suspend fun all() = withWaiting(app.ketch.getAllDownloads(), waiting.value, queueTimes.value)
+    fun markConflict(id: Int): Boolean = id !in conflicts.getAndUpdate { it + id }
+
+    fun clearConflict(id: Int) {
+        conflicts.update { if (id in it) it - id else it }
+    }
+
+    private fun queueRows(
+        rows: List<DownloadModel>,
+        held: List<WaitingDownload>,
+        times: Map<Int, Long>,
+        blocked: Set<Int>,
+    ): List<DownloadModel> {
+        val merged = withWaiting(rows, held, times)
+        if (blocked.isEmpty()) return merged
+        val reason = app.getString(R.string.download_destination_exists)
+        return merged.map { it.withSaveConflict(blocked, reason) }
+    }
+
+    override val tasks: Flow<List<DownloadModel>>
+        get() = combine(app.ketch.observeDownloads(), waiting, queueTimes, conflicts, ::queueRows)
+
+    override suspend fun all() = queueRows(app.ketch.getAllDownloads(), waiting.value, queueTimes.value, conflicts.value)
 
     override fun owns(task: DownloadModel) = true
 
@@ -81,9 +109,9 @@ internal object KetchQueue : DownloadQueue {
     }
 
     override suspend fun resume(task: DownloadModel) {
-        if (task.status == Status.SUCCESS) {
+        if (task.status == Status.SUCCESS || task.id in conflicts.value) {
             app.awaitDownloadInitialization()
-            app.commitFinishedDownloads()
+            app.commitFinishedDownloads(onlyId = task.id)
             return
         }
         restored.await()
@@ -102,6 +130,7 @@ internal object KetchQueue : DownloadQueue {
                 persistQueueTimes()
             }
             app.ketch.clearDbX(task.id, task.isStaged())
+            clearConflict(task.id)
         }
     }
 

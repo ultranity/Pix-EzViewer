@@ -25,6 +25,7 @@
 
 package com.perol.asdpl.pixivez.feature.download
 
+import android.graphics.BitmapFactory
 import android.net.Uri
 import com.bumptech.glide.Glide
 import com.ketch.DownloadModel
@@ -45,6 +46,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.RandomAccessFile
 
@@ -229,16 +231,6 @@ object Works {
         return filename
     }
 
-    /** Saves an already fetched image, such as a Glide cache file. */
-    suspend fun imageDownloadWithFile(
-        illust: Illust,
-        file: File,
-        part: Int?,
-    ) {
-        save(illust, downloadTarget(illust, parseSaveFormat(illust, part)), file, part)
-        FeedbackKind.DownloadSaved.toast(R.string.savesuccess)
-    }
-
     suspend fun saveProfileImage(
         url: String,
         name: String,
@@ -251,52 +243,6 @@ object Works {
         } finally {
             requestManager.clear(request)
         }
-    }
-
-    /** Saves a picture of [illust] and records it in history; [part] null saves the whole work, such as an ugoira GIF. */
-    suspend fun save(
-        illust: Illust,
-        target: List<String>,
-        src: File,
-        part: Int? = null,
-    ): Uri {
-        val page = part?.takeIf { illust.meta.size > 1 }
-        val saved = save(target, src, illust.restricted || illust.isR18, PictureName(illust.id, page))
-        DownloadHistory.record(illust.id, page ?: 0, if (page == null) 1 else illust.meta.size)
-        return saved
-    }
-
-    /** Saves a picture of [illust] only if [target] does not already exist; returns null without overwriting. */
-    private suspend fun saveIfAbsent(
-        illust: Illust,
-        target: List<String>,
-        src: File,
-        part: Int? = null,
-    ): Uri? {
-        val page = part?.takeIf { illust.meta.size > 1 }
-        val saved = saveIfAbsent(target, src, illust.restricted || illust.isR18, PictureName(illust.id, page)) ?: return null
-        DownloadHistory.record(illust.id, page ?: 0, if (page == null) 1 else illust.meta.size)
-        return saved
-    }
-
-    private suspend fun save(
-        target: List<String>,
-        src: File,
-        restricted: Boolean,
-        picture: PictureName?,
-    ): Uri {
-        val restrictedDir = restrictedDir(restricted)
-        return withContext(Dispatchers.IO) { Storage.copyIn(src, target, picture = picture, restrictedDir = restrictedDir) }
-    }
-
-    private suspend fun saveIfAbsent(
-        target: List<String>,
-        src: File,
-        restricted: Boolean,
-        picture: PictureName?,
-    ): Uri? {
-        val restrictedDir = restrictedDir(restricted)
-        return withContext(Dispatchers.IO) { Storage.copyInIfAbsent(src, target, picture = picture, restrictedDir = restrictedDir) }
     }
 
     private fun restrictedDir(restricted: Boolean): List<String>? =
@@ -312,14 +258,22 @@ object Works {
         val relative = staged.relativeTo(Storage.stagingRoot.canonicalFile)
         if (relative.path == ".." || relative.path.startsWith("../") || !staged.isFile) return null
         val illust = gson.decodeFromString<IllustD>(model.metaData)
-        val saved = saveIfAbsent(Storage.relPath(relative.invariantSeparatorsPath), staged, illust.restricted, illust.picture)
+        val saved =
+            Storage.copyInIfAbsent(
+                staged,
+                Storage.relPath(relative.invariantSeparatorsPath),
+                illust.picture,
+                restrictedDir(illust.restricted),
+                staged = true,
+            )
         if (saved == null) {
-            if (!staged.delete()) throw IOException("Cannot remove staged download: ${staged.name}")
+            if (KetchQueue.markConflict(model.id)) FeedbackKind.DownloadSaved.toast(R.string.download_destination_exists)
             return null
         }
         // The staged file is the only copy that survives a crash until the page is in the database.
         DownloadHistory.recordAndFlush(illust.id, illust.historyPart, illust.pages)
         if (!staged.delete()) throw IOException("Cannot remove staged download: ${staged.name}")
+        KetchQueue.clearConflict(model.id)
         return saved
     }
 
@@ -334,142 +288,58 @@ object Works {
             imageDownloadParts(illust, illust.meta.indices, showQueueReminder)
         }
 
-    /**
-     * Checks whether [file] is a structurally complete image matching the expected format of [expectedFilename],
-     * preventing a JPEG preview, mismatched cache entry, or truncated header from being copied as a saved original.
+    /** The decoder checks the format and dimensions without allocating a full-size bitmap.
+     * A truncated download can have valid dimensions, so also check its container boundaries.
      */
     internal fun isCompatibleImageFile(
         file: File,
         expectedFilename: String,
     ): Boolean {
+        val extension = expectedFilename.substringAfterLast('.', "").lowercase()
+        val format = if (extension == "jpg") "jpeg" else extension
         if (!file.isFile) return false
-        val length = file.length()
-        val expected = expectedFilename.substringAfterLast('.', "").lowercase()
-        if (expected !in setOf("png", "jpg", "jpeg", "gif", "webp")) return false
-        val header = ByteArray(16)
-        val tailSize = minOf(length, 64L).toInt()
-        if (tailSize < 14) return false
-        val tail = ByteArray(tailSize)
-        val headerRead =
-            try {
-                RandomAccessFile(file, "r").use { raf ->
-                    val read = raf.read(header)
-                    raf.seek(length - tailSize)
-                    raf.readFully(tail)
-                    read
+        return try {
+            RandomAccessFile(file, "r").use { input ->
+                val size = input.length()
+                if (size < 12) return false
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFileDescriptor(input.fd, null, bounds)
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0 || bounds.outMimeType != "image/$format") return false
+                when (format) {
+                    "png" -> input.hasPngData(size)
+                    "jpeg" -> {
+                        input.seek(size - 2)
+                        input.readUnsignedShort() == 0xFFD9
+                    }
+                    "gif" -> {
+                        input.seek(size - 1)
+                        input.readUnsignedByte() == 0x3B
+                    }
+                    "webp" -> {
+                        input.seek(4)
+                        Integer.reverseBytes(input.readInt()).toLong() + 8 == size
+                    }
+                    else -> false
                 }
-            } catch (_: IOException) {
-                return false
             }
-        if (headerRead < 12) return false
-        return when (expected) {
-            "png" -> isCompletePng(header, headerRead, tail, length)
-            "jpg", "jpeg" -> isCompleteJpeg(header, tail, length)
-            "gif" -> isCompleteGif(header, tail, length)
-            "webp" -> isCompleteWebp(header, length)
-            else -> false
+        } catch (_: IOException) {
+            // A Glide cache entry can be evicted while a save is pending. Queue the source URL instead.
+            false
         }
     }
 
-    private fun isCompletePng(
-        header: ByteArray,
-        headerRead: Int,
-        tail: ByteArray,
-        length: Long,
-    ): Boolean {
-        if (length < 45L || headerRead < 16) return false
-        val hasSignature =
-            header[0] == 0x89.toByte() &&
-                header[1] == 0x50.toByte() &&
-                header[2] == 0x4E.toByte() &&
-                header[3] == 0x47.toByte() &&
-                header[4] == 0x0D.toByte() &&
-                header[5] == 0x0A.toByte() &&
-                header[6] == 0x1A.toByte() &&
-                header[7] == 0x0A.toByte()
-        val hasIhdr =
-            header[12] == 0x49.toByte() &&
-                header[13] == 0x48.toByte() &&
-                header[14] == 0x44.toByte() &&
-                header[15] == 0x52.toByte()
-        if (!hasSignature || !hasIhdr) return false
-        return containsBytes(
-            tail,
-            byteArrayOf(
-                0x49.toByte(),
-                0x45.toByte(),
-                0x4E.toByte(),
-                0x44.toByte(),
-                0xAE.toByte(),
-                0x42.toByte(),
-                0x60.toByte(),
-                0x82.toByte(),
-            ),
-        )
-    }
-
-    private fun isCompleteJpeg(
-        header: ByteArray,
-        tail: ByteArray,
-        length: Long,
-    ): Boolean {
-        if (length < 16L) return false
-        if (header[0] != 0xFF.toByte() || header[1] != 0xD8.toByte() || header[2] != 0xFF.toByte()) return false
-        return containsBytes(tail, byteArrayOf(0xFF.toByte(), 0xD9.toByte()))
-    }
-
-    private fun isCompleteGif(
-        header: ByteArray,
-        tail: ByteArray,
-        length: Long,
-    ): Boolean {
-        if (length < 14L) return false
-        val validHeader =
-            header[0] == 0x47.toByte() &&
-                header[1] == 0x49.toByte() &&
-                header[2] == 0x46.toByte() &&
-                header[3] == 0x38.toByte() &&
-                (header[4] == 0x37.toByte() || header[4] == 0x39.toByte()) &&
-                header[5] == 0x61.toByte()
-        if (!validHeader) return false
-        var lastNonZero = tail.lastIndex
-        while (lastNonZero >= 0 && tail[lastNonZero] == 0.toByte()) lastNonZero--
-        return lastNonZero >= 0 && tail[lastNonZero] == 0x3B.toByte()
-    }
-
-    private fun isCompleteWebp(
-        header: ByteArray,
-        length: Long,
-    ): Boolean {
-        if (length < 20L) return false
-        val validHeader =
-            header[0] == 0x52.toByte() &&
-                header[1] == 0x49.toByte() &&
-                header[2] == 0x46.toByte() &&
-                header[3] == 0x46.toByte() &&
-                header[8] == 0x57.toByte() &&
-                header[9] == 0x45.toByte() &&
-                header[10] == 0x42.toByte() &&
-                header[11] == 0x50.toByte()
-        if (!validHeader) return false
-        val chunkSize =
-            (header[4].toLong() and 0xFFL) or
-                ((header[5].toLong() and 0xFFL) shl 8) or
-                ((header[6].toLong() and 0xFFL) shl 16) or
-                ((header[7].toLong() and 0xFFL) shl 24)
-        return chunkSize >= 12L && chunkSize + 8L <= length
-    }
-
-    private fun containsBytes(
-        haystack: ByteArray,
-        needle: ByteArray,
-    ): Boolean {
-        if (needle.size > haystack.size) return false
-        outer@ for (i in 0..(haystack.size - needle.size)) {
-            for (j in needle.indices) {
-                if (haystack[i + j] != needle[j]) continue@outer
+    private fun RandomAccessFile.hasPngData(size: Long): Boolean {
+        var offset = 8L // PNG signature
+        var hasData = false
+        while (offset <= size - 12) {
+            seek(offset)
+            val length = readInt()
+            if (length < 0) return false
+            offset += 12L + length // length, type, data and CRC
+            when (readInt()) {
+                0x49444154 -> if (length > 0) hasData = true // IDAT
+                0x49454E44 -> return hasData && length == 0 && offset == size && readInt() == 0xAE426082.toInt() // IEND
             }
-            return true
         }
         return false
     }
@@ -486,17 +356,13 @@ object Works {
         showQueueReminder: Boolean = true,
         checkHistory: Boolean = true,
     ): SkippedDownload? {
-        val page = if (illust.meta.size == 1) null else part
-        val pageIndex = page ?: 0
-        val filename = parseSaveFormat(illust, page)
-        val canReuse =
-            appSettings.downloadQuality == 2 &&
-                cachedOriginal != null &&
-                isCompatibleImageFile(cachedOriginal, filename)
-        if (!canReuse) {
+        if (appSettings.downloadQuality != 2 || cachedOriginal == null) {
             return imageDownloadParts(illust, listOf(part), showQueueReminder, checkHistory)
         }
         if (checkHistory) DownloadHistory.awaitLoaded()
+        val page = if (illust.meta.size == 1) null else part
+        val pageIndex = page ?: 0
+        val filename = parseSaveFormat(illust, page)
         return withContext(Dispatchers.IO) {
             val target = downloadTarget(illust, filename)
             if (isSaved(illust, pageIndex, target)) {
@@ -508,11 +374,27 @@ object Works {
                     imageDownloadPart(illust, part, cachedOriginal, showQueueReminder = reminder, checkHistory = false)
                 }
             }
-            val saved = saveIfAbsent(illust, target, cachedOriginal, page)
+            // History and folder lookups can outlive a Glide cache entry.
+            if (!isCompatibleImageFile(cachedOriginal, filename)) {
+                return@withContext imageDownloadParts(illust, listOf(part), showQueueReminder, checkHistory)
+            }
+            val saved =
+                try {
+                    Storage.copyInIfAbsent(
+                        cachedOriginal,
+                        target,
+                        PictureName(illust.id, page),
+                        restrictedDir(illust.restricted || illust.isR18),
+                    )
+                } catch (e: FileNotFoundException) {
+                    if (cachedOriginal.exists()) throw e
+                    return@withContext imageDownloadParts(illust, listOf(part), showQueueReminder, checkHistory)
+                }
             if (saved == null) {
                 FeedbackKind.DownloadSaved.toast(R.string.alreadysaved)
                 return@withContext null
             }
+            DownloadHistory.record(illust.id, pageIndex, illust.meta.size)
             FeedbackKind.DownloadSaved.toast(R.string.savesuccess)
             null
         }
@@ -635,7 +517,10 @@ object Works {
         request: UgoiraSaveRequest,
         src: File,
     ): Uri {
-        val saved = save(request.target, src, request.restricted, PictureName(request.id, null))
+        val saved =
+            withContext(Dispatchers.IO) {
+                Storage.copyIn(src, request.target, PictureName(request.id, null), restrictedDir(request.restricted))
+            }
         DownloadHistory.recordAndFlush(request.id, 0, 1)
         return saved
     }

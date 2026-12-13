@@ -63,7 +63,11 @@ class ZoomFragment : BaseVBFragment<FragmentZoomBinding>() {
             )
         illust = IllustCacheRepo.update(decoded.id, decoded)
         val size = illust.meta.size
-        val initialPosition = requireArguments().getInt("num", 0).coerceIn(0, (size - 1).coerceAtLeast(0))
+        val initialPosition = (savedInstanceState ?: requireArguments()).getInt(PAGE).coerceIn(0, (size - 1).coerceAtLeast(0))
+        hudVisible = savedInstanceState?.getBoolean(HUD_VISIBLE, true) ?: true
+        hudVisibleBeforeDrag = null
+        binding.zoomTopBar.isVisible = hudVisible
+        binding.zoomBottomBar.isVisible = hudVisible
 
         val adapter =
             ZoomPagerAdapter(
@@ -222,7 +226,16 @@ class ZoomFragment : BaseVBFragment<FragmentZoomBinding>() {
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        if (view != null) {
+            outState.putInt(PAGE, binding.viewpageZoom.currentItem)
+            outState.putBoolean(HUD_VISIBLE, hudVisibleBeforeDrag ?: hudVisible)
+        }
+    }
+
     override fun onDestroyView() {
+        binding.viewpageZoom.clearOnPageChangeListeners()
         zoomPagerAdapter?.releaseAll()
         zoomPagerAdapter = null
         binding.viewpageZoom.adapter = null
@@ -236,6 +249,8 @@ class ZoomFragment : BaseVBFragment<FragmentZoomBinding>() {
 
     companion object {
         private const val ARG_ILLUST = "illust"
+        private const val PAGE = "num"
+        private const val HUD_VISIBLE = "hud_visible"
 
         fun start(
             mContext: Context,
@@ -247,7 +262,7 @@ class ZoomFragment : BaseVBFragment<FragmentZoomBinding>() {
                 "Zoom",
                 "",
                 Bundle().apply {
-                    putInt("num", position)
+                    putInt(PAGE, position)
                     putString(ARG_ILLUST, ServiceFactory.gson.encodeToString(illust))
                 },
             )

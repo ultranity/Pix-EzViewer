@@ -37,9 +37,10 @@ import com.perol.asdpl.pixivez.feature.illust.PictureActivity
 import com.perol.asdpl.pixivez.networks.RestClient
 import com.perol.asdpl.pixivez.networks.api.PixivApiService
 import jp.wasabeef.glide.transformations.RoundedCornersTransformation
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
-import java.util.Random
+import timber.log.Timber
 
 /**
  * Home screen widget showing a random illust.
@@ -91,12 +92,11 @@ class NewAppWidget : AppWidgetProvider() {
             val pixivApiService =
                 RestClient.retrofitAppApi.create(PixivApiService::class.java)
             MainScope().launch {
-                pixivApiService.walkthroughIllusts().let { resp ->
+                // Keep the current picture when there is nothing to show; the next update tries again.
+                randomOrNull { pixivApiService.walkthroughIllusts().illusts }?.let { illust ->
                     // Construct the RemoteViews object
-                    val rand = Random()
-                    val randomnum = rand.nextInt(resp.illusts.size - 1)
                     val views = RemoteViews(context.packageName, R.layout.new_app_widget)
-                    val intent = PictureActivity.intentFor(context, intArrayOf(resp.illusts[randomnum].id))
+                    val intent = PictureActivity.intentFor(context, intArrayOf(illust.id))
                     val pendingIntent =
                         PendingIntent.getActivity(
                             context,
@@ -108,7 +108,7 @@ class NewAppWidget : AppWidgetProvider() {
                     Glide
                         .with(context.applicationContext)
                         .asBitmap()
-                        .load(resp.illusts[randomnum].meta[0].medium)
+                        .load(illust.meta[0].medium)
                         .transform(
                             RoundedCornersTransformation(
                                 24,
@@ -127,5 +127,16 @@ class NewAppWidget : AppWidgetProvider() {
                 }
             }
         }
+
+        /** A random item from [load], or null when it fails or returns nothing. */
+        internal suspend fun <T : Any> randomOrNull(load: suspend () -> List<T>): T? =
+            try {
+                load().randomOrNull()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.tag("NewAppWidget").e(e, "Cannot load an illust")
+                null
+            }
     }
 }
